@@ -1,4 +1,4 @@
-# Football Kick Off
+# Football Kick Off v2
 
 A Godot 4.4.1 .NET 3D exhibition match for one player against the CPU or two local players. Choose teams and 4-3-3, 4-4-2 or 3-5-2. Three-minute or regulation halves include added time, extra time and shootouts.
 
@@ -17,6 +17,8 @@ Use arrows or the D-pad to select and change settings. Enter or A confirms the s
 | Loft / cross | U / Shift+U | Num 4 / Num 0+4 | X / RT+X |
 | Tackle / switch | I / O | Num 5 / 6 | RB / LB |
 | Sprint / jockey | Shift / Ctrl | Num 0 / decimal | RT / LT |
+
+Hold shoot to charge the segmented meter, then release to strike. The shot releases automatically at full power. Sprint for a longer touch, or release sprint before a tight turn. A ring marks the selected player and a smaller ring previews the pass target. The HUD tracks stamina and shows all 22 players on the radar. A three-second half-speed replay follows each goal.
 
 In local versus a single gamepad controls away. With two controllers the first controls home. Enable Num Lock for the away keypad. Aim up or down for penalty placement and goalkeeper dives.
 
@@ -41,8 +43,10 @@ godot --headless --path godot --export-release "Windows Desktop" ../build/window
 
 The Windows Kick Off workflow tests, exports and publishes the full ZIP on pushes to main or a manual dispatch. It limits each archive to under 100 MB and retains the two newest automated builds. Manual releases are excluded from cleanup.
 
+The smoke test runs a sprint, a buffered pass and a staged shot into the net. It checks boot displacement using skin weights on the dummy renderer or the baked mesh on a graphical display. It also verifies that a 360-tick replay runs without advancing the simulation.
+
 ## Layout
 
 - `godot/` holds the C# presentation and five GLBs. The game references the existing 120 Hz simulation directly. Pitch X maps to world X and pitch Y to negative Z.
-- `src/` holds the unchanged core and headless tests. The test suite still expects legacy file locations. `Directory.Build.targets` links the original network code from `tools/network` and copies the models under the isolated test output. Gameplay is offline.
+- `src/` holds the simulation, close-control tests and match telemetry. The test suite still expects legacy file locations. `Directory.Build.targets` links the original network code from `tools/network` and copies the models under the isolated test output. Gameplay is offline.
 - `tools/blender/generate_all.py` regenerates the models with `blender --background --python tools/blender/generate_all.py`.

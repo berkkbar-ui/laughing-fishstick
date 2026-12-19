@@ -8,6 +8,7 @@ internal sealed class StadiumAudio
     private const int Rate = 24000;
     private readonly Random noise = new(33);
     private double cheer;
+    private int tapFoot;
 
     public StadiumAudio(Node parent)
     {
@@ -56,7 +57,14 @@ internal sealed class StadiumAudio
             if (match.State is Phase.Play or Phase.Interval or Phase.Finished or Phase.Shootout) whistle.Play();
         }
         var p = match.Players[match.Last];
-        if (p.LastAction != match.Tick) return;
+        if (match.Carrier == p.Id)
+        {
+            int foot = Math.Sign(Mathf.Cos(p.Stride));
+            bool tapped = tapFoot != foot && p.Velocity.LengthSquared() > 1;
+            tapFoot = foot;
+            if (!tapped) return;
+        }
+        else if (p.LastAction != match.Tick) return;
         boot.PitchScale = p.Contact == Touch.Laces ? .8f : 1.18f;
         boot.VolumeDb = p.Contact == Touch.Control ? -24 : -8;
         boot.Play();

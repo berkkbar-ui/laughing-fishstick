@@ -15,6 +15,7 @@ namespace FootballSim
 
         void Contact(Player p, Command cmd, bool human)
         {
+            Carrier = -1;
             int t = p.Team, dir = Direction(t);
             if (offside == p.Id)
             {
@@ -78,9 +79,9 @@ namespace FootballSim
                     act = Act.Pass;
                 else if ((distance < 19 && Abs(p.P.Y) < 13 && facing > -.25f && (Tick >= p.Decision || distance < 11.7f || header)))
                     act = Act.Shoot;
-                else if (Tick >= p.Decision || pressure > .57f && !fresh || p.Keeper && !fresh)
+                else if (Tick >= p.Decision || pressure > .76f && !fresh || p.Keeper && !fresh)
                 {
-                    act = Abs(p.P.Y) > 14 && p.P.X * dir > 30 ? Act.Cross : Rand() < .045f ? Act.Through : Rand() < .035f ? Act.Loft : Act.Pass;
+                    act = Abs(p.P.Y) > 14 && p.P.X * dir > 30 ? Act.Cross : Rand() < .11f ? Act.Through : Rand() < .09f ? Act.Loft : Act.Pass;
                 }
             }
 
@@ -136,6 +137,12 @@ namespace FootballSim
 
             bool tackle = act == Act.Tackle && previous / 11 != t;
             p.Contact = tackle ? Touch.Tackle : header ? Touch.Header : Ball.H > .84f ? Touch.Chest : Touch.Control;
+            if (!tackle && Ball.H < .38f && speed < 18.1f)
+            {
+                Carrier = p.Id;
+                p.Cooldown = 10;
+                return;
+            }
             V move = Unit(cmd.Move);
             float push = tackle ? 4 : cmd.Move.Length() * (cmd.Sprint ? 8 : 5.7f) * (1.17f - .18f * pressure);
             Ball.Velocity = p.Velocity * .61f + move * (Min(push, p.Velocity.Length() + 2) * .48f) + Ball.Velocity * (fresh ? .13f : .025f);

@@ -134,17 +134,23 @@ namespace FootballSim
         public float Pace, Skill, Balance = 1;
         public Touch Contact;
         public bool Rushing;
-        public void Move(Command input, V ball)
+        public float Stride, Shield, Stamina = 1;
+        public void Move(Command input, V ball, bool carrying = false)
         {
             V desired = Limit(input.Move, 1) * (input.Jockey ? 3.8f : input.Sprint ? Pace : 5.6f);
             V turn = input.Jockey ? ball - P : desired;
             float angle = turn.LengthSquared() < .01f ? 0 : Atan2(Face.X * turn.Y - Face.Y * turn.X, V.Dot(Face, turn));
-            float rate = Dt * (12 - .85f * Velocity.Length());
+            bool pivot = carrying && !input.Sprint;
+            float rate = Dt * (pivot ? 16f : 12 - .85f * Velocity.Length());
             Face = Unit(Rotate(Face, Math.Clamp(angle, -rate, rate)));
-            V acc = Limit((desired - Velocity) * 9, (V.Dot(Velocity, desired - Velocity) < 0 ? 15 : 10) * Balance);
+            V acc = Limit((desired - Velocity) * 9, (V.Dot(Velocity, desired - Velocity) < 0 ? (pivot ? 22 : 15) : 10) * Balance);
             Lean += (acc * .016f - Lean) * Dt * 10;
             Balance += Dt * 4 * (1 - .22f * Abs(Sin(angle)) * Velocity.Length() / 8 - Balance);
             Velocity += acc * Dt;
+            float speed = Velocity.Length();
+            Stride = (Stride + Dt * Min(18, speed * 2.6f)) % (2 * PI);
+            Stamina = Math.Clamp(Stamina + Dt * (speed > 6 ? -.022f : speed < 3 ? .014f : .002f), 0, 1);
+            if (!carrying) Shield = 0;
             P += Velocity * Dt;
             P.X = Math.Clamp(P.X, -End, End);
             P.Y = Math.Clamp(P.Y, -Side, Side);
