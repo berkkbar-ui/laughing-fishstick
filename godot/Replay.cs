@@ -24,7 +24,7 @@ public partial class KickOff
     private float zoom;
     private bool replayed;
     private bool Replaying => replayTicks > 0;
-    private int CurrentRig => match.State == Phase.Shootout ? 1 : view;
+    private int CurrentRig => match.State == Phase.Shootout ? 2 : view;
 
     private void Capture()
     {
@@ -124,12 +124,16 @@ public partial class KickOff
     {
         int rig = CurrentRig;
         Vector3 target = ball.Position * new Vector3(1,.38f,1) + velocity.LimitLength(18)*.17f;
-        if (rig == 2 && !Replaying)
+        if (rig == 3 && !Replaying)
         {
             // Pro view favours the controlled player over the ball.
             int id = match.Selected[0];
             target = target.Lerp(players[id].Position, .55f);
         }
+        // Look ahead of the team in possession so the attack has room in frame.
+        if (!Replaying && match.State == Phase.Play)
+            target.X += match.Direction(match.Last/11)*3.5f;
+        if (rig == 1) target.X *= .75f;
         target.X = Mathf.Clamp(target.X,-52.5f,52.5f);
         if (focus.DistanceSquaredTo(target) > 20*20 || dt == 0)
         {
@@ -144,22 +148,40 @@ public partial class KickOff
         focus = target + (error + impulse*dt)*decay;
         springSpeed = (springSpeed - impulse*rate*dt)*decay;
         zoom = Mathf.Lerp(zoom,Mathf.Clamp((Mathf.Abs(focus.X)-31)/16,0,1),1-Mathf.Exp(-3*dt));
-        float fov = Replaying ? 39 : rig == 2 ? 54 : rig == 1 ? 44 : 40 - 4*zoom;
+        float fov = Replaying ? 39 : rig == 3 ? 54 : rig == 2 ? 44 : rig == 1 ? 46 : 36 - 3*zoom;
         Vector3 offset = Replaying ? new Vector3(-Mathf.Sign(impact.X == 0 ? focus.X : impact.X)*13,7,14)
             : rig switch
             {
-                0 => new Vector3(-focus.X*.16f,18,27 + focus.Z*.4f),
-                1 => new Vector3(-focus.X*.1f,26,34 + focus.Z*.35f),
+                0 => new Vector3(-focus.X*.16f,17,23 + focus.Z*.4f),
+                1 => new Vector3(-focus.X*.06f,30,31 + focus.Z*.3f),
+                2 => new Vector3(-focus.X*.1f,26,34 + focus.Z*.35f),
                 _ => new Vector3(-match.Direction(0)*11,4.8f,0)
             };
-        // Keep the lens above the boards, inside the bowl, and never closer than the dugouts.
+        // Keep the lens above the touchline furniture and off the far bench.
         var wanted = focus + offset;
-        if (rig != 2 || Replaying) wanted.Z = Mathf.Clamp(wanted.Z, -38, 38);
+        if (rig != 3 || Replaying) wanted.Z = Mathf.Clamp(wanted.Z, -38, 38);
         wanted.Y = Mathf.Max(wanted.Y, 3);
         // Frame-rate independent damping of the lens itself removes residual jitter.
         float k = 1 - Mathf.Exp(-10*dt);
         camera.Position = dt == 0 ? wanted : camera.Position.Lerp(wanted,k);
         camera.Fov = Mathf.Lerp(camera.Fov,fov,dt == 0 ? 1 : 1-Mathf.Exp(-4*dt));
+        camera.LookAt(focus);
+        KeepBallInFrame();
+    }
+
+    // The ball stays inside a safe screen rectangle even while the spring is still catching up.
+    private void KeepBallInFrame()
+    {
+        var size = GetViewport().GetVisibleRect().Size;
+        if (size.X < 1 || camera.IsPositionBehind(ball.Position)) return;
+        var screen = camera.UnprojectPosition(ball.Position)/size;
+        float excessX = screen.X < .2f ? screen.X - .2f : screen.X > .8f ? screen.X - .8f : 0;
+        float excessY = screen.Y < .18f ? screen.Y - .18f : screen.Y > .72f ? screen.Y - .72f : 0;
+        if (excessX == 0 && excessY == 0) return;
+        var basis = camera.GlobalTransform.Basis;
+        var forward = new Vector3(-basis.Z.X,0,-basis.Z.Z).Normalized();
+        float scale = camera.Position.DistanceTo(focus)*.9f;
+        focus += (basis.X*excessX*scale*1.1f - forward*excessY*scale*.8f)*.6f;
         camera.LookAt(focus);
     }
 }

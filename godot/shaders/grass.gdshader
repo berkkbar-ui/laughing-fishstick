@@ -18,8 +18,8 @@ void fragment() {
     float band = step(1.,mod((p.x+52.5)/5.25,2.));
     float wear = length(vec2((abs(p.x)-50.4)*.84,p.y*.45));
     float worn = (1.-smoothstep(.25,4.,wear + (clump-.5)*1.9))*.7;
-    vec3 turf = mix(vec3(.040,.135,.053),vec3(.046,.164,.065),band);
-    turf = mix(turf,vec3(.20,.181,.062),worn);
+    vec3 turf = mix(vec3(.100,.250,.060),vec3(.120,.290,.072),band);
+    turf = mix(turf,vec3(.25,.22,.09),worn);
     float shadow = 0.;
     for (int i=0; i<23; i++){
         vec2 gap = (p-contacts[i].xz) * (i==22 ? vec2(4.7) : vec2(1.56,2.1));

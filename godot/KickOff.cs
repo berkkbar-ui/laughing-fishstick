@@ -10,7 +10,7 @@ public partial class KickOff : Node3D
     private static readonly string[] Clubs = ["Harbour", "Atlas", "Union", "Rovers"];
     private static readonly Color[] Kits = [new("167bff"), new("ff4134"), new("ffcb29"), new("ab45fc")];
     private static readonly string[] Formations = ["4-3-3", "4-4-2", "3-5-2"];
-    private static readonly string[] Cameras = ["Broadcast", "Tele", "Pro"];
+    private static readonly string[] Cameras = ["Broadcast", "Wide", "Tele", "Pro"];
     private readonly int[] teams = [0, 1], shapes = [0, 0];
     private readonly Athlete[] players = new Athlete[22];
     private readonly Controls home = new(false), away = new(true);
@@ -30,17 +30,16 @@ public partial class KickOff : Node3D
 
     public override void _Ready()
     {
-        Night();
+        Day();
         AddChild(camera);
         camera.Current = true;
-        foreach (var name in new[] { "Pitch", "Goals", "Stadium" })
+        foreach (var name in new[] { "Pitch", "Goals" })
         {
             var model = Model(name).Instantiate<Node3D>();
             AddChild(model);
             foreach (MeshInstance3D mesh in model.FindChildren("*", "MeshInstance3D", true, false))
                 SetSurfaceColors(mesh);
         }
-        FillStands();
         BuildVenue();
         ball = Model("Ball").Instantiate<Node3D>();
         AddChild(ball);
@@ -58,9 +57,18 @@ public partial class KickOff : Node3D
     private static PackedScene Model(string name) =>
         GD.Load<PackedScene>($"res://models/{name}.glb") ?? throw new InvalidOperationException(name);
 
+    // Normal matches get a fresh seed; --smoke and --seed=N stay reproducible.
+    private static uint MatchSeed()
+    {
+        foreach (var arg in OS.GetCmdlineUserArgs())
+            if (arg.StartsWith("--seed=") && uint.TryParse(arg.AsSpan(7), out var fixedSeed)) return fixedSeed;
+        if (OS.GetCmdlineUserArgs().Contains("--smoke")) return 318;
+        return (uint)(Time.GetUnixTimeFromSystem() * 1000) | 1;
+    }
+
     private void Preview(int selection = 6)
     {
-        match = new Match(318, (Shape)shapes[0], (Shape)shapes[1], regulation ? 2700 : 180,
+        match = new Match(MatchSeed(), (Shape)shapes[0], (Shape)shapes[1], regulation ? 2700 : 180,
             true, teams[0], teams[1]);
         for (int i = 0; i < 22; i++)
         {
@@ -113,7 +121,7 @@ public partial class KickOff : Node3D
         var pad = e is InputEventJoypadButton b ? b.ButtonIndex : JoyButton.Invalid;
         if (key == Key.C || pad == JoyButton.Back)
         {
-            view = (view + 1) % 3;
+            view = (view + 1) % 4;
             return;
         }
         if (key == Key.Escape && screen == Screen.Setup) return;
@@ -153,7 +161,7 @@ public partial class KickOff : Node3D
             return;
         }
         Phase last = match.State;
-        int pro = view == 2 && last != Phase.Shootout ? match.Direction(0) : 0;
+        int pro = view == 3 && last != Phase.Shootout ? match.Direction(0) : 0;
         if (smoke && smokeSteps == 361)
             home.Press(new InputEventKey { Keycode = Key.J, Pressed = true }, local);
         var input = home.Read(local, pro, match);
@@ -178,7 +186,7 @@ public partial class KickOff : Node3D
         if (smoke)
         {
             smokeSteps++;
-            view = (smokeSteps / 120) % 3;
+            view = (smokeSteps / 120) % 4;
             if (smokeSteps == 380)
             {
                 // Exercise the normal goal, net and replay paths after a live pass.

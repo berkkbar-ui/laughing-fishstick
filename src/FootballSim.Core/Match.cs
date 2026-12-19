@@ -28,7 +28,22 @@ namespace FootballSim
         readonly Shape[] shapes;
         int[] chaser = new int[2], cover = new int[2];
         // The player a Switch press would take control of.
-        public int NextSwitch(int team) => Selected[team] == chaser[team] ? cover[team] : chaser[team];
+        // Best outfield team-mate to take over: closest to where the ball will be, with a bonus for
+        // being goal-side of it when defending. Deterministic, never the current player or the keeper.
+        public int NextSwitch(int team)
+        {
+            var ahead = Ball.P + Ball.Velocity * .6f;
+            int own = -Direction(team), best = -1;
+            float bestScore = float.MaxValue;
+            foreach (var q in Players)
+            {
+                if (q.Team != team || q.Keeper || q.Id == Selected[team]) continue;
+                float score = V.Distance(q.P, ahead);
+                if (Last / 11 != team && (q.P.X - ahead.X) * own > 0) score -= 3;
+                if (score < bestScore) { bestScore = score; best = q.Id; }
+            }
+            return best >= 0 ? best : Selected[team];
+        }
         Command[] orders = new Command[22];
         readonly int half;
         readonly bool knockout;
@@ -222,7 +237,7 @@ namespace FootballSim
             {
                 Command? input = t == 0 ? home : away;
                 if (input?.Action == Act.Switch)
-                    Selected[t] = Selected[t] == chaser[t] ? cover[t] : chaser[t];
+                    Selected[t] = NextSwitch(t);
             }
 
             int hit = -1;

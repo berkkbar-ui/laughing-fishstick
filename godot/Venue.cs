@@ -2,16 +2,14 @@ using Godot;
 using System;
 using System.Collections.Generic;
 
-// Static venue dressing built in code: empty seats as MultiMeshes, corner stands, tunnel,
-// technical areas and waving corner flags. The Blender GLBs supply the bowl, roof, boards and goals.
+// Open training ground: wide lawn, low benches, waving corner flags and a distant tree line.
+// Nothing taller than a bench stands inside the camera's reach.
 public partial class KickOff
 {
     private readonly List<Node3D> flags = new();
 
     private static StandardMaterial3D Paint(string color, float roughness = .85f) =>
         new() { AlbedoColor = new Color(color), Roughness = roughness };
-
-    private static float RowTop(int row) => .4f + row * .795f + (row >= 9 ? 2.2f : 0);
 
     private MeshInstance3D Box(Vector3 center, Vector3 size, Material material)
     {
@@ -20,7 +18,59 @@ public partial class KickOff
         return box;
     }
 
-    private void AddInstances(Mesh mesh, List<Transform3D> transforms, List<Color> colors, bool shadow = false)
+    private void BuildVenue()
+    {
+        // Runoff lawn: a flat plane just under the pitch so there is never a void behind the lines.
+        AddChild(new MeshInstance3D
+        {
+            Mesh = new PlaneMesh { Size = new(900, 900) },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("2c5420"), Roughness = 1 },
+            Position = new(0, -.03f, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+        // Low technical-area benches on the far touchline (behind the pitch from the broadcast camera).
+        foreach (int s in new[] { -1, 1 })
+        {
+            float x = s * 14;
+            Box(new(x, .42f, -41.2f), new(7.2f, .1f, .55f), Paint("2d3646"));
+            Box(new(x, .8f, -41.55f), new(7.2f, .8f, .08f), Paint(s < 0 ? "2c5fd0" : "d03a2c"));
+        }
+        // Corner flags wave gently; the GLB cloth is hidden in SetSurfaceColors.
+        var cloth = new QuadMesh { Size = new(.44f, .28f) };
+        var flagMaterial = new StandardMaterial3D { AlbedoColor = new Color("ffcb29"), CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+        foreach (int sx in new[] { -1, 1 })
+        foreach (int sz in new[] { -1, 1 })
+        {
+            var pivot = new Node3D { Position = new(sx * 52.5f, 1.4f, sz * 34f) };
+            var mesh = new MeshInstance3D { Mesh = cloth, MaterialOverride = flagMaterial, Position = new(.22f * sx, 0, 0) };
+            pivot.AddChild(mesh);
+            AddChild(pivot);
+            flags.Add(pivot);
+        }
+        BuildTreeLine();
+    }
+
+    // Two MultiMeshes (trunks, crowns) on an ellipse well outside anything the camera frames.
+    private void BuildTreeLine()
+    {
+        var rng = new Random(7);
+        var trunks = new List<Transform3D>(); var trunkCol = new List<Color>();
+        var crowns = new List<Transform3D>(); var crownCol = new List<Color>();
+        for (int i = 0; i < 140; i++)
+        {
+            float a = i / 140f * Mathf.Tau + (float)rng.NextDouble() * .04f;
+            float rx = 118 + (float)rng.NextDouble() * 30, rz = 92 + (float)rng.NextDouble() * 26;
+            var pos = new Vector3(Mathf.Cos(a) * rx, 0, Mathf.Sin(a) * rz);
+            float h = 9 + (float)rng.NextDouble() * 7, w = 4.5f + (float)rng.NextDouble() * 3;
+            trunks.Add(new Transform3D(Basis.FromScale(new(.7f, h * .45f, .7f)), pos + Vector3.Up * h * .22f));
+            trunkCol.Add(new Color("5b4630"));
+            crowns.Add(new Transform3D(Basis.FromScale(new(w, h * .6f, w)), pos + Vector3.Up * h * .68f));
+            crownCol.Add(new Color(rng.Next(2) == 0 ? "3c6b34" : "4a7a3a"));
+        }
+        AddInstances(new CylinderMesh { TopRadius = .5f, BottomRadius = .5f, Height = 1, RadialSegments = 6 }, trunks, trunkCol);
+        AddInstances(new SphereMesh { Radius = .5f, Height = 1, RadialSegments = 8, Rings = 5 }, crowns, crownCol);
+    }
+
+    private void AddInstances(Mesh mesh, List<Transform3D> transforms, List<Color> colors)
     {
         var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = transforms.Count };
         for (int i = 0; i < transforms.Count; i++)
@@ -31,100 +81,8 @@ public partial class KickOff
         AddChild(new MultiMeshInstance3D
         {
             Multimesh = multi, MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = .9f },
-            CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
-    }
-
-    // Empty seats on the four banks and the four corner stands (aisles every 25 seats).
-    private void FillStands()
-    {
-        var rng = new Random(116);
-        var seatXf = new List<Transform3D>(); var seatCol = new List<Color>();
-        void Seat(Vector3 pos, float yaw, int row, int index)
-        {
-            var basis = new Basis(Vector3.Up, yaw);
-            bool lower = row < 9;
-            // Diagonal bands of club colours make the seat rows read at distance.
-            bool band = (index / 6 + row) % 7 == 0;
-            Color color = lower ? (band ? new Color("dfe6f2") : new Color("2c4a82")) : (band ? new Color("f2c230") : new Color("8a2f36"));
-            seatXf.Add(new Transform3D(basis, pos + Vector3.Up * .22f));
-            seatCol.Add(color);
-        }
-        for (int bank = 0; bank < 4; bank++)
-        {
-            int seats = bank < 2 ? 190 : 130;
-            int side = bank % 2 == 0 ? 1 : -1;
-            for (int row = 0; row < 18; row++)
-            for (int i = 0; i < seats; i++)
-            {
-                if (i % 25 < 2) continue;
-                float offset = (i - seats * .5f) * .6f;
-                var pos = bank < 2 ? new Vector3(offset, RowTop(row), side * (40.5f + row))
-                    : new Vector3(side * (59.5f + row), RowTop(row), offset);
-                // Face the pitch.
-                float yaw = bank < 2 ? (side > 0 ? 0 : Mathf.Pi) : (side > 0 ? Mathf.Pi / 2 : -Mathf.Pi / 2);
-                Seat(pos, yaw, row, i);
-            }
-        }
-        // Corner stands: nested stepped blocks, seated along the exposed strip of each step.
-        var corner = new List<Transform3D>(); var cornerCol = new List<Color>();
-        foreach (int sx in new[] { -1, 1 })
-        foreach (int sz in new[] { -1, 1 })
-            for (int row = 0; row < 18; row++)
-            {
-                float top = RowTop(row);
-                float x0 = 59 + row, z0 = 40 + row, x1 = 76.5f, z1 = 58.5f;
-                var size = new Vector3(x1 - x0, top, z1 - z0);
-                corner.Add(new Transform3D(Basis.FromScale(size), new Vector3(sx * (x0 + x1) / 2, top / 2, sz * (z0 + z1) / 2)));
-                cornerCol.Add(row % 5 == 0 ? new Color("4b5566") : new Color("182135"));
-                int index = 0;
-                // Strip running along Z (faces the pitch along X) and strip running along X (faces along Z).
-                for (float z = z0 + .6f; z < z1 - .3f; z += .6f)
-                    Seat(new Vector3(sx * (x0 + .5f), top, sz * z), sx > 0 ? Mathf.Pi / 2 : -Mathf.Pi / 2, row, index++);
-                for (float x = x0 + 1.4f; x < x1 - .3f; x += .6f)
-                    Seat(new Vector3(sx * x, top, sz * (z0 + .5f)), sz > 0 ? 0 : Mathf.Pi, row, index++);
-            }
-        AddInstances(new BoxMesh { Size = Vector3.One }, corner, cornerCol);
-        // Concrete roof over the corners, matching the bowl canopy.
-        foreach (int sx in new[] { -1, 1 })
-        foreach (int sz in new[] { -1, 1 })
-            Box(new Vector3(sx * 68, 20, sz * 54), new Vector3(17, .54f, 12), Paint("9aa4b2", .6f));
-
-        AddInstances(new BoxMesh { Size = new Vector3(.5f, .42f, .46f) }, seatXf, seatCol);
-    }
-
-    // Tunnel, technical areas and moving corner flags.
-    private void BuildVenue()
-    {
-        var concrete = Paint("5a6475", .7f);
-        var dark = Paint("06080d", 1);
-        // Player tunnel in the centre of the far stand.
-        Box(new(0, 1.55f, -39.9f), new(7.2f, 3.1f, 1.4f), concrete);
-        Box(new(0, 1.2f, -39.15f), new(3.6f, 2.4f, .12f), dark);
-        Box(new(0, 3.2f, -39.3f), new(8f, .3f, 2.2f), Paint("d8dde6", .5f));
-        for (int s = -1; s <= 1; s += 2)
-        {
-            Box(new(s * 4.3f, 1.55f, -39.3f), new(.35f, 3.1f, 1.6f), concrete);
-            // Technical area: back wall, roof and bench with substitutes' seats.
-            float x = s * 13;
-            Box(new(x, 1.1f, -39.2f), new(8.4f, 2.2f, .1f), Paint("2a3140"));
-            Box(new(x, 2.3f, -38.5f), new(8.6f, .1f, 1.9f), Paint("9fc2d8", .2f));
-            Box(new(x, .38f, -38.7f), new(7.4f, .12f, .6f), Paint("202733"));
-            Box(new(x, .8f, -39.05f), new(7.4f, .7f, .1f), Paint(s < 0 ? "2c5fd0" : "d03a2c"));
-            for (int i = 0; i < 6; i++) Box(new(x + (i - 2.5f) * 1.2f, .55f, -38.7f), new(.55f, .25f, .5f), Paint("0e1118"));
-        }
-        // Corner flags wave gently; the GLB cloth is hidden in SetSurfaceColors.
-        var cloth = new QuadMesh { Size = new(.44f, .28f) };
-        var flagMaterial = new StandardMaterial3D { AlbedoColor = new Color("ffcb29"), CullMode = BaseMaterial3D.CullModeEnum.Disabled };
-        foreach (int sx in new[] { -1, 1 })
-        foreach (int sz in new[] { -1, 1 })
-        {
-            var pivot = new Node3D { Position = new(sx * 52.5f, 1.4f, sz * 34f) };
-            pivot.AddChild(new MeshInstance3D { Mesh = cloth, MaterialOverride = flagMaterial, Position = new(0, 0, 0) });
-            AddChild(pivot);
-            ((MeshInstance3D)pivot.GetChild(0)).Position = new(.22f * sx, 0, 0);
-            flags.Add(pivot);
-        }
     }
 
     private void WaveFlags(float time)

@@ -172,33 +172,53 @@ namespace FootballSim
             return c;
         }
 
-        int Choose(Player p, V aim, bool human)
+        // Last receiver shown to a human (per team). Gives the preview hysteresis so it does not flicker,
+        // and Contact reads the same value, so the highlighted receiver is the one the pass goes to.
+        readonly int[] previewLock = { -1, -1 };
+
+        // Receiver choice. For humans it is fully deterministic and led by the stick direction
+        // (alignment, then lane safety, distance and offside); CPU keeps its seeded variation.
+        int Choose(Player p, V aim, bool human, float hold = 0)
         {
             int id = -1, dir = Direction(p.Team);
             float best = float.MinValue, line = Line(p.Team);
+            bool steering = human && aim.LengthSquared() > .09f;
             foreach (var q in Players)
             {
-                if (q.Team != p.Team || q.Id == p.Id || q.Keeper)
+                if (q.Team != p.Team || q.Id == p.Id)
                     continue;
                 V delta = q.P - Ball.P;
                 float d = delta.Length();
                 if (d < 2)
                     continue;
+                float alignment = steering ? V.Dot(Unit(aim), Unit(delta)) : 0;
+                // The keeper is only a candidate when the player deliberately points at him.
+                if (q.Keeper && !(human && alignment > .8f))
+                    continue;
                 float lane = 5;
+                V lead = q.P + q.Velocity * Min(.6f, d / 20);
+                V run = lead - Ball.P;
+                float runLength = Max(.1f, run.Length());
                 foreach (var o in Players)
                     if (o.Team != p.Team)
                     {
                         V relative = o.P + o.Velocity * .25f - Ball.P;
-                        float t = Math.Clamp(V.Dot(relative, delta) / (d * d), 0, 1);
+                        float t = Math.Clamp(V.Dot(relative, run) / (runLength * runLength), 0, 1);
                         if (t > .06f)
-                            lane = Min(lane, V.Distance(relative, t * delta));
+                            lane = Min(lane, V.Distance(relative, t * run));
                     }
 
-                float score = (p.P.X * dir < -30 ? delta.X * dir * .72f : 0) + Min(9, Space(p.Team, q.P)) + .24f * dir * delta.X - Abs(d - 12) * .72f + lane * 2.3f + Rand() * 5;
-                if (q.P.X * dir > line)
+                float score = (p.P.X * dir < -30 ? delta.X * dir * .72f : 0) + Min(9, Space(p.Team, q.P)) + .24f * dir * delta.X - Abs(d - 12) * .72f + lane * 2.3f;
+                if (!human)
+                    score += Rand() * 5;
+                if (q.P.X * dir > line && !q.Keeper)
                     score -= 25;
-                if (human)
-                    score += V.Dot(Unit(aim), Unit(delta)) * 55;
+                if (steering)
+                    score += alignment * 70 + (alignment > .55f ? 10 : -20);
+                if (human && hold > 0)
+                    score -= Abs(d - (6 + hold * 30)) * .5f;
+                if (human && q.Id == previewLock[p.Team])
+                    score += 6;
                 if (score > best)
                 {
                     best = score;

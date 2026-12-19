@@ -66,9 +66,8 @@ namespace FootballSim
         public int PreviewTarget(int id, V aim)
         {
             if (id < 0 || id >= Players.Length || (id != Carrier && id != Last)) return -1;
-            uint state = seed;
             int target = Choose(Players[id], aim, true);
-            seed = state;
+            previewLock[Players[id].Team] = target;
             return target;
         }
     }
