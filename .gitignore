@@ -1,10 +1,6 @@
 **/bin/
 **/obj/
 .build/
-unity/Library/
-unity/Temp/
-unity/Logs/
-unity/UserSettings/
-unity/Assets/Generated*
-unity/*.csproj
-unity/*.sln
+godot/.godot/
+godot/.mono/
+build/

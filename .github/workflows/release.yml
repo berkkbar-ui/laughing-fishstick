@@ -1,0 +1,79 @@
+name: Windows Kick Off
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kickoff-windows-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Mono image published by abarichello/godot-ci on Docker Hub.
+    container: barichello/godot-ci:mono-4.4.1
+    env:
+      GODOT_SILENCE_ROOT_WARNING: "1"
+      TAG: kickoff-win64-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Configure Godot Mono templates
+        run: |
+          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config"
+          templates=4.4.1.stable.mono
+          if [ ! -d "$HOME/.local/share/godot/export_templates/$templates" ]; then
+            ln -s "/root/.local/share/godot/export_templates/$templates" "$HOME/.local/share/godot/export_templates/$templates"
+          fi
+          test -s "$HOME/.local/share/godot/export_templates/$templates/windows_release_x86_64.exe"
+          godot --version
+      - name: Verify match contracts and launch the game
+        run: |
+          dotnet build -c Release
+          dotnet test -c Release --no-build
+          dotnet build godot/FootballKickOff.csproj -c Debug
+          godot --headless --path godot --import
+          godot --headless --path godot -- --smoke
+      - name: Export the complete Windows distribution
+        run: |
+          mkdir -p build/windows
+          godot --headless --path godot --export-release "Windows Desktop" ../build/windows/FootballKickOff.exe
+          cd build/windows
+          test -s FootballKickOff.exe
+          test -s FootballKickOff.pck
+          test -s data_FootballKickOff_windows_x86_64/FootballSim.Core.dll
+          zip -qr ../FootballKickOff-win64.zip .
+          unzip -tq ../FootballKickOff-win64.zip
+          test "$(stat -c %s ../FootballKickOff-win64.zip)" -lt 100000000
+      - name: Publish Windows x86_64
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
+          name: Football Kick Off • Windows x64 • ${{ github.run_number }}.${{ github.run_attempt }}
+          body: Extract the entire ZIP and run FootballKickOff.exe alongside its PCK and data folder.
+          files: build/FootballKickOff-win64.zip
+          fail_on_unmatched_files: true
+      - name: Keep the two latest automated Windows builds
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo = context.repo;
+            const releases = await github.paginate(github.rest.repos.listReleases, {...repo, per_page: 100});
+            const old = releases.filter(r =>
+              !r.draft && r.tag_name !== process.env.TAG &&
+              /^kickoff-win64-\d+-\d+$/.test(r.tag_name) &&
+              r.author?.login === 'github-actions[bot]' &&
+              r.assets.length === 1 && r.assets[0].name === 'FootballKickOff-win64.zip'
+            ).sort((a,b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+            for (const r of old.slice(1)) {
+              await github.rest.repos.deleteRelease({...repo, release_id: r.id});
+              await github.rest.git.deleteRef({...repo, ref: 'tags/' + r.tag_name});
+            }

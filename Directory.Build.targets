@@ -1,0 +1,10 @@
+<Project>
+  <!-- Keep the unchanged legacy contracts runnable without a Unity source tree.
+       AssetContract searches upward from the test binary for FootballSim.sln. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'FootballSim.Tests'">
+    <Compile Remove="../../unity/Assets/Scripts/Online.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)tools/network/Online.cs" Link="Online.cs" />
+    <None Include="$(MSBuildThisFileDirectory)FootballSim.sln" Link="FootballSim.sln" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(MSBuildThisFileDirectory)godot/models/*.glb" Link="unity/Assets/Models/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

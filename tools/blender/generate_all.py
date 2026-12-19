@@ -3,7 +3,7 @@ import bpy
 import math as m
 from pathlib import Path
 from mathutils import Vector
-out = Path(__file__).resolve().parents[2] / "unity/Assets/Models"
+out = Path(__file__).resolve().parents[2] / "godot/models"
 out.mkdir(parents=True, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 materials = {}
