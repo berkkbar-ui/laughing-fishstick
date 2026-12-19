@@ -48,7 +48,9 @@ jobs:
           cd build/windows
           test -s FootballKickOff.exe
           test -s FootballKickOff.pck
-          test -s data_FootballKickOff_windows_x86_64/FootballSim.Core.dll
+          for f in FootballSim.Core.dll FootballKickOff.dll GodotSharp.dll coreclr.dll hostfxr.dll hostpolicy.dll System.Private.CoreLib.dll; do
+            test -s "data_FootballKickOff_windows_x86_64/$f"
+          done
           zip -qr ../FootballKickOff-win64.zip .
           unzip -tq ../FootballKickOff-win64.zip
           test "$(stat -c %s ../FootballKickOff-win64.zip)" -lt 100000000
