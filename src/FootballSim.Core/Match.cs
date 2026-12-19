@@ -27,6 +27,8 @@ namespace FootballSim
         };
         readonly Shape[] shapes;
         int[] chaser = new int[2], cover = new int[2];
+        // The player a Switch press would take control of.
+        public int NextSwitch(int team) => Selected[team] == chaser[team] ? cover[team] : chaser[team];
         Command[] orders = new Command[22];
         readonly int half;
         readonly bool knockout;
@@ -233,6 +235,8 @@ namespace FootballSim
                     order.Move = Bot(p).Move;
                 orders[p.Id] = order;
                 p.Move(order, Ball.P, p.Id == Carrier);
+                if (order.Action == Act.Tackle && p.Cooldown <= 0)
+                    p.TackleTick = Tick;
                 if (p.Rushing)
                     Teams[p.Team].RushTicks++;
                 if (p.Cooldown > 0)

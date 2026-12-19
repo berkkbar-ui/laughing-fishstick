@@ -7,7 +7,6 @@ internal sealed class Controls(bool away)
     private ActionBuffer buffer;
     private int charge;
     private bool charging;
-    public bool Sliding => buffer.Pending == Act.Tackle;
     public float Power => charge / 54f;
     public V Aim { get; private set; }
     public float Windup => charging ? .35f + .6f*Power :

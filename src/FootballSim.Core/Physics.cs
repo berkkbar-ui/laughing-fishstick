@@ -127,6 +127,8 @@ namespace FootballSim
     {
         public Player Copy() => (Player)MemberwiseClone();
         public int Id, Cooldown, LastAction, Decision;
+        // Tick of the latest tackle attempt, whether or not it reached the ball (read by presentation).
+        public int TackleTick = -1000;
         public int Team => Id / 11;
         public bool Keeper => Id % 11 == 0;
 
