@@ -1,0 +1,14 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 28
+  productGUID: 18233cf940da4c28be77899444a57928
+  companyName: Touchline
+  productName: Kick Off
+  activeInputHandler: 2
+  m_ActiveColorSpace: 1
+  defaultScreenWidth: 1920
+  defaultScreenHeight: 1080
+  runInBackground: 1
