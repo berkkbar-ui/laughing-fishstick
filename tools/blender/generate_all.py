@@ -138,27 +138,3 @@ for f in obj.data.polygons:
     if max(f.center.normalized().dot(v.co.normalized()) for v in list(obj.data.vertices)[:12]) > .956:
         f.material_index=1
 export('Ball')
-for s in (-1,1):
-    for i in range(18):
-        top=.4+i*.795+(2.2 if i>=9 else 0)
-        color='Seats' if i%5 else 'Steel'
-        box((0,s*(40+i),top/2),(116,1,top),color)
-        box((s*(59+i),0,top/2),(1,80,top),color)
-    for y,z,w,c in [(37.2,.52,1,'LED'),(48.55,7.92,.68,'LED'),(54,20,.54,'Roof')]:
-        depth=12 if c=='Roof' else .13
-        box((0,s*y,z),(116,depth,w),c)
-        box((s*(y+19),0,z),(min(depth,7),73,w),c)
-    for i in range(-7,8):
-        box((i*7.5,s*57,16),(.28,.32,8),'Steel')
-        box((i*7.5,s*53.7,19.4),(.28,11.7,.66),'Steel')
-        box((i*7.5,s*48,19.4),(6.7,.35,.22),'Lamp')
-    for i in range(-5,6):
-        box((s*75,i*7,16),(.3,.3,8),'Steel')
-        box((s*71,i*7,19.55),(6.8,.22,.4),'Steel')
-    for j in (-1,1):
-        box((56*s,37*j,13),(.38,.38,26),'Steel')
-        box((56*s,37*j,26),(7,.5,3),'Steel')
-        for k in range(9):
-            for l in range(3):
-                box((56*s+(k-4)*.75,36.68*j,25.2+l*.8),(.6,.26,.62),'Lamp')
-export('Stadium')

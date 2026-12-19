@@ -93,13 +93,19 @@ namespace FootballSim
                 stats.Shots++;
                 stats.Xg += xg;
                 shooter = p.Id;
-                float aim = human ? Math.Clamp(cmd.Move.Y, -1, 1) * 3 : Players[(1 - t) * 11].P.Y > 0 ? -2.1f : 2.1f;
-                float error = (Rand() + Rand() + Rand() - 1.5f) * (3.8f + distance * .45f) * (1.6f - composure);
+                // Aim: stick left/right picks a side of the goal; neutral picks the side away from the keeper.
+                var keeperAt = Players[(1 - t) * 11].P.Y;
+                float aim = human && Abs(cmd.Move.Y) > .15f ? Math.Clamp(cmd.Move.Y, -1, 1) * 3.1f
+                    : keeperAt > 0 ? -2.1f : 2.1f;
+                // Bounded error: shrinks with composure, grows gently with distance, capped at two goal widths of miss.
+                float spread = (2.4f + distance * .25f) * (1.65f - composure) * (human ? .5f : 1);
+                float error = Math.Clamp((Rand() + Rand() + Rand() - 1.5f) * 2 * spread, -Post * 2.2f, Post * 2.2f);
                 error *= Min(1.3f, distance / Max(1, Abs(toGoal.X)));
                 float power = cmd.Power > 0 ? cmd.Power : .36f + .52f * composure;
                 Ball.Velocity = Unit(toGoal + new V(0, aim + error)) * (header ? 16 : 16 + power * 9 + composure * 3) + p.Velocity * .17f;
-                Ball.Lift = distance * .19f + Rand() * 5 - 1;
-                Ball.Spin = (Rand() - .5f) * 21;
+                // Loft rises with distance; random part is small so clean strikes stay on frame.
+                Ball.Lift = Max(.2f, distance * .17f + (Rand() - .5f) * 2.4f);
+                Ball.Spin = (Rand() - .5f) * 8 + aim * .6f;
                 p.Contact = header ? Touch.Header : Touch.Laces;
                 p.Cooldown = 36;
                 return;
@@ -107,7 +113,7 @@ namespace FootballSim
 
             if (act >= Act.Pass && act <= Act.Cross)
             {
-                int id = Choose(p, cmd.Move, human);
+                int id = Choose(p, cmd.Move, human, cmd.Power);
                 if (id >= 0)
                 {
                     var target = Players[id];
@@ -120,7 +126,7 @@ namespace FootballSim
                     float d = delta.Length();
                     bool air = act == Act.Cross || act == Act.Loft;
                     float launch = air ? Max(11, Sqrt(d * 12)) : Launch(d, act == Act.Through ? 13 : 11);
-                    Ball.Velocity = Rotate(Unit(delta), (Rand() - .5f) * (.045f + .18f * (1 - composure))) * Min(29, launch);
+                    Ball.Velocity = Rotate(Unit(delta), (Rand() - .5f) * (.045f + .18f * (1 - composure)) * (human ? .4f : 1)) * Min(29, launch);
                     Ball.Lift = air ? d * 5.3f / launch : 0;
                     Ball.Spin = air ? 8 * Sign(delta.Y) : 0;
                     if (target.P.X * dir > Line(t))

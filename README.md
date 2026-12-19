@@ -8,7 +8,7 @@ Get the Windows ZIP from [Releases](https://github.com/berkkbar-ui/laughing-fish
 
 ## Play
 
-Use arrows or the D-pad to select and change settings. Enter or A confirms the selected row. Click a setting to cycle forward, right-click to cycle backward. Start launches a match directly. C or the controller Back button cycles Broadcast, Tele and Pro. Esc or Start pauses and resumes.
+Use arrows or the D-pad to select and change settings. Enter or A confirms the selected row. Click a setting to cycle forward, right-click to cycle backward. Start launches a match directly. C or the controller Back button cycles Broadcast, Wide, Tele and Pro. Esc or Start pauses and resumes.
 
 | Action | Home | Away | Gamepad |
 |---|---|---|---|
