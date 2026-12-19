@@ -47,6 +47,6 @@ The smoke test runs a sprint, a buffered pass and a staged shot into the net. It
 
 ## Layout
 
-- `godot/` holds the C# presentation and five GLBs. The game references the existing 120 Hz simulation directly. Pitch X maps to world X and pitch Y to negative Z.
+- `godot/` holds the C# presentation and four GLBs (footballers are built in code). The game references the existing 120 Hz simulation directly. Pitch X maps to world X and pitch Y to negative Z.
 - `src/` holds the simulation, close-control tests and match telemetry. The test suite still expects legacy file locations. `Directory.Build.targets` links the original network code from `tools/network` and copies the models under the isolated test output. Gameplay is offline.
 - `tools/blender/generate_all.py` regenerates the models with `blender --background --python tools/blender/generate_all.py`.

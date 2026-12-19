@@ -27,6 +27,8 @@ namespace FootballSim
         };
         readonly Shape[] shapes;
         int[] chaser = new int[2], cover = new int[2];
+        // The player a Switch press would take control of.
+        public int NextSwitch(int team) => Selected[team] == chaser[team] ? cover[team] : chaser[team];
         Command[] orders = new Command[22];
         readonly int half;
         readonly bool knockout;

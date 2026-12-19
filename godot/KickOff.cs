@@ -25,8 +25,8 @@ public partial class KickOff : Node3D
     private bool smoke;
     private int smokeSteps, replayDuration;
     private MeshInstance3D targetRing = null!;
-    private Vector3[]? restBoots;
-    private float displacement;
+    private Vector3? restBoot;
+    private float displacement, lowestAnkle = 9;
 
     public override void _Ready()
     {
@@ -41,10 +41,10 @@ public partial class KickOff : Node3D
                 SetSurfaceColors(mesh);
         }
         FillStands();
+        BuildVenue();
         ball = Model("Ball").Instantiate<Node3D>();
         AddChild(ball);
-        var avatar = Model("Player");
-        for (int i = 0; i < players.Length; i++) players[i] = new Athlete(this, avatar, i / 11);
+        for (int i = 0; i < players.Length; i++) players[i] = new Athlete(this, i / 11, i);
         targetRing = Athlete.Ring(this,"e0ffec",.39f);
         targetRing.Scale = new Vector3(.8f,.42f,.8f);
         audio = new StadiumAudio(this);
@@ -65,7 +65,7 @@ public partial class KickOff : Node3D
         {
             var p = match.Players[i];
             var shirt = p.Keeper ? KeeperColor(p.Team) : Kits[teams[p.Team]];
-            players[i].Kit(shirt, Trim[teams[p.Team]]);
+            players[i].Kit(shirt, Trim[teams[p.Team]], p.Keeper);
         }
         screen = Screen.Setup;
         focus = Vector3.Zero;
@@ -181,14 +181,14 @@ public partial class KickOff : Node3D
             if (smokeSteps == 380)
             {
                 // Exercise the normal goal, net and replay paths after a live pass.
-                match.Ball = new Ball { P = new(52.48f,0), H = 1, Velocity = new(23,0) };
+                match.Ball = new Ball { P = new(44,0), H = .3f, Velocity = new(24,0) };
                 match.Players[11].P = new(46,7);
             }
             if (smokeSteps == 470)
             {
                 bool ok = match.Tick == 470 && match.Teams[0].Attempts > 0 && replayed &&
-                    impactTick > 0 && replayDuration == 360 && match.State == Phase.Goal && displacement > .1f;
-                GD.Print($"Smoke tick {match.Tick}, passes {match.Teams[0].Attempts}, boot travel {displacement:F3} m, replay {replayDuration} ticks, impact {impactTick}");
+                    impactTick > 0 && replayDuration == 300 && match.State == Phase.Goal && displacement > .1f && lowestAnkle > .03f;
+                GD.Print($"Smoke tick {match.Tick}, passes {match.Teams[0].Attempts}, boot travel {displacement:F3} m, lowest ankle {lowestAnkle:F3} m, replay {replayDuration} ticks, impact {impactTick}");
                 GetTree().Quit(ok ? 0 : 1);
             }
         }
@@ -197,13 +197,14 @@ public partial class KickOff : Node3D
     public override void _Process(double delta)
     {
         audio.Update(delta);
+        WaveFlags((float)Time.GetTicksMsec() / 1000);
         if (screen != Screen.Pause) DrawGame(screen == Screen.Live ? (float)delta : 0);
         if (smoke && smokeSteps > 12 && smokeSteps < 380)
         {
-            var boots = players[9].BootVertices();
-            restBoots ??= boots;
-            for (int i=0; i<boots.Length; i++)
-                displacement = Mathf.Max(displacement,boots[i].DistanceTo(restBoots[i]));
+            var boot = players[9].BootLocal();
+            restBoot ??= boot;
+            displacement = Mathf.Max(displacement,boot.DistanceTo(restBoot.Value));
+            lowestAnkle = Mathf.Min(lowestAnkle,players[9].LowestAnkle());
         }
         if (screen == Screen.Live) overlay.QueueRedraw();
     }

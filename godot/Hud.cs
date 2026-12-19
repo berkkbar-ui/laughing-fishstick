@@ -150,6 +150,8 @@ public partial class KickOff
         TeamPanel(1,890);
         Dot(new(800,462),47,new Color("0b1529ee"));
         Txt("VS",750,475,34,Lime,100,title);
+        Txt("KEYS   WASD move  ·  Shift sprint  ·  J pass  ·  K shoot  ·  L through  ·  U loft  ·  I tackle  ·  O switch  ·  C camera",0,730,15,Muted,1600);
+        Txt("PAD   L-stick move  ·  RT sprint  ·  A pass  ·  B shoot  ·  Y through  ·  X loft  ·  RB tackle  ·  LB switch  ·  Back camera",0,748,15,Muted,1600);
         Prompt(80,809,"↑ ↓","Navigate");
         Prompt(297,809,"← →","Change");
         Prompt(1239,809,"ENTER / A","Select");
@@ -283,7 +285,7 @@ public partial class KickOff
         {
             Phase.Shootout => $"PEN   {match.Teams[0].Penalties} – {match.Teams[1].Penalties}",
             Phase.Play => $"{period}    /    {Cameras[CurrentRig]}",
-            Phase.KickOff => "KICK OFF", Phase.Goal => "GOAL",
+            Phase.KickOff => "KICK OFF", Phase.Goal => "GOAL", Phase.Interval => "HALF TIME",
             Phase.GoalKick => "GOAL KICK", Phase.FreeKick => "FREE KICK",
             _ => match.State.ToString().ToUpperInvariant()
         };
@@ -293,8 +295,18 @@ public partial class KickOff
         {
             Card(1298,34,255,56,Lime);
             Txt("INSTANT REPLAY",1298,71,21,Ink,255,title);
-            Rect(1308,94,235*(1-replayTicks/360f),4,Lime);
+            Rect(1308,94,235*(1-replayTicks/(float)ReplayTicks),4,Lime);
             return;
+        }
+        if(match.State==Phase.Goal)
+        {
+            Card(560,300,480,120,new Color("041222d8"),22);
+            Txt("GOAL!",560,385,76,Lime,480,title);
+        }
+        else if(match.State==Phase.Interval)
+        {
+            Card(560,300,480,120,new Color("041222d8"),22);
+            Txt($"HALF TIME   {match.Teams[0].Goals} – {match.Teams[1].Goals}",560,376,42,Ice,480,title);
         }
         PlayerPill(0,40);
         PlayerPill(1,1200);
