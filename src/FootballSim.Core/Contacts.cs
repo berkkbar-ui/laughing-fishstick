@@ -77,7 +77,7 @@ namespace FootballSim
             {
                 if (p.P.X * dir < -35 && Abs(p.P.Y) < 20)
                     act = Act.Pass;
-                else if ((distance < 19 && Abs(p.P.Y) < 13 && facing > -.25f && (Tick >= p.Decision || distance < 11.7f || header)))
+                else if ((distance < 20.5f && Abs(p.P.Y) < 14 && facing > -.25f && (Tick >= p.Decision || distance < 12.6f || header)))
                     act = Act.Shoot;
                 else if (Tick >= p.Decision || pressure > .76f && !fresh || p.Keeper && !fresh)
                 {

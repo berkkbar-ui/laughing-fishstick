@@ -2,7 +2,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 
-// Static venue dressing built in code: seats and crowd as MultiMeshes, corner stands, tunnel,
+// Static venue dressing built in code: empty seats as MultiMeshes, corner stands, tunnel,
 // technical areas and waving corner flags. The Blender GLBs supply the bowl, roof, boards and goals.
 public partial class KickOff
 {
@@ -35,15 +35,11 @@ public partial class KickOff
         });
     }
 
-    // Seats with spectators on the four banks and the four corner stands (aisles every 25 seats).
+    // Empty seats on the four banks and the four corner stands (aisles every 25 seats).
     private void FillStands()
     {
         var rng = new Random(116);
         var seatXf = new List<Transform3D>(); var seatCol = new List<Color>();
-        var bodyXf = new List<Transform3D>(); var bodyCol = new List<Color>();
-        var headXf = new List<Transform3D>(); var headCol = new List<Color>();
-        Color[] shirts = [new("d0d9db"), new("29394d"), new("2473a1"), new("b84037"), new("203358"), new("224969"), new("d5934d"), new("344255")];
-        Color[] skin = [new("f1c9a5"), new("d9a47c"), new("a86f4c"), new("6f4430")];
         void Seat(Vector3 pos, float yaw, int row, int index)
         {
             var basis = new Basis(Vector3.Up, yaw);
@@ -53,12 +49,6 @@ public partial class KickOff
             Color color = lower ? (band ? new Color("dfe6f2") : new Color("2c4a82")) : (band ? new Color("f2c230") : new Color("8a2f36"));
             seatXf.Add(new Transform3D(basis, pos + Vector3.Up * .22f));
             seatCol.Add(color);
-            if (rng.NextDouble() < .09) return;
-            var at = pos + new Vector3(0, .0f, 0);
-            bodyXf.Add(new Transform3D(basis, at + Vector3.Up * (.62f + rng.NextSingle() * .05f)));
-            bodyCol.Add(shirts[rng.Next(shirts.Length)]);
-            headXf.Add(new Transform3D(basis, at + Vector3.Up * 1.08f));
-            headCol.Add(skin[rng.Next(skin.Length)]);
         }
         for (int bank = 0; bank < 4; bank++)
         {
@@ -101,8 +91,6 @@ public partial class KickOff
             Box(new Vector3(sx * 68, 20, sz * 54), new Vector3(17, .54f, 12), Paint("9aa4b2", .6f));
 
         AddInstances(new BoxMesh { Size = new Vector3(.5f, .42f, .46f) }, seatXf, seatCol);
-        AddInstances(new CapsuleMesh { Radius = .2f, Height = .62f, RadialSegments = 6, Rings = 1 }, bodyXf, bodyCol);
-        AddInstances(new SphereMesh { Radius = .115f, Height = .23f, RadialSegments = 6, Rings = 3 }, headXf, headCol);
     }
 
     // Tunnel, technical areas and moving corner flags.

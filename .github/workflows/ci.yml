@@ -32,3 +32,4 @@ jobs:
           dotnet build godot/FootballKickOff.csproj -c Debug
           godot --headless --path godot --import
           godot --headless --path godot -- --smoke
+          godot --headless --path godot -- --scenarios

@@ -7,7 +7,7 @@ using Rg = (float t, float a, float b, float off, bool z);
 internal readonly record struct BodyFrame(Vector3 Position, float Heading, float Speed,
     float Stride, float Lean, float Pitch, float Shield, bool Carry, bool Rushing,
     Touch Contact, float Age, float Windup, float Dive, bool Keeper, bool Slide,
-    float Gaze, float Reach, float Cheer, bool Sad);
+    float Gaze, float Reach, float Cheer, bool Sad, float Altitude);
 
 // One articulated 1.80 m footballer built from Node3D joint pivots and shared tapered meshes.
 // Axes: forward is -Z, right is +X. A positive X rotation swings a hanging limb forward.
@@ -30,7 +30,7 @@ internal sealed class Athlete
     private Touch action;
     private int actionTick = -1000;
     private bool sliding;
-    private float dive;
+    private float dive, altitude, heading, lastTime = -1;
 
     public Athlete(Node3D parent, int team, int id)
     {
@@ -48,8 +48,8 @@ internal sealed class Athlete
         Part(head, headMesh!);
         number = new Label3D
         {
-            Text = (id % 11 + 1).ToString(), FontSize = 72, PixelSize = .0026f, OutlineSize = 0,
-            Position = new(0, .22f, .128f), AlphaCut = Label3D.AlphaCutMode.Discard,
+            Text = (id % 11 + 1).ToString(), FontSize = 96, PixelSize = .0034f, OutlineSize = 10, Shaded = false,
+            Position = new(0, .21f, .127f), AlphaCut = Label3D.AlphaCutMode.Discard,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
         spine.AddChild(number);
@@ -72,7 +72,7 @@ internal sealed class Athlete
         nextRing = Ring(parent, color, .5f, .035f);
         chevron = new MeshInstance3D
         {
-            Mesh = new CylinderMesh { TopRadius = .3f, BottomRadius = 0, Height = .5f, RadialSegments = 4, Rings = 1 },
+            Mesh = new CylinderMesh { TopRadius = .22f, BottomRadius = 0, Height = .38f, RadialSegments = 4, Rings = 1 },
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(color), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false
         };
@@ -125,7 +125,9 @@ internal sealed class Athlete
         var skin = Skin[(id * 7 + 3) % Skin.Length];
         var hair = Hair[(id * 5 + 1) % Hair.Length];
         var sock = keeper ? shorts : shirt.Darkened(.12f);
-        number.Modulate = shirt.Luminance > .5f ? new Color("101826") : Colors.White;
+        bool lightShirt = shirt.Luminance > .5f;
+        number.Modulate = lightShirt ? new Color("0b1220") : Colors.White;
+        number.OutlineModulate = lightShirt ? Colors.White : new Color("0b1220");
         foreach (var part in parts)
             for (int s = 0; s < part.Mesh.GetSurfaceCount(); s++)
             {
@@ -143,21 +145,29 @@ internal sealed class Athlete
             }
     }
 
-    public BodyFrame Capture(Player p, Match match, float windup, bool slide, float cheer, bool sad)
+    public BodyFrame Capture(Player p, Match match, float windup, float cheer, bool sad)
     {
-        if (slide && match.Last / 11 != p.Team && match.Tick - actionTick > 54)
+        // A tackle attempt comes from the simulation; a committed run-in becomes a slide, a stab otherwise.
+        if (p.TackleTick == match.Tick && match.Tick - actionTick > 54)
         {
             action = Touch.Tackle;
             actionTick = match.Tick;
-            sliding = true;
+            sliding = p.Velocity.Length() > 3.5f;
         }
         if (p.LastAction == match.Tick && p.Contact is not Touch.Control)
         {
-            if (!(sliding && match.Tick - actionTick < 60)) sliding = false;
-            action = p.Contact;
-            actionTick = match.Tick;
+            bool underway = action == Touch.Tackle && match.Tick - actionTick < 60;
+            if (!(p.Contact == Touch.Tackle && underway))
+            {
+                sliding = false;
+                action = p.Contact;
+                actionTick = match.Tick;
+            }
             if (action == Touch.Save)
+            {
                 dive = Side(p, match.Ball.P) < 0 ? -1 : 1;
+                altitude = Mathf.Clamp((match.Ball.H - .3f) / 1.5f, 0, 1);
+            }
         }
         var face = p.Face;
         float lean = p.Lean.X * face.Y - p.Lean.Y * face.X;
@@ -169,7 +179,7 @@ internal sealed class Athlete
         return new BodyFrame(new(p.P.X, 0, -p.P.Y), Mathf.Atan2(-p.Face.X, p.Face.Y),
             match.State == Phase.Play ? p.Velocity.Length() : 0, p.Stride, lean, pitch,
             p.Shield, p.Id == match.Carrier, p.Rushing, action, (match.Tick - actionTick) / 120f, windup, dive,
-            p.Keeper, sliding, gaze, p.Keeper ? Reach(p, match) : 0, cheer, sad);
+            p.Keeper, sliding, gaze, p.Keeper ? Reach(p, match) : 0, cheer, sad, altitude);
     }
 
     // Signed lateral offset (positive = the keeper's right) of a point in the keeper's frame.
@@ -203,7 +213,12 @@ internal sealed class Athlete
     public void Render(BodyFrame p, float time, int mark)
     {
         body.Position = p.Position;
-        body.Rotation = new(0, p.Heading, 0);
+        // The simulation pivots its facing almost instantly; the rig turns at an athletic 10 rad/s.
+        float dt = time - lastTime;
+        lastTime = time;
+        heading = dt <= 0 || dt > .1f ? p.Heading
+            : heading + Mathf.Clamp(Mathf.AngleDifference(heading, p.Heading), -10 * dt, 10 * dt);
+        body.Rotation = new(0, heading, 0);
         ring.Visible = mark == 1;
         chevron.Visible = mark == 1;
         nextRing.Visible = mark == 2;
@@ -212,23 +227,26 @@ internal sealed class Athlete
 
         float speed = p.Speed;
         float run = Mathf.Clamp(speed / 7.5f, 0, 1);
-        float amp = Mathf.Clamp(.12f + speed * .095f, 0, .82f) * Ease(.25f, 1.3f, speed);
+        float amp = Mathf.Clamp(.3f + speed * .1f, 0, .82f) * Ease(.25f, 1.3f, speed);
         float breathe = Mathf.Sin(2.6f * time + id * 1.7f);
         float lean = Mathf.Clamp(p.Lean, -.5f, .5f), fwd = Mathf.Clamp(p.Pitch, -.5f, .5f);
 
         // Event weights.
-        bool kicking = p.Contact is Touch.Instep or Touch.Laces && p.Age >= 0;
+        // The visible lead-in (negative Age) is back-filled from the simulation's event a few ticks ahead.
+        float age = p.Age, pre = age < 0 ? Ease(-.045f, 0, age) : 1;
+        bool kicking = p.Contact is Touch.Instep or Touch.Laces;
         float power = p.Contact == Touch.Laces ? 1 : .7f;
-        float strike = kicking ? 1 - Ease(.16f, .55f, p.Age) : 0;
-        float follow = kicking ? Ease(0, .14f, p.Age) : 0;
-        float back = p.Age > .3f || kicking ? 0 : Mathf.Clamp(p.Windup / .6f, 0, 1);
+        float strike = kicking ? (age < 0 ? Ease(-.045f, -.022f, age) : 1 - Ease(.16f, .55f, age)) : 0;
+        float sweep = age < 0 ? Ease(-.022f, 0, age) : 1;
+        float follow = kicking && age >= 0 ? Ease(0, .14f, age) : 0;
+        float back = age > .3f || kicking ? 0 : Mathf.Clamp(p.Windup / .6f, 0, 1);
         float kick = Mathf.Max(strike, back);
         bool lunge = p.Contact is Touch.Tackle or Touch.Block && !p.Slide;
-        float stab = lunge ? Envelope(p.Age, .1f, .42f) : 0;
-        float slide = p.Slide && p.Contact == Touch.Tackle ? Envelope(p.Age, .1f, .46f) : 0;
-        float jump = p.Contact == Touch.Header ? Envelope(p.Age, .12f, .45f) : 0;
-        float chest = p.Contact == Touch.Chest ? Envelope(p.Age, .1f, .4f) : 0;
-        float save = p.Contact == Touch.Save ? 1 - Ease(.4f, .95f, p.Age) : 0;
+        float stab = lunge ? pre * (1 - Ease(.2f, .42f, age)) : 0;
+        float slide = p.Slide && p.Contact == Touch.Tackle ? pre * (1 - Ease(.25f, .46f, age)) : 0;
+        float jump = p.Contact == Touch.Header ? pre * (age < 0 ? .3f : (.3f + .7f * Ease(0, .12f, age)) * (1 - Ease(.12f, .45f, age))) : 0;
+        float chest = p.Contact == Touch.Chest ? pre * (1 - Ease(.1f, .4f, age)) : 0;
+        float save = p.Contact == Touch.Save ? pre * (1 - Ease(.4f, .95f, age)) : 0;
         float cheer = p.Cheer >= 0 ? Ease(0, .25f, p.Cheer) : 0;
         float reach = Mathf.Abs(p.Reach);
         float dir = save > 0 ? p.Dive * save + p.Reach * (1 - save) : p.Reach;
@@ -245,11 +263,16 @@ internal sealed class Athlete
         {
             int side = i == 0 ? -1 : 1;
             float phase = p.Stride + (i == 0 ? 0 : Mathf.Pi);
-            float c = Mathf.Cos(phase);
-            thigh[i] = stance + swing * Mathf.Sin(phase) + (p.Carry ? .1f * Mathf.Max(0, c) * run : 0);
-            shin[i] = baseKnee + (.2f + 1.25f * run * swing / .82f) * Mathf.Pow(Mathf.Max(0, c), 1.4f) * Ease(.25f, 1.3f, speed)
-                      + .12f * run * Mathf.Max(0, -c);
-            float armSwing = -swing * (.55f + .9f * run) * Mathf.Sin(phase);
+            float u = Mathf.PosMod(phase / Mathf.Tau, 1);
+            // The stance leg sweeps back at constant speed (matching ground speed, so the boot does not skate);
+            // the swing leg recovers with a smooth, knee-bent arc.
+            float wave = u < .5f ? 1 - 4 * u : -1 + 2 * Ease(0, 1, (u - .5f) * 2);
+            float bell = u < .5f ? 0 : Mathf.Sin((u - .5f) * Mathf.Tau);
+            float load = u < .5f ? Mathf.Sin(u * Mathf.Tau * 2) : 0;
+            thigh[i] = stance + swing * wave + (p.Carry ? .1f * bell * run : 0);
+            shin[i] = baseKnee + (.2f + 1.25f * run * swing / .82f) * Mathf.Pow(bell, 1.2f) * Ease(.25f, 1.3f, speed)
+                      + .16f * run * load;
+            float armSwing = -swing * (.55f + .9f * run) * Mathf.Cos(phase);
             arm[i] = armSwing - .05f;
             armOut[i] = side * (.1f + .12f * run + .5f * p.Shield + (p.Rushing ? .2f : 0) + (p.Keeper ? .55f : 0) + .03f * breathe);
             fore[i] = .35f + .9f * run + (p.Keeper ? .5f : 0) + .12f * Mathf.Max(0, armSwing);
@@ -267,15 +290,16 @@ internal sealed class Athlete
         {
             float strikeThigh = Mathf.Lerp(.75f + .45f * power, 1.2f + .5f * power, follow);
             float strikeKnee = Mathf.Lerp(.45f - .2f * power, .08f, follow);
-            float kThigh = Mathf.Lerp(-.25f - .45f * back, strikeThigh, kicking ? 1 : 0);
-            float kKnee = Mathf.Lerp(.5f + .95f * back, strikeKnee, kicking ? 1 : 0);
+            float kb = kicking ? 1 : back;
+            float kThigh = Mathf.Lerp(-.25f - .45f * kb, strikeThigh, kicking ? sweep : 0);
+            float kKnee = Mathf.Lerp(.5f + .95f * kb, strikeKnee, kicking ? sweep : 0);
             thigh[1] = Mathf.Lerp(thigh[1], kThigh, kick);
             shin[1] = Mathf.Lerp(shin[1], kKnee, kick);
             thigh[0] = Mathf.Lerp(thigh[0], -.04f, kick);
             shin[0] = Mathf.Lerp(shin[0], .3f, kick);
-            hipsYaw += kick * (kicking ? .35f * power : -.2f * back);
-            spineYaw -= kick * (kicking ? .3f * power : -.15f * back);
-            spinePitch += strike * .18f * power;
+            hipsYaw += kick * (kicking ? Mathf.Lerp(-.2f, .35f * power, sweep) : -.2f * back);
+            spineYaw -= kick * (kicking ? Mathf.Lerp(-.15f, .3f * power, sweep) : -.15f * back);
+            spinePitch += strike * sweep * .18f * power;
             arm[0] = Mathf.Lerp(arm[0], .9f, kick); armOut[0] = Mathf.Lerp(armOut[0], -.7f, kick);
             arm[1] = Mathf.Lerp(arm[1], -.55f, kick); armOut[1] = Mathf.Lerp(armOut[1], .45f, kick);
         }
@@ -290,7 +314,7 @@ internal sealed class Athlete
         {
             extra += .38f * jump;
             for (int i = 0; i < 2; i++) { thigh[i] = Mathf.Lerp(thigh[i], .5f, jump); shin[i] = Mathf.Lerp(shin[i], .9f, jump); }
-            spinePitch += Mathf.Lerp(.3f, -.4f, Ease(0, .15f, p.Age)) * jump;
+            spinePitch += Mathf.Lerp(.3f, -.4f, Ease(0, .15f, age)) * jump;
             for (int i = 0; i < 2; i++) { arm[i] = Mathf.Lerp(arm[i], 1.2f, jump); armOut[i] += (i == 0 ? -1 : 1) * .5f * jump; }
         }
         if (chest > 0)
@@ -311,12 +335,13 @@ internal sealed class Athlete
         if (dived > 0)
         {
             // Directional dive: lateral roll toward the ball, arms fully extended overhead, legs trailing.
-            float roll = -Mathf.Sign(dir) * 1.35f * dived * Mathf.Min(1, .35f + Mathf.Abs(dir));
+            float roll = -Mathf.Sign(dir) * (1.4f - .55f * p.Altitude) * dived * Mathf.Min(1, .35f + Mathf.Abs(dir));
             hipsRoll += roll;
-            if (save > 0) pelvisY = Mathf.Lerp(-1, .5f, save);
+            if (save > 0) pelvisY = Mathf.Lerp(-1, .5f + .35f * p.Altitude, save);
+            extra += .25f * p.Altitude * save;
             for (int i = 0; i < 2; i++)
             {
-                arm[i] = Mathf.Lerp(arm[i], 2.9f, dived); fore[i] = Mathf.Lerp(fore[i], .12f, dived);
+                arm[i] = Mathf.Lerp(arm[i], 2.5f + .5f * p.Altitude, dived); fore[i] = Mathf.Lerp(fore[i], .12f, dived);
                 armOut[i] = Mathf.Lerp(armOut[i], (i == 0 ? -1 : 1) * .12f, dived);
                 thigh[i] = Mathf.Lerp(thigh[i], -.25f - .2f * i, dived);
                 shin[i] = Mathf.Lerp(shin[i], .5f + .5f * i, dived);
@@ -347,7 +372,7 @@ internal sealed class Athlete
             float planted = 1 - Mathf.Clamp(shin[i] * 1.2f, 0, 1);
             foot[i] = -(thigh[i] - shin[i]) * (.35f + .65f * planted) - hipsPitch * planted;
         }
-        foot[1] += kick * (kicking ? -.45f : .3f);
+        foot[1] += kick * (kicking ? Mathf.Lerp(.3f, -.45f, sweep) : .3f);
 
         // Ground the lowest ankle on the pitch so feet never float or sink; running bounce falls out of this.
         float y = pelvisY ?? Ankle - Mathf.Min(AnkleHeight(thigh[0], shin[0]), AnkleHeight(thigh[1], shin[1]));
@@ -375,6 +400,14 @@ internal sealed class Athlete
 
     // Positions used by the smoke test: world ankle heights and boot travel in the body's frame.
     public Vector3 Position => body.Position;
+    // Joint readings for the gameplay scenarios.
+    public float HipsY => hips.Position.Y;
+    public float HipsPitch => hips.Rotation.X;
+    public float HipsRoll => hips.Rotation.Z;
+    public float ThighAngle(int leg) => hip[leg].Rotation.X;
+    public Vector3 AnkleAt(int leg) => ankle[leg].GlobalPosition;
+    public float HandHeight() => Mathf.Max(elbow[0].ToGlobal(new Vector3(0, -.38f, 0)).Y, elbow[1].ToGlobal(new Vector3(0, -.38f, 0)).Y);
+    public Vector3 Forward => -body.GlobalTransform.Basis.Z;
     public float LowestAnkle() => Mathf.Min(ankle[0].GlobalPosition.Y, ankle[1].GlobalPosition.Y);
     public Vector3 BootLocal() => body.ToLocal(ankle[1].GlobalPosition);
 

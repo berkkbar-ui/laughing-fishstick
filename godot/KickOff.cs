@@ -52,6 +52,7 @@ public partial class KickOff : Node3D
         Preview();
         smoke = OS.GetCmdlineUserArgs().Contains("--smoke");
         if (smoke) StartGame();
+        if (OS.GetCmdlineUserArgs().Contains("--scenarios")) GetTree().Quit(RunScenarios() ? 0 : 1);
     }
 
     private static PackedScene Model(string name) =>
@@ -72,7 +73,7 @@ public partial class KickOff : Node3D
         cursor = selection;
         impactTick = goalTick = -1;
         replayTicks = write = 0;
-        Capture();
+        for (int i = 0; i <= Lag; i++) Capture();
         RefreshMenu();
         DrawGame(0);
     }

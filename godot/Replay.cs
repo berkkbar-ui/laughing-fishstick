@@ -15,7 +15,9 @@ public partial class KickOff
         public Vector3 Impact;
     }
 
-    private const int History = 180, ReplayTicks = 300;
+    // Visuals trail the simulation by Lag ticks (42 ms) so wind-ups can be shown before the touch that
+    // the simulation has already resolved. Input and simulation are not delayed.
+    private const int History = 180, ReplayTicks = 300, Lag = 5;
     private readonly Picture[] tape = Enumerable.Range(0,History).Select(_ => new Picture()).ToArray();
     private int write, replayTicks, goalTick, impactTick;
     private Vector3 impact, springSpeed;
@@ -53,8 +55,19 @@ public partial class KickOff
             bool scorer = match.State == Phase.Goal && p.Team == (match.Direction(0) == Mathf.Sign(match.Ball.P.X) ? 0 : 1);
             float cheer = scorer && goalTick >= 0 ? (match.Tick - goalTick) / 120f : -1;
             frame.Bodies[p.Id] = players[p.Id].Capture(p,match,prep,
-                match.Selected[p.Team] == p.Id && pad.Sliding && match.State == Phase.Play,
                 cheer, match.State == Phase.Goal && !scorer);
+        }
+        // Back-fill the lead-in of each event the simulation just resolved.
+        foreach (var p in match.Players)
+        {
+            var now = frame.Bodies[p.Id];
+            if (now.Age != 0 || now.Contact is Touch.None or Touch.Control) continue;
+            for (int j = 1; j <= Lag; j++)
+            {
+                ref var before = ref tape[(write - j + History) % History].Bodies[p.Id];
+                if (before.Age > 0 && before.Age < .15f) break;
+                before = before with { Contact = now.Contact, Age = -j / 120f, Slide = now.Slide, Dive = now.Dive, Altitude = now.Altitude };
+            }
         }
         write = (write + 1) % History;
         // Start before a period boundary even for a last-second goal.
@@ -71,7 +84,7 @@ public partial class KickOff
 
     private void DrawGame(float dt)
     {
-        int index = Replaying ? (write + (ReplayTicks-replayTicks)*History/ReplayTicks) % History : (write + History-1)%History;
+        int index = Replaying ? (write + (ReplayTicks-replayTicks)*History/ReplayTicks) % History : (write + History-1-Lag)%History;
         var frame = tape[index];
         bool live = screen == Screen.Live && !Replaying;
         for (int i=0;i<22;i++)

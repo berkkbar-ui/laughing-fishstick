@@ -235,6 +235,8 @@ namespace FootballSim
                     order.Move = Bot(p).Move;
                 orders[p.Id] = order;
                 p.Move(order, Ball.P, p.Id == Carrier);
+                if (order.Action == Act.Tackle && p.Cooldown <= 0)
+                    p.TackleTick = Tick;
                 if (p.Rushing)
                     Teams[p.Team].RushTicks++;
                 if (p.Cooldown > 0)
