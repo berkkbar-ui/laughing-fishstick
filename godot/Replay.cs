@@ -1,0 +1,135 @@
+using Godot;
+using FootballSim;
+using System;
+using System.Linq;
+
+public partial class KickOff
+{
+    // Presentation-only samples. Replay never steps or rewinds the authoritative match.
+    private sealed class Picture
+    {
+        public readonly BodyFrame[] Bodies = new BodyFrame[22];
+        public Ball Ball;
+        public int Tick;
+        public float Ripple;
+        public Vector3 Impact;
+    }
+
+    private const int History = 180;
+    private readonly Picture[] tape = Enumerable.Range(0,History).Select(_ => new Picture()).ToArray();
+    private int write, replayTicks, goalTick, impactTick;
+    private Vector3 impact, springSpeed;
+    private float zoom;
+    private bool replayed;
+    private bool Replaying => replayTicks > 0;
+    private int CurrentRig => match.State == Phase.Shootout ? 1 : view;
+
+    private void Capture()
+    {
+        var frame = tape[write];
+        frame.Ball = match.Ball;
+        frame.Tick = match.Tick;
+        if (match.State == Phase.Goal)
+        {
+            if (goalTick < 0)
+            {
+                goalTick = match.Tick;
+                impactTick = -1;
+                impact = new(match.Ball.P.X,match.Ball.H,-match.Ball.P.Y);
+            }
+            if (impactTick < 0 && Mathf.Abs(match.Ball.P.X) >= 54.18f)
+            {
+                impactTick = match.Tick;
+                impact = new(match.Ball.P.X, match.Ball.H, -match.Ball.P.Y);
+            }
+        }
+        else goalTick = -1;
+        frame.Impact = impact;
+        frame.Ripple = impactTick < 0 ? 3 : (match.Tick-impactTick)/120f;
+        foreach (var p in match.Players)
+        {
+            var pad = p.Team == 0 ? home : away;
+            float prep = match.Selected[p.Team] == p.Id && (p.Team == 0 || local) ? pad.Windup : 0;
+            frame.Bodies[p.Id] = players[p.Id].Capture(p,match,prep,
+                match.Selected[p.Team] == p.Id && pad.Sliding && match.State == Phase.Play);
+        }
+        write = (write + 1) % History;
+        // Start before a period boundary even for a last-second goal.
+        if (goalTick >= 0 && (match.Tick == goalTick + 36 ||
+            (match.Tick < goalTick + 36 && match.Remaining == 0)))
+        {
+            replayTicks = 360;
+            replayed = true;
+            home.Clear();
+            away.Clear();
+            springSpeed = Vector3.Zero;
+        }
+    }
+
+    private void DrawGame(float dt)
+    {
+        int index = Replaying ? (write + (360-replayTicks)/2) % History : (write + History-1)%History;
+        var frame = tape[index];
+        bool live = screen == Screen.Live && !Replaying;
+        for (int i=0;i<22;i++)
+        {
+            var body = frame.Bodies[i];
+            players[i].Render(body, screen == Screen.Setup ? (float)Time.GetTicksMsec()/1000 : frame.Tick/120f,
+                live && match.Selected[i/11] == i && (local || i < 11));
+            shadows[i] = body.Position;
+        }
+        var b = frame.Ball;
+        ball.Position = new Vector3(b.P.X,b.H,-b.P.Y);
+        shadows[22] = ball.Position;
+        grass.SetShaderParameter("contacts",shadows);
+        net.SetShaderParameter("impact",frame.Impact);
+        net.SetShaderParameter("age",frame.Ripple);
+        var velocity = new Vector3(b.Velocity.X,0,-b.Velocity.Y);
+        var spin = Vector3.Up.Cross(velocity)/MathGame.R + Vector3.Up*b.Spin;
+        if (spin.LengthSquared() > .001f && dt > 0)
+            ball.Rotate(spin.Normalized(),spin.Length()*dt*(Replaying ? .5f : 1f));
+        int id = match.Carrier;
+        int target = live && id >= 0 && (id < 11 || local) && id == match.Selected[id/11]
+            ? match.PreviewTarget(id,id < 11 ? home.Aim : away.Aim) : -1;
+        targetRing.Visible = target >= 0;
+        if (target >= 0) targetRing.Position = shadows[target] + Vector3.Up*.05f;
+        if (screen == Screen.Setup)
+        {
+            camera.Position = new Vector3(-1,3.2f,12);
+            camera.Fov = 49;
+            camera.LookAt(new Vector3(0,3.2f,0));
+            return;
+        }
+        CameraFollow(dt,velocity);
+    }
+
+    private void CameraFollow(float dt, Vector3 velocity)
+    {
+        Vector3 target = ball.Position * new Vector3(1,.38f,1) + velocity.LimitLength(18)*.17f;
+        target.X = Mathf.Clamp(target.X,-52.5f,52.5f);
+        if (focus.DistanceSquaredTo(target) > 20*20 || dt == 0)
+        {
+            focus = target;
+            springSpeed = Vector3.Zero;
+        }
+        // Analytic critically damped spring with no dependence on render frequency.
+        const float rate = 12;
+        var error = focus - target;
+        var impulse = springSpeed + error*rate;
+        float decay = Mathf.Exp(-rate*dt);
+        focus = target + (error + impulse*dt)*decay;
+        springSpeed = (springSpeed - impulse*rate*dt)*decay;
+        zoom = Mathf.Lerp(zoom,Mathf.Clamp((Mathf.Abs(focus.X)-31)/16,0,1),1-Mathf.Exp(-3*dt));
+        int rig = CurrentRig;
+        camera.Fov = Replaying ? 39 : rig == 2 ? 56 : 44 - 5*zoom;
+        Vector3 offset = Replaying ? new Vector3(-Mathf.Sign(impact.X == 0 ? focus.X : impact.X)*13,7,14)
+            : rig switch
+            {
+                0 => new Vector3(-focus.X*.19f,21,29),
+                1 => new Vector3(-focus.X*.12f,12,19),
+                _ => new Vector3(-match.Direction(0)*13,5.5f,0)
+            };
+        camera.Position = focus + offset;
+        camera.LookAt(focus);
+    }
+}

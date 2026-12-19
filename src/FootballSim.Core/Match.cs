@@ -106,6 +106,7 @@ namespace FootballSim
 
         void Restart(Phase state, int team, V spot)
         {
+            Carrier = -1;
             State = state;
             pause = state == Phase.KickOff ? 240 : 150;
             Ball = new Ball
@@ -161,6 +162,7 @@ namespace FootballSim
 
             if (Clock >= Duration + Added)
             {
+                Carrier = -1;
                 State = Phase.Interval;
                 pause = 360;
                 if (Period % 2 == 1)
@@ -230,7 +232,7 @@ namespace FootballSim
                 if (input.HasValue && Receiver == p.Id && order.Move == default)
                     order.Move = Bot(p).Move;
                 orders[p.Id] = order;
-                p.Move(order, Ball.P);
+                p.Move(order, Ball.P, p.Id == Carrier);
                 if (p.Rushing)
                     Teams[p.Team].RushTicks++;
                 if (p.Cooldown > 0)
@@ -238,9 +240,15 @@ namespace FootballSim
                 float d = V.DistanceSquared(p.P, Ball.P);
                 bool hands = Hands(p);
                 float reach = hands ? (p.Rushing ? 1.49f : 1.16f + Min(.58f, Abs(p.Velocity.Y) * .12f)) : order.Action == Act.Tackle ? .72f + .28f * Max(0, V.Dot(p.Face, Unit(Ball.P - p.P))) : p.Id == Last ? .73f : p.Id == Receiver ? .9f : .61f;
+                if (Carrier >= 0 && p.Id != Carrier)
+                {
+                    var owner = Players[Carrier];
+                    if (p.Team == owner.Team) continue;
+                    if (V.Dot(p.P - owner.P, owner.Face) < 0) reach *= 1 - owner.Shield * .58f;
+                }
                 if (Ball.H > (hands ? 2.65f : 2.06f) || d > reach * reach || d >= best)
                     continue;
-                if (p.Id == Last && order.Action == Act.None && d > .28f && V.Dot(Ball.Velocity - p.Velocity, Ball.P - p.P) > 0)
+                if (Carrier < 0 && p.Id == Last && order.Action == Act.None && d > .28f && V.Dot(Ball.Velocity - p.Velocity, Ball.P - p.P) > 0)
                     continue;
                 best = d;
                 hit = p.Id;
@@ -251,7 +259,8 @@ namespace FootballSim
                 Contact(Players[hit], orders[hit], hit == Selected[hit / 11] && (hit < 11 ? home : away).HasValue);
             if (State != Phase.Play)
                 return;
-            Ball.Step();
+            if (Carrier >= 0) Carry();
+            else Ball.Step();
             if (Abs(Ball.P.X) > End + R)
             {
                 int attacking = Direction(0) == Sign(Ball.P.X) ? 0 : 1;
@@ -259,6 +268,7 @@ namespace FootballSim
                 {
                     Teams[attacking].Goals++;
                     conceding = 1 - attacking;
+                    Carrier = -1;
                     State = Phase.Goal;
                     pause = 240;
                 }

@@ -110,10 +110,10 @@ namespace FootballSim
                     p.Target = lead;
                     if (i == Last && speed < 10 && V.Distance(p.P, b) < 1.7f)
                     {
-                        V run = Unit(new V(dir * End, 0) - b) * .65f;
+                        V run = Unit(new V(dir * End, 0) - b) * 1.05f;
                         foreach (var q in Players)
                             if (q.Team != team && V.DistanceSquared(p.P, q.P) < 16)
-                                run += Unit(p.P - q.P) * 1.05f;
+                                run += Unit(p.P - q.P) * .73f;
                         p.Target = b + Unit(run) * 2;
                     }
 
@@ -194,7 +194,7 @@ namespace FootballSim
                             lane = Min(lane, V.Distance(relative, t * delta));
                     }
 
-                float score = (p.P.X * dir < -30 ? delta.X * dir * .72f : 0) + Min(9, Space(p.Team, q.P)) - .07f * dir * delta.X - Abs(d - 12) * .72f + lane * 2.3f + Rand() * 5;
+                float score = (p.P.X * dir < -30 ? delta.X * dir * .72f : 0) + Min(9, Space(p.Team, q.P)) + .24f * dir * delta.X - Abs(d - 12) * .72f + lane * 2.3f + Rand() * 5;
                 if (q.P.X * dir > line)
                     score -= 25;
                 if (human)
