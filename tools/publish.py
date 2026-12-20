@@ -74,6 +74,9 @@ def publish():
                 block=api("git/blobs/"+sha,"-H","Accept: application/vnd.github.raw+json")
                 f.write(block)
         check(file,a)
+    # GitHub Actions can publish the current main commit with contents:write.
+    # Its game files were checked against the tested target above.
+    target = run("git","rev-parse","HEAD").decode().strip()
     prerelease = "-" in version
     refs=json.loads(api("git/matching-refs/tags/"+tag))
     if any(r["ref"]=="refs/tags/"+tag and r["object"]["sha"]!=target for r in refs):
