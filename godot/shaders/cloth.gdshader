@@ -12,10 +12,10 @@ void fragment() {
     else if (pattern == 2) mask = step(.5, fract(local_pos.x * 11. + .5));
     else if (pattern == 3) mask = smoothstep(-.04, .04, local_pos.y * .9 - local_pos.x * .7 - .02) * (1. - smoothstep(.1, .18, local_pos.y * .9 - local_pos.x * .7));
     vec3 c = mix(base_color, accent_color, mask);
-    c *= .95 + .05 * weave(local_pos.xy + local_pos.zz * .5);
+    c *= .95 + .05 * weave(UV * vec2(1.8, .85));
     ALBEDO = c;
     ROUGHNESS = .74;
     SPECULAR = .35;
-    RIM = .35;
+    RIM = .19;
     RIM_TINT = .6;
 }

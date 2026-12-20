@@ -72,7 +72,7 @@ namespace FootballSim
         public bool OwnGoal => State == Phase.Goal && Last / 11 == conceding;
         public string IntervalTitle => Period switch { 1 => "EXTRA TIME", 2 => "EXTRA TIME BREAK", _ => "HALF TIME" };
         // Replays show the build-up: ten seconds of history at 60 samples per second, played back at 0.6x.
-        public const int ReplaySamples = 600, ReplayLength = 1000;
+        public const int ReplaySamples = 1200, ReplayLength = 2000;
         public const float ReplayRate = (float)ReplaySamples / ReplayLength;
         int manualHome, manualAway, advantageEnd, advantageTeam;
         V foulSpot;

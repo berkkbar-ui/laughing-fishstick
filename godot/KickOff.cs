@@ -70,6 +70,7 @@ public partial class KickOff : Node3D
     {
         match = new Match(MatchSeed(), (Shape)shapes[0], (Shape)shapes[1], regulation ? 2700 : 180,
             true, teams[0], teams[1]);
+        Observe(match);
         match.Level[0] = match.Level[1] = difficulty;
         for (int i = 0; i < 22; i++)
         {
@@ -164,19 +165,20 @@ public partial class KickOff : Node3D
         if (smoke && smokeSteps is 361 or 367)
             home.Press(new InputEventKey { Keycode = home.Bindings[0], Pressed = smokeSteps == 361 }, local);
         var input = home.Read(local, pro, match);
-        if (smoke && smokeSteps is >= 239 and < 380)
+        if (smoke && smokeSteps is >= 239 and < 430)
         {
             input.Move = System.Numerics.Vector2.UnitX;
             input.Sprint = true;
 
         }
         int h=match.Selected[0],a=match.Selected[1];
-        match.Step(survey?null:input, local ? away.Read(true, pro, match) : null);
+        if(survey && frames>=312)input=match.Tick==250 ? new Command{Action=Act.Shoot,Power=1,Move=System.Numerics.Vector2.UnitX}:new Command();
+        match.Step(survey&&frames<312?null:input, local ? away.Read(true, pro, match) : null);
         var actor = match.Players[match.Last];
         if (actor.LastAction == match.Tick && (actor.Id==h||actor.Id==a)) (actor.Team == 0 ? home : away).Contact(actor.Contact);
         Capture();
-        if (!smoke || smokeSteps < 380) audio.Tick(match, last);
-        else if (smokeSteps == 380) audio.Stop();
+        if (!smoke || smokeSteps < 430) audio.Tick(match, last);
+        else if (smokeSteps == 430) audio.Stop();
         if (match.State == Phase.Finished)
         {
             screen = Screen.Result;
@@ -186,16 +188,16 @@ public partial class KickOff : Node3D
         if (smoke)
         {
             smokeSteps++;
-            if (smokeSteps == 380)
+            if (smokeSteps == 430)
             {
                 // Exercise the normal goal, net and replay paths after a live pass.
                 match.Ball = new Ball { P = new(44,0), H = .3f, Velocity = new(24,0) };
                 match.Players[11].P = new(46,7);
             }
-            if (smokeSteps == 470)
+            if (smokeSteps == 530)
             {
-                bool ok = match.Tick == 470 && match.Teams[0].Attempts > 0 && replayed &&
-                    impactTick > 0 && replayDuration == 300 && match.State == Phase.Goal && displacement > .1f && lowestAnkle > .03f;
+                bool ok = match.Tick == 530 && match.Teams[0].Attempts > 0 && replayed &&
+                    impactTick > 0 && replayDuration == (int)((goalTick + 36)/Match.ReplayRate) && match.State == Phase.Goal && displacement > .1f && lowestAnkle > .03f;
                 GD.Print($"Smoke tick {match.Tick}, passes {match.Teams[0].Attempts}, boot travel {displacement:F3} m, lowest ankle {lowestAnkle:F3} m, replay {replayDuration} ticks, impact {impactTick}");
                 GetTree().Quit(ok ? 0 : 1);
             }
@@ -207,7 +209,7 @@ public partial class KickOff : Node3D
         if(survey)Survey();audio.Update(delta);
         WaveFlags((float)Time.GetTicksMsec() / 1000);
         if (screen != Screen.Pause) DrawGame(screen == Screen.Live ? (float)delta : 0);
-        if (smoke && smokeSteps > 12 && smokeSteps < 380)
+        if (smoke && smokeSteps > 12 && smokeSteps < 430)
         {
             var boot = players[9].BootLocal();
             restBoot ??= boot;

@@ -267,6 +267,8 @@ namespace FootballSim
                     if (Carrier >= 0 && Players[Carrier].Team != p.Team)
                     {
                         var c = Players[Carrier];
+                        // The dispossessed player cannot trap the clearance again in the same tick.
+                        c.Cooldown=Math.Max(c.Cooldown,14);
                         if (c.Kicking(Tick)) { c.KickKind = Kick.None; Teams[c.Team].Whiffs++; Teams[c.Team].Dispossessed++; }
                     }
                     Carrier = -1;
@@ -321,10 +323,13 @@ namespace FootballSim
             Teams[team].Runs++;
         }
 
-        public int PreviewTarget(int id, V aim)
+        public int PreviewTarget(int id, V aim, float power=.34f, Assist assist=Assist.Assisted)
         {
             if (id < 0 || id >= Players.Length || (id != Carrier && id != Last)) return -1;
-            int target = Choose(Players[id], aim, true);
+            if(assist==Assist.Manual)return -1;
+            int target = Choose(Players[id], aim, true,power);
+            if(target>=0 && assist==Assist.Semi && aim!=default &&
+                V.Dot(Unit(Players[target].P-Ball.P),Unit(aim))<.93f)return -1;
 
             return target;
         }

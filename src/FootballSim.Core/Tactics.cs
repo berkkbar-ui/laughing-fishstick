@@ -493,6 +493,9 @@ namespace FootballSim
                     if (Carrier >= 0)
                     {
                         var c = Players[Carrier];
+                        if(c.Kicking(Tick) && c.KickStrike<=Tick+k+2)return false;
+                        V predicted=c.P+c.Velocity*t;
+                        if(V.Distance(predicted,b.P)<.63f)continue;
                         float along = V.Dot(c.P - p.P, Unit(to));
                         if (along < to.Length() - .2f && Abs(Cross2(Unit(to), c.P - p.P)) < .55f) return false;
                         // ...and the boot must arrive before the carrier can play his next touch.
@@ -541,6 +544,8 @@ namespace FootballSim
                 float value = xg * (InBox(Ball.P, dir) ? (Quick ? 2.3f : .32f) : (Quick ? 1.35f : 1.0f)) * Jitter();
                 // A clear chance close in is always taken, whatever the tempo.
                 if (xg > .3f) value = Max(value, xg * 2f);
+                // Recycle a screened speculative attempt if the defenders have closed the lane.
+                if(Quick && distance>20 && xg<.045f && pressure<.75f)value*=.32f;
                 dbgShot = value;
                 if (value > bestValue) { bestValue = value; bestAct = Act.Shoot; bestPower = .8f; }
             }
@@ -581,7 +586,11 @@ namespace FootballSim
                         space.X = dir * Min(space.X * dir, End - 6);
                         space.Y = Math.Clamp(space.Y, -Side + 2, Side - 2);
                         float ds = V.Distance(Ball.P, space);
-                        float safe = PassSafety(p, space, Launch(ds, 4), false, q.Id);
+                        float pace=Launch(ds, Quick ? 7 : 4);
+                        float eta=RollTime(pace,ds);
+                        // Compare the runner's arrival to the pass with the actual through-ball speed.
+                        if(Quick && Arrive(q,space,.8f,0)>eta+.35f)continue;
+                        float safe = PassSafety(p, space, pace, false, q.Id);
                         float value = (safe * Threat(space, p.Team) * Room(space, p.Team) - (1 - safe) * Threat(Ball.P, 1 - p.Team) * .3f) * Jitter();
                         dbgThrough = Max(dbgThrough, value);
                         if (value > bestValue) { bestValue = value; bestAct = Act.Through; bestPoint = space; bestTarget = q.Id; bestPower = .5f; }

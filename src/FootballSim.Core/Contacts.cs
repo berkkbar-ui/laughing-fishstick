@@ -135,15 +135,16 @@ namespace FootballSim
                 if (k < minWind) continue;
                 Kick at = b.H > 1.3f ? Kick.Header : b.H > .36f ? Kick.Volley : kind;
                 if (at == Kick.Header && b.H > 2.75f) continue;
-                if (at == Kick.Volley && cmd.Action is not (Act.Shoot or Act.Pass or Act.Through)) at = Kick.Volley;
+                // Don't commit to a ball that would require reversing momentum faster
+                // than the 22 m/s² acceleration used by KickMotion.
                 // The body turns toward the strike direction at the wind-up turn rate (see KickMotion).
                 float turnAngle = Atan2(Cross2(p.Face, aimDir), V.Dot(p.Face, aimDir));
-                V face = Unit(Rotate(p.Face, Math.Clamp(turnAngle, -7 * Dt * k, 7 * Dt * k)));
-                int foot = ChooseFoot(p, face, b.P - p.P, face);
+                V face = Unit(Rotate(p.Face, Math.Clamp(turnAngle, -8 * Dt * k, 8 * Dt * k)));
+                int foot = ChooseFoot(p, p.Face, Ball.P - p.P, aimDir);
                 V need = b.P - ContactPoint(default, face, foot, at);
                 float t = k * Dt, run = V.Distance(p.P, need);
                 float can = Min(p.Pace, speed + 6 * t) * t + .12f;
-                if (run <= can)
+                if (run <= can && V.Distance(p.P+p.Velocity*t,need) <= 11*t*t+.14f)
                 {
                     kind = at;
                     return k;
@@ -311,6 +312,25 @@ namespace FootballSim
                 // Aim: the stick picks a side; otherwise aim for the side the keeper leaves open.
                 float aim = human && Abs(p.KickAim.Y) > .15f ? Math.Clamp(p.KickAim.Y, -1, 1) * 3.1f
                     : (keeper.P.Y - Ball.P.Y * .12f > 0 ? -3.05f : 3.05f);
+                // Compare shooting corridors at the predicted time of interception.
+                if(Quick && !human && kind!=Kick.Header){
+                    float bestLane=float.NegativeInfinity;
+                    foreach(float y in new[]{-2.65f,0,2.65f}){
+                        V ray=toGoal+new V(0,y);
+                        float clearance=3;
+                        foreach(var defender in Players){
+                            if(defender.Team==t || defender.SentOff)continue;
+                            V rel=defender.P-Ball.P;
+                            float fraction=V.Dot(rel,ray)/Max(.01f,ray.LengthSquared());
+                            if(fraction<=0 || fraction>1) continue;
+                            var drift=defender.Velocity*Min(.28f,distance*fraction/24);
+                            float margin=(rel+drift-ray*fraction).Length()-(defender.Keeper?.8f:.36f);
+                            clearance=Min(clearance,margin);
+                        }
+                        float value=clearance+.32f*Min(2,Abs(y-keeper.P.Y))-.1f*Abs(y);
+                        if(value>bestLane){bestLane=value;aim=y;}
+                    }
+                }
                 float spread = (2.0f + distance * .2f) * (1.65f - composure)
                     * (human ? .43f : Level[t] switch { 0 => .72f, 1 => .55f, 2 => .43f, _ => .36f });
                 float error = Math.Clamp((Rand() + Rand() + Rand() - 1.5f) * 2 * spread, -Post * 2.2f, Post * 2.2f);
