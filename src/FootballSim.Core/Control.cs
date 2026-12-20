@@ -52,7 +52,7 @@ namespace FootballSim
         void Dribble(Player p, Command order)
         {
             V rel = Ball.P - p.P;
-            float dist = rel.Length();
+            float dist = Len(rel);
             float limit = p.TouchKind == 2 ? 7.5f : 3.2f;
             // Heavy touch or the ball got away: possession is lost and the ball becomes loose.
             if (dist > limit || Ball.H > 1.2f)
@@ -79,7 +79,7 @@ namespace FootballSim
                 }
             Ball.Step();
             rel = Ball.P - p.P;
-            dist = rel.Length();
+            dist = Len(rel);
 
             // Shielding: an opponent close behind the carrier.
             p.Shield = 0;
@@ -89,11 +89,11 @@ namespace FootballSim
                 if (opponent.Team == p.Team || opponent.SentOff) continue;
                 var gap = opponent.P - p.P;
                 if (gap.LengthSquared() < 3.24f && V.Dot(gap, p.Face) < -.22f)
-                    p.Shield = Max(p.Shield, 1 - gap.Length() / 1.8f);
+                    p.Shield = Max(p.Shield, 1 - Len(gap) / 1.8f);
             }
 
             V want = order.Move.LengthSquared() > .01f ? Unit(order.Move) : default;
-            float speed = p.Velocity.Length();
+            float speed = Len(p.Velocity);
             bool close = order.Jockey || speed < 2.4f || p.Shield > .3f;
             bool knock = order.Sprint && speed > 5.5f && want != default && Space(p.Team, p.P + want * 6) > 5.5f
                 && Tick - p.TouchTick > 50 && !close;
@@ -138,7 +138,7 @@ namespace FootballSim
             V goalPoint = p.P + heading * (targetSpeed * interval + lead);
             if (want == default && speed < .6f) goalPoint = p.P + p.Face * .4f;
             V move = goalPoint - Ball.P;
-            float d = move.Length();
+            float d = Len(move);
             float s0 = d / interval + .5f * 1.6f * interval;
             float pressure = Max(0, 1 - Space(p.Team, p.P) / 3.5f);
             float sloppy = (1 - p.Skill) * (.6f + pressure) * (order.Sprint ? 1.4f : .8f) * (Rand() - .5f) * .25f;
@@ -181,13 +181,13 @@ namespace FootballSim
         void StartTackle(Player p, Command order)
         {
             if (p.Cooldown > 0 || Tick - p.LungeTick < Lunge + 22 || p.Kicking(Tick)) return;
-            float d = V.Distance(p.P, Ball.P);
+            float d = Dist(p.P, Ball.P);
             p.TackleTick = Tick;
             Teams[p.Team].Tackles++;
-            if (order.Sprint && p.Velocity.Length() > 4f && d > 1.3f && d < 6.5f && V.Dot(p.Face, Unit(Ball.P - p.P)) > .35f)
+            if (order.Sprint && Len(p.Velocity) > 4f && d > 1.3f && d < 6.5f && V.Dot(p.Face, Unit(Ball.P - p.P)) > .35f)
             {
                 // Assisted slide: steer toward where the ball will be when the boot arrives, within 25 degrees.
-                float speed = Max(p.Velocity.Length() * 1.1f, 7f);
+                float speed = Max(Len(p.Velocity) * 1.1f, 7f);
                 float arrive = Math.Clamp((d - .92f) / speed, .05f, .5f);
                 V pred = Ball.P + Ball.Velocity * arrive;
                 V aim = Unit(pred - p.P);
@@ -216,7 +216,7 @@ namespace FootballSim
             if (c != null && c.Team == p.Team) return;
             float reach = .6f;
             if (c != null && V.Dot(p.P - c.P, c.Face) < 0) reach *= 1 - c.Shield * .5f;
-            if (Ball.H < .6f && V.Distance(foot, Ball.P) < reach && !(c != null && c.Holding))
+            if (Ball.H < .6f && Dist(foot, Ball.P) < reach && !(c != null && c.Holding))
             {
                 Teams[p.Team].StandingWon++;
                 if (c != null) { c.Cooldown = Math.Max(c.Cooldown, 14); if (c.Kicking(Tick)) { c.KickKind = Kick.None; Teams[c.Team].Whiffs++; Teams[c.Team].Dispossessed++; } }
@@ -226,7 +226,7 @@ namespace FootballSim
                 p.LastAction = Tick;
                 p.Contact = Touch.Tackle;
                 Selected[p.Team] = p.Id;
-                if (V.Distance(p.P, Ball.P) < .95f && Rand() < .55f)
+                if (Dist(p.P, Ball.P) < .95f && Rand() < .55f)
                 {
                     // Block tackle: the ball stays with the tackler.
                     Carrier = p.Id;
@@ -246,7 +246,7 @@ namespace FootballSim
             p.Cooldown = 26;
             p.Down = 18;
             // Clipping the carrier's standing leg from behind is a foul; from the front it is a fair miss.
-            if (c != null && V.Distance(foot, c.P) < .4f && V.Dot(c.Face, p.Face) > .5f && Rand() < .4f)
+            if (c != null && Dist(foot, c.P) < .4f && V.Dot(c.Face, p.Face) > .5f && Rand() < .4f)
                 Award(p, c);
         }
 
@@ -265,7 +265,7 @@ namespace FootballSim
                 // The leading boot sweeps along the ground ahead of the hip.
                 V leg = p.P + p.Face * .92f;
                 V hip = p.P + p.Face * .3f;
-                if (V.Distance(leg, Ball.P) < .5f || V.Distance(hip, Ball.P) < .45f)
+                if (Dist(leg, Ball.P) < .5f || Dist(hip, Ball.P) < .45f)
                 {
                     p.KickResult = 1;
                     var stats = Teams[p.Team];
@@ -282,7 +282,7 @@ namespace FootballSim
                     Last = p.Id;
                     p.LastAction = Tick;
                     p.Contact = Touch.Tackle;
-                    Ball.Velocity = p.Face * (p.Velocity.Length() * .65f + 1.5f) + Left(p.Face) * (Rand() - .5f) * 3;
+                    Ball.Velocity = p.Face * (Len(p.Velocity) * .65f + 1.5f) + Left(p.Face) * (Rand() - .5f) * 3;
                     Ball.Lift = .5f;
                 }
             }

@@ -153,9 +153,9 @@ export("Pitch")
 
 # Goals: round posts and subdivided net cloth. Stanchions at ±54.55 keep the 109.15 m span.
 for s in (-1, 1):
-    cylinder((52.5 * s, 0, 2.5), .06, 7.56, (m.pi / 2, 0, 0), "Post", 40)
+    cylinder((52.5 * s, 0, 2.5), .06, 7.56, (m.pi / 2, 0, 0), "Post", 56)
     for j in (-1, 1):
-        cylinder((52.5 * s, 3.72 * j, 1.25), .06, 2.5, (0, 0, 0), "Post", 40)
+        cylinder((52.5 * s, 3.72 * j, 1.25), .06, 2.5, (0, 0, 0), "Post", 56)
         cylinder((52.5 * s, 3.72 * j, 2.5), .072, .08, (m.pi / 2, 0, 0), "Post", 28)
         cylinder((52.5 * s, 3.72 * j, .04), .09, .08, (0, 0, 0), "Steel", 24)
         box((54.55 * s, 3.86 * j, 1.39), (.05, .05, 2.78), "Steel")
@@ -165,8 +165,8 @@ for s in (-1, 1):
         cylinder((53.4 * s, 3.72 * j, 1.22), .018, 2.44, (0, 0, 0), "Steel", 12)
     box((54.3 * s, 0, .025), (.055, 7.46, .05), "Steel")
     box((54.3 * s, 0, 2.42), (.04, 7.46, .04), "Steel")
-    plane((54.28 * s, 0, 1.22), (7.44, 2.44), (0, m.pi / 2, 0), "Net", 48)
-    plane((53.4 * s, 0, 2.44), (1.8, 7.44), (0, 0, 0), "Net", 36)
+    plane((54.28 * s, 0, 1.22), (7.44, 2.44), (0, m.pi / 2, 0), "Net", 64)
+    plane((53.4 * s, 0, 2.44), (1.8, 7.44), (0, 0, 0), "Net", 48)
     for j in (-1, 1):
         plane((53.4 * s, 3.72 * j, 1.22), (1.8, 2.44), (m.pi / 2, 0, 0), "Net", 28)
 save("Goals")
@@ -300,7 +300,7 @@ for poly, mid in zip(mesh.polygons, tri_mats):
     poly.use_smooth = True
 mesh.update()
 # Recessed inner shell reads as panel seams without growing the 0.22 m silhouette.
-bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=.104, location=(0, 0, 0))
+bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=.104, location=(0, 0, 0))
 inner = finish("Seam", "Panel")
 for poly in inner.data.polygons:
     poly.use_smooth = True

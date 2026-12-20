@@ -15,11 +15,13 @@ void vertex() {
 void fragment() {
     vec2 uv = abs(world.x) > 53.9 ? world.yz : vec2(world.x, world.z > 2.2 ? world.y : world.y);
     if (abs(world.z) > 3.5) uv = vec2(world.x, world.y);
-    vec2 cell = abs(fract(uv * 18.0) - .5);
+    vec2 cell = abs(fract(uv * 22.0) - .5);
     float cord = min(cell.x, cell.y);
-    float mesh = 1.0 - smoothstep(.035, .07, cord);
-    if (mesh < .18) discard;
-    ALBEDO = vec3(.86, .92, .98);
-    ROUGHNESS = .42;
-    SPECULAR = .35;
+    float mesh = 1.0 - smoothstep(.028, .058, cord);
+    if (mesh < .16) discard;
+    float knot = 1.0 - smoothstep(.0, .08, length(cell));
+    ALBEDO = mix(vec3(.78, .86, .94), vec3(.94, .97, 1.), knot);
+    ROUGHNESS = .34;
+    SPECULAR = .48;
+    RIM = .18;
 }

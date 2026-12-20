@@ -74,7 +74,7 @@ namespace FootballSim
             k.P.X = Math.Clamp(k.P.X, -End - 1, End + 1);
             k.P.Y = Math.Clamp(k.P.Y, -Side, Side);
             if (k.Slide == 0) { k.Cooldown = 30; k.Down = 40; return; }
-            if (State != Phase.Play || Last / 11 == k.Team || Carrier >= 0) return;
+            if (State is not (Phase.Play or Phase.Penalty or Phase.Shootout) || Last / 11 == k.Team || Carrier >= 0) return;
             V hands = DiveHands(k, age);
             float handH = DiveHandHeight(age, k.DiveH);
             float dh = Ball.H - handH;
@@ -83,7 +83,7 @@ namespace FootballSim
             V mid = (hands + k.P) * .5f;
             bool body = V.DistanceSquared(mid, Ball.P) < .28f * .28f && Ball.H < Max(handH, .6f) + .25f;
             if (!reached && !body) return;
-            float speed = Ball.Velocity.Length();
+            float speed = Len(Ball.Velocity);
             float stretch = Math.Clamp(Abs(Ball.P.Y - k.P.Y) / 1.8f, 0, 1);
             bool hold = speed < 15 + 6 * k.Skill && stretch < .65f && Rand() < .55f + .3f * k.Skill;
             var stats = Teams[k.Team];

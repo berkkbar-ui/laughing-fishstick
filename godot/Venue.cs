@@ -128,10 +128,10 @@ public partial class KickOff
                 var hairAt=headAt; hairAt.Origin+=Vector3.Up*.07f;
                 hairs.Add(hairAt);locks.Add(hair[rng.Next(hair.Length)]);
             }
-            fans.Add(AddInstances(new CapsuleMesh{Radius=.19f,Height=.62f,RadialSegments=8,Rings=2},bodies,kit));
-            fans.Add(AddInstances(new CapsuleMesh{Radius=.055f,Height=.52f,RadialSegments=6,Rings=1},arms,sleeves));
-            fans.Add(AddInstances(new SphereMesh{Radius=.125f,Height=.25f,RadialSegments=10,Rings=6},heads,faces));
-            fans.Add(AddInstances(new SphereMesh{Radius=.128f,Height=.16f,RadialSegments=8,Rings=4},hairs,locks));
+            fans.Add(AddInstances(new CapsuleMesh{Radius=.19f,Height=.62f,RadialSegments=14,Rings=4},bodies,kit));
+            fans.Add(AddInstances(new CapsuleMesh{Radius=.055f,Height=.52f,RadialSegments=10,Rings=2},arms,sleeves));
+            fans.Add(AddInstances(new SphereMesh{Radius=.125f,Height=.25f,RadialSegments=16,Rings=10},heads,faces));
+            fans.Add(AddInstances(new SphereMesh{Radius=.128f,Height=.16f,RadialSegments=12,Rings=6},hairs,locks));
         }
         var steel=Paint("b8bfcc");
         for(int s=0;s<2;s++){

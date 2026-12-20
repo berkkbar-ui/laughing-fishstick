@@ -46,7 +46,7 @@ namespace FootballSim
         static float Arrive(Player o, V pt, float reach, float reaction)
         {
             V to = pt - o.P;
-            float d = to.Length() - reach;
+            float d = Len(to) - reach;
             if (d <= 0) return reaction * .5f;
             float v0 = Max(0, V.Dot(o.Velocity, to) / (d + reach));
             const float a = 8.5f;
@@ -76,7 +76,7 @@ namespace FootballSim
         {
             V from = Ball.P;
             V path = dest - from;
-            float d = path.Length();
+            float d = Len(path);
             if (d < 1) return 1;
             float safe = 1;
             int dir = Direction(p.Team);
@@ -96,7 +96,7 @@ namespace FootballSim
                     float reach = o.Keeper ? 1.4f : .9f;
                     V run = pt - o.P;
                     // Turning to chase a ball played in behind costs a defender about a third of a second.
-                    float turn = V.Dot(o.Face, run) < -.3f * run.Length() ? .35f : 0;
+                    float turn = V.Dot(o.Face, run) < -.3f * Len(run) ? .35f : 0;
                     float to = Arrive(o, pt, reach, .22f + turn);
                     float margin = to - tb;
                     worst = Max(worst, 1 / (1 + Exp(margin * 7)));
@@ -119,8 +119,8 @@ namespace FootballSim
         {
             float keep = 1;
             V path = point - p.P;
-            float len = Max(.1f, path.Length());
-            float pace = Max(3.5f, Min(p.Velocity.Length() + 1.5f, 6.5f));
+            float len = Max(.1f, Len(path));
+            float pace = Max(3.5f, Min(Len(p.Velocity) + 1.5f, 6.5f));
             for (int p3 = 0; p3 < 22; p3++)
             {
                 var o = Players[p3];
@@ -146,7 +146,7 @@ namespace FootballSim
             bool attack = PossessionTeam == team;
             float bx = b.X * dir, line = Line(team);
             float urgency = Period % 2 == 1 && Remaining < half * .3f ? Sign(Teams[1 - team].Goals - Teams[team].Goals) * 4 : 0;
-            float speed = Ball.Velocity.Length();
+            float speed = Len(Ball.Velocity);
             V lead = b + Unit(Ball.Velocity) * Roll(speed, .38f);
             float first = 99999, second = 99999;
             for (int i = team * 11 + 1; i < team * 11 + 11; i++)
@@ -155,7 +155,7 @@ namespace FootballSim
                 float d = V.DistanceSquared(p.P + p.Velocity * .16f, lead);
                 if (i == Receiver)
                     d = -2;
-                else if (i == Carrier || i == Last && speed < 10 && V.Distance(p.P, b) < 2.4f)
+                else if (i == Carrier || i == Last && speed < 10 && Dist(p.P, b) < 2.4f)
                     d = -1;
                 if (d < first)
                 {
@@ -171,7 +171,7 @@ namespace FootballSim
                 }
             }
 
-            if (!attack && Tick >= (team == 0 ? manualHome : manualAway) && V.Distance(Players[Selected[team]].P, b) > 15)
+            if (!attack && Tick >= (team == 0 ? manualHome : manualAway) && Dist(Players[Selected[team]].P, b) > 15)
                 Selected[team] = chaser[team];
             var carrier = Carrier >= 0 ? Players[Carrier] : null;
             bool wideFinal = attack && carrier != null && Abs(b.Y) > 13 && bx > 26;
@@ -253,7 +253,7 @@ namespace FootballSim
                         p.Target = p.RunTarget;
                         // Stay onside until the ball is played.
                         if (Receiver != p.Id && p.Target.X * dir > line - .3f && Last != p.Id) p.Target.X = dir * (line - .3f);
-                        if (V.Distance(p.P, p.RunTarget) < 1.5f) p.RunUntil = -1;
+                        if (Dist(p.P, p.RunTarget) < 1.5f) p.RunUntil = -1;
                         continue;
                     }
                     // In possession the team steps up: forwards play on the last defender's shoulder,
@@ -274,7 +274,7 @@ namespace FootballSim
                         else if (row == 2) p.Target = new V(dir * Min(line - .3f, 46), -s * 3.5f);
                         else if (row == 1 && Abs(slot.Y) < 8) p.Target = new V(dir * Min(line - .3f, 40), -s * 1);
                     }
-                    else if (carrier != null && supports < 2 && V.Distance(p.P, b) < 22 && row >= 1 || carrier != null && supports < 1 && row == 0 && V.Distance(p.P, b) < 18)
+                    else if (carrier != null && supports < 2 && Dist(p.P, b) < 22 && row >= 1 || carrier != null && supports < 1 && row == 0 && Dist(p.P, b) < 18)
                     {
                         p.Target = Support(p, carrier, line);
                         supports++;
@@ -308,9 +308,9 @@ namespace FootballSim
                     {
                         var a = Players[p7];
                         if (a.SentOff || a.Team == team || a.Keeper || a.Id == Carrier) continue;
-                        float dz = V.Distance(a.P, p.Target);
+                        float dz = Dist(a.P, p.Target);
                         if (dz > 13) continue;
-                        float danger = Math.Clamp((a.P.X * -dir + 52.5f) / 105, 0, 1);
+                        float danger = Math.Clamp((a.P.X * -dir + End) / (2 * End), 0, 1);
                         float run = a.RunUntil > Tick || V.Dot(a.Velocity, new V(-dir, 0)) > 4 ? 1.6f : 1;
                         float risk = run * (1 + 2 * danger) / (2 + dz);
                         if (risk > bestRisk) { bestRisk = risk; mark = a; }
@@ -323,7 +323,7 @@ namespace FootballSim
                         float gap = own < -30 ? 2.0f : own < -15 ? 2.8f : 4.2f;
                         V goalSide = mark.P + mark.Velocity * .25f + Unit(goal - mark.P) * gap + Unit(b - mark.P) * .6f;
                         float w = runner ? .75f : own < -30 ? .55f : own < -15 ? .45f : .3f;
-                        if (V.Distance(mark.P, b) > 30) w *= .4f;
+                        if (Dist(mark.P, b) > 30) w *= .4f;
                         p.Target = V.Lerp(p.Target, goalSide, Math.Clamp(w + .04f * (Level[team] - 2), 0, .9f));
                     }
                 }
@@ -351,9 +351,9 @@ namespace FootballSim
                         if (o.SentOff || o.Team == p.Team) continue;
                         V rel = o.P - carrier.P, path = spot - carrier.P;
                         float t = Math.Clamp(V.Dot(rel, path) / path.LengthSquared(), 0, 1);
-                        lane = Min(lane, V.Distance(o.P, carrier.P + path * t));
+                        lane = Min(lane, Dist(o.P, carrier.P + path * t));
                     }
-                    float score = Min(lane, 5) * 1.5f + Min(Space(p.Team, spot), 7) + (spot.X - carrier.P.X) * dir * .25f - V.Distance(p.P, spot) * .25f;
+                    float score = Min(lane, 5) * 1.5f + Min(Space(p.Team, spot), 7) + (spot.X - carrier.P.X) * dir * .25f - Dist(p.P, spot) * .25f;
                     if (score > bestScore) { bestScore = score; best = spot; }
                 }
             }
@@ -364,7 +364,7 @@ namespace FootballSim
         {
             V b = Ball.P;
             int dir = Direction(team);
-            float dist = V.Distance(goal, b);
+            float dist = Dist(goal, b);
             p.Rushing = !attack && dist < 16 && Abs(b.Y) < 10 && shooter < 0 && (speed < 15 || p.Rushing) && first > 5 && Ball.H < 1.5f;
             V angle = Unit(Unit(b - goal - new V(0, Post)) + Unit(b - goal + new V(0, Post)));
             p.Target = goal + angle * Math.Clamp(dist * (.16f + .012f * Level[team]), 1, 6);
@@ -374,12 +374,12 @@ namespace FootballSim
             if (!attack && Ball.H > 1 && Ball.Lift < 3)
             {
                 var land = Ball.After(40);
-                if (V.Distance(land.P, goal) < 9 && land.H < 2.6f) p.Target = land.P;
+                if (Dist(land.P, goal) < 9 && land.H < 2.6f) p.Target = land.P;
             }
             if (Carrier < 0 && shooter < 0 && dist < 22 && V.Dot(Ball.Velocity, goal - b) > 0 && Ball.H < 1.6f)
             {
                 V meet = Intercept(p, out float when);
-                if (when < 1.2f && V.Distance(meet, goal) < 18) p.Target = meet;
+                if (when < 1.2f && Dist(meet, goal) < 18) p.Target = meet;
             }
             if (!attack && shooter >= 0 && Tick - shotTick < ReactionTicks(team))
                 p.Target = p.P;
@@ -402,7 +402,7 @@ namespace FootballSim
                 V meet = Intercept(p, out float when, p.Id == Receiver && through && attack ? Direction(p.Team) : 0);
                 V to = meet - p.P;
                 c.Move = to.LengthSquared() < .0004f ? default : Limit(to * 4, 1);
-                c.Sprint = to.Length() > 2.5f || when > .6f || !attack;
+                c.Sprint = Len(to) > 2.5f || when > .6f || !attack;
                 if (p.IntentUntil >= Tick) { var i = p.Intent; i.Move = c.Move; return i; }
                 if (!attack || p.Id != Receiver) return c;
             }
@@ -413,7 +413,7 @@ namespace FootballSim
             {
                 bool box = InBox(Ball.P + Ball.Velocity * .4f, Direction(p.Team));
                 var arrive = Ball.After(30);
-                if (V.Distance(arrive.P, p.P) < 3.2f && arrive.H > .4f)
+                if (Dist(arrive.P, p.P) < 3.2f && arrive.H > .4f)
                 {
                     c.Action = box ? Act.Shoot : Act.Pass;
                     if (!box) { p.PlanTarget = Choose(p, new V(Direction(p.Team), 0), false); if (p.PlanTarget >= 0) p.PlanDest = Players[p.PlanTarget].P; }
@@ -424,17 +424,17 @@ namespace FootballSim
             if (Carrier >= 0 && Players[Carrier].Team != p.Team && p.Cooldown <= 0 && p.Slide == 0)
             {
                 var carrier = Players[Carrier];
-                float toCarrier = V.Distance(p.P, carrier.P), toBall = V.Distance(p.P, Ball.P);
-                if (p.Id == chaser[p.Team] && toCarrier < 3.2f && carrier.Velocity.Length() < 6.5f)
+                float toCarrier = Dist(p.P, carrier.P), toBall = Dist(p.P, Ball.P);
+                if (p.Id == chaser[p.Team] && toCarrier < 3.2f && Len(carrier.Velocity) < 6.5f)
                 {
                     c.Jockey = true;
                     c.Sprint = false;
                 }
                 V bp = Ball.P + Ball.Velocity * (Lunge * Dt);
-                float exposed = V.Distance(bp, carrier.P + carrier.Velocity * (Lunge * Dt));
+                float exposed = Dist(bp, carrier.P + carrier.Velocity * (Lunge * Dt));
                 float rate = .0025f + .0015f * Level[p.Team];
                 bool role = p.Id == chaser[p.Team] || p.Id == cover[p.Team];
-                if (role && V.Distance(p.P + p.Velocity * (Lunge * Dt), bp) < 1.2f && (exposed > .6f || carrier.Shield < .2f && V.Dot(p.P - carrier.P, carrier.Face) > .3f)
+                if (role && Dist(p.P + p.Velocity * (Lunge * Dt), bp) < 1.2f && (exposed > .6f || carrier.Shield < .2f && V.Dot(p.P - carrier.P, carrier.Face) > .3f)
                     && Rand() < rate * (exposed > .8f ? 6 : 1))
                 {
                     c.Action = Act.Tackle;
@@ -442,7 +442,7 @@ namespace FootballSim
                     return c;
                 }
                 // Last-ditch slide: only when the boot will reach the ball's predicted position before the carrier's next touch.
-                if (p.Velocity.Length() > 4.5f && toBall is > 2f and < 6f && (exposed > .85f || carrier.TouchKind == 2 && exposed > .6f) && Slide(p, out V aim))
+                if (Len(p.Velocity) > 4.5f && toBall is > 2f and < 6f && (exposed > .85f || carrier.TouchKind == 2 && exposed > .6f) && Slide(p, out V aim))
                 {
                     bool danger = carrier.P.X * Direction(carrier.Team) > 15 || V.Dot(carrier.P - p.P, new V(-Direction(p.Team), 0)) > 0;
                     if (danger && Rand() < .12f + .04f * Level[p.Team])
@@ -452,12 +452,12 @@ namespace FootballSim
                     }
                 }
             }
-            else if (Carrier < 0 && p.Id == chaser[p.Team] && p.Velocity.Length() > 5 && Ball.H < .4f && Ball.Velocity.Length() > 2)
+            else if (Carrier < 0 && p.Id == chaser[p.Team] && Len(p.Velocity) > 5 && Ball.H < .4f && Len(Ball.Velocity) > 2)
             {
                 // A loose ball running away from a chaser who cannot catch it on foot.
-                float toBall = V.Distance(p.P, Ball.P);
+                float toBall = Dist(p.P, Ball.P);
                 var nearest = Players[chaser[1 - p.Team]];
-                if (toBall is > 2.5f and < 6f && V.Distance(nearest.P, Ball.P) > toBall + 1 && Slide(p, out V aim) && Rand() < .04f)
+                if (toBall is > 2.5f and < 6f && Dist(nearest.P, Ball.P) > toBall + 1 && Slide(p, out V aim) && Rand() < .04f)
                 {
                     c.Action = Act.Tackle; c.Sprint = true; c.Move = aim; p.Face = aim;
                 }
@@ -469,15 +469,15 @@ namespace FootballSim
         V Intercept(Player p, out float when, int forward = 0)
         {
             var b = Ball;
-            float speed = p.Velocity.Length();
+            float speed = Len(p.Velocity);
             for (int k = 0; k <= 150; k += 5)
             {
                 if (k > 0) for (int j = 0; j < 5; j++) b.Step();
                 float t = k * Dt;
                 if (b.H > 2.2f) continue;
-                if (forward != 0 && (b.P.X - p.P.X) * forward < -.3f && b.Velocity.Length() > 2.5f) continue;
+                if (forward != 0 && (b.P.X - p.P.X) * forward < -.3f && Len(b.Velocity) > 2.5f) continue;
                 float can = Min(p.Pace, speed + 5 * t) * t + .45f;
-                if (V.Distance(p.P, b.P) <= can)
+                if (Dist(p.P, b.P) <= can)
                 {
                     when = t;
                     return b.P - Unit(b.P - p.P) * .35f;
@@ -491,7 +491,7 @@ namespace FootballSim
         bool Slide(Player p, out V aim)
         {
             aim = default;
-            float v0 = Max(p.Velocity.Length() * 1.1f, 7);
+            float v0 = Max(Len(p.Velocity) * 1.1f, 7);
             // Only within the part of the slide where the boot sweeps the ground (ages 3 to 42).
             for (int k = 6; k <= 39; k++)
             {
@@ -499,7 +499,7 @@ namespace FootballSim
                 float t = k * Dt;
                 float travel = v0 * (1 - Exp(-1.1f * t)) / 1.1f;
                 V to = b.P - p.P;
-                float need = to.Length() - .92f;
+                float need = Len(to) - .92f;
                 if (Abs(need - travel) < .25f && V.Dot(Unit(to), p.Face) > .85f && b.H < .4f)
                 {
                     // Never through the carrier's body: the ball must be nearer than him along the line.
@@ -508,11 +508,11 @@ namespace FootballSim
                         var c = Players[Carrier];
                         if(c.Kicking(Tick) && c.KickStrike<=Tick+k+2)return false;
                         V predicted=c.P+c.Velocity*t;
-                        if(V.Distance(predicted,b.P)<.63f)continue;
+                        if(Dist(predicted,b.P)<.63f)continue;
                         float along = V.Dot(c.P - p.P, Unit(to));
-                        if (along < to.Length() - .2f && Abs(Cross2(Unit(to), c.P - p.P)) < .55f) return false;
+                        if (along < Len(to) - .2f && Abs(Cross2(Unit(to), c.P - p.P)) < .55f) return false;
                         // ...and the boot must arrive before the carrier can play his next touch.
-                        float reach = (V.Distance(c.P, b.P) - .7f) / Max(c.Velocity.Length(), 2.5f);
+                        float reach = (Dist(c.P, b.P) - .7f) / Max(Len(c.Velocity), 2.5f);
                         if (reach < t + .06f) continue;
                     }
                     aim = Unit(to);
@@ -549,7 +549,7 @@ namespace FootballSim
             float bestPower = .5f;
 
             // Shooting: value is the expected goal from here.
-            float distance = V.Distance(Ball.P, new V(dir * End, 0));
+            float distance = Dist(Ball.P, new V(dir * End, 0));
             if (!p.Holding && distance < 34 && restartKind != Phase.Corner && restartKind != Phase.Throw && restartKind != Phase.GoalKick)
             {
                 float xg = Xg(Ball.P, p.Team, p.Skill * (1 - .3f * pressure));
@@ -575,7 +575,7 @@ namespace FootballSim
                 float line = Line(p.Team);
                 bool offsideNow = q.P.X * dir > line && restartKind is not (Phase.Throw or Phase.Corner or Phase.GoalKick);
                 V feet = q.P + q.Velocity * .5f;
-                float d = V.Distance(Ball.P, feet);
+                float d = Dist(Ball.P, feet);
                 if (d < 4 || d > 55) continue;
                 if (!offsideNow)
                 {
@@ -599,7 +599,7 @@ namespace FootballSim
                         V space = q.P + Unit(q.Velocity + forward * 4) * lead;
                         space.X = dir * Min(space.X * dir, End - 6);
                         space.Y = Math.Clamp(space.Y, -Side + 2, Side - 2);
-                        float ds = V.Distance(Ball.P, space);
+                        float ds = Dist(Ball.P, space);
                         float pace=Launch(ds, Quick ? 7 : 4);
                         float eta=RollTime(pace,ds);
                         // Compare the runner's arrival to the pass with the actual through-ball speed.
@@ -613,7 +613,7 @@ namespace FootballSim
                 // Cross for a team-mate attacking the box.
                 if (wide && !p.Holding && InBox(q.Target, dir) && Abs(q.Target.Y) < 9)
                 {
-                    float dc = V.Distance(Ball.P, q.Target);
+                    float dc = Dist(Ball.P, q.Target);
                     float launch = Max(11, Sqrt(dc * 12));
                     float safe = PassSafety(p, q.Target, launch, true, q.Id);
                     // A cross is worth the header or volley it creates: contested in the air, so about half the spot's quality.
@@ -682,7 +682,7 @@ namespace FootballSim
                 if (q.SentOff || q.Team != p.Team || q.Id == p.Id)
                     continue;
                 V delta = q.P - Ball.P;
-                float d = delta.Length();
+                float d = Len(delta);
                 if (d < 2)
                     continue;
                 float alignment = steering ? V.Dot(Unit(aim), Unit(delta)) : 0;
@@ -692,7 +692,7 @@ namespace FootballSim
                 float lane = 5;
                 V lead = q.P + q.Velocity * Min(.6f, d / 20);
                 V run = lead - Ball.P;
-                float runLength = Max(.1f, run.Length());
+                float runLength = Max(.1f, Len(run));
                 for (int p11 = 0; p11 < 22; p11++)
                 {
                     var o = Players[p11];
@@ -701,7 +701,7 @@ namespace FootballSim
                             V relative = o.P + o.Velocity * .25f - Ball.P;
                             float t = Math.Clamp(V.Dot(relative, run) / (runLength * runLength), 0, 1);
                             if (t > .06f)
-                                lane = Min(lane, V.Distance(relative, t * run));
+                                lane = Min(lane, Dist(relative, t * run));
                         }
                 }
 

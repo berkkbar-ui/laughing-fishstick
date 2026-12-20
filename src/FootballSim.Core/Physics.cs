@@ -92,7 +92,9 @@ namespace FootballSim
         public const float Dt = 1f / 120, R = .11f, End = 52.5f, Side = 34, Post = 3.66f, Bar = 2.44f;
         // FIFA posts and bar are 12 cm tubes; centres sit one radius outside the 7.32 x 2.44 m mouth.
         public const float Tube = .06f, Gravity = 9.81f, Drag = .0105f, RollDecel = 1.28f;
-        public static V Unit(V v) => v.LengthSquared() < .00001f ? default : V.Normalize(v);
+        public static float Len(V v) => Sqrt(v.X * v.X + v.Y * v.Y);
+        public static float Dist(V a, V b) => Len(a - b);
+        public static V Unit(V v) => v.LengthSquared() < .00001f ? default : v / Len(v);
         public static V Limit(V v, float m) => v.LengthSquared() > m * m ? Unit(v) * m : v;
         public static V Rotate(V v, float a) => new V(v.X * Cos(a) - v.Y * Sin(a), v.Y * Cos(a) + v.X * Sin(a));
         public static V Left(V face) => new V(-face.Y, face.X);
@@ -161,7 +163,7 @@ namespace FootballSim
         public float H, Lift, Spin;
         public void Step()
         {
-            float s = Velocity.Length();
+            float s = Len(Velocity);
             if (H <= R && Lift <= 0)
             {
                 float next = Max(0, s - (RollDecel + Drag * s * s) * Dt);
@@ -288,15 +290,15 @@ namespace FootballSim
             V turn = input.Jockey && !carrying ? ball - P : desired;
             float angle = turn.LengthSquared() < .01f ? 0 : Atan2(Face.X * turn.Y - Face.Y * turn.X, V.Dot(Face, turn));
             bool pivot = carrying && !input.Sprint;
-            float rate = Dt * (pivot ? 14f : Max(4.2f, 12 - .9f * Velocity.Length()));
+            float rate = Dt * (pivot ? 14f : Max(4.2f, 12 - .9f * Len(Velocity)));
             Face = Unit(Rotate(Face, Math.Clamp(angle, -rate, rate)));
             float brake = V.Dot(Velocity, desired - Velocity) < 0 ? (pivot ? 20 : 15) : 9.5f;
             V acc = Limit((desired - Velocity) * 8, brake * Balance * (.9f + .1f * Stamina));
             // Running speed is tied to where the body faces: a player cannot sprint sideways or backwards.
             Lean += (acc * .016f - Lean) * Dt * 10;
-            Balance += Dt * 4 * (1 - .22f * Abs(Sin(angle)) * Velocity.Length() / 8 - Balance);
+            Balance += Dt * 4 * (1 - .22f * Abs(Sin(angle)) * Len(Velocity) / 8 - Balance);
             Velocity += acc * Dt;
-            float along = V.Dot(Velocity, Face), speed = Velocity.Length();
+            float along = V.Dot(Velocity, Face), speed = Len(Velocity);
             if (speed > 4.2f && along < speed * .7f && !input.Jockey)
                 Velocity *= 1 - Dt * 2.5f;
             Advance(Dt);
@@ -311,7 +313,7 @@ namespace FootballSim
         // Advance the gait phase from ground speed so footfalls match the distance covered (two steps per cycle).
         public void Advance(float dt)
         {
-            float speed = Velocity.Length();
+            float speed = Len(Velocity);
             if (speed < .25f)
             {
                 // Settle into the nearest double-support phase while standing.

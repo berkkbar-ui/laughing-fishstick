@@ -171,10 +171,11 @@ internal sealed class Athlete
         if (!Materials.TryGetValue((slot, color), out var m))
             Materials[(slot, color)] = m = new StandardMaterial3D
             {
-                AlbedoColor = color, Roughness = slot is "Boots" or "Glove" ? .4f : slot == "Skin" ? .55f : slot == "Hair" ? .6f : .82f,
-                SubsurfScatterEnabled = slot == "Skin", SubsurfScatterStrength = .3f,
-                RimEnabled = slot == "Skin", Rim = .25f, RimTint = .6f,
-                Metallic = slot is "Boots" ? .05f : 0
+                AlbedoColor = color, Roughness = slot is "Boots" ? .28f : slot == "Glove" ? .36f : slot == "Skin" ? .48f : slot == "Hair" ? .52f : .74f,
+                SubsurfScatterEnabled = slot == "Skin", SubsurfScatterStrength = .42f,
+                RimEnabled = slot is "Skin" or "Hair", Rim = .32f, RimTint = .68f,
+                Metallic = slot is "Boots" ? .12f : 0,
+                ClearcoatEnabled = slot == "Boots", Clearcoat = .35f, ClearcoatRoughness = .22f
             };
         return m;
     }
@@ -315,7 +316,8 @@ internal sealed class Athlete
         int end=clip.Length/7-1;
         float t=Mathf.Clamp(phase,0,1)*end;
         int i=Math.Min(end-1,(int)t);
-        return Mathf.DegToRad(Mathf.Lerp(clip[i*7+channel],clip[i*7+channel+7],t-i));
+        float u=t-i;u=u*u*(3-2*u);
+        return Mathf.DegToRad(Mathf.Lerp(clip[i*7+channel],clip[i*7+channel+7],u));
     }
 
     // Solve in parent space to remove the player's non-uniform height and width scaling.
@@ -505,7 +507,7 @@ internal sealed class Athlete
         for (int i = 0; i < 2; i++)
         {
             int side = i == 0 ? -1 : 1;
-            clav[i].Rotation = new(0, 0, side * (.04f + .08f * run));
+            clav[i].Rotation = new(arm[i] * .08f, 0, side * (.05f + .1f * run) + hipsRoll * .15f);
             shoulder[i].Rotation = new(Mathf.Lerp(arm[i],Key(Moves.Fall,.5f,3),p.Fall), 0, armOut[i]);
             biceps[i].Rotation = new(shoulder[i].Rotation.X * .18f, 0, 0);
             elbow[i].Rotation = new(fore[i], 0, 0);

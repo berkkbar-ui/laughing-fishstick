@@ -133,10 +133,10 @@ public partial class KickOff : Node3D
         if(screen==Screen.Result && key==Key.R){Preview();StartGame();return;}
         if(screen==Screen.Live && Replaying && (key==Key.Enter || pad==JoyButton.A)){replayTicks=0;return;}
         if (key == Key.Escape && screen == Screen.Setup) return;
+        if (pad == JoyButton.Start && screen == Screen.Setup) { StartGame(); return; }
         if (key == Key.Escape || pad == JoyButton.Start)
         {
-            if (screen == Screen.Setup) StartGame();
-            else if (screen == Screen.Result) Preview();
+            if (screen == Screen.Result) Preview();
             else Pause();
             return;
         }
