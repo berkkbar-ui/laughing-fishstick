@@ -24,7 +24,6 @@ public partial class KickOff
     private float zoom;
     private bool replayed;
     private bool Replaying => replayTicks > 0;
-    private int CurrentRig => match.State == Phase.Shootout ? 2 : view;
 
     private void Capture()
     {
@@ -82,21 +81,44 @@ public partial class KickOff
         }
     }
 
+    private static BodyFrame Blend(BodyFrame a, BodyFrame b, float t)
+    {
+        if (t <= 0 || a.Position.DistanceSquaredTo(b.Position) > 9) return a;
+        float d = b.Stride - a.Stride;
+        if (d < -Mathf.Pi) d += Mathf.Tau;
+        if (d > Mathf.Pi) d -= Mathf.Tau;
+        return a with
+        {
+            Position = a.Position.Lerp(b.Position, t), Heading = Mathf.LerpAngle(a.Heading, b.Heading, t),
+            Speed = Mathf.Lerp(a.Speed, b.Speed, t), Stride = Mathf.PosMod(a.Stride + d * t, Mathf.Tau),
+            Lean = Mathf.Lerp(a.Lean, b.Lean, t), Pitch = Mathf.Lerp(a.Pitch, b.Pitch, t),
+            Gaze = Mathf.Lerp(a.Gaze, b.Gaze, t), Age = a.Age + t / 120f
+        };
+    }
+
     private void DrawGame(float dt)
     {
-        int index = Replaying ? (write + (ReplayTicks-replayTicks)*History/ReplayTicks) % History : (write + History-1-Lag)%History;
+        // Sub-tick interpolation between two recorded sim frames keeps motion smooth at any refresh rate.
+        float alpha = dt > 0 ? (float)Engine.GetPhysicsInterpolationFraction() : 0;
+        float cursor = Replaying ? (ReplayTicks-replayTicks)*History/(float)ReplayTicks : 0;
+        int index = Replaying ? (write + (int)cursor) % History : (write + History-1-Lag)%History;
+        if (Replaying) alpha = Mathf.Clamp(cursor - Mathf.Floor(cursor) + alpha*History/ReplayTicks, 0, 1);
         var frame = tape[index];
+        var nextFrame = tape[(index+1)%History];
         bool live = screen == Screen.Live && !Replaying;
         for (int i=0;i<22;i++)
         {
-            var body = frame.Bodies[i];
+            var body = Blend(frame.Bodies[i], nextFrame.Bodies[i], alpha);
             int team = i / 11;
             int mark = !live || !(local || team == 0) ? 0 : match.Selected[team] == i ? 1 : match.NextSwitch(team) == i ? 2 : 0;
-            players[i].Render(body, screen == Screen.Setup ? (float)Time.GetTicksMsec()/1000 : frame.Tick/120f, mark);
+            players[i].Render(body, screen == Screen.Setup ? (float)Time.GetTicksMsec()/1000 : frame.Tick/120f + alpha/120f, mark);
             shadows[i] = body.Position;
         }
         var b = frame.Ball;
-        ball.Position = new Vector3(b.P.X,b.H,-b.P.Y);
+        var b2 = nextFrame.Ball;
+        var ballAt = new Vector3(b.P.X,b.H,-b.P.Y);
+        var ballNext = new Vector3(b2.P.X,b2.H,-b2.P.Y);
+        ball.Position = ballAt.DistanceSquaredTo(ballNext) < 25 ? ballAt.Lerp(ballNext,alpha) : ballAt;
         shadows[22] = ball.Position;
         grass.SetShaderParameter("contacts",shadows);
         net.SetShaderParameter("impact",frame.Impact);
@@ -122,46 +144,32 @@ public partial class KickOff
 
     private void CameraFollow(float dt, Vector3 velocity)
     {
-        int rig = CurrentRig;
-        Vector3 target = ball.Position * new Vector3(1,.38f,1) + velocity.LimitLength(18)*.17f;
-        if (rig == 3 && !Replaying)
-        {
-            // Pro view favours the controlled player over the ball.
-            int id = match.Selected[0];
-            target = target.Lerp(players[id].Position, .55f);
-        }
-        // Look ahead of the team in possession so the attack has room in frame.
+        // One broadcast camera: elevated, close enough to read footballers, leading the play.
+        Vector3 target = ball.Position * new Vector3(1,.3f,1) + velocity.LimitLength(20)*.2f;
         if (!Replaying && match.State == Phase.Play)
-            target.X += match.Direction(match.Last/11)*3.5f;
-        if (rig == 1) target.X *= .75f;
-        target.X = Mathf.Clamp(target.X,-52.5f,52.5f);
+            target.X += match.Direction(match.Last/11)*3f;
+        target.X = Mathf.Clamp(target.X,-50f,50f);
         if (focus.DistanceSquaredTo(target) > 20*20 || dt == 0)
         {
             focus = target;
             springSpeed = Vector3.Zero;
         }
         // Analytic critically damped spring with no dependence on render frequency.
-        const float rate = 6;
+        const float rate = 5.5f;
         var error = focus - target;
         var impulse = springSpeed + error*rate;
         float decay = Mathf.Exp(-rate*dt);
         focus = target + (error + impulse*dt)*decay;
         springSpeed = (springSpeed - impulse*rate*dt)*decay;
-        zoom = Mathf.Lerp(zoom,Mathf.Clamp((Mathf.Abs(focus.X)-31)/16,0,1),1-Mathf.Exp(-3*dt));
-        float fov = Replaying ? 39 : rig == 3 ? 54 : rig == 2 ? 44 : rig == 1 ? 46 : 36 - 3*zoom;
-        Vector3 offset = Replaying ? new Vector3(-Mathf.Sign(impact.X == 0 ? focus.X : impact.X)*13,7,14)
-            : rig switch
-            {
-                0 => new Vector3(-focus.X*.16f,17,23 + focus.Z*.4f),
-                1 => new Vector3(-focus.X*.06f,30,31 + focus.Z*.3f),
-                2 => new Vector3(-focus.X*.1f,26,34 + focus.Z*.35f),
-                _ => new Vector3(-match.Direction(0)*11,4.8f,0)
-            };
-        // Keep the lens above the touchline furniture and off the far bench.
+        // Slightly wider when the ball is in the air or travelling fast so the pass stays framed.
+        float wide = Mathf.Clamp(velocity.Length()/26f,0,1)*.7f + Mathf.Clamp(ball.Position.Y/6f,0,1)*.3f;
+        zoom = Mathf.Lerp(zoom,wide,1-Mathf.Exp(-2.5f*dt));
+        float fov = Replaying ? 36 : 36 + 4*zoom;
+        Vector3 offset = Replaying ? new Vector3(-Mathf.Sign(impact.X == 0 ? focus.X : impact.X)*12,6,13)
+            : new Vector3(-focus.X*.12f,16f + 2.5f*zoom,24 + focus.Z*.3f + 3*zoom);
         var wanted = focus + offset;
-        if (rig != 3 || Replaying) wanted.Z = Mathf.Clamp(wanted.Z, -38, 38);
-        wanted.Y = Mathf.Max(wanted.Y, 3);
-        // Frame-rate independent damping of the lens itself removes residual jitter.
+        wanted.Z = Mathf.Clamp(wanted.Z,-38,38);
+        wanted.Y = Mathf.Max(wanted.Y,3);
         float k = 1 - Mathf.Exp(-10*dt);
         camera.Position = dt == 0 ? wanted : camera.Position.Lerp(wanted,k);
         camera.Fov = Mathf.Lerp(camera.Fov,fov,dt == 0 ? 1 : 1-Mathf.Exp(-4*dt));

@@ -153,8 +153,8 @@ public partial class KickOff
         TeamPanel(1,890);
         Dot(new(800,462),47,new Color("0b1529ee"));
         Txt("VS",750,475,34,Lime,100,title);
-        Txt("KEYS   WASD move  ·  Shift sprint  ·  J pass  ·  K shoot  ·  L through  ·  U loft  ·  I tackle  ·  O switch  ·  C camera",0,730,15,Muted,1600);
-        Txt("PAD   L-stick move  ·  RT sprint  ·  A pass  ·  B shoot  ·  Y through  ·  X loft  ·  RB tackle  ·  LB switch  ·  Back camera",0,748,15,Muted,1600);
+        Txt("KEYS   WASD move  ·  Shift sprint  ·  J pass  ·  K shoot  ·  L through  ·  U loft  ·  I tackle  ·  O switch",0,730,15,Muted,1600);
+        Txt("PAD   L-stick move  ·  RT sprint  ·  A pass  ·  B shoot  ·  Y through  ·  X loft  ·  RB tackle  ·  LB switch",0,748,15,Muted,1600);
         Prompt(80,809,"↑ ↓","Navigate");
         Prompt(297,809,"← →","Change");
         Prompt(1239,809,"ENTER / A","Select");
@@ -248,7 +248,7 @@ public partial class KickOff
         else
         {
             Txt("J / A   Pass      K / B   Shoot      L / Y   Through      U / X   Loft",435,493,18,Muted,730);
-            Txt("I / RB   Tackle      O / LB   Switch      C / Back   Camera",435,525,18,Muted,730);
+            Txt("I / RB   Tackle      O / LB   Switch",435,525,18,Muted,730);
             ActionBox(524,552,552,70,0,"RESUME");
         }
         ActionBox(524,639,552,70,done?0:1,"MATCH SETUP");
@@ -290,7 +290,7 @@ public partial class KickOff
         string label=match.State switch
         {
             Phase.Shootout => $"PEN   {match.Teams[0].Penalties} – {match.Teams[1].Penalties}",
-            Phase.Play => Time.GetTicksMsec() - camChanged < 2200 ? $"{period}    /    {Cameras[CurrentRig]} CAM" : period,
+            Phase.Play => period,
             Phase.KickOff => "KICK OFF", Phase.Goal => "GOAL", Phase.Interval => "HALF TIME",
             Phase.GoalKick => "GOAL KICK", Phase.FreeKick => "FREE KICK",
             _ => match.State.ToString().ToUpperInvariant()

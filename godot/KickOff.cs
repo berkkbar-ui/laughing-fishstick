@@ -10,7 +10,6 @@ public partial class KickOff : Node3D
     private static readonly string[] Clubs = ["Harbour", "Atlas", "Union", "Rovers"];
     private static readonly Color[] Kits = [new("167bff"), new("ff4134"), new("ffcb29"), new("ab45fc")];
     private static readonly string[] Formations = ["4-3-3", "4-4-2", "3-5-2"];
-    private static readonly string[] Cameras = ["Broadcast", "Wide", "Tele", "Pro"];
     private readonly int[] teams = [0, 1], shapes = [0, 0];
     private readonly Athlete[] players = new Athlete[22];
     private readonly Controls home = new(false), away = new(true);
@@ -20,8 +19,6 @@ public partial class KickOff : Node3D
     private Match match = null!;
     private Screen screen;
     private bool local, regulation;
-    private int view;
-    private ulong camChanged;
     private Vector3 focus;
     private bool smoke;
     private int smokeSteps, replayDuration;
@@ -77,7 +74,7 @@ public partial class KickOff : Node3D
         {
             var p = match.Players[i];
             var shirt = p.Keeper ? KeeperColor(p.Team) : Kits[teams[p.Team]];
-            players[i].Kit(shirt, Trim[teams[p.Team]], p.Keeper);
+            players[i].Kit(shirt, Trim[teams[p.Team]], p.Keeper, teams[p.Team] % 4);
         }
         screen = Screen.Setup;
         focus = Vector3.Zero;
@@ -122,12 +119,6 @@ public partial class KickOff : Node3D
         if (!e.IsPressed()) return;
         var key = e is InputEventKey k ? k.Keycode : Key.None;
         var pad = e is InputEventJoypadButton b ? b.ButtonIndex : JoyButton.Invalid;
-        if (key == Key.C || pad == JoyButton.Back)
-        {
-            view = (view + 1) % 4;
-            camChanged = Time.GetTicksMsec();
-            return;
-        }
         if (key == Key.Escape && screen == Screen.Setup) return;
         if (key == Key.Escape || pad == JoyButton.Start)
         {
@@ -165,7 +156,7 @@ public partial class KickOff : Node3D
             return;
         }
         Phase last = match.State;
-        int pro = view == 3 && last != Phase.Shootout ? match.Direction(0) : 0;
+        int pro = 0;
         if (smoke && smokeSteps == 361)
             home.Press(new InputEventKey { Keycode = Key.J, Pressed = true }, local);
         var input = home.Read(local, pro, match);
@@ -190,7 +181,6 @@ public partial class KickOff : Node3D
         if (smoke)
         {
             smokeSteps++;
-            view = (smokeSteps / 120) % 4;
             if (smokeSteps == 380)
             {
                 // Exercise the normal goal, net and replay paths after a live pass.

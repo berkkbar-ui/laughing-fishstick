@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # Mono image published by abarichello/godot-ci on Docker Hub.
-    container: barichello/godot-ci:mono-4.4.1
+    container: barichello/godot-ci:mono-4.8
     env:
       GODOT_SILENCE_ROOT_WARNING: "1"
       TAG: kickoff-win64-${{ github.run_id }}-${{ github.run_attempt }}
@@ -24,11 +24,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: |
+            8.0.x
+            10.0.x
       - name: Configure Godot Mono templates
         run: |
           mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config"
-          templates=4.4.1.stable.mono
+          templates=4.8.stable.mono
           if [ ! -d "$HOME/.local/share/godot/export_templates/$templates" ]; then
             ln -s "/root/.local/share/godot/export_templates/$templates" "$HOME/.local/share/godot/export_templates/$templates"
           fi

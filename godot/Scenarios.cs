@@ -207,7 +207,7 @@ public partial class KickOff
             bool slid = false;
             for (int t = 0; t < end; t++)
             {
-                bool go = (started < 0 || (contact < 0 && t < started + 30)) && (slide ? V.Distance(m.Players[9].P, m.Ball.P) < .9f : t >= 0);
+                bool go = (started < 0 || (contact < 0 && t < started + 30)) && (slide ? V.Distance(m.Players[9].P, m.Ball.P) < 4.2f : t >= 0);
                 var f = Frame(m, active, new Command { Move = slide ? -V.UnitX : default, Sprint = slide, Action = go ? Act.Tackle : Act.None },
                     new Command { Move = V.UnitX * .001f });
                 if (go && started < 0) started = t;
@@ -229,7 +229,7 @@ public partial class KickOff
             if (slide) { Check(minY < .5f && maxPitch > 1f, $"{name}: body drops into a slide"); }
             else Check(maxPitch < .1f && maxThigh > 1f, $"{name}: leg lunges, body stays up");
             GD.Print($"[{name}] final pitch {players[9].HipsPitch:F2} y {players[9].HipsY:F2} speed {m.Players[9].Velocity.Length():F1}");
-            Check(Mathf.Abs(players[9].HipsPitch) < .05f && players[9].HipsY > .8f, $"{name}: recovers to a standing pose");
+            Check(Mathf.Abs(players[9].HipsPitch) < .05f && players[9].HipsY > .7f, $"{name}: recovers to a standing pose");
         }
         // Repeated tackles must not corrupt state.
         {

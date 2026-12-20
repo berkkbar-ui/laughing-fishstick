@@ -1,6 +1,6 @@
 # Football Kick Off v2
 
-A Godot 4.4.1 .NET 3D exhibition match for one player against the CPU or two local players. Choose teams and 4-3-3, 4-4-2 or 3-5-2. Three-minute or regulation halves include added time, extra time and shootouts.
+A Godot 4.8 .NET 3D exhibition match for one player against the CPU or two local players. Choose teams and 4-3-3, 4-4-2 or 3-5-2. Three-minute or regulation halves include added time, extra time and shootouts.
 
 ## Windows x64
 
@@ -8,7 +8,7 @@ Get the Windows ZIP from [Releases](https://github.com/berkkbar-ui/laughing-fish
 
 ## Play
 
-Use arrows or the D-pad to select and change settings. Enter or A confirms the selected row. Click a setting to cycle forward, right-click to cycle backward. Start launches a match directly. C or the controller Back button cycles Broadcast, Wide, Tele and Pro. Esc or Start pauses and resumes.
+Use arrows or the D-pad to select and change settings. Enter or A confirms the selected row. Click a setting to cycle forward, right-click to cycle backward. Start launches a match directly. Esc or Start pauses and resumes.
 
 | Action | Home | Away | Gamepad |
 |---|---|---|---|
@@ -24,7 +24,7 @@ In local versus a single gamepad controls away. With two controllers the first c
 
 ## Build and verify
 
-Install the .NET 8 SDK and Godot 4.4.1 **.NET** with matching Mono export templates. Run these commands from the repository root with the .NET editor on PATH as `godot`.
+Install the .NET 10 SDK (and .NET 8 for the simulation tests) and Godot 4.8 **.NET** with matching Mono export templates. Run these commands from the repository root with the .NET editor on PATH as `godot`.
 
 ```sh
 dotnet build -c Release

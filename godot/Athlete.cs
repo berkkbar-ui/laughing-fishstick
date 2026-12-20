@@ -115,17 +115,36 @@ internal sealed class Athlete
         return result;
     }
 
+    private static readonly Shader ClothShader = GD.Load<Shader>("res://shaders/cloth.gdshader");
+    private static readonly Dictionary<(Color, Color, int), ShaderMaterial> Cloths = new();
+
+    private static ShaderMaterial Cloth(Color baseColor, Color accent, int pattern)
+    {
+        if (!Cloths.TryGetValue((baseColor, accent, pattern), out var m))
+        {
+            m = new ShaderMaterial { Shader = ClothShader };
+            m.SetShaderParameter("base_color", baseColor);
+            m.SetShaderParameter("accent_color", accent);
+            m.SetShaderParameter("pattern", pattern);
+            Cloths[(baseColor, accent, pattern)] = m;
+        }
+        return m;
+    }
+
     private static StandardMaterial3D Material(string slot, Color color)
     {
         if (!Materials.TryGetValue((slot, color), out var m))
             Materials[(slot, color)] = m = new StandardMaterial3D
             {
-                AlbedoColor = color, Roughness = slot is "Boots" or "Glove" ? .45f : .82f
+                AlbedoColor = color, Roughness = slot is "Boots" or "Glove" ? .4f : slot == "Skin" ? .55f : slot == "Hair" ? .6f : .82f,
+                SubsurfScatterEnabled = slot == "Skin", SubsurfScatterStrength = .3f,
+                RimEnabled = slot == "Skin", Rim = .25f, RimTint = .6f,
+                Metallic = slot is "Boots" ? .05f : 0
             };
         return m;
     }
 
-    public void Kit(Color shirt, Color shorts, bool keeper)
+    public void Kit(Color shirt, Color shorts, bool keeper, int pattern = 0)
     {
         actionTick = -1000;
         sliding = false;
@@ -146,7 +165,8 @@ internal sealed class Athlete
                 string slot = ((ArrayMesh)part.Mesh).SurfaceGetName(s);
                 part.SetSurfaceOverrideMaterial(s, slot switch
                 {
-                    "Shirt" or "Sleeve" => Material(slot, shirt),
+                    "Shirt" => keeper ? Cloth(shirt, shirt.Darkened(.2f), 0) : Cloth(shirt, shirt.Luminance > .6f ? shirt.Darkened(.14f) : shirt.Lightened(.12f), pattern),
+                    "Sleeve" => Cloth(shirt, shirt, 0),
                     "Shorts" => Material(slot, shorts),
                     "Socks" => Material(slot, sock),
                     "Hair" => Material(slot, hairColor),
@@ -166,12 +186,20 @@ internal sealed class Athlete
         {
             action = Touch.Tackle;
             actionTick = match.Tick;
-            sliding = p.Velocity.Length() > 3.5f;
+            sliding = p.Slide > 0;
+        }
+        if (p.Keeper && p.DiveTick == match.Tick)
+        {
+            action = Touch.Save;
+            actionTick = match.Tick;
+            sliding = false;
+            dive = Side(p, p.P + p.Velocity) < 0 ? -1 : 1;
+            altitude = Mathf.Clamp((match.Ball.H - .3f) / 1.5f, 0, 1);
         }
         if (p.LastAction == match.Tick && p.Contact is not Touch.Control)
         {
-            bool underway = action == Touch.Tackle && match.Tick - actionTick < 60;
-            if (!(p.Contact == Touch.Tackle && underway))
+            bool underway = action == p.Contact && (action == Touch.Tackle || action == Touch.Save) && match.Tick - actionTick < 70;
+            if (!underway)
             {
                 sliding = false;
                 action = p.Contact;
