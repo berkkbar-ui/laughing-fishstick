@@ -20,7 +20,7 @@ Sprint into a tackle to slide. Sprint with loft for a cross. Aim up or down on a
 
 ## Development
 
-Install .NET 10 and .NET 8, Godot 4.8 .NET and its matching Mono export templates. Run from the root.
+Install .NET SDK 11.0.101, Godot 4.8 .NET and its matching Mono export templates. Run from the root.
 
 ~~~sh
 dotnet build -c Release
