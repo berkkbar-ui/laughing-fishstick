@@ -1,5 +1,16 @@
 # Football Kick Off changelog
 
+## 0.3.0-alpha
+
+### Presentation
+- Rebuilt the five skinned footballers with denser meshes, shaped faces and hair, and a 41-bone rig that binds ribs, jaw, clavicles, biceps, twist bones, quads and calves.
+- Evening floodlights, updated grass, net and cloth shaders, and a more humanoid terrace crowd. The HUD was restyled while keeping the same match controls.
+- Venue GLBs keep the contracted pitch, goal, stadium and ball spans.
+
+### Engineering
+- Removed Unity leftovers, unused pipeline files and the 0.1 QA baseline.
+- Retargeted the simulation, tests, game and stats tools to .NET 11 with SDK 11.0.101. Core now uses the same modern target as the Godot project.
+
 ## 0.2.0-alpha
 
 ### Players and animation
