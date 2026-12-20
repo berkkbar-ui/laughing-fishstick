@@ -39,11 +39,12 @@ namespace FootballSim
             Selected[t] = p.Id;
             p.LastAction = Tick;
             if (fresh)
-                p.Decision = Tick + 185 + (int)(Rand() * 345);
+                p.Decision = Tick + (int)((185 + Rand() * 345) * (human ? 1 : 1.24f - .12f * Level[t]));
             V goal = new V(dir * End, 0), toGoal = goal - Ball.P;
             float distance = toGoal.Length();
             float facing = V.Dot(p.Face, Unit(toGoal));
-            float composure = p.Skill * p.Balance * (.82f + .18f * facing) * (1 - .38f * pressure) * (1 - .12f * Abs(Sin(Tick * .071f)) * p.Velocity.Length() / 8);
+            float execution = human ? 1 : .9f + .05f * Level[t];
+            float composure = execution * p.Skill * p.Balance * (.82f + .18f * facing) * (1 - .38f * pressure) * (1 - .12f * Abs(Sin(Tick * .071f)) * p.Velocity.Length() / 8);
             bool header = Ball.H > 1.55f;
             Act act = cmd.Action;
             if (hands)

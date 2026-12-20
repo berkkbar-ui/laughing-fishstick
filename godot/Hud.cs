@@ -17,7 +17,9 @@ public partial class KickOff
     private readonly List<(Rect2 rect,int row,int delta)> targets = new();
     private Font title = null!, bold = null!;
     private int cursor;
-    private int RowCount => screen == Screen.Setup ? 7 : screen == Screen.Result ? 1 : 2;
+    private static readonly string[] Levels = ["BEGINNER","AMATEUR","PROFESSIONAL","WORLD CLASS"];
+    private int difficulty = 2;
+    private int RowCount => screen == Screen.Setup ? 8 : screen == Screen.Result ? 1 : 2;
 
     private void BuildHud()
     {
@@ -52,7 +54,8 @@ public partial class KickOff
     private void Activate(int delta)
     {
         if (screen == Screen.Result || (screen == Screen.Pause && cursor == 1)) { Preview(); return; }
-        if (screen == Screen.Pause || cursor == 6) { StartGame(); return; }
+        if (screen == Screen.Pause || cursor == 7) { StartGame(); return; }
+        if (cursor == 6) difficulty = (difficulty + delta + 4) % 4;
         if (cursor == 0) local = !local;
         if (cursor == 5) regulation = !regulation;
         if (cursor is >= 1 and <= 4)
@@ -155,7 +158,10 @@ public partial class KickOff
         Prompt(80,809,"↑ ↓","Navigate");
         Prompt(297,809,"← →","Change");
         Prompt(1239,809,"ENTER / A","Select");
-        ActionBox(571,753,458,83,6,"KICK OFF    ›");
+        Card(650,161,300,54,cursor==6?new Color("334b62"):Glass,27);
+        Txt("DIFFICULTY   "+Levels[difficulty],650,194,17,cursor==6?Lime:Ice,300);
+        targets.Add((new(650,161,300,54),6,1));
+        ActionBox(571,753,458,83,7,"KICK OFF    ›");
     }
 
     private void Pills(int x,int y,int row,string text,string first,string second,bool right)
@@ -284,7 +290,7 @@ public partial class KickOff
         string label=match.State switch
         {
             Phase.Shootout => $"PEN   {match.Teams[0].Penalties} – {match.Teams[1].Penalties}",
-            Phase.Play => $"{period}    /    {Cameras[CurrentRig]}",
+            Phase.Play => Time.GetTicksMsec() - camChanged < 2200 ? $"{period}    /    {Cameras[CurrentRig]} CAM" : period,
             Phase.KickOff => "KICK OFF", Phase.Goal => "GOAL", Phase.Interval => "HALF TIME",
             Phase.GoalKick => "GOAL KICK", Phase.FreeKick => "FREE KICK",
             _ => match.State.ToString().ToUpperInvariant()
@@ -300,8 +306,11 @@ public partial class KickOff
         }
         if(match.State==Phase.Goal)
         {
-            Card(560,300,480,120,new Color("041222d8"),22);
-            Txt("GOAL!",560,385,76,Lime,480,title);
+            int scoring=match.Last/11;
+            Card(520,292,560,150,new Color("041222e0"),22);
+            Rect(537,292,526,7,Kits[teams[scoring]]);
+            Txt("GOAL!",520,372,76,Lime,560,title);
+            Txt($"{Names[match.Last].ToUpperInvariant()}   ·   {Short[teams[scoring]]}   {match.Teams[0].Goals} – {match.Teams[1].Goals}",520,418,24,Ice,560);
         }
         else if(match.State==Phase.Interval)
         {
@@ -310,8 +319,9 @@ public partial class KickOff
         }
         PlayerPill(0,40);
         PlayerPill(1,1200);
-        Card(651,701,298,177,new Color("041222ac"));
-        Field(new(667,715,266,149),new Color("c4e4ef90"));
+        Card(651,701,298,177,new Color("041222a0"),16);
+        Rect(667,715,266,149,new Color("1f6a3a55"));
+        Field(new(667,715,266,149),new Color("d8efe8a8"));
         V Radar(System.Numerics.Vector2 p) => new(800+p.X*266/105,789.5f-p.Y*149/68);
         foreach(var p in match.Players)
         {

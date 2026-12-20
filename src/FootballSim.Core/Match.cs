@@ -47,6 +47,9 @@ namespace FootballSim
         Command[] orders = new Command[22];
         readonly int half;
         readonly bool knockout;
+        // CPU difficulty per team: 0 Beginner, 1 Amateur, 2 Professional (baseline), 3 World Class.
+        // Only decision tempo and execution consistency change; speed and attributes are untouched.
+        public int[] Level = { 2, 2 };
         uint seed;
         public int Tick, Period, Clock, Added, Last, Receiver = -1;
         public int Direction(int team) => (team + Period) % 2 == 0 ? 1 : -1;

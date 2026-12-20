@@ -69,4 +69,18 @@ public class CpuMatches(ITestOutputHelper log)
         Assert.InRange(results.Average(r => r.Pass), .64, .9);
         Assert.All(results, r => Assert.InRange(r.Possession, 0, .17));
     }
+
+    [Fact]
+    public void HigherDifficultyBeatsLowerOverManySeeds()
+    {
+        int strong = 0, weak = 0;
+        for (uint i = 0; i < 16; i++)
+        {
+            var m = new Match(i * 131 + 9, Shape.FourThreeThree, Shape.FourThreeThree, 180, true, 0, 1) { Level = { [0] = 3, [1] = 0 } };
+            while (m.State != Phase.Finished) m.Step();
+            strong += m.Teams[0].Goals; weak += m.Teams[1].Goals;
+        }
+        log.WriteLine($"World Class {strong} - {weak} Beginner over 16 matches");
+        Assert.True(strong > weak);
+    }
 }

@@ -18,12 +18,14 @@ internal sealed class Athlete
     private static readonly Color[] Skin = [new("f1c9a5"), new("d9a47c"), new("a86f4c"), new("6f4430")];
     private static readonly Color[] Hair = [new("1c1612"), new("4a3220"), new("a8794a"), new("d9c08a")];
     private static readonly Dictionary<(string, Color), StandardMaterial3D> Materials = new();
-    private static ArrayMesh? pelvisMesh, torsoMesh, neckMesh, headMesh, armMesh, foreMesh, thighMesh, shinMesh, bootMesh;
+    private static ArrayMesh[] hairMeshes = null!;
+    private static ArrayMesh? faceBit, earBit, eyeBit, pelvisMesh, torsoMesh, neckMesh, headMesh, armMesh, foreMesh, thighMesh, shinMesh, bootMesh;
 
     private readonly Node3D body, hips, spine, neck, head;
     private readonly Node3D[] shoulder = new Node3D[2], elbow = new Node3D[2];
     private readonly Node3D[] hip = new Node3D[2], knee = new Node3D[2], ankle = new Node3D[2];
     private readonly List<MeshInstance3D> parts = new();
+    private readonly List<MeshInstance3D> hair = new();
     private readonly MeshInstance3D ring, nextRing, chevron;
     private readonly Label3D number;
     private readonly int id;
@@ -46,6 +48,10 @@ internal sealed class Athlete
         Part(neck, neckMesh!);
         head = Pivot(neck, 0, .10f, 0);
         Part(head, headMesh!);
+        foreach (var hairStyle in hairMeshes) hair.Add(Part(head, hairStyle));
+        Part(head, faceBit!, new Vector3(0, .105f, -.104f), new Vector3(-Mathf.Pi / 2 + .25f, 0, 0));
+        for (int e = -1; e <= 1; e += 2) Part(head, earBit!, new Vector3(e * .092f, .13f, .01f), new Vector3(0, 0, -e * Mathf.Pi / 2));
+        for (int e = -1; e <= 1; e += 2) Part(head, eyeBit!, new Vector3(e * .036f, .152f, -.098f), default);
         number = new Label3D
         {
             Text = (id % 11 + 1).ToString(), FontSize = 96, PixelSize = .0034f, OutlineSize = 10, Shaded = false,
@@ -56,7 +62,7 @@ internal sealed class Athlete
         for (int i = 0; i < 2; i++)
         {
             int side = i == 0 ? -1 : 1;
-            shoulder[i] = Pivot(spine, side * .205f, .43f, 0);
+            shoulder[i] = Pivot(spine, side * .2f, .415f, 0);
             Part(shoulder[i], armMesh!);
             elbow[i] = Pivot(shoulder[i], 0, -.30f, 0);
             Part(elbow[i], foreMesh!);
@@ -86,11 +92,12 @@ internal sealed class Athlete
         return node;
     }
 
-    private void Part(Node3D parent, ArrayMesh mesh)
+    private MeshInstance3D Part(Node3D parent, ArrayMesh mesh, Vector3 at = default, Vector3 rotation = default)
     {
-        var instance = new MeshInstance3D { Mesh = mesh };
+        var instance = new MeshInstance3D { Mesh = mesh, Position = at, Rotation = rotation };
         parent.AddChild(instance);
         parts.Add(instance);
+        return instance;
     }
 
     public static MeshInstance3D Ring(Node3D parent, string color, float radius, float width = .085f)
@@ -123,7 +130,12 @@ internal sealed class Athlete
         actionTick = -1000;
         sliding = false;
         var skin = Skin[(id * 7 + 3) % Skin.Length];
-        var hair = Hair[(id * 5 + 1) % Hair.Length];
+        var hairColor = Hair[(id * 5 + 1) % Hair.Length];
+        int style = (id * 3 + id / 4) % hairMeshes.Length;
+        for (int h = 0; h < hair.Count; h++) hair[h].Visible = h == style;
+        // Reusable body presets: height and build vary per player.
+        float tall = .96f + (id * 13 % 9) * .0125f, build = .94f + (id * 7 % 8) * .02f;
+        body.Scale = new Vector3(build, tall, build);
         var sock = keeper ? shorts : shirt.Darkened(.12f);
         bool lightShirt = shirt.Luminance > .5f;
         number.Modulate = lightShirt ? new Color("0b1220") : Colors.White;
@@ -137,7 +149,9 @@ internal sealed class Athlete
                     "Shirt" or "Sleeve" => Material(slot, shirt),
                     "Shorts" => Material(slot, shorts),
                     "Socks" => Material(slot, sock),
-                    "Hair" => Material(slot, hair),
+                    "Hair" => Material(slot, hairColor),
+                    "Collar" => Material(slot, shirt.Darkened(.28f)),
+                    "Eye" => Material(slot, new Color("120c0a")),
                     "Boots" => Material(slot, new Color(keeper ? "e8f23c" : "15181d")),
                     "Hand" => keeper ? Material("Glove", Colors.White.Darkened(.05f)) : Material("Skin", skin),
                     _ => Material("Skin", skin)
@@ -415,21 +429,29 @@ internal sealed class Athlete
     private static void BuildMeshes()
     {
         if (pelvisMesh != null) return;
-        pelvisMesh = Build(S("Shorts", Y(-.15f, .165f, .11f), Y(-.06f, .18f, .12f), Y(.04f, .17f, .11f), Y(.08f, .16f, .1f)));
-        torsoMesh = Build(S("Shirt", Y(-.12f, .175f, .115f, .0f), Y(0, .165f, .105f), Y(.14f, .155f, .1f), Y(.28f, .185f, .115f),
-            Y(.38f, .215f, .125f), Y(.45f, .215f, .115f), Y(.49f, .14f, .09f), Y(.51f, .06f, .06f)));
-        neckMesh = Build(S("Skin", Y(-.02f, .062f, .062f), Y(.05f, .055f, .056f), Y(.12f, .05f, .052f)));
-        headMesh = Build(S("Skin", Y(-.01f, .04f, .055f, -.012f), Y(.03f, .07f, .085f, -.006f), Y(.09f, .084f, .1f), Y(.16f, .088f, .105f),
-                Y(.22f, .076f, .092f), Y(.265f, .035f, .05f), Y(.28f, .01f, .012f)),
-            S("Hair", Y(.12f, .092f, .104f, .006f), Y(.17f, .094f, .112f, .012f), Y(.225f, .082f, .098f, .008f), Y(.268f, .04f, .056f, .004f), Y(.285f, .008f, .01f)));
-        armMesh = Build(S("Skin", Y(.045f, .035f, .035f), Y(.0f, .056f, .056f), Y(-.1f, .052f, .052f), Y(-.2f, .046f, .046f), Y(-.3f, .04f, .04f), Y(-.325f, .028f, .028f)),
-            S("Sleeve", Y(.055f, .045f, .045f), Y(.02f, .068f, .066f), Y(-.06f, .066f, .064f), Y(-.15f, .058f, .058f)));
-        foreMesh = Build(S("Skin", Y(.03f, .04f, .04f), Y(-.04f, .043f, .043f), Y(-.15f, .037f, .037f), Y(-.25f, .029f, .029f), Y(-.275f, .024f, .024f)),
+        pelvisMesh = Build(S("Shorts", Y(-.17f, .168f, .112f), Y(-.1f, .182f, .12f), Y(-.02f, .176f, .115f), Y(.05f, .165f, .108f), Y(.085f, .155f, .1f)));
+        torsoMesh = Build(
+            S("Shirt", Y(-.13f, .17f, .11f), Y(-.03f, .158f, .1f), Y(.1f, .16f, .1f), Y(.2f, .18f, .108f), Y(.3f, .205f, .12f),
+                Y(.38f, .224f, .124f), Y(.44f, .214f, .11f), Y(.475f, .165f, .088f), Y(.497f, .098f, .072f), Y(.505f, .07f, .062f)),
+            S("Collar", Y(.462f, .087f, .078f), Y(.49f, .08f, .072f), Y(.515f, .073f, .067f)));
+        neckMesh = Build(S("Skin", Y(-.02f, .064f, .064f), Y(.05f, .056f, .056f), Y(.12f, .052f, .054f)));
+        headMesh = Build(S("Skin", Y(-.012f, .042f, .056f, -.012f), Y(.03f, .068f, .08f, -.008f), Y(.07f, .08f, .094f), Y(.11f, .086f, .102f, .004f),
+                Y(.16f, .09f, .108f, .006f), Y(.2f, .084f, .1f, .004f), Y(.24f, .064f, .078f), Y(.268f, .034f, .046f), Y(.28f, .01f, .012f)));
+        hairMeshes = [
+            Build(S("Hair", Y(.12f, 0.108f, 0.120f, .008f), Y(.17f, 0.111f, 0.128f, .014f), Y(.225f, 0.100f, 0.114f, .01f), Y(.268f, 0.059f, 0.074f, .006f), Y(.286f, .008f, .01f))),
+            Build(S("Hair", Y(.06f, 0.111f, 0.126f, .022f), Y(.13f, 0.122f, 0.138f, .022f), Y(.19f, 0.118f, 0.134f, .016f), Y(.24f, 0.100f, 0.114f, .008f), Y(.28f, 0.064f, 0.074f), Y(.305f, .01f, .012f))),
+            Build(S("Hair", Y(.13f, 0.104f, 0.119f, .005f), Y(.18f, 0.106f, 0.124f, .008f), Y(.23f, 0.089f, 0.102f, .004f), Y(.27f, 0.050f, 0.062f, .002f), Y(.282f, .008f, .01f)))];
+        eyeBit = Build(S("Eye", Y(-.008f, .002f, .002f), Y(0f, .011f, .008f), Y(.008f, .002f, .002f)));
+        faceBit = Build(S("Skin", Y(-.03f, .004f, .004f), Y(-.01f, .02f, .02f), Y(.02f, .026f, .026f), Y(.05f, .012f, .012f), Y(.06f, .002f, .002f)));
+        earBit = Build(S("Skin", Y(-.025f, .006f, .014f), Y(0f, .016f, .024f), Y(.025f, .008f, .016f)));
+        armMesh = Build(S("Skin", Y(.045f, .036f, .036f), Y(.0f, .056f, .056f), Y(-.1f, .054f, .054f), Y(-.2f, .046f, .046f), Y(-.3f, .04f, .04f), Y(-.325f, .028f, .028f)),
+            S("Sleeve", Y(.05f, .05f, .05f), Y(.015f, .069f, .067f), Y(-.05f, .068f, .066f), Y(-.12f, .064f, .062f), Y(-.158f, .063f, .06f)));
+        foreMesh = Build(S("Skin", Y(.03f, .04f, .04f), Y(-.04f, .045f, .045f), Y(-.15f, .038f, .038f), Y(-.25f, .029f, .029f), Y(-.275f, .024f, .024f)),
             S("Hand", Y(-.255f, .03f, .02f), Y(-.3f, .042f, .028f), Y(-.35f, .036f, .024f), Y(-.385f, .016f, .012f)));
-        thighMesh = Build(S("Skin", Y(.05f, .088f, .088f), Y(-.02f, .1f, .1f), Y(-.15f, .094f, .094f), Y(-.28f, .08f, .08f), Y(-.38f, .064f, .064f), Y(-.435f, .05f, .05f)),
-            S("Shorts", Y(.06f, .104f, .104f), Y(-.03f, .112f, .112f), Y(-.14f, .113f, .113f), Y(-.22f, .108f, .108f)));
-        shinMesh = Build(S("Skin", Y(.035f, .05f, .05f), Y(-.06f, .054f, .054f), Y(-.2f, .046f, .05f, .012f), Y(-.35f, .037f, .037f), Y(-.4f, .034f, .034f)),
-            S("Socks", Y(-.075f, .058f, .058f), Y(-.15f, .06f, .062f, .012f), Y(-.2f, .052f, .056f, .012f), Y(-.32f, .042f, .042f), Y(-.4f, .039f, .039f), Y(-.415f, .037f, .037f)));
+        thighMesh = Build(S("Skin", Y(.05f, .09f, .09f), Y(-.02f, .103f, .103f), Y(-.15f, .096f, .096f), Y(-.28f, .08f, .08f), Y(-.38f, .064f, .064f), Y(-.435f, .05f, .05f)),
+            S("Shorts", Y(.06f, .108f, .108f), Y(-.03f, .118f, .118f), Y(-.14f, .122f, .122f), Y(-.22f, .12f, .12f), Y(-.235f, .118f, .118f)));
+        shinMesh = Build(S("Skin", Y(.035f, .05f, .05f), Y(-.06f, .056f, .056f), Y(-.2f, .047f, .05f, .012f), Y(-.35f, .037f, .037f), Y(-.4f, .034f, .034f)),
+            S("Socks", Y(-.075f, .06f, .06f), Y(-.15f, .062f, .064f, .012f), Y(-.2f, .054f, .058f, .012f), Y(-.32f, .042f, .042f), Y(-.4f, .039f, .039f), Y(-.415f, .037f, .037f)));
         bootMesh = Build(S("Boots", Z(.10f, .033f, .035f, -.03f), Z(.07f, .042f, .05f, -.02f), Z(.0f, .047f, .045f, -.025f),
             Z(-.07f, .05f, .038f, -.032f), Z(-.14f, .048f, .03f, -.04f), Z(-.21f, .035f, .02f, -.05f), Z(-.235f, .015f, .01f, -.056f)));
     }
@@ -442,7 +464,7 @@ internal sealed class Athlete
     private static ArrayMesh Build(params (string slot, Rg[] rings)[] surfaces)
     {
         var mesh = new ArrayMesh();
-        const int n = 14;
+        const int n = 20;
         foreach (var (slot, rings) in surfaces)
         {
             var st = new SurfaceTool();

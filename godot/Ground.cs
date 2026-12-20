@@ -12,8 +12,11 @@ public partial class KickOff
             {
                 "Turf" or "Stripe" => grass,
                 "Net" => net,
+                "LED" => boards,
+                "Seats" => new StandardMaterial3D { AlbedoColor = new Color("182135") },
+                "Lamp" => new StandardMaterial3D { AlbedoColor = new Color("d8e2ee") },
                 "Gold" => new StandardMaterial3D { Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color(1,1,1,0) },
-                "Chalk" => new StandardMaterial3D { AlbedoColor = Colors.White, Roughness = .6f },
+                "Chalk" => new StandardMaterial3D { AlbedoColor = Colors.White, EmissionEnabled = true, Emission = new Color("6c7c85") },
                 _ => null
             };
             if (surface != null) mesh.SetSurfaceOverrideMaterial(i, surface);
@@ -23,14 +26,15 @@ public partial class KickOff
     private static ShaderMaterial ShaderSurface(string name) =>
         new() { Shader = GD.Load<Shader>($"res://shaders/{name}.gdshader") };
 
-    private ShaderMaterial grass = null!, net = null!;
+    private ShaderMaterial grass = null!, net = null!, boards = null!;
     private readonly Vector3[] shadows = new Vector3[23];
 
-    // Daylight training ground: soft sun, blue sky, light haze. Nothing tall near the pitch.
+    // Late-afternoon match light: low warm sun, blue sky. Floodlight lamps stay as dark fixtures.
     private void Day()
     {
         grass = ShaderSurface("grass");
         net = ShaderSurface("net");
+        boards = ShaderSurface("boards");
         AddChild(new WorldEnvironment { Environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = new ProceduralSkyMaterial
@@ -43,9 +47,15 @@ public partial class KickOff
             TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 6,
             FogEnabled = false, FogLightColor = new Color("cfe0ee"), FogDensity = .0007f, FogAerialPerspective = .25f
         }});
+        AddChild(new MeshInstance3D
+        {
+            Mesh = new PlaneMesh { Size = new(900, 900) },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("56606c"), Roughness = 1 },
+            Position = new(0, -.05f, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
         AddChild(new DirectionalLight3D
         {
-            RotationDegrees = new(-52, -28, 0), ShadowEnabled = true, DirectionalShadowMaxDistance = 110,
+            RotationDegrees = new(-44, -32, 0), ShadowEnabled = true, DirectionalShadowMaxDistance = 110,
             ShadowBlur = 1.6f, ShadowOpacity = .5f, LightColor = new Color("fff3dc"), LightEnergy = .95f
         });
     }
