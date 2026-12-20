@@ -161,8 +161,8 @@ public partial class KickOff : Node3D
         }
         Phase last = match.State;
         int pro = 0;
-        if (smoke && smokeSteps == 361)
-            home.Press(new InputEventKey { Keycode = home.Bindings[0], Pressed = true }, local);
+        if (smoke && smokeSteps is 361 or 367)
+            home.Press(new InputEventKey { Keycode = home.Bindings[0], Pressed = smokeSteps == 361 }, local);
         var input = home.Read(local, pro, match);
         if (smoke && smokeSteps is >= 239 and < 380)
         {
