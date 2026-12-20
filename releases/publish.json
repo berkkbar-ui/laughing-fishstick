@@ -1,0 +1,42 @@
+{
+  "version": "0.1.0-alpha",
+  "target": "fbacdf9d1916461affcef6312880fdd30709ad3a",
+  "assets": [
+    {
+      "name": "FootballKickOff-0.1.0-alpha-QA.zip",
+      "size": 6046997,
+      "sha256": "40b4af6b164a520184f03f247cf317eda0d3429632338622f1f6e850dd7e4ca0",
+      "parts": [
+        "32119f3d0f9bf6bed3a18cd95072013bc0acf966"
+      ]
+    },
+    {
+      "name": "FootballKickOff-0.1.0-alpha-source.zip",
+      "size": 5365383,
+      "sha256": "bc6ef166d233cff3121f7a4f5e99fb844b0a0dbd5bbf3a723b65c1b1ab8c60c1",
+      "parts": [
+        "43e54ecca103357a15fdac5ca27e14ca4e51f19b"
+      ]
+    },
+    {
+      "name": "FootballKickOff-0.1.0-alpha-win64.zip",
+      "size": 81730011,
+      "sha256": "23536f26239d4bfdfc3761497cf63816da086c5479271299f52f572fc22e4240",
+      "parts": [
+        "cbef8a8b273f859c087eb8886aeeebf6b6641b69",
+        "26d61406f52c0d8d8ce0d955c701b943594c7c7f",
+        "c71641bf121ab27fcbcaccaf664ddc7caa95115f",
+        "914ec47056d07b090512faf565d2aa25db1232ce",
+        "829a14054eb9f57f29a94cb1c1e22bb2d6d7ec60",
+        "8ca1f593eed0ce816d7264b4aee1a5b8b7fd013a",
+        "6d3997768fa77681f37ed779542d37618e4526bd",
+        "d3c0b661a09f4b95e1131fb8e03c536134f930b6",
+        "16464b4a36b7606e70fde1be78a9b0128ba284fd",
+        "3d9942c0ccb8111c785658c9b9dd777683dece39",
+        "64a10a4239bf118cf3caa38a5e70f7c81ad1bfa5",
+        "854c300fbbaa28c58002cc51f0e510e5c65c877b",
+        "87a52346ff72ebb1f0a090a72c1dc077b4ff6e12"
+      ]
+    }
+  ]
+}

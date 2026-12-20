@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: kickoff-windows-release
@@ -19,7 +19,7 @@ jobs:
     container: barichello/godot-ci:mono-4.8
     env:
       GODOT_SILENCE_ROOT_WARNING: "1"
-      TAG: kickoff-win64-${{ github.run_id }}-${{ github.run_attempt }}
+
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -38,6 +38,9 @@ jobs:
           godot --version
       - name: Verify match contracts and launch the game
         run: |
+          version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' godot/project.godot)
+          test -n "$version"
+          grep -F "## $version" CHANGELOG.md
           dotnet build -c Release
           dotnet test -c Release --no-build
           dotnet build godot/FootballKickOff.csproj -c Debug
@@ -54,31 +57,31 @@ jobs:
           for f in FootballSim.Core.dll FootballKickOff.dll GodotSharp.dll coreclr.dll hostfxr.dll hostpolicy.dll System.Private.CoreLib.dll; do
             test -s "data_FootballKickOff_windows_x86_64/$f"
           done
-          zip -qr ../FootballKickOff-win64.zip .
-          unzip -tq ../FootballKickOff-win64.zip
-          test "$(stat -c %s ../FootballKickOff-win64.zip)" -lt 100000000
-      - name: Publish Windows x86_64
-        uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ env.TAG }}
-          target_commitish: ${{ github.sha }}
-          name: Football Kick Off • Windows x64 • ${{ github.run_number }}.${{ github.run_attempt }}
-          body: Extract the entire ZIP and run FootballKickOff.exe alongside its PCK and data folder.
-          files: build/FootballKickOff-win64.zip
-          fail_on_unmatched_files: true
-      - name: Keep the two latest automated Windows builds
-        uses: actions/github-script@v7
+          name: windows-distribution
+          path: build/windows
+          include-hidden-files: true
+  package:
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
-          script: |
-            const repo = context.repo;
-            const releases = await github.paginate(github.rest.repos.listReleases, {...repo, per_page: 100});
-            const old = releases.filter(r =>
-              !r.draft && r.tag_name !== process.env.TAG &&
-              /^kickoff-win64-\d+-\d+$/.test(r.tag_name) &&
-              r.author?.login === 'github-actions[bot]' &&
-              r.assets.length === 1 && r.assets[0].name === 'FootballKickOff-win64.zip'
-            ).sort((a,b) => Date.parse(b.published_at) - Date.parse(a.published_at));
-            for (const r of old.slice(1)) {
-              await github.rest.repos.deleteRelease({...repo, release_id: r.id});
-              await github.rest.git.deleteRef({...repo, ref: 'tags/' + r.tag_name});
-            }
+          name: windows-distribution
+          path: build/windows
+      - name: Stamp, package and verify Windows
+        shell: pwsh
+        run: |
+          $v=(Select-String '^config/version="([^"]+)"' godot/project.godot).Matches[0].Groups[1].Value
+          "VERSION=$v" >> $env:GITHUB_ENV
+          Invoke-WebRequest https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe -OutFile rcedit.exe
+          ./tools/Package.ps1 -Editor "$PWD/rcedit.exe"
+          Expand-Archive "build/FootballKickOff-$v-win64.zip" build/test
+          $p=Start-Process build/test/FootballKickOff.exe -ArgumentList '--headless --fixed-fps 60 -- --smoke' -PassThru
+          if (!$p.WaitForExit(90000) -or $p.ExitCode -ne 0) {throw 'Smoke test failed'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FootballKickOff-${{ env.VERSION }}-win64
+          path: build/*.zip

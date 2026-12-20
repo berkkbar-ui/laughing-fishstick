@@ -1,0 +1,28 @@
+name: Publish verified game
+on:
+  push:
+    branches: [main]
+    paths: ['releases/publish.json']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-verified-game
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify archives, publish and check anonymous downloads
+        run: python3 tools/publish.py publish
+        env:
+          GH_TOKEN: ${{ github.token }}

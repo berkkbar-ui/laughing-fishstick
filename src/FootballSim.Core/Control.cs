@@ -67,7 +67,7 @@ namespace FootballSim
         {
             if (id < 0 || id >= Players.Length || (id != Carrier && id != Last)) return -1;
             int target = Choose(Players[id], aim, true);
-            previewLock[Players[id].Team] = target;
+
             return target;
         }
     }

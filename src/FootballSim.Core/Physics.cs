@@ -41,6 +41,7 @@ namespace FootballSim
         Goal,
         Interval,
         Shootout,
+        Penalty,
         Finished
     }
 
@@ -130,7 +131,8 @@ namespace FootballSim
         // Tick of the latest tackle attempt, whether or not it reached the ball (read by presentation).
         public int TackleTick = -1000, DiveTick = -1000;
         // Ticks left in a slide tackle or keeper dive (steering locked while > 0).
-        public int Slide, Down;
+        public int Slide, Down, Bookings, FallTick=-999;
+        public bool SentOff=>Bookings>=2;
         public int Team => Id / 11;
         public bool Keeper => Id % 11 == 0;
 
@@ -149,7 +151,7 @@ namespace FootballSim
             V turn = input.Jockey ? ball - P : desired;
             float angle = turn.LengthSquared() < .01f ? 0 : Atan2(Face.X * turn.Y - Face.Y * turn.X, V.Dot(Face, turn));
             bool pivot = carrying && !input.Sprint;
-            float rate = Dt * (pivot ? 16f : 12 - .85f * Velocity.Length());
+            float rate = Dt * (pivot ? 18f : 12 - .85f * Velocity.Length());
             Face = Unit(Rotate(Face, Math.Clamp(angle, -rate, rate)));
             V acc = Limit((desired - Velocity) * 9, (V.Dot(Velocity, desired - Velocity) < 0 ? (pivot ? 22 : 15) : 10) * Balance * (.9f + .1f * Stamina));
             Lean += (acc * .016f - Lean) * Dt * 10;

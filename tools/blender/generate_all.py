@@ -113,9 +113,16 @@ for s in (-1,1):
         box((52.5*s+.22*s,34*j,1.4),(.44,.02,.28),'Gold')
 export('Pitch')
 for s in (-1,1):
-    box((52.5*s,0,2.5),(.12,7.56,.12))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24,radius=.06,depth=7.56,location=(52.5*s,0,2.5),rotation=(m.pi/2,0,0))
+    finish('Crossbar','Chalk')
+    box((54.3*s,0,.025),(.055,7.46,.05),'Steel')
+    for i in range(1,10):
+        box(((52.5+.18*i)*s,0,2.44),(.012,7.44,.012),'Net')
     for j in (-1,1):
-        box((52.5*s,3.72*j,1.25),(.12,.12,2.5))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24,radius=.06,depth=2.5,location=(52.5*s,3.72*j,1.25))
+        finish('Post','Chalk')
+        box((54.55*s,3.86*j,1.39),(.05,.05,2.78),'Steel')
+        box((53.4*s,3.72*j,.03),(1.8,.055,.06),'Steel')
         for i in range(11):
             box(((52.5+i*.18)*s,3.72*j,1.22),(.016,.016,2.44),'Net')
     # Short connected spans give the vertex shader enough samples for a local wave.
@@ -129,6 +136,7 @@ for s in (-1,1):
             box((54.3*s,(k-9.5)*.372,2.44*i/14),(.016,.372,.016),'Net')
         for j in (-1,1):
             box((53.4*s,3.72*j,2.44*i/14),(1.8,.016,.016),'Net')
+bpy.ops.wm.save_as_mainfile(filepath=str(Path(__file__).parent/'Goals.blend'))
 export('Goals')
 bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4,radius=.11)
 obj=finish('Ball','Chalk')

@@ -19,7 +19,7 @@ namespace FootballSim
         {
             float first = -53, second = -53;
             foreach (var q in Players)
-                if (q.Team != team)
+                if (!q.SentOff && q.Team != team)
                 {
                     float x = q.P.X * Direction(team);
                     if (x > first)
@@ -46,7 +46,7 @@ namespace FootballSim
             float first = 99999, second = 99999;
             for (int i = team * 11 + 1; i < team * 11 + 11; i++)
             {
-                var p = Players[i];
+                var p = Players[i]; if(p.SentOff)continue;
                 float d = V.DistanceSquared(p.P + p.Velocity * .16f, lead);
                 if (i == Receiver)
                     d = -2;
@@ -66,7 +66,7 @@ namespace FootballSim
                 }
             }
 
-            if (!attack && V.Distance(Players[Selected[team]].P, b) > 15)
+            if (!attack && Tick>=(team==0?manualHome:manualAway) && V.Distance(Players[Selected[team]].P, b) > 15)
                 Selected[team] = chaser[team];
             for (int i = team * 11; i < team * 11 + 11; i++)
             {
@@ -76,7 +76,7 @@ namespace FootballSim
                     float dist = V.Distance(goal, b);
                     p.Rushing = !attack && dist < 16 && Abs(b.Y) < 9 && (speed < 15 || p.Rushing || Abs(Ball.Velocity.Y) < 10) && first > 5;
                     V angle = Unit(Unit(b - goal - new V(0, Post)) + Unit(b - goal + new V(0, Post)));
-                    p.Target = goal + angle * Math.Clamp(dist * .19f, 1, 6);
+                    p.Target = goal + angle * Math.Clamp(dist * (Quick ? .16f+.012f*Level[team]:.19f), 1, 6);
                     if (p.Rushing && speed < 13 || attack && Last == i && speed < 9 && dist < 15)
                         p.Target = lead;
                     if (!attack && shooter >= 0 && Tick - Players[shooter].LastAction < 20)
@@ -130,7 +130,10 @@ namespace FootballSim
                 bool wide = Abs(slot.Y) > 16;
                 float x = bx * .68f + slot.X + (attack ? -2 : -9) + urgency;
                 if (attack && wide && slot.X <= 0 && slot.Y * dir * b.Y > 0)
-                    x += 11;
+                    x += Quick?18:11;
+                if(Quick && attack && slot.X>0) x=Max(x, Min(line-1,bx+17));
+                if(Quick && attack && slot.X==0) x+=7;
+                if(Quick && !attack && slot.X<0)x+=4;
                 if (attack && slot.X > 0)
                     x = Max(x, Min(line - 1, bx + 10));
                 x = Math.Clamp(x, -43, attack ? Min(48, line - .6f) : 48);
@@ -150,7 +153,7 @@ namespace FootballSim
                             if (d < best)
                             {
                                 best = d;
-                                p.Target = V.Lerp(p.Target, shadow, .6f);
+                                p.Target = V.Lerp(p.Target, shadow, Quick ? .46f + .07f*Level[team] : .6f);
                             }
                         }
                 }
@@ -167,25 +170,27 @@ namespace FootballSim
             };
             if (p.Team != Last / 11 && !p.Keeper && Ball.Velocity.LengthSquared() < 70 && V.DistanceSquared(p.P, Ball.P) < 1.1f && p.Cooldown <= 0)
                 c.Action = Act.Tackle;
+            if(p.Team!=Last/11 && !p.Keeper && Carrier>=0 && p.Id==chaser[p.Team] && p.Cooldown<=0 && p.Slide==0 && p.Velocity.Length()>4 &&
+                V.DistanceSquared(p.P,Ball.P) is >2.25f and <10 && V.Dot(p.Face,Unit(Ball.P-p.P))>.82f &&
+                (Quick ? (Tick+37*p.Id)%191==0 : Tick%2557==0) && Ball.H<.45f){
+                c.Sprint=true;c.Action=Act.Tackle;
+            }
             if (p.Id == Last && V.Distance(p.P, Ball.P) < 2 && !p.Keeper)
-                c.Move *= .74f;
+                {c.Move *= Quick ? 1f : .74f; if(Quick)c.Sprint=true;}
             return c;
         }
 
-        // Last receiver shown to a human (per team). Gives the preview hysteresis so it does not flicker,
-        // and Contact reads the same value, so the highlighted receiver is the one the pass goes to.
-        readonly int[] previewLock = { -1, -1 };
 
         // Receiver choice. For humans it is fully deterministic and led by the stick direction
         // (alignment, then lane safety, distance and offside); CPU keeps its seeded variation.
-        int Choose(Player p, V aim, bool human, float hold = 0)
+        int Choose(Player p, V aim, bool human, float hold = .34f)
         {
             int id = -1, dir = Direction(p.Team);
             float best = float.MinValue, line = Line(p.Team);
             bool steering = human && aim.LengthSquared() > .09f;
             foreach (var q in Players)
             {
-                if (q.Team != p.Team || q.Id == p.Id)
+                if (q.SentOff || q.Team != p.Team || q.Id == p.Id)
                     continue;
                 V delta = q.P - Ball.P;
                 float d = delta.Length();
@@ -210,15 +215,14 @@ namespace FootballSim
 
                 float score = (p.P.X * dir < -30 ? delta.X * dir * .72f : 0) + Min(9, Space(p.Team, q.P)) + .24f * dir * delta.X - Abs(d - 12) * .72f + lane * 2.3f;
                 if (!human)
-                    score += Rand() * 5;
+                    score += Rand() * 5 + (Quick ? .56f*dir*delta.X : 0);
                 if (q.P.X * dir > line && !q.Keeper)
                     score -= 25;
                 if (steering)
                     score += alignment * 70 + (alignment > .55f ? 10 : -20);
                 if (human && hold > 0)
                     score -= Abs(d - (6 + hold * 30)) * .5f;
-                if (human && q.Id == previewLock[p.Team])
-                    score += 6;
+
                 if (score > best)
                 {
                     best = score;

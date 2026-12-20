@@ -1,52 +1,47 @@
-# Football Kick Off v2
+# Football Kick Off
 
-A Godot 4.8 .NET 3D exhibition match for one player against the CPU or two local players. Choose teams and 4-3-3, 4-4-2 or 3-5-2. Three-minute or regulation halves include added time, extra time and shootouts.
-
-## Windows x64
-
-Get the Windows ZIP from [Releases](https://github.com/berkkbar-ui/laughing-fishstick/releases). Extract the entire archive and run **FootballKickOff.exe** with its PCK and data folder alongside it. No editor is required.
+Extract the entire Windows ZIP to a writable folder. Launch FootballKickOff.exe alongside its PCK and data directory. The executable is unsigned. The version appears on the setup screen and in the executable properties.
 
 ## Play
 
-Use arrows or the D-pad to select and change settings. Enter or A confirms the selected row. Click a setting to cycle forward, right-click to cycle backward. Start launches a match directly. Esc or Start pauses and resumes.
+Arrows select and change setup rows. Enter confirms. Escape pauses. F1 opens settings in setup or pause. Use the arrows to change graphics and mix levels. Tab switches the player whose action keys you want to edit. Press Enter and then a key. Settings persist locally. Press R on the results screen for a rematch. Enter or gamepad A skips replays.
 
 | Action | Home | Away | Gamepad |
 |---|---|---|---|
 | Move and aim | WASD | Arrows | Left stick |
-| Pass / shoot / through | J / K / L | Num 1 / 2 / 3 | A / B / Y |
-| Loft / cross | U / Shift+U | Num 4 / Num 0+4 | X / RT+X |
-| Tackle / switch | I / O | Num 5 / 6 | RB / LB |
+| Pass / through / loft | J / L / U | Num 1 / 3 / 4 | A / Y / X |
+| Charge and release shot | K | Num 2 | B |
 | Sprint / jockey | Shift / Ctrl | Num 0 / decimal | RT / LT |
+| Tackle / switch | I / O | Num 5 / 6 | RB / LB |
 
-Hold shoot to charge the segmented meter, then release to strike. The shot releases automatically at full power. Sprint for a longer touch, or release sprint before a tight turn. A ring marks the selected player and a smaller ring previews the pass target. The HUD tracks stamina and shows all 22 players on the radar. A three-second half-speed replay follows each goal.
+Sprint into a tackle to slide. Sprint with loft for a cross. Aim up or down on a penalty and press then release shoot. The defending player can choose a side. Enable Num Lock for away keyboard play. A single local gamepad controls away in two-player matches. Two controllers assign home first.
 
-In local versus a single gamepad controls away. With two controllers the first controls home. Enable Num Lock for the away keypad. Aim up or down for penalty placement and goalkeeper dives.
+## Development
 
-## Build and verify
+Install .NET 10 and .NET 8, Godot 4.8 .NET and its matching Mono export templates. Run from the root.
 
-Install the .NET 10 SDK (and .NET 8 for the simulation tests) and Godot 4.8 **.NET** with matching Mono export templates. Run these commands from the repository root with the .NET editor on PATH as `godot`.
-
-```sh
+~~~sh
 dotnet build -c Release
-dotnet test -c Release --logger "console;verbosity=detailed"
-dotnet build godot/FootballKickOff.csproj -c Debug
+dotnet test -c Release
+dotnet build godot/FootballKickOff.csproj
 godot --headless --path godot --import
-godot --headless --path godot -- --smoke
+godot --headless --path godot -- --scenarios
+godot --headless --path godot --fixed-fps 60 -- --smoke
 godot --path godot
-```
+~~~
 
-To export locally, create `build/windows` and run
+Run pwsh -File tools/Balance.ps1 with PowerShell 7.7 to simulate 200 short matches. The first 100 use seeds 1–100 on Professional. Each additional block uses the same 25 other seeds and rotating formations and teams. For the automated graphical check use --disable-vsync --fixed-fps 60 -- --survey --seed=1. It runs CPU play, saves benchmark PNGs in the Godot user data folder, inspects setup and the rig, then exits.
 
-```sh
-godot --headless --path godot --export-release "Windows Desktop" ../build/windows/FootballKickOff.exe
-```
+The 120 Hz simulation lives in src/FootballSim.Core. The Godot project imports four skinned profiles from the rig in tools/blender/Footballer.blend. To regenerate models run Blender 4.5 with --background --python tools/blender/footballer.py and --background --python tools/blender/generate_all.py. Back up manual edits before regeneration.
 
-The Windows Kick Off workflow tests, exports and publishes the full ZIP on pushes to main or a manual dispatch. It limits each archive to under 100 MB and retains the two newest automated builds. Manual releases are excluded from cleanup.
+## Releases
 
-The smoke test runs a sprint, a buffered pass and a staged shot into the net. It checks boot displacement using skin weights on the dummy renderer or the baked mesh on a graphical display. It also verifies that a 360-tick replay runs without advancing the simulation.
+Use the same process for every version. The build workflow produces a Windows artifact on main. Only the verified release workflow publishes to GitHub Releases.
 
-## Layout
+1. Set application/config/version in godot/project.godot to the new semantic version. Update the changelog, test the game and push the tested commit.
+2. Prepare FootballKickOff-VERSION-win64.zip, FootballKickOff-VERSION-source.zip and FootballKickOff-VERSION-QA.zip. Include editable assets in the source and the verification report, screenshots and test logs in QA. Test the extracted build.
+3. At that tested commit, run `python tools/publish.py stage DIRECTORY` with an authenticated GitHub CLI. The tool stages the ZIPs as Git blobs without committing binaries into source history. Merge the publishing files promptly because unattached staging blobs are temporary.
+4. Write releases/vVERSION.md with sections named ## Changelog, ## Benchmarks and ## Known limitations. Include units, test conditions, checksums and limitations. Review the generated releases/publish.json and commit the two release files. Keep the tested source unchanged.
+5. Merge to main. The publishing workflow checks sizes, SHA-256 and ZIP integrity, tags the tested commit and publishes all three files. Semver suffixes such as -alpha become prereleases. It verifies the published archives over anonymous HTTPS. Never move published tags, replace older releases or reuse a version. Confirm the action summary and public release before announcing it.
 
-- `godot/` holds the C# presentation and four GLBs (footballers are built in code). The game references the existing 120 Hz simulation directly. Pitch X maps to world X and pitch Y to negative Z.
-- `src/` holds the simulation, close-control tests and match telemetry. The test suite still expects legacy file locations. `Directory.Build.targets` links the original network code from `tools/network` and copies the models under the isolated test output. Gameplay is offline.
-- `tools/blender/generate_all.py` regenerates the models with `blender --background --python tools/blender/generate_all.py`.
+See CREDITS.txt for licensing.

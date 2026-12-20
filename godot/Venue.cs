@@ -6,6 +6,7 @@ using System.Collections.Generic;
 // technical areas and waving corner flags. The Blender GLBs supply the bowl, roof, boards and goals.
 public partial class KickOff
 {
+    private readonly List<MultiMeshInstance3D> fans=new();
     private readonly List<Node3D> flags = new();
 
     private static StandardMaterial3D Paint(string color, float roughness = .85f) =>
@@ -20,7 +21,7 @@ public partial class KickOff
         return box;
     }
 
-    private void AddInstances(Mesh mesh, List<Transform3D> transforms, List<Color> colors, bool shadow = false)
+    private MultiMeshInstance3D AddInstances(Mesh mesh, List<Transform3D> transforms, List<Color> colors, bool shadow = false)
     {
         var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = transforms.Count };
         for (int i = 0; i < transforms.Count; i++)
@@ -28,11 +29,12 @@ public partial class KickOff
             multi.SetInstanceTransform(i, transforms[i]);
             multi.SetInstanceColor(i, colors[i]);
         }
-        AddChild(new MultiMeshInstance3D
+        var batch=new MultiMeshInstance3D
         {
             Multimesh = multi, MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = .9f },
             CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
-        });
+        };
+        AddChild(batch);return batch;
     }
 
     // Empty seats on the four banks and the four corner stands (aisles every 25 seats).
@@ -91,6 +93,40 @@ public partial class KickOff
             Box(new Vector3(sx * 68, 20, sz * 54), new Vector3(17, .54f, 12), Paint("9aa4b2", .6f));
 
         AddInstances(new BoxMesh { Size = new Vector3(.5f, .42f, .46f) }, seatXf, seatCol);
+        Color[] colours=[new("2353a2"),new("dcdcca"),new("921e21"),new("10182b"),new("293247"),new("ebaf42")];
+        Color[] skin=[new("81482c"),new("422b25"),new("da9965"),new("c78b66")];
+        for(int g=0;g<4;g++){
+            var arms=new List<Transform3D>();var sleeves=new List<Color>();var bodies=new List<Transform3D>();var heads=new List<Transform3D>();
+            var kit=new List<Color>();var faces=new List<Color>();
+            for(int i=g;i<seatXf.Count;i+=4){
+                if(rng.Next(9)==0)continue;
+                var at=seatXf[i];at.Origin+=Vector3.Up*(.46f+.18f*rng.NextSingle());
+                bodies.Add(at);kit.Add(colours[rng.Next(colours.Length)]);
+                if(i%7<3){
+                    float angle=i%3==0?2.48f:.42f;
+                    foreach(int sign in new[]{-1,1}){
+                        arms.Add(new Transform3D(at.Basis*new Basis(Vector3.Back,sign*angle),at.Origin+at.Basis*new Vector3(.22f*sign,angle>1?.36f:.04f,0)));
+                        sleeves.Add(kit[^1]);
+                    }
+                }
+                at.Origin+=Vector3.Up*.407f;heads.Add(at);faces.Add(skin[rng.Next(skin.Length)]);
+            }
+            fans.Add(AddInstances(new CapsuleMesh{Radius=.205f,Height=.7f,RadialSegments=6,Rings=1},bodies,kit));
+            fans.Add(AddInstances(new CapsuleMesh{Radius=.063f,Height=.57f,RadialSegments=5,Rings=1},arms,sleeves));
+            fans.Add(AddInstances(new SphereMesh{Radius=.128f,Height=.267f,RadialSegments=6,Rings=3},heads,faces));
+        }
+        var steel=Paint("b8bfcc");
+        foreach(int sign in new[]{-1,1}){
+            Box(new(0,9.64f,sign*49.25f),new(116,.12f,.1f),steel);
+            for(int i=-9;i<=9;i++){
+                Box(new(i*6,9.15f,sign*49.25f),new(.08f,1,.08f),steel);
+                Box(new(i*6,17.7f,sign*57.8f),new(.18f,5,.18f),steel);
+            }
+            for(int i=-4;i<=4;i++){
+                var ad=new Label3D{Text=i%2==0?"FIELD   /   SPORT":"KICK OFF    ✦    CLUB",FontSize=84,PixelSize=.0078f,OutlineSize=3,Position=new(i*12,.68f,sign*37.65f),Rotation=new(0,sign<0?0:Mathf.Pi,0)};
+                AddChild(ad);
+            }
+        }
     }
 
     // Tunnel, technical areas and moving corner flags.
@@ -129,6 +165,8 @@ public partial class KickOff
 
     private void WaveFlags(float time)
     {
+        float jump=match.State==FootballSim.Phase.Goal||Replaying?.46f:.045f;
+        for(int i=0;i<fans.Count;i++)fans[i].Position=Vector3.Up*(jump*Mathf.Abs(Mathf.Sin(time*4+i/3*1.73f)));
         for (int i = 0; i < flags.Count; i++)
             flags[i].Rotation = new(0, Mathf.Sin(time * 2.4f + i * 1.7f) * .35f + Mathf.Sin(time * 5.1f + i) * .08f, 0);
     }

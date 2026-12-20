@@ -9,7 +9,7 @@ public partial class KickOff
     private static readonly Color Ink = new("080e1d"), Ice = new("f5f9ff"), Lime = new("cbff48"),
         Muted = new("abc1d3"), Stroke = new("adcce83a"), Glass = new("0a1529ee");
     private static readonly string[] Short = ["HBR","ATL","UNI","ROV"];
-    private static readonly string[] Names = ["Reed","Okafor","Costa","Ishikawa","Bennett","Silva",
+    internal static readonly string[] Names = ["Reed","Okafor","Costa","Ishikawa","Bennett","Silva",
         "Navarro","Arslan","Doyle","Vega","Bako","Novak","Santos","Kane","Idris","Paz",
         "Andersen","Keller","Torres","Aydin","Park","Sato"];
     private static readonly Color[] Trim = [new("0c1b3d"),new("fff3e3"),new("162f31"),new("fceaff")];
@@ -33,7 +33,7 @@ public partial class KickOff
         overlay.Draw += DrawHud;
         overlay.GuiInput += e =>
         {
-            if (screen == Screen.Live || e is not InputEventMouseButton { Pressed: true } mouse) return;
+            if (options || screen == Screen.Live || e is not InputEventMouseButton { Pressed: true } mouse) return;
             foreach (var item in targets)
             {
                 if (!item.rect.HasPoint(mouse.Position)) continue;
@@ -131,6 +131,7 @@ public partial class KickOff
     private void DrawHud()
     {
         targets.Clear();
+        if(options){SettingsPanel();return;}
         if (screen == Screen.Setup) SetupPanel();
         else if (screen == Screen.Live) Broadcast();
         else PausePanel();
@@ -144,8 +145,9 @@ public partial class KickOff
             float x = 99+i*19;
             overlay.DrawColoredPolygon([new(x,55),new(x+13,55),new(x-10,99),new(x-23,99)],Lime);
         }
+        Txt(ProjectSettings.GetSetting("application/config/version").AsString(),480,96,21,Lime,190);
         Txt("KICK OFF",166,101,61,Ice,0,title);
-        Txt("EXHIBITION    /    11 v 11",1232,88,20,Ice,294);
+        Txt("F1   •   SETTINGS",1232,88,20,Ice,294);
         Line(new(76,134),new(1524,134),Stroke);
         Pills(76,161,0,"OPPONENT","CPU","PLAYER 2",local);
         Pills(976,161,5,"HALF LENGTH","3 MIN","45 MIN",regulation);
@@ -153,7 +155,7 @@ public partial class KickOff
         TeamPanel(1,890);
         Dot(new(800,462),47,new Color("0b1529ee"));
         Txt("VS",750,475,34,Lime,100,title);
-        Txt("KEYS   WASD move  ·  Shift sprint  ·  J pass  ·  K shoot  ·  L through  ·  U loft  ·  I tackle  ·  O switch",0,730,15,Muted,1600);
+        Txt($"KEYS   WASD move  ·  Shift sprint  ·  {home.Bindings[0]} pass  ·  {home.Bindings[3]} shoot  ·  {home.Bindings[1]} through  ·  {home.Bindings[2]} loft  ·  {home.Bindings[4]} tackle  ·  {home.Bindings[5]} switch",0,730,15,Muted,1600);
         Txt("PAD   L-stick move  ·  RT sprint  ·  A pass  ·  B shoot  ·  Y through  ·  X loft  ·  RB tackle  ·  LB switch",0,748,15,Muted,1600);
         Prompt(80,809,"↑ ↓","Navigate");
         Prompt(297,809,"← →","Change");
@@ -244,11 +246,12 @@ public partial class KickOff
         Txt($"{a.Goals}  –  {b.Goals}",435,366,64,Lime,730,title);
         Txt(a.Kicks+b.Kicks>0?$"Penalties    {a.Penalties}  –  {b.Penalties}":
             $"{Clubs[teams[0]]}     /     {Clubs[teams[1]]}",435,449,23,Ice,730);
-        if(done) Txt($"Shots    {a.Shots} – {b.Shots}       •       Saves    {a.Saves} – {b.Saves}",435,521,20,Muted,730);
+        if(done){Txt($"Passes   {a.Completed}/{a.Attempts} – {b.Completed}/{b.Attempts}     Fouls   {a.Fouls} – {b.Fouls}      •     R   Rematch",435,572,18,Ice,730);
+        Txt($"Shots    {a.Shots} – {b.Shots}       •       Saves    {a.Saves} – {b.Saves}",435,521,20,Muted,730);}
         else
         {
-            Txt("J / A   Pass      K / B   Shoot      L / Y   Through      U / X   Loft",435,493,18,Muted,730);
-            Txt("I / RB   Tackle      O / LB   Switch",435,525,18,Muted,730);
+            Txt($"{home.Bindings[0]} / A   Pass      {home.Bindings[3]} / B   Shoot      {home.Bindings[1]} / Y   Through      {home.Bindings[2]} / X   Loft",435,493,18,Muted,730);
+            Txt($"{home.Bindings[4]} / RB   Tackle      {home.Bindings[5]} / LB   Switch     F1   Settings",435,525,18,Muted,730);
             ActionBox(524,552,552,70,0,"RESUME");
         }
         ActionBox(524,639,552,70,done?0:1,"MATCH SETUP");
@@ -273,13 +276,14 @@ public partial class KickOff
 
     private void Broadcast()
     {
-        int seconds=(int)(match.Minute*60);
+        int seconds=match.Clock<=240 && match.State==Phase.KickOff ? (match.Period<2?match.Period*45:90+15*(match.Period-2))*60 : (int)(match.Minute*60);
         bool added=match.Added>0 && match.Remaining<=match.Added;
         Card(40,33,477,61,Glass);
         Txt($"{seconds/60:00}:{seconds%60:00}",40,73,24,Lime,125);
         for(int t=0;t<2;t++)
         {
             int x=t==0?165:397;
+            Rect(x,33,115,61,Kits[teams[t]].Darkened(.38f));
             Rect(t==0?x:x+108,33,7,61,Kits[teams[t]]);
             Txt(Short[teams[t]],x,73,25,Ice,115,title);
             Rect(280+58*t,33,57,61,Ice);
@@ -290,32 +294,33 @@ public partial class KickOff
         string label=match.State switch
         {
             Phase.Shootout => $"PEN   {match.Teams[0].Penalties} – {match.Teams[1].Penalties}",
-            Phase.Play => period,
-            Phase.KickOff => "KICK OFF", Phase.Goal => "GOAL", Phase.Interval => "HALF TIME",
+            Phase.Play => match.Advantage?"ADVANTAGE":period,
+            Phase.KickOff => "KICK OFF", Phase.Goal => "GOAL", Phase.Penalty => "PENALTY • SHOOT", Phase.Interval => match.IntervalTitle,
             Phase.GoalKick => "GOAL KICK", Phase.FreeKick => "FREE KICK",
             _ => match.State.ToString().ToUpperInvariant()
         };
         Card(40,99,236,39,Glass,8);
         Txt(label,40,125,17,Ice,236);
+        if(match.State==Phase.Penalty || match.State==Phase.Shootout)Txt("AIM  ↑ ↓     RELEASE SHOOT TO STRIKE",390,160,22,Ice,820);
         if(Replaying)
         {
             Card(1298,34,255,56,Lime);
-            Txt("INSTANT REPLAY",1298,71,21,Ink,255,title);
+            Txt("REPLAY  •  ENTER / A",1298,71,21,Ink,255,title);
             Rect(1308,94,235*(1-replayTicks/(float)ReplayTicks),4,Lime);
             return;
         }
         if(match.State==Phase.Goal)
         {
-            int scoring=match.Last/11;
+            int scoring=match.ScoringTeam;
             Card(520,292,560,150,new Color("041222e0"),22);
             Rect(537,292,526,7,Kits[teams[scoring]]);
-            Txt("GOAL!",520,372,76,Lime,560,title);
+            Txt(match.OwnGoal?"OWN GOAL":"GOAL!",520,372,76,Lime,560,title);
             Txt($"{Names[match.Last].ToUpperInvariant()}   ·   {Short[teams[scoring]]}   {match.Teams[0].Goals} – {match.Teams[1].Goals}",520,418,24,Ice,560);
         }
         else if(match.State==Phase.Interval)
         {
             Card(560,300,480,120,new Color("041222d8"),22);
-            Txt($"HALF TIME   {match.Teams[0].Goals} – {match.Teams[1].Goals}",560,376,42,Ice,480,title);
+            Txt($"{match.IntervalTitle}   {match.Teams[0].Goals} – {match.Teams[1].Goals}",560,376,42,Ice,480,title);
         }
         PlayerPill(0,40);
         PlayerPill(1,1200);
@@ -325,6 +330,7 @@ public partial class KickOff
         V Radar(System.Numerics.Vector2 p) => new(800+p.X*266/105,789.5f-p.Y*149/68);
         foreach(var p in match.Players)
         {
+            if(p.SentOff)continue;
             var pos=Radar(p.P);
             if(p.Id==match.Selected[p.Team]) Dot(pos,7,Ice);
             Dot(pos,5.6f,Ink);
@@ -351,6 +357,7 @@ public partial class KickOff
             float angle=2.37f+i*.39f;
             overlay.DrawArc(center,27,angle,angle+.31f,8,i<power*12 ? Lime : new Color("466078"),5,true);
         }
+        if(player.Bookings>0)Rect(x+260,786,12,18,new Color("ffd632"));
         Txt(t==0?"P1":local?"P2":"AI",x+285,820,16,Ice,58);
     }
 }
