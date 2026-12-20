@@ -128,7 +128,9 @@ namespace FootballSim
         public Player Copy() => (Player)MemberwiseClone();
         public int Id, Cooldown, LastAction, Decision;
         // Tick of the latest tackle attempt, whether or not it reached the ball (read by presentation).
-        public int TackleTick = -1000;
+        public int TackleTick = -1000, DiveTick = -1000;
+        // Ticks left in a slide tackle or keeper dive (steering locked while > 0).
+        public int Slide, Down;
         public int Team => Id / 11;
         public bool Keeper => Id % 11 == 0;
 
@@ -142,6 +144,8 @@ namespace FootballSim
             // Fatigue trims sprint speed and acceleration gradually; a spent player is slower, never unusable.
             float fit = .88f + .12f * Stamina;
             V desired = Limit(input.Move, 1) * (input.Jockey ? 3.8f : input.Sprint ? Pace * fit : 5.6f);
+            // Getting up after a slide or dive: slow, heavy first steps.
+            if (Down > 0) { Down--; desired *= .3f; }
             V turn = input.Jockey ? ball - P : desired;
             float angle = turn.LengthSquared() < .01f ? 0 : Atan2(Face.X * turn.Y - Face.Y * turn.X, V.Dot(Face, turn));
             bool pivot = carrying && !input.Sprint;

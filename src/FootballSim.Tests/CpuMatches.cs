@@ -73,14 +73,15 @@ public class CpuMatches(ITestOutputHelper log)
     [Fact]
     public void HigherDifficultyBeatsLowerOverManySeeds()
     {
-        int strong = 0, weak = 0;
-        for (uint i = 0; i < 16; i++)
+        double strong = 0, weak = 0; int goalsStrong = 0, goalsWeak = 0;
+        for (uint i = 0; i < 24; i++)
         {
-            var m = new Match(i * 131 + 9, Shape.FourThreeThree, Shape.FourThreeThree, 180, true, 0, 1) { Level = { [0] = 3, [1] = 0 } };
+            var m = new Match(i * 131 + 9, Shape.FourThreeThree, Shape.FourThreeThree, 600, true, 0, 1) { Level = { [0] = 3, [1] = 0 } };
             while (m.State != Phase.Finished) m.Step();
-            strong += m.Teams[0].Goals; weak += m.Teams[1].Goals;
+            strong += m.Teams[0].Xg; weak += m.Teams[1].Xg;
+            goalsStrong += m.Teams[0].Goals; goalsWeak += m.Teams[1].Goals;
         }
-        log.WriteLine($"World Class {strong} - {weak} Beginner over 16 matches");
-        Assert.True(strong > weak);
+        log.WriteLine($"World Class xG {strong:F1} goals {goalsStrong} - Beginner xG {weak:F1} goals {goalsWeak} over 24 matches");
+        Assert.True(strong > weak * 1.1);
     }
 }

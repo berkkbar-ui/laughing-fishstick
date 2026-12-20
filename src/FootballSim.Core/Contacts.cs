@@ -43,7 +43,7 @@ namespace FootballSim
             V goal = new V(dir * End, 0), toGoal = goal - Ball.P;
             float distance = toGoal.Length();
             float facing = V.Dot(p.Face, Unit(toGoal));
-            float execution = human ? 1 : .9f + .05f * Level[t];
+            float execution = human ? 1 : .8f + .1f * Level[t];
             float composure = execution * p.Skill * p.Balance * (.82f + .18f * facing) * (1 - .38f * pressure) * (1 - .12f * Abs(Sin(Tick * .071f)) * p.Velocity.Length() / 8);
             bool header = Ball.H > 1.55f;
             Act act = cmd.Action;
@@ -78,7 +78,7 @@ namespace FootballSim
             {
                 if (p.P.X * dir < -35 && Abs(p.P.Y) < 20)
                     act = Act.Pass;
-                else if ((distance < 20.5f && Abs(p.P.Y) < 14 && facing > -.25f && (Tick >= p.Decision || distance < 12.6f || header)))
+                else if ((distance < 21.5f && Abs(p.P.Y) < 15 && facing > -.25f && (Tick >= p.Decision || distance < 16.5f || header)))
                     act = Act.Shoot;
                 else if (Tick >= p.Decision || pressure > .76f && !fresh || p.Keeper && !fresh)
                 {
@@ -97,9 +97,9 @@ namespace FootballSim
                 // Aim: stick left/right picks a side of the goal; neutral picks the side away from the keeper.
                 var keeperAt = Players[(1 - t) * 11].P.Y;
                 float aim = human && Abs(cmd.Move.Y) > .15f ? Math.Clamp(cmd.Move.Y, -1, 1) * 3.1f
-                    : keeperAt > 0 ? -2.1f : 2.1f;
+                    : keeperAt > 0 ? -2.3f : 2.3f;
                 // Bounded error: shrinks with composure, grows gently with distance, capped at two goal widths of miss.
-                float spread = (2.4f + distance * .25f) * (1.65f - composure) * (human ? .5f : 1);
+                float spread = (2.4f + distance * .25f) * (1.65f - composure) * (human ? .5f : 1.9f);
                 float error = Math.Clamp((Rand() + Rand() + Rand() - 1.5f) * 2 * spread, -Post * 2.2f, Post * 2.2f);
                 error *= Min(1.3f, distance / Max(1, Abs(toGoal.X)));
                 float power = cmd.Power > 0 ? cmd.Power : .36f + .52f * composure;

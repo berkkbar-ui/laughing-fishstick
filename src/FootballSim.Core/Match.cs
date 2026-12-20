@@ -8,7 +8,7 @@ namespace FootballSim
     public sealed class Stats
     {
         public Stats Copy() => (Stats)MemberwiseClone();
-        public int Goals, Attempts, Completed, Shots, Saves, Possession, Penalties, Kicks, RushTicks, Blocks;
+        public int Goals, Attempts, Completed, Shots, Saves, Possession, Penalties, Kicks, RushTicks, Blocks, Fouls, Tackles, Dives;
         public float Xg;
     }
 
@@ -251,17 +251,46 @@ namespace FootballSim
                 var order = input ?? Bot(p);
                 if (input.HasValue && Receiver == p.Id && order.Move == default)
                     order.Move = Bot(p).Move;
-                orders[p.Id] = order;
-                p.Move(order, Ball.P, p.Id == Carrier);
-                if (order.Action == Act.Tackle && p.Cooldown <= 0)
+                // A committed slide (or a keeper's dive) carries its own momentum; steering is locked.
+                if (p.Slide == 0 && order.Action == Act.Tackle && p.Cooldown <= 0 && !p.Keeper && Carrier != p.Id
+                    && p.Velocity.Length() > 4f && order.Sprint && V.DistanceSquared(p.P, Ball.P) > 1.69f && V.DistanceSquared(p.P, Ball.P) < 42.25f
+                    && V.Dot(p.Face, Unit(Ball.P - p.P)) > .35f)
+                {
+                    p.Slide = 58;
+                    p.Velocity = p.Face * Max(p.Velocity.Length() * 1.1f, 7f);
+                    p.Cooldown = 0;
+                }
+                if (p.Keeper && p.Slide == 0 && p.Cooldown <= 0) TryDive(p);
+                if (p.Slide > 0)
+                {
+                    order.Action = p.Keeper ? Act.None : Act.Tackle;
+                    p.Slide--;
+                    p.Velocity *= 1 - (p.Keeper ? 2.4f : 1.1f) * Dt;
+                    p.P += p.Velocity * Dt;
+                    p.P.X = Math.Clamp(p.P.X, -End, End);
+                    p.P.Y = Math.Clamp(p.P.Y, -Side, Side);
+                    p.Stride = (p.Stride + Dt * 4) % (2 * PI);
+                    if (p.Slide == 0) { p.Cooldown = p.Keeper ? 30 : 52; p.Down = p.Keeper ? 36 : 46; }   // getting up / missed-tackle recovery
+                    else p.Cooldown = 0;
+                    orders[p.Id] = order;
+                }
+                else
+                {
+                    orders[p.Id] = order;
+                    p.Move(order, Ball.P, p.Id == Carrier);
+                }
+                if (order.Action == Act.Tackle && (p.Cooldown <= 0 || p.Slide > 0) && Tick - p.TackleTick > 40)
+                {
                     p.TackleTick = Tick;
+                    Teams[p.Team].Tackles++;
+                }
                 if (p.Rushing)
                     Teams[p.Team].RushTicks++;
                 if (p.Cooldown > 0)
                     continue;
                 float d = V.DistanceSquared(p.P, Ball.P);
                 bool hands = Hands(p);
-                float reach = hands ? (p.Rushing ? 1.49f : 1.16f + Min(.58f, Abs(p.Velocity.Y) * .12f)) : order.Action == Act.Tackle ? .72f + .28f * Max(0, V.Dot(p.Face, Unit(Ball.P - p.P))) : p.Id == Last ? .73f : p.Id == Receiver ? .9f : .61f;
+                float reach = hands ? (p.Rushing ? 1.49f : 1.16f + Min(p.Slide > 0 ? .68f : .58f, Abs(p.Velocity.Y) * .12f)) : p.Slide > 0 ? 1.15f + .45f * Max(0, V.Dot(p.Face, Unit(Ball.P - p.P))) : order.Action == Act.Tackle ? .72f + .28f * Max(0, V.Dot(p.Face, Unit(Ball.P - p.P))) : p.Id == Last ? .73f : p.Id == Receiver ? .9f : .61f;
                 if (Carrier >= 0 && p.Id != Carrier)
                 {
                     var owner = Players[Carrier];
@@ -277,6 +306,7 @@ namespace FootballSim
             }
 
             Separate();
+            if (Foul()) return;
             if (hit >= 0)
                 Contact(Players[hit], orders[hit], hit == Selected[hit / 11] && (hit < 11 ? home : away).HasValue);
             if (State != Phase.Play)
@@ -301,6 +331,43 @@ namespace FootballSim
             }
             else if (Abs(Ball.P.Y) > Side + R)
                 Restart(Phase.Throw, 1 - Last / 11, new V(Ball.P.X, Sign(Ball.P.Y) * 34));
+        }
+
+        // A keeper commits to a dive when a shot will cross the line out of his standing reach.
+        void TryDive(Player p)
+        {
+            int dir = Direction(p.Team);
+            if (shooter < 0 || Last / 11 == p.Team || Ball.Velocity.X * dir > -9 || Ball.H > 2.4f) return;
+            float goalX = -dir * End, t = (goalX - Ball.P.X) / Ball.Velocity.X;
+            if (t < .07f || t > .5f) return;
+            float miss = Ball.P.Y + Ball.Velocity.Y * t - p.P.Y;
+            if (Abs(miss) < .8f || Abs(miss) > 4.1f) return;
+            // Reaction: the keeper cannot launch until a short moment after the strike.
+            if (Tick - Players[shooter].LastAction < 9) return;
+            p.Face = Unit(new V(dir, 0));
+            p.Velocity = new V(p.Velocity.X * .3f, Sign(miss) * Min(7.4f, 2.2f + Abs(miss) / Max(t, .18f) * .95f));
+            p.Slide = 34;
+            p.TackleTick = -1000;
+            p.DiveTick = Tick;
+            Teams[p.Team].Dives++;
+        }
+
+        // A slider who takes man before ball is penalised; the ball-first challenge is legal.
+        bool Foul()
+        {
+            foreach (var p in Players)
+            {
+                if (p.Slide <= 0 || p.Keeper || Carrier < 0) continue;
+                var victim = Players[Carrier];
+                if (victim.Team == p.Team || V.DistanceSquared(p.P, victim.P) > .75f * .75f) continue;
+                if (V.DistanceSquared(p.P, Ball.P) < 1.0f && Ball.H < .5f && V.Dot(p.Face, Ball.P - p.P) > 0) continue;
+                Teams[p.Team].Fouls++;
+                p.Slide = 0;
+                p.Cooldown = 60;
+                Restart(Phase.FreeKick, victim.Team, victim.P);
+                return true;
+            }
+            return false;
         }
 
         bool Hands(Player p) => p.Keeper && p.P.X * Direction(p.Team) < -36 && Abs(p.P.Y) < 20.16f;

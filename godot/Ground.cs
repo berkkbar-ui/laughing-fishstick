@@ -29,24 +29,36 @@ public partial class KickOff
     private ShaderMaterial grass = null!, net = null!, boards = null!;
     private readonly Vector3[] shadows = new Vector3[23];
 
-    // Late-afternoon match light: low warm sun, blue sky. Floodlight lamps stay as dark fixtures.
+    // Late-afternoon match light (Forward+): physical sky, soft PCSS-style sun shadows, SSAO, bloom, filmic grade.
     private void Day()
     {
         grass = ShaderSurface("grass");
         net = ShaderSurface("net");
         boards = ShaderSurface("boards");
-        AddChild(new WorldEnvironment { Environment = new Godot.Environment
+        AddChild(new WorldEnvironment
         {
-            BackgroundMode = Godot.Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = new ProceduralSkyMaterial
+            Environment = new Godot.Environment
             {
-                SkyTopColor = new Color("4f86c6"), SkyHorizonColor = new Color("a9c6e2"),
-                GroundHorizonColor = new Color("b9cbb0"), GroundBottomColor = new Color("6f8f5d"), SkyCurve = .3f,
-                SunAngleMax = 25
-            }},
-            AmbientLightSource = Godot.Environment.AmbientSource.Sky, AmbientLightEnergy = .6f,
-            TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 6,
-            FogEnabled = false, FogLightColor = new Color("cfe0ee"), FogDensity = .0007f, FogAerialPerspective = .25f
-        }});
+                BackgroundMode = Godot.Environment.BGMode.Sky,
+                Sky = new Sky { SkyMaterial = new PhysicalSkyMaterial
+                {
+                    RayleighCoefficient = 2.3f, RayleighColor = new Color("4a86d8"), MieCoefficient = .006f,
+                    MieColor = new Color("ffe6c2"), Turbidity = 9, SunDiskScale = 1.2f, GroundColor = new Color("5b6672"),
+                    EnergyMultiplier = 1.1f
+                }},
+                AmbientLightSource = Godot.Environment.AmbientSource.Sky, AmbientLightSkyContribution = 1f, AmbientLightEnergy = .8f,
+                ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
+                TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapExposure = .92f, TonemapWhite = 6,
+                SsaoEnabled = true, SsaoRadius = 1.4f, SsaoIntensity = 2.2f, SsaoPower = 1.6f, SsaoDetail = .6f,
+                GlowEnabled = true, GlowIntensity = .5f, GlowBloom = .06f, GlowHdrThreshold = 1.1f, GlowNormalized = false,
+                AdjustmentEnabled = true, AdjustmentContrast = 1.07f, AdjustmentSaturation = 1.1f,
+                FogEnabled = true, FogLightColor = new Color("cfe0f2"), FogDensity = .0009f, FogAerialPerspective = .5f, FogSkyAffect = .4f
+            },
+            CameraAttributes = new CameraAttributesPractical
+            {
+                DofBlurFarEnabled = true, DofBlurFarDistance = 70, DofBlurFarTransition = 45, DofBlurAmount = .05f
+            }
+        });
         AddChild(new MeshInstance3D
         {
             Mesh = new PlaneMesh { Size = new(900, 900) },
@@ -55,8 +67,10 @@ public partial class KickOff
         });
         AddChild(new DirectionalLight3D
         {
-            RotationDegrees = new(-44, -32, 0), ShadowEnabled = true, DirectionalShadowMaxDistance = 110,
-            ShadowBlur = 1.6f, ShadowOpacity = .5f, LightColor = new Color("fff3dc"), LightEnergy = .95f
+            RotationDegrees = new(-38, -32, 0), ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
+            DirectionalShadowMaxDistance = 130, DirectionalShadowBlendSplits = true, LightAngularDistance = .6f,
+            ShadowBias = .04f, ShadowNormalBias = 1.2f, ShadowBlur = 1.2f,
+            LightColor = new Color("fff0d6"), LightEnergy = 2.3f, LightSpecular = .6f
         });
     }
 }
