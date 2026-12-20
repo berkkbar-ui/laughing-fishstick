@@ -2,11 +2,10 @@ name: Windows Kick Off
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: kickoff-windows-release
@@ -77,7 +76,6 @@ jobs:
         run: |
           $v=(Select-String '^config/version="([^"]+)"' godot/project.godot).Matches[0].Groups[1].Value
           "VERSION=$v" >> $env:GITHUB_ENV
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") {throw 'Tag does not match project'}
           Invoke-WebRequest https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe -OutFile rcedit.exe
           ./tools/Package.ps1 -Editor "$PWD/rcedit.exe"
           Expand-Archive "build/FootballKickOff-$v-win64.zip" build/test
@@ -87,12 +85,3 @@ jobs:
         with:
           name: FootballKickOff-${{ env.VERSION }}-win64
           path: build/*.zip
-      - name: Publish version tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          prerelease: ${{ contains(env.VERSION, '-') }}
-          name: Football Kick Off ${{ env.VERSION }}
-          body_path: CHANGELOG.md
-          files: build/*.zip
-          fail_on_unmatched_files: true

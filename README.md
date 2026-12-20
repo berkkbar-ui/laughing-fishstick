@@ -36,4 +36,12 @@ The 120 Hz simulation lives in src/FootballSim.Core. The Godot project imports f
 
 ## Releases
 
-The source of truth is application/config/version in godot/project.godot. Add a matching changelog entry and tag the commit with v followed by this version. The workflow compiles, tests and exports, then stamps the Windows executable with rcedit 2.0.0, packages it and checks the extracted build. Main pushes create artifacts. Version tags publish releases. Existing history is retained. See CREDITS.txt for recording attribution.
+Use the same process for every version. The build workflow produces a Windows artifact on main. Only the verified release workflow publishes to GitHub Releases.
+
+1. Set application/config/version in godot/project.godot to the new semantic version. Update the changelog, test the game and push the tested commit.
+2. Prepare FootballKickOff-VERSION-win64.zip, FootballKickOff-VERSION-source.zip and FootballKickOff-VERSION-QA.zip. Include editable assets in the source and the verification report, screenshots and test logs in QA. Test the extracted build.
+3. At that tested commit, run `python tools/publish.py stage DIRECTORY` with an authenticated GitHub CLI. The tool stages the ZIPs as Git blobs without committing binaries into source history. Merge the publishing files promptly because unattached staging blobs are temporary.
+4. Write releases/vVERSION.md with sections named ## Changelog, ## Benchmarks and ## Known limitations. Include units, test conditions, checksums and limitations. Review the generated releases/publish.json and commit the two release files. Keep the tested source unchanged.
+5. Merge to main. The publishing workflow checks sizes, SHA-256 and ZIP integrity, tags the tested commit and publishes all three files. Semver suffixes such as -alpha become prereleases. It verifies the published archives over anonymous HTTPS. Never move published tags, replace older releases or reuse a version. Confirm the action summary and public release before announcing it.
+
+See CREDITS.txt for licensing.
