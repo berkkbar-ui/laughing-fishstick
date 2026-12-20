@@ -16,6 +16,7 @@ public class Tackles(ITestOutputHelper log)
         m.Players[12].P = Vector2.Zero; m.Players[12].Face = Vector2.UnitX; m.Players[12].Velocity = default;
         m.Players[9].P = new Vector2(1.4f, 0); m.Players[9].Face = -Vector2.UnitX; m.Players[9].Velocity = default;
         m.Ball = new Ball { P = new Vector2(.5f, 0), H = MathGame.R };
+        m.GiveBall(12);
         for (int i = 0; i < 30; i++) m.Step(default(Command), moving ? new Command { Move = Vector2.UnitX } : default(Command));
         return m;
     }
@@ -33,7 +34,10 @@ public class Tackles(ITestOutputHelper log)
             m.Step(new Command { Action = Act.Tackle }, default(Command));
             var p = m.Players[9];
             Assert.Equal(m.Tick, p.TackleTick);
-            if (p.LastAction == m.Tick && p.Contact == Touch.Tackle && m.Carrier != 12) won++;
+            // A standing tackle is a timed lunge: the boot meets the ball a few ticks after the press.
+            int start = m.Tick;
+            for (int i = 0; i <= Match.Lunge; i++) m.Step(default(Command), default(Command));
+            if (p.LastAction > start && p.Contact == Touch.Tackle && m.Carrier != 12) won++;
         }
         log.WriteLine($"{won}/{attempts} in-reach tackles won the ball");
         Assert.True(attempts >= 20);

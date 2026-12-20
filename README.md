@@ -14,6 +14,8 @@ Arrows select and change setup rows. Enter confirms. Escape pauses. F1 opens set
 | Sprint / jockey | Shift / Ctrl | Num 0 / decimal | RT / LT |
 | Tackle / switch | I / O | Num 5 / 6 | RB / LB |
 
+Tap a kick button for a short action or hold to add power. Release to start the swing. Pass assistance is adjustable in settings. For a give-and-go, hold jockey while releasing pass or through. Switch calls a teammate forward while you have possession. Take kickoff with a kick before running.
+
 Sprint into a tackle to slide. Sprint with loft for a cross. Aim up or down on a penalty and press then release shoot. The defending player can choose a side. Enable Num Lock for away keyboard play. A single local gamepad controls away in two-player matches. Two controllers assign home first.
 
 ## Development
@@ -32,7 +34,9 @@ godot --path godot
 
 Run pwsh -File tools/Balance.ps1 with PowerShell 7.7 to simulate 200 short matches. The first 100 use seeds 1–100 on Professional. Each additional block uses the same 25 other seeds and rotating formations and teams. For the automated graphical check use --disable-vsync --fixed-fps 60 -- --survey --seed=1. It runs CPU play, saves benchmark PNGs in the Godot user data folder, inspects setup and the rig, then exits.
 
-The 120 Hz simulation lives in src/FootballSim.Core. The Godot project imports four skinned profiles from the rig in tools/blender/Footballer.blend. To regenerate models run Blender 4.5 with --background --python tools/blender/footballer.py and --background --python tools/blender/generate_all.py. Back up manual edits before regeneration.
+The 120 Hz simulation lives in src/FootballSim.Core. The Godot project imports five skinned profiles. Run `blender --background --factory-startup --python tools/blender/footballer.py -- squad` to rebuild the five editable Blender files, the GLBs and godot/Moves.cs from the same keys. The Blender action editor holds the named clips. Back up hand edits before regeneration. Use `-- reference` in place of `-- squad` for the bent-pose render.
+
+For comparable six-minute CPU matches, run `pwsh -File tools/Paired.ps1 . 20401 100` with each source checkout as the first argument in a separate process. This counts normal time only. To capture the match, keeper and shot sequence, use `--fixed-fps 60 -- --survey --seed=1` in the game. Images go to the Godot user data directory.
 
 ## Releases
 

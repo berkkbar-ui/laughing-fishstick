@@ -10,6 +10,13 @@ namespace FootballSim
         public Stats Copy() => (Stats)MemberwiseClone();
         public int Goals, Attempts, Completed, Shots, Saves, Possession, Penalties, Kicks, RushTicks, Blocks, Fouls, Tackles, Dives;
         public float Xg;
+        // Shot locations and technique.
+        public int ShotsInBox, ShotsOnTarget, LongShots, Headers, Volleys;
+        public float ShotDistance;
+        // Build-up.
+        public int Crosses, Throughs, OneTouch, GiveAndGo, Runs, Interceptions, Whiffs, Dribbles, FirstTouches, Misses, Dispossessed;
+        // Tackles: slides and their ball contact, standing tackles and the balls they won.
+        public int Slides, SlidesWon, StandingTackles, StandingWon, Catches, Parries, SlideFouls, TripFouls;
     }
 
     public sealed partial class Match
@@ -48,7 +55,7 @@ namespace FootballSim
         readonly int half;
         readonly bool knockout;
         // CPU difficulty per team: 0 Beginner, 1 Amateur, 2 Professional (baseline), 3 World Class.
-        // Only decision tempo and execution consistency change; speed and attributes are untouched.
+        // Decision tempo, reading of the game, execution and keeper reactions change; physical attributes do not.
         public int[] Level = { 2, 2 };
         uint seed;
         public int Tick, Period, Clock, Added, Last, Receiver = -1;
@@ -60,20 +67,22 @@ namespace FootballSim
         int Duration => Period < 2 ? half : half / 3;
         public float Minute => (Period < 2 ? 45 * Period : 90 + 15 * (Period - 2)) + Clock * 45f / half;
 
-        public int ScoringTeam => 1-conceding;
-        public bool Advantage => advantageEnd>Tick;
-        public bool OwnGoal => State == Phase.Goal && Last/11 == conceding;
-        public string IntervalTitle => Period switch {1=>"EXTRA TIME",2=>"EXTRA TIME BREAK",_=>"HALF TIME"};
-        public const int ReplaySamples=180, ReplayLength=300;
-        public const float ReplayRate=(float)ReplaySamples/ReplayLength;
-        bool Quick => half <= 120*300;
+        public int ScoringTeam => 1 - conceding;
+        public bool Advantage => advantageEnd > Tick;
+        public bool OwnGoal => State == Phase.Goal && Last / 11 == conceding;
+        public string IntervalTitle => Period switch { 1 => "EXTRA TIME", 2 => "EXTRA TIME BREAK", _ => "HALF TIME" };
+        // Replays show the build-up: ten seconds of history at 60 samples per second, played back at 0.6x.
+        public const int ReplaySamples = 1200, ReplayLength = 2000;
+        public const float ReplayRate = (float)ReplaySamples / ReplayLength;
         int manualHome, manualAway, advantageEnd, advantageTeam;
         V foulSpot;
         Phase restartKind;
         int conceding;
-        bool through;
+        bool through, setPiece;
         int pause, passer = -1, shooter = -1, offside = 0, penaltyTeam, flight;
         public int PenaltyTeam => penaltyTeam;
+        // The tick of the latest shot strike and the team that took it (for keepers and statistics).
+        int shotTick = -1000;
 
         float Rand()
         {
@@ -81,6 +90,13 @@ namespace FootballSim
             return (seed >> 8) / 16777216f;
         }
 
+        // Short matches compress a game's events into minutes, as arcade football does; a regulation-length match
+        // plays at a patient, real-football tempo: longer on the ball, fewer speculative shots.
+        public bool Quick => half <= 120 * 300;
+
+        // Every physical contact with the ball (boot, head, hands) as it happens: tests and the presentation
+        // use it to check and to synchronise contact. Not part of the simulation state.
+        public event Action<ContactEvent>? Contacted;
         public Match(uint seed = 1, Shape a = 0, Shape b = 0, int halfSeconds = 2700, bool knockout = true, int home = 0, int away = 1)
         {
             this.seed = seed;
@@ -100,6 +116,9 @@ namespace FootballSim
                     Pace = 7.2f + Rand() + .15f * style,
                     Skill = .79f + .19f * Rand() - .02f * style
                 };
+                float foot = Rand();
+                Players[i].Foot = foot < .24f ? 0 : 1;
+                Players[i].WeakFoot = foot > .94f ? .9f : .35f + .3f * Rand();
             }
 
             Kickoff();
@@ -118,12 +137,16 @@ namespace FootballSim
             return new V((row - 1) * 14, (col - (count - 1) * .5f) * Min(19, 54f / count));
         }
 
+        // Formation row: 0 defence, 1 midfield, 2 attack.
+        int Row(Player p) => p.Keeper ? -1 : Slot(p).X < -1 ? 0 : Slot(p).X > 1 ? 2 : 1;
+
         void Kickoff(int team = -1)
         {
             foreach (var p in Players)
             {
                 V basePos = Slot(p);
-                if(p.SentOff){p.P=new V(0,45);continue;}
+                ClearActions(p);
+                if (p.SentOff) { p.P = new V(0, 45); continue; }
                 p.P = new V(p.Keeper ? -50 : basePos.X - 18, basePos.Y) * Direction(p.Team);
                 if (p.P.Length() < 9.2f)
                     p.P.X = -10 * Direction(p.Team);
@@ -133,6 +156,15 @@ namespace FootballSim
             }
 
             Restart(Phase.KickOff, team < 0 ? Period % 2 : team, default);
+        }
+
+        static void ClearActions(Player p)
+        {
+            p.KickKind = Kick.None;
+            p.KickStrike = -1000;
+            p.Holding = false;
+            p.Slide = p.Down = 0;
+            p.RunUntil = -1;
         }
 
         void Restart(Phase state, int team, V spot)
@@ -150,7 +182,7 @@ namespace FootballSim
             advantageEnd = 0;
             restartKind = state;
             int id = team * 11 + 9;
-            if(Players[id].SentOff) id=Array.FindIndex(Players,q=>q.Team==team&&!q.Keeper&&!q.SentOff);
+            if (Players[id].SentOff) id = Array.FindIndex(Players, q => q.Team == team && !q.Keeper && !q.SentOff);
             if (state == Phase.GoalKick)
                 id = team * 11;
             else if (state != Phase.KickOff)
@@ -160,7 +192,9 @@ namespace FootballSim
             foreach (var p in Players)
             {
                 p.Velocity = default;
-                p.Slide=p.Down=0;
+                p.Slide = p.Down = 0;
+                p.KickKind = Kick.None;
+                p.Holding = false;
                 if (p.Team != team && V.Distance(p.P, spot) < 5)
                     p.P = spot + Unit(p.P - spot + new V(.01f, 0)) * 5;
             }
@@ -168,9 +202,13 @@ namespace FootballSim
             Last = Selected[team] = id;
             var taker = Players[id];
             taker.Face = Unit(new V(Direction(team), -spot.Y * .1f));
-            taker.P = spot - taker.Face * .4f;
+            if (state == Phase.Throw) taker.Face = Unit(new V(Direction(team) * .6f, -Sign(spot.Y)));
+            // The taker stands so the ball sits at the boot's contact point for a right- or left-footed strike.
+            int foot = taker.Foot;
+            taker.P = state == Phase.Throw ? spot - taker.Face * .25f : spot - (ContactPoint(default, taker.Face, foot, Kick.Pass));
             taker.Cooldown = 0;
             taker.Decision = Tick + 45;
+            setPiece = true;
         }
 
         public void Step(Command? home = null, Command? away = null)
@@ -207,7 +245,7 @@ namespace FootballSim
                         State = Phase.Finished;
                     else if (Period == 3)
                     {
-                        State = Phase.Shootout; penaltyTeam=0;
+                        State = Phase.Shootout; penaltyTeam = 0;
                         SetPenalty();
                     }
                 }
@@ -234,16 +272,24 @@ namespace FootballSim
                         Ball.Velocity.Y *= -.18f;
                     if (Ball.H >= Bar - R)
                         Ball.Lift *= -.2f;
+                    // Players slow to a stop and celebrate or trudge back.
+                    foreach (var p in Players) { p.Velocity *= 1 - 2 * Dt; p.P += p.Velocity * Dt; p.Advance(Dt); }
                     if (--pause <= 0)
                         Kickoff(conceding);
                     return;
                 }
 
+                if (State == Phase.Throw) Ball.H = 1.95f;
                 if (--pause > 0)
                     return;
                 State = Phase.Play;
+                // The taker starts in possession of the dead ball.
+                Carrier = Last;
+                if (restartKind == Phase.Throw) { Players[Last].Holding = true; }
             }
 
+            // A restart is over once its taker no longer has the ball.
+            if (setPiece && Carrier < 0) setPiece = false;
             Teams[Last / 11].Possession++;
             if (Tick % 10 == 0 || pause == 0)
             {
@@ -256,86 +302,107 @@ namespace FootballSim
             {
                 Command? input = t == 0 ? home : away;
                 if (input?.Action == Act.Switch)
+                {
+                    // In possession the switch button calls a team-mate's run instead of changing player.
+                    if (Carrier >= 0 && Carrier == Selected[t] && Players[Carrier].Team == t)
+                        CallRun(t);
+                    else
                     {
-                    Selected[t] = NextSwitch(t);
-                    if(t==0) manualHome=Tick+240; else manualAway=Tick+240;
+                        Selected[t] = NextSwitch(t);
+                        if (t == 0) manualHome = Tick + 240; else manualAway = Tick + 240;
+                    }
                 }
             }
 
-            int hit = -1;
-            float best = float.MaxValue;
             foreach (var p in Players)
             {
-                if(p.SentOff)continue;
-                var input = p.Id == Selected[p.Team] ? (p.Team == 0 ? home : away) : null;
+                if (p.SentOff) continue;
+                bool human = p.Id == Selected[p.Team] && (p.Team == 0 ? home : away).HasValue;
+                var input = human ? (p.Team == 0 ? home : away) : null;
                 var order = input ?? Bot(p);
-                if (input.HasValue && Receiver == p.Id && order.Move == default)
+                if (input.HasValue && Receiver == p.Id && order.Move == default && order.Action == Act.None)
                     order.Move = Bot(p).Move;
-                // A committed slide (or a keeper's dive) carries its own momentum; steering is locked.
-                if (p.Slide == 0 && order.Action == Act.Tackle && p.Cooldown <= 0 && !p.Keeper && Carrier != p.Id
-                    && p.Velocity.Length() > 4f && order.Sprint && V.DistanceSquared(p.P, Ball.P) > 1.69f && V.DistanceSquared(p.P, Ball.P) < 42.25f
-                    && V.Dot(p.Face, Unit(Ball.P - p.P)) > .35f)
+                if (order.Action == Act.Switch) order.Action = Act.None;
+                // A pass pressed before the ball arrives stays pending for a one-touch strike.
+                if (human && order.Action == Act.None && p.IntentUntil >= Tick)
                 {
-                    p.Slide = 58;
-                    p.Velocity = p.Face * Max(p.Velocity.Length() * 1.1f, 7f);
-                    p.Cooldown = 0;
+                    order.Action = p.Intent.Action; order.Power = p.Intent.Power; order.Assist = p.Intent.Assist;
+                    if (order.Move == default) order.Move = p.Intent.Move;
                 }
-                if (p.Keeper && p.Slide == 0 && p.Cooldown <= 0) TryDive(p);
-                if (p.Slide > 0)
+                orders[p.Id] = order;
+
+                if (p.Slide > 0) { SlideStep(p); continue; }
+                if (p.Kicking(Tick)) { KickMotion(p, order); continue; }
+                if (p.KickKind != Kick.None && Tick > p.KickStrike) p.KickKind = Kick.None;
+                if (p.Holding && p.Id == Carrier) { HoldStep(p, order, human); continue; }
+                if (p.Keeper && p.Slide == 0 && p.Cooldown <= 0) KeeperReact(p);
+                if (p.Slide > 0) { SlideStep(p); continue; }
+
+                if (order.Action is >= Act.Pass and <= Act.Shoot)
+                    RequestKick(p, order, human);
+                else if (order.Action == Act.Tackle && !p.Keeper && Carrier != p.Id)
+                    StartTackle(p, order);
+                if (p.Slide > 0 || p.Kicking(Tick)) continue;
+
+                // A set-piece taker waits over the dead ball until he strikes it.
+                if (setPiece && p.Id == Carrier) { order.Move = default; order.Sprint = false; }
+                if (p.LungeTick > Tick - 14 && p.LungeTick > 0) order.Move *= .3f;
+                if (p.Id == Carrier && !p.Holding && !setPiece)
                 {
-                    order.Action = p.Keeper ? Act.None : Act.Tackle;
-                    p.Slide--;
-                    p.Velocity *= 1 - (p.Keeper ? 2.4f : 1.1f) * Dt;
-                    p.P += p.Velocity * Dt;
-                    p.P.X = Math.Clamp(p.P.X, -End, End);
-                    p.P.Y = Math.Clamp(p.P.Y, -Side, Side);
-                    p.Stride = (p.Stride + Dt * 4) % (2 * PI);
-                    if (p.Slide == 0) { p.Cooldown = p.Keeper ? 30 : 52; p.Down = p.Keeper ? 36 : 46; }   // getting up / missed-tackle recovery
-                    else if(p.Cooldown>0)p.Cooldown--;
-                    orders[p.Id] = order;
+                    // A carrier whose ball has run ahead goes after it rather than leaving it to roll loose.
+                    V toBall = Ball.P + Ball.Velocity * .15f - p.P;
+                    float gap = toBall.Length();
+                    if (gap > .85f)
+                    {
+                        float w = Math.Clamp((gap - .85f) / .5f, 0, 1);
+                        float len = Max(order.Move.Length(), .8f);
+                        order.Move = Unit(order.Move * (1 - w) + Unit(toBall) * w * len) * len;
+                    }
                 }
-                else
-                {
-                    orders[p.Id] = order;
-                    p.Move(order, Ball.P, p.Id == Carrier);
-                }
-                if (order.Action == Act.Tackle && (p.Cooldown <= 0 || p.Slide > 0) && (p.Slide==57 || p.Slide==0 && Tick - p.TackleTick > 40))
-                {
-                    p.TackleTick = Tick;
-                    Teams[p.Team].Tackles++;
-                }
+                p.Move(order, Ball.P, p.Id == Carrier);
                 if (p.Rushing)
                     Teams[p.Team].RushTicks++;
-                if (p.Cooldown > 0)
-                    continue;
-                float d = V.DistanceSquared(p.P, Ball.P);
-                bool hands = Hands(p);
-                float reach = hands ? (p.Rushing ? 1.49f : 1.16f + Min(p.Slide > 0 ? .68f : .58f, Abs(p.Velocity.Y) * .12f)) : p.Slide > 0 ? 1.15f + .45f * Max(0, V.Dot(p.Face, Unit(Ball.P - p.P))) : order.Action == Act.Tackle ? .72f + .28f * Max(0, V.Dot(p.Face, Unit(Ball.P - p.P))) : p.Id == Last ? .73f : p.Id == Receiver ? .9f : .61f;
-                if (Carrier >= 0 && p.Id != Carrier)
-                {
-                    var owner = Players[Carrier];
-                    if (p.Team == owner.Team) continue;
-                    if (V.Dot(p.P - owner.P, owner.Face) < 0) reach *= 1 - owner.Shield * .58f;
-                }
-                if (Ball.H > (hands ? 2.65f : 2.06f) || d > reach * reach || d >= best)
-                    continue;
-                if (Carrier < 0 && p.Id == Last && order.Action == Act.None && d > .28f && V.Dot(Ball.Velocity - p.Velocity, Ball.P - p.P) > 0)
-                    continue;
-                best = d;
-                hit = p.Id;
             }
 
             Separate();
-            if(advantageEnd>0 && Tick<advantageEnd && (Last/11!=advantageTeam || hit>=0 && hit/11!=advantageTeam)){
-                Restart(Phase.FreeKick,advantageTeam,foulSpot);return;
+            if (advantageEnd > 0 && Tick < advantageEnd && Last / 11 != advantageTeam)
+            {
+                Restart(Phase.FreeKick, advantageTeam, foulSpot); return;
             }
             if (Foul()) return;
-            if (hit >= 0)
-                Contact(Players[hit], orders[hit], hit == Selected[hit / 11] && (hit < 11 ? home : away).HasValue);
+
+            // Timed events that resolve this tick: boot-ball contact, standing-tackle lunges.
+            foreach (var p in Players)
+            {
+                if (p.SentOff) continue;
+                if (p.KickKind != Kick.None && p.KickStrike == Tick) Strike(p);
+                if (State != Phase.Play) return;
+                if (p.LungeTick > 0 && p.LungeTick + Lunge == Tick) ResolveLunge(p);
+            }
+
+            if (Carrier >= 0)
+            {
+                var c = Players[Carrier];
+                if (c.Holding) HoldBall(c);
+                else if (c.Kicking(Tick)) GuideBall(c);
+                else if (setPiece) { Ball.Velocity = default; Ball.Lift = 0; Ball.H = R; }
+                else Dribble(c, orders[c.Id]);
+            }
+            else
+            {
+                Ball.Step();
+                Loose(home, away);
+            }
             if (State != Phase.Play)
                 return;
-            if (Carrier >= 0) Carry();
-            else Ball.Step();
+            // A ball held in a keeper's hands or a thrower's hands is never out of play.
+            if (Carrier >= 0 && Players[Carrier].Holding)
+            {
+                var h = Players[Carrier];
+                if (h.Keeper) h.P.X = Math.Clamp(h.P.X, -End + .5f, End - .5f);
+                HoldBall(h);
+                return;
+            }
             if (Abs(Ball.P.X) > End + R)
             {
                 int attacking = Direction(0) == Sign(Ball.P.X) ? 0 : 1;
@@ -356,55 +423,61 @@ namespace FootballSim
                 Restart(Phase.Throw, 1 - Last / 11, new V(Ball.P.X, Sign(Ball.P.Y) * 34));
         }
 
-        // A keeper commits to a dive when a shot will cross the line out of his standing reach.
-        void TryDive(Player p)
-        {
-            int dir = Direction(p.Team);
-            if (shooter < 0 || Last / 11 == p.Team || Ball.Velocity.X * dir > -9 || Ball.H > 2.4f) return;
-            float goalX = -dir * End, t = (goalX - Ball.P.X) / Ball.Velocity.X;
-            if (t < .07f || t > .5f) return;
-            float miss = Ball.P.Y + Ball.Velocity.Y * t - p.P.Y;
-            if(Quick)miss+=.0035f*Ball.Spin*Ball.Velocity.X*t*t;
-            if (Abs(miss) < .8f || Abs(miss) > 4.1f) return;
-            // Reaction: the keeper cannot launch until a short moment after the strike.
-            if (Tick - Players[shooter].LastAction < (Quick?18-3*Level[p.Team]:9)) return;
-            p.Face = Unit(new V(dir, 0));
-            p.Velocity = new V(p.Velocity.X * .3f, Sign(miss) * Min(7.4f, 2.2f + Abs(miss) / Max(t, .18f) * .95f));
-            p.Slide = 34;
-            p.TackleTick = -1000;
-            p.DiveTick = Tick;
-            Teams[p.Team].Dives++;
-        }
-
-        // A slider who takes man before ball is penalised; the ball-first challenge is legal.
+        // A slider who takes man before ball is penalised; the ball-first challenge is legal and the carrier goes down.
         bool Foul()
         {
             foreach (var p in Players)
             {
-                if (p.Slide <= 0 || p.Keeper || Carrier < 0) continue;
-                var victim = Players[Carrier];
-                if (victim.Team == p.Team || V.DistanceSquared(p.P, victim.P) > .75f * .75f) continue;
-                if (V.DistanceSquared(p.P, Ball.P) < 1.0f && Ball.H < .5f && V.Dot(p.Face, Ball.P - p.P) > 0) continue;
-                Teams[p.Team].Fouls++;
-                p.Slide = 0;
-                p.Cooldown = 60;
-                victim.FallTick=Tick;
-                if (V.Dot(p.Face,victim.Face)>.35f || p.Velocity.Length()>7) {
-                    p.Bookings++;
-                    if(p.SentOff){p.P=new V(0,45);Selected[p.Team]=NextSwitch(p.Team);}
+                if (p.Slide <= 0 || p.Keeper || p.SentOff) continue;
+                int victimId = Carrier >= 0 ? Carrier : (Last / 11 != p.Team && V.Distance(Players[Last].P, Ball.P) < 2 ? Last : -1);
+                if (victimId < 0) continue;
+                var victim = Players[victimId];
+                if (victim.Team == p.Team || victim.FallTick > Tick - 60) continue;
+                // The sliding boot reaches ahead of the body; the body sweeps through the carrier's standing leg.
+                V legs = p.P + p.Face * .55f;
+                if (V.DistanceSquared(legs, victim.P) > .62f * .62f && V.DistanceSquared(p.P, victim.P) > .55f * .55f) continue;
+                if (p.KickResult == 1)
+                {
+                    // Ball won first: the carrier is upended without a foul.
+                    victim.FallTick = Tick;
+                    victim.Velocity *= .3f;
+                    continue;
                 }
-                if (InBox(victim.P,Direction(victim.Team))) {
-                    State=Phase.Penalty; penaltyTeam=victim.Team;Carrier=-1;SetPenalty();
-                } else if (victim.Velocity.X*Direction(victim.Team)>3 && Space(victim.Team,victim.P+victim.Face*4)>3) {
-                    advantageEnd=Tick+100; advantageTeam=victim.Team;foulSpot=victim.P;
-                } else Restart(Phase.FreeKick, victim.Team, victim.P);
-                return true;
+                return Award(p, victim);
             }
             return false;
         }
 
-        public static bool InBox(V spot,int attack) => spot.X*attack>=36 && Abs(spot.Y)<=20.16f;
+        bool Award(Player p, Player victim)
+        {
+            Teams[p.Team].Fouls++;
+            if (p.Slide > 0) Teams[p.Team].SlideFouls++; else Teams[p.Team].TripFouls++;
+            p.Slide = 0;
+            p.Cooldown = 60;
+            p.Down = 40;
+            victim.FallTick = Tick;
+            victim.Velocity *= .2f;
+            if (V.Dot(p.Face, victim.Face) > .35f || p.Velocity.Length() > 7)
+            {
+                p.Bookings++;
+                if (p.SentOff) { p.P = new V(0, 45); Selected[p.Team] = NextSwitch(p.Team); }
+            }
+            if (InBox(victim.P, Direction(victim.Team)))
+            {
+                State = Phase.Penalty; penaltyTeam = victim.Team; Carrier = -1; SetPenalty();
+            }
+            else if (victim.Velocity.X * Direction(victim.Team) > 3 && Space(victim.Team, victim.P + victim.Face * 4) > 3)
+            {
+                advantageEnd = Tick + 100; advantageTeam = victim.Team; foulSpot = victim.P;
+            }
+            else Restart(Phase.FreeKick, victim.Team, victim.P);
+            return true;
+        }
+
+        public static bool InBox(V spot, int attack) => spot.X * attack >= 36 && Abs(spot.Y) <= 20.16f;
         bool Hands(Player p) => p.Keeper && p.P.X * Direction(p.Team) < -36 && Abs(p.P.Y) < 20.16f;
+
+        // Bodies cannot overlap. A hard collision with the carrier staggers the lighter mover and may knock the ball loose.
         void Separate()
         {
             for (int i = 0; i < 21; i++)
@@ -412,13 +485,30 @@ namespace FootballSim
                 {
                     var a = Players[i];
                     var b = Players[j];
-                    if(a.SentOff||b.SentOff)continue;
+                    if (a.SentOff || b.SentOff) continue;
                     V diff = a.P - b.P;
                     if (diff.LengthSquared() >= .36f)
                         continue;
-                    V push = diff == default ? new V(.3f, 0) : Unit(diff) * .3f - diff * .5f;
+                    V n = diff == default ? new V(1, 0) : Unit(diff);
+                    float closing = V.Dot(b.Velocity - a.Velocity, n);
+                    V push = n * .3f - diff * .5f;
                     a.P += push;
                     b.P -= push;
+                    if (closing > 3.2f && a.Team != b.Team && a.Slide == 0 && b.Slide == 0)
+                    {
+                        // Both bodies absorb the impact; whoever was hit harder from behind or the side stumbles.
+                        var hit = V.Dot(a.Velocity, -n) > V.Dot(b.Velocity, n) ? b : a;
+                        var other = hit == a ? b : a;
+                        hit.StumbleTick = Tick;
+                        hit.StumbleDir = hit == a ? n : -n;
+                        hit.Velocity = hit.Velocity * .55f + hit.StumbleDir * closing * .25f;
+                        other.Velocity *= .8f;
+                        if (hit.Id == Carrier && Rand() < .35f)
+                        {
+                            Carrier = -1;
+                            Ball.Velocity += hit.StumbleDir * 1.5f + other.Velocity * .3f;
+                        }
+                    }
                 }
         }
 
@@ -427,62 +517,83 @@ namespace FootballSim
             pause = 240;
             flight = 0;
             int k = penaltyTeam;
-            int dir=State==Phase.Penalty?Direction(k):1;
-            int candidate=10-Teams[k].Kicks%11;
-            while(Players[11*k+candidate].SentOff)candidate=(candidate+10)%11;
+            int dir = State == Phase.Penalty ? Direction(k) : 1;
+            int candidate = 10 - Teams[k].Kicks % 11;
+            while (Players[11 * k + candidate].SentOff) candidate = (candidate + 10) % 11;
             Last = Selected[k] = 11 * k + candidate;
             Selected[1 - k] = 11 * (1 - k);
             foreach (var p in Players)
             {
-                p.Slide=p.Down=p.Cooldown=0;
-                if(p.SentOff)continue;
-                p.P = State==Phase.Penalty ? new V(dir*(p.Keeper?-49:30-p.Team*2), (p.Id%11-5)*3) : new V(-5 + p.Id % 11 * 1.4f, 5 * p.Team);
+                p.Slide = p.Down = p.Cooldown = 0;
+                p.KickKind = Kick.None;
+                p.Holding = false;
+                if (p.SentOff) continue;
+                p.P = State == Phase.Penalty ? new V(dir * (p.Keeper ? -49 : 30 - p.Team * 2), (p.Id % 11 - 5) * 3) : new V(-5 + p.Id % 11 * 1.4f, 5 * p.Team);
                 p.Velocity = default;
                 p.Face = V.UnitX;
             }
 
-            Players[Last].Face=new V(dir,0);Players[Selected[1-k]].Face=new V(-dir,0);
-            Players[Last].P = new V(dir*41, 0);
-            Players[Selected[1 - k]].P = new V(dir*52.4f, 0);
+            var taker = Players[Last];
+            taker.Face = new V(dir, 0); Players[Selected[1 - k]].Face = new V(-dir, 0);
             Ball = new Ball
             {
-                P = new V(dir*41.5f, 0),
+                P = new V(dir * 41.5f, 0),
                 H = R
             };
+            taker.P = Ball.P - ContactPoint(default, taker.Face, taker.Foot, Kick.Shot);
+            Players[Selected[1 - k]].P = new V(dir * 52.4f, 0);
         }
 
         void Penalty(Command? home, Command? away)
         {
             int k = penaltyTeam;
             var keeper = Players[Selected[1 - k]];
+            var taker = Players[Last];
             var shot = k == 0 ? home : away;
             var dive = k == 0 ? away : home;
-            bool live=State==Phase.Penalty;
-            int dir=live?Direction(k):1;
+            bool live = State == Phase.Penalty;
+            int dir = live ? Direction(k) : 1;
             if (flight == 0)
             {
                 if (shot.HasValue ? shot.Value.Action != Act.Shoot : --pause > 0)
                     return;
-                float aim = shot?.Move.Y * 3.2f ?? (Rand() > .5f ? 1 : -1) * 2.8f;
-                Ball.Velocity = new V(dir*25, (aim + (Rand() - .5f) * 2.4f) * 25 / 11);
+                // The penalty is a timed strike too: wind-up, boot contact, then flight.
+                taker.KickKind = Kick.Shot; taker.KickFoot = taker.Foot; taker.KickStart = Tick;
+                taker.KickStrike = Tick + WindUp(Kick.Shot, .8f); taker.KickAim = new V(0, shot?.Move.Y ?? 0);
+                taker.KickHuman = shot.HasValue;
+                flight = -1;
+                return;
+            }
+            if (flight < 0)
+            {
+                taker.Advance(Dt);
+                if (Tick < taker.KickStrike) return;
+                float aim = taker.KickHuman ? taker.KickAim.Y * 3.2f : (Rand() > .5f ? 1 : -1) * 2.8f;
+                Ball.P = ContactPoint(taker.P, taker.Face, taker.KickFoot, Kick.Shot);
+                Ball.Velocity = new V(dir * 25, (aim + (Rand() - .5f) * 2.4f) * 25 / 11);
                 Ball.Lift = 3 + Rand() * 4;
-                Players[Last].LastAction=Tick;Players[Last].Contact=Touch.Laces;
-                keeper.Target = new V(dir*52, (dive?.Move.Y ?? (Rand() > .5f ? 1 : -1)) * 3);
-                if(Abs(keeper.Target.Y)>1)keeper.DiveTick=Tick+1;
-                if(live)Teams[k].Shots++;
+                taker.LastAction = Tick; taker.Contact = Touch.Laces; taker.KickKind = Kick.None;
+                keeper.Target = new V(dir * 52, (dive?.Move.Y ?? (Rand() > .5f ? 1 : -1)) * 3);
+                if (Abs(keeper.Target.Y) > 1) keeper.DiveTick = Tick + 1;
+                if (live) { Teams[k].Shots++; Teams[k].ShotsInBox++; Teams[k].ShotDistance += 11; }
                 flight = 100;
+                shotTick = Tick;
             }
 
             keeper.Move(new Command { Move = Limit(keeper.Target - keeper.P, 1), Sprint = true }, Ball.P);
             Ball.Step();
-            bool save = V.Distance(keeper.P, Ball.P) < 1.17f && Ball.H < 2.38f;
-            if (!save && dir*Ball.P.X < End + R && --flight > 0)
+            // The keeper's hands reach the ball only on the side he chose.
+            V hands = keeper.P + new V(0, Sign(keeper.Target.Y - keeper.P.Y) * .7f);
+            bool save = (V.Distance(keeper.P, Ball.P) < 1.17f || V.Distance(hands, Ball.P) < .5f) && Ball.H < 2.38f;
+            if (!save && dir * Ball.P.X < End + R && --flight > 0)
                 return;
-            if(live){
-                State=Phase.Play;offside=0;shooter=passer=Receiver=-1;
-                if(save){Teams[1-k].Saves++;Last=keeper.Id;keeper.LastAction=Tick;keeper.Contact=Touch.Save;Ball.Velocity=new V(-dir*6,3);keeper.Cooldown=24;}
-                else if(dir*Ball.P.X>=End+R && Abs(Ball.P.Y)<Post-R && Ball.H<Bar-R){Teams[k].Goals++;conceding=1-k;State=Phase.Goal;pause=240;}
-                else if(dir*Ball.P.X>=End+R)Restart(Phase.GoalKick,1-k,new V(dir*47,0));
+            if (save) RecordSave(keeper, Ball.Velocity.Length() < 18, V.Distance(hands, Ball.P) < .5f ? hands : keeper.P + Limit(Ball.P - keeper.P, .95f), Math.Clamp(Ball.H, .2f, 2.3f));
+            if (live)
+            {
+                State = Phase.Play; offside = 0; shooter = passer = Receiver = -1;
+                if (save) { Teams[1 - k].Saves++; Last = keeper.Id; keeper.LastAction = Tick; keeper.Contact = Touch.Save; Ball.Velocity = new V(-dir * 6, 3); keeper.Cooldown = 24; }
+                else if (dir * Ball.P.X >= End + R && Abs(Ball.P.Y) < Post - R && Ball.H < Bar - R) { Teams[k].Goals++; conceding = 1 - k; State = Phase.Goal; pause = 240; }
+                else if (dir * Ball.P.X >= End + R) Restart(Phase.GoalKick, 1 - k, new V(dir * 47, 0));
                 return;
             }
             if (!save && Ball.P.X >= End + R && Abs(Ball.P.Y) < Post - R && Ball.H < Bar - R)
@@ -498,5 +609,20 @@ namespace FootballSim
                 SetPenalty();
             }
         }
+    }
+
+    public readonly struct ContactEvent
+    {
+        public readonly int Tick, Player, Foot;
+        public readonly Kick Kind;
+        public readonly bool Save;
+        public readonly V Point, Ball, Face, Direction;
+        public readonly float PointHeight, BallHeight;
+        public ContactEvent(int tick, int player, Kick kind, bool save, V point, float pointHeight, V ball, float ballHeight, V face, V direction, int foot)
+        {
+            Tick = tick; Player = player; Kind = kind; Save = save; Point = point; PointHeight = pointHeight;
+            Ball = ball; BallHeight = ballHeight; Face = face; Direction = direction; Foot = foot;
+        }
+        public float Gap => System.MathF.Sqrt(System.Numerics.Vector2.DistanceSquared(Point, Ball) + (PointHeight - BallHeight) * (PointHeight - BallHeight));
     }
 }

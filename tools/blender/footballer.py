@@ -1,138 +1,230 @@
-"""Original match rig. Run Blender 4.5+ in background with this script."""
-import bpy, math, os
+"""Matchday. Original metre-scale articulated strip, facing Blender +Y.
+Run with -- reference for the fitting, -- squad for game meshes.
+"""
+import bpy, math, sys, json
+from math import sin,cos,pi,exp,sqrt
 from mathutils import Vector
-from math import sin,cos,pi
-root=os.path.abspath(os.path.join(os.path.dirname(__file__),'../..'))
-bpy.ops.wm.read_factory_settings(use_empty=True)
+from pathlib import Path
+here=Path(__file__).resolve().parent
+godot=here.parents[1]/'godot'
+out=godot/'models'
 C=bpy.context
-verts=[]; faces=[]
-def shell(x,rows,n=16):
-    start=len(verts)
-    for z,w,d,y in rows:
-        for j in range(n):
-            a=j*2*pi/n
-            offset=(max(0,min(1,(z-1.04)/.33))*.049*(1 if x>0 else -1)) if abs(x)>.2 else 0
-            verts.append((x-offset+w*cos(a),y+d*sin(a),z))
-    faces.append(tuple(reversed(range(start,start+n))))
-    for i in range(len(rows)-1):
-        for j in range(n):
-            a=start+n*i+j;b=start+n*i+(j+1)%n
-            faces.append((a,b,b+n,a+n))
-    faces.append(tuple(range(len(verts)-n,len(verts))))
-shell(0,[(.833,.147,.089,0),(.93,.183,.119,-.008),(1.01,.158,.107,0),(1.07,.161,.11,0),(1.15,.148,.097,0),(1.29,.171,.114,.007),(1.36,.197,.111,.003),(1.405,.158,.086,0),(1.436,.075,.067,0),(1.54,.056,.058,0)])
-shell(0,[(1.493,.04,.044,.043),(1.52,.069,.077,.024),(1.566,.084,.09,.015),(1.62,.094,.105,0),(1.7,.085,.097,-.008),(1.745,.052,.066,-.014),(1.76,.012,.02,-.01)])
-for side in [-1,1]:
-    shell(side*.095,[(.019,.055,.13,.064),(.05,.059,.139,.065),(.079,.053,.111,.042),(.095,.043,.056,0),(.145,.034,.039,0),(.288,.057,.067,-.012),(.354,.054,.061,-.011),(.44,.053,.057,.01),(.485,.06,.06,.014),(.56,.066,.073,.013),(.642,.078,.087,.008),(.655,.091,.096,0),(.77,.091,.105,0),(.89,.096,.111,0),(.95,.088,.095,0)])
-    shell(side*.251,[(.657,.019,.026,.026),(.698,.031,.046,.014),(.759,.034,.043,0),(.785,.026,.032,0),(.921,.043,.048,-.005),(1.013,.045,.047,0),(1.075,.042,.046,0),(1.165,.055,.053,.003),(1.172,.057,.062,0),(1.313,.066,.074,0),(1.367,.058,.061,0),(1.393,.027,.036,0)])
-mesh=bpy.data.meshes.new('Match strip')
-mesh.from_pydata(verts,[],faces);mesh.update()
-player=bpy.data.objects.new('Outfielder',mesh)
-C.collection.objects.link(player);C.view_layer.objects.active=player;player.select_set(True)
-mesh.remesh_voxel_size=.009
-bpy.ops.object.voxel_remesh()
-for typ,amount in [('SMOOTH',3),('DECIMATE',.068)]:
-    mod=player.modifiers.new(typ,typ)
-    if typ=='SMOOTH':mod.iterations=amount
-    else:mod.ratio=amount
-    bpy.ops.object.modifier_apply(modifier=mod.name)
-mesh=player.data
-import bmesh
-bm=bmesh.new();bm.from_mesh(mesh)
-for z in [.101,.34,.365,.39,.65,.773,1.016,1.17,1.20,1.42]:
-    bmesh.ops.bisect_plane(bm,geom=list(bm.verts)+list(bm.edges)+list(bm.faces),plane_co=(0,0,z),plane_no=(0,0,1),dist=.00001)
-bm.to_mesh(mesh);bm.free();mesh.update()
-palette=dict(Skin=(.58,.27,.15),Shirt=(.017,.17,.78),Shorts=(.93,.94,.96),Socks=(.01,.15,.83),Boots=(.014,.019,.025),Collar=(.96,.84,.12),Hair=(.037,.02,.015),Hand=(.58,.27,.15),Eye=(.012,.01,.008),White=(1,1,1))
-for key,rgb in palette.items():
-    mat=bpy.data.materials.new(key);mat.diffuse_color=(*rgb,1);mesh.materials.append(mat)
-def arm(x,z):return abs(x)>(.201 if z<1.07 else .178) and z>.62 and z<1.41
-for p in mesh.polygons:
-    x,y,z=p.center
-    if arm(x,z):s='Hand' if z<.773 else 'Skin' if z<1.17 else 'Collar' if z<1.2 else 'Shirt'
-    elif z<.101:s='Boots'
-    elif z<.39:s='Collar' if .34<z<.365 else 'Socks'
-    elif z<.65:s='Skin'
-    elif z<1.016:s='Shorts'
-    elif z<1.42:s='Collar' if abs(x)<.07 and z>1.397 else 'Shirt'
-    elif z>1.637+.38*y or y<-.045 and z>1.56:s='Hair'
-    else:s='Skin'
-    p.material_index=list(palette).index(s);p.use_smooth=True
-# Inset facial features, eyebrows, ears and shirt crest.
-def detail(pos,size,slot):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12,ring_count=8,location=pos)
-    ob=C.object;ob.scale=size;ob.data.materials.append(bpy.data.materials[slot])
-    for p in ob.data.polygons:p.use_smooth=True
-for i in [-1,1]:
-    detail((i*.091,0,1.605),(.016,.021,.031),'Skin')
-    detail((i*.036,.095,1.61),(.016,.007,.006),'White')
-    detail((i*.036,.101,1.61),(.006,.004,.006),'Eye')
-    detail((i*.038,.096,1.626),(.024,.006,.005),'Hair')
-detail((0,.105,1.586),(.016,.023,.023),'Skin')
-detail((0,.102,1.55),(.028,.005,.003),'Hair')
-detail((-.076,.108,1.309),(.022,.008,.027),'Collar')
-bpy.ops.object.select_all(action='SELECT');C.view_layer.objects.active=player;bpy.ops.object.join()
-rig=bpy.data.armatures.new('Footballer')
-obj=bpy.data.objects.new('MatchRig',rig);C.collection.objects.link(obj);C.view_layer.objects.active=obj
-bpy.ops.object.mode_set(mode='EDIT')
-def bone(name,parent,pos):
-    b=rig.edit_bones.new(name);b.head=pos;b.tail=Vector(pos)+Vector((0,0,.095))
-    if parent:b.parent=rig.edit_bones[parent]
-bone('Hips',None,(0,0,.96));bone('Spine','Hips',(0,0,.96));bone('Neck','Spine',(0,0,1.44));bone('Head','Neck',(0,0,1.54))
-for i,x in enumerate([-1,1]):
-    for names,xx,zs,parent in [('Thigh Leg Foot',.095,[.92,.49,.07],'Hips'),('Arm Fore',.208,[1.375,1.075],'Spine')]:
-        for n,z in zip(names.split(),zs):
-            name=n+str(i);bone(name,parent,(xx*x,0,z));parent=name
-bpy.ops.object.mode_set(mode='OBJECT')
-groups={b.name:player.vertex_groups.new(name=b.name) for b in rig.bones}
-for v in player.data.vertices:
-    x,y,z=v.co;i=str(int(x>0))
-    def blend(a,b,h,r):
-        f=max(0,min(1,.5+.5*(z-h)/r))
-        if f<1:groups[a].add([v.index],1-f,'REPLACE')
-        if f>0:groups[b].add([v.index],f,'REPLACE')
-    if arm(x,z):
-        if z>1.30:blend('Arm'+i,'Spine',1.376,.068)
-        else:blend('Fore'+i,'Arm'+i,1.075,.064)
-    elif z<.26:blend('Foot'+i,'Leg'+i,.083,.033)
-    elif z<.7:blend('Leg'+i,'Thigh'+i,.49,.075)
-    elif z<.968:blend('Thigh'+i,'Hips',.889,.075)
-    elif z<1.27:blend('Hips','Spine',1.035,.065)
-    elif z<1.49:blend('Spine','Neck',1.44,.045)
-    else:blend('Neck','Head',1.525,.035)
-player.parent=obj;player.modifiers.new('Skin','ARMATURE').object=obj
-assert all(abs(sum(g.weight for g in v.groups)-1)<.001 for v in player.data.vertices)
-limb=obj.pose.bones['Leg0'];limb.rotation_mode='XYZ';limb.rotation_euler.x=-.9
-C.view_layer.update()
-posed=player.evaluated_get(C.evaluated_depsgraph_get()).data
-travel=max((a.co-b.co).length for a,b in zip(player.data.vertices,posed.vertices))
-print('RIG AUDIT',len(player.data.vertices),len(rig.bones),travel)
-assert .32<travel<.65
-limb.rotation_euler.x=0;C.view_layer.update()
+def build(style):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    keeper=style==4
+    rig=bpy.data.armatures.new('Matchday')
+    obj=bpy.data.objects.new('Performance',rig);C.collection.objects.link(obj)
+    C.view_layer.objects.active=obj
+    bpy.ops.object.mode_set(mode='EDIT')
+    def bone(name,parent,xyz):
+        b=rig.edit_bones.new(name);b.head=xyz;b.tail=b.head+Vector((0,0,.06))
+        if parent:b.parent=rig.edit_bones[parent]
+    for nm,parent,z in [('Hips','',.96),('Spine','Hips',.96),('Ribs','Spine',1.15),('Chest','Ribs',1.28),('Neck','Chest',1.44),('Head','Neck',1.54),('Jaw','Head',1.59)]:
+        bone(nm,parent,(0,0,z))
+    for j,s in enumerate((-1,1)):
+        k=str(j)
+        for name,parent,x,y,z in [('Clav','Chest',.075,0,1.37),('Arm','Clav'+k,.208,0,1.375),('Biceps','Arm'+k,.224,0,1.20),('Fore','Arm'+k,.208,0,1.075),('Twist','Fore'+k,.23,0,.92),('Hand','Fore'+k,.235,.018,.803),('Thigh','Hips',.095,0,.92),('Quad','Thigh'+k,.095,0,.73),('Leg','Thigh'+k,.095,0,.49),('Calf','Leg'+k,.095,0,.29),('Foot','Leg'+k,.095,0,.07),('Toe','Foot'+k,.095,.116,.036)]:
+            bone(name+k,parent,(x*s,y,z))
+        for i in range(5):
+            bone('Finger'+k+str(i),'Hand'+k,(s*.237,.055-i*.018,.731 if i<4 else .78))
+    bpy.ops.object.mode_set(mode='OBJECT')
+    colors={'Skin':(.5,.235,.13),'Shirt':(.018,.15,.52),'Shorts':(.016,.032,.082),'Collar':(.93,.9,.71),'Socks':(.026,.158,.55),'Hair':(.025,.015,.012),'Eye':(.016,.009,.006),'White':(.72,.715,.65),'Lip':(.27,.076,.049),'Boots':(.012,.017,.026),'Gold':(.94,.49,.033),'Glove':(.82,.89,.86)}
+    verts=[];weights=[];faces=[];slots=[];uvs=[]
+    def add(v,w):verts.append(v);weights.append({w:1} if isinstance(w,str) else w)
+    def mix(a,b,t):
+        t=max(0,min(1,t));return {a:1-t,b:t}
+    def face(ids,c,uv):faces.append(ids);slots.append(list(colors).index(c));uvs.append(uv)
+    # Each strip is a stack of elliptical sections in metres. Separate hems, footwear and skin share the underlying joint weights.
+    def loft(c,x,rows,w,n=16,shape=None):
+        start=len(verts)
+        for i,(z,rx,ry,y) in enumerate(rows):
+            for j in range(n):
+                a=j*2*pi/n;v=[x+rx*sin(a),y+ry*cos(a),z]
+                if shape:shape(v,a,i)
+                add(v,w(v) if callable(w) else w)
+        for i in range(len(rows)-1):
+            for j in range(n):
+                p=start+i*n+j;q=start+i*n+(j+1)%n
+                u=j/n;v=(j+1)/n;t=i/(len(rows)-1);h=(i+1)/(len(rows)-1)
+                face((p,p+n,q+n,q),c if isinstance(c,str) else c(i,j),[(u,t),(u,h),(v,h),(v,t)])
+        for i in (0,len(rows)-1):
+            loop=[start+i*n+j for j in range(n)]
+            if i:loop.reverse()
+            face(loop,c if isinstance(c,str) else c(max(0,i-1),0),[(.5,.5)]*n)
+    def oval(c,w,x,y,z,rx,ry,rz,tilt=0,n=10):
+        def slope(v,a,i):v[2]+=tilt*(v[0]-x)
+        loft(c,x,[(z+rz*sin(t),rx*cos(t),ry*cos(t),y) for t in (-1.51,-.84,-.32,.32,.84,1.51)],w,n,slope)
+    def torso(v):
+        z=v[2]
+        if z<1.06:return mix('Hips','Spine',(z-.944)/.116)
+        if z<1.23:return mix('Spine','Ribs',(z-1.06)/.17)
+        return mix('Ribs','Chest',(z-1.23)/.105)
+    def cloth(v,a,i):
+        f=(.004*sin(9*a+i*.47)+.003*sin(15*a-i*.13))*(1 if i<7 else .4)
+        v[0]+=sin(a)*f;v[1]+=cos(a)*f
+        if i<6:v[2]+=.009*sin(a*3+.34*i)
+    loft('Shorts',0,[(.811,.155,.084,0),(.88,.177,.115,-.007),(.973,.165,.11,0),(1.018,.153,.093,0)],'Hips',28)
+    loft('Shirt',0,[(.971,.164,.112,0),(.982,.179,.119,0),(1.006,.181,.121,0),(1.021,.163,.11,0),(1.048,.169,.112,0),(1.066,.157,.104,0),(1.13,.148,.102,0),(1.216,.168,.111,0),(1.299,.19,.124,.005),(1.35,.197,.117,.004),(1.395,.185,.092,0),(1.42,.116,.077,0),(1.435,.078,.065,0)],torso,32,cloth)
+    def collar(v,a,i):v[2]-=.048*max(0,cos(a))**6
+    loft('Collar',0,[(1.424,.114,.099,.003),(1.44,.099,.093,.003),(1.452,.077,.071,.003)],'Chest',30,collar)
+    loft('Skin',0,[(1.387,.084,.07,0),(1.45,.061,.06,0),(1.50,.055,.057,.008),(1.538,.06,.06,.01)],lambda v:mix('Neck','Head',(v[2]-1.48)*14),20)
+    # Woven club badge with inset band and gold pip
+    oval('Collar','Chest',-.084,.119,1.305,.022,.006,.028)
+    oval('Gold','Chest',-.084,.125,1.308,.014,.003,.017)
+    for i in range(3):oval('Collar','Chest',.08+i*.008,.122-i*.002,1.307+i*.003,.003,.003,.007+i*.002)
+    for j,s in enumerate((-1,1)):
+        k=str(j);x=.095*s
+        def leg(v):
+            z=v[2]
+            if z>.84:return mix('Thigh'+k,'Hips',(z-.84)/.102)
+            if z>.58:return mix('Thigh'+k,'Quad'+k,.43*exp(-((z-.712)/.085)**2))
+            if z>.413:return mix('Leg'+k,'Thigh'+k,(z-.429)/.132)
+            if z>.148:return mix('Leg'+k,'Calf'+k,.51*exp(-((z-.282)/.082)**2))
+            return mix('Foot'+k,'Leg'+k,(z-.066)/.068)
+        loft('Skin',x,[(.338,.051,.052,-.007),(.417,.046,.05,0),(.458,.052,.053,.007),(.483,.054,.062,.012),(.515,.053,.06,.007),(.56,.061,.069,.006),(.642,.072,.086,0),(.732,.084,.093,0)],leg,18)
+        def trouser(v,a,i):
+            v[0]+=s*.004*(4-i);v[2]+=.008*cos(3*a+i*.16)
+            v[1]+=.005*sin(a*6)*cos(a)
+        loft(lambda i,b:'Collar' if i==1 or b in ([4,5] if j else [14,15]) else 'Shorts',x,[(.628,.085,.101,0),(.635,.088,.103,0),(.646,.087,.102,0),(.695,.089,.108,0),(.773,.097,.114,-.006),(.861,.095,.116,-.005),(.928,.082,.109,0)],leg,20,trouser)
+        loft(lambda i,b:'Collar' if i in (6,8) else 'Socks',x,[(.067,.038,.046,0),(.116,.034,.039,0),(.158,.035,.042,0),(.237,.044,.056,-.008),(.309,.056,.069,-.012),(.354,.056,.064,-.006),(.37,.055,.063,-.004),(.38,.055,.062,-.004),(.39,.054,.061,-.003),(.398,.055,.062,-.003),(.412,.055,.061,-.003)],leg,18)
+        def shoe(v):return mix('Foot'+k,'Toe'+k,(v[1]-.105)/.047)
+        loft('Boots',x,[(.014,.052,.132,.064),(.025,.055,.137,.066),(.052,.056,.136,.066),(.065,.053,.124,.055),(.075,.05,.098,.036),(.101,.046,.061,.003),(.114,.043,.052,-.005)],shoe,20)
+        loft('Gold',x,[(.012,.052,.133,.067),(.022,.056,.137,.066)],shoe,18)
+        for y in [-.031,.087,.147]:
+            for t in (-1,1):oval('Boots',shoe,x+.029*t,y,.012,.011,.011,.011,n=6)
+        for a in range(4):oval('Collar',shoe,x,.063+a*.016,.104-a*.005,.024,.006,.005,n=6)
+        for a in range(3):oval('Gold',shoe,x+s*.054,.042+a*.018,.053,.003,.006,.015,n=6)
+        def arm(v):
+            z=v[2]
+            if z>1.30:return mix('Arm'+k,'Clav'+k,max(0,(z-1.32)*5)*max(0,(.27-abs(v[0]))*8))
+            if z>1.14:return mix('Arm'+k,'Biceps'+k,.4)
+            if z>.997:return mix('Fore'+k,'Arm'+k,(z-1.015)/.12)
+            if z>.86:return mix('Fore'+k,'Twist'+k,.54)
+            return mix('Hand'+k,'Fore'+k,(z-.785)/.07)
+        def sleeve(v,a,i):
+            v[0]+=s*(1.34-v[2])*.16;v[2]+=.012*sin(a)*s
+        loft(lambda i,b:'Collar' if i==1 or (i>=4 and b in ([3,4] if j else [11,12])) else 'Shirt',.205*s,[(1.161,.058,.065,0),(1.17,.067,.072,0),(1.183,.066,.071,0),(1.222,.067,.072,0),(1.305,.066,.076,0),(1.354,.061,.074,0),(1.394,.047,.062,0),(1.403,.025,.038,0)],arm,16,sleeve)
+        loft('Skin',.234*s,[(.764,.031,.031,.025),(.81,.026,.034,.019),(.869,.029,.039,.012),(.976,.043,.052,0),(1.03,.041,.047,-.004),(1.073,.037,.044,-.008),(1.106,.041,.044,0),(1.165,.052,.056,.005),(1.265,.051,.057,0)],arm)
+        h='Hand'+k;col='Glove' if keeper else 'Skin';g=1.26 if keeper else 1
+        oval(col,h,.237*s,.017,.753,.023*g,.044*g,.063)
+        if keeper:loft('Gold',.235*s,[(.78,.038,.051,.018),(.82,.036,.048,.018)],h)
+        for i in range(4):
+            l=[.069,.082,.076,.058][i]
+            oval(col,'Finger'+k+str(i),.232*s,(.049-.021*i)*g,.721-l*.43,.012*g,.011*g,l*.57,-.65*s,8)
+        oval(col,'Finger'+k+'4',.216*s,.059,.748,.014*g,.016*g,.04,-.63*s)
+    # Face loops. Sculpt recessed orbits, infraorbital pads, brow, cheek and philtrum.
+    skullStart=len(verts)
+    def faceform(v,a,i):
+        x=abs(v[0]);z=v[2]
+        def d(px,pz,w,h):return exp(-((x-px)/w)**2-((z-pz)/h)**2)
+        if cos(a)>0:
+            v[1]+=.009*d(.035,1.674,.031,.012)-.012*d(.036,1.649,.026,.016)+.006*d(.049,1.622,.026,.02)+.008*d(0,1.58,.033,.02)+.014*d(0,1.64,.012,.04)
+        v[0]*=[1,1.07,.96,1.04,.99][style]
+    head=[(1.531,.029,.036,.055),(1.545,.047,.061,.039),(1.568,.068,.084,.015),(1.598,.077,.096,.005),(1.623,.084,.105,0),(1.64,.085,.106,0),(1.65,.085,.105,0),(1.661,.084,.107,0),(1.676,.086,.109,0),(1.702,.088,.109,-.004),(1.741,.081,.095,-.01),(1.771,.057,.068,-.012),(1.787,.018,.023,-.01)]
+    def jaw(i,j):
+        arc=min(j,35-j)
+        if i>=9 or i>=8 and arc>=6 or i>=6 and arc>=10 or i>=4 and arc>=12:return "Hair"
+        return 'Hair' if style in (1,4) and (i<2 or i==2 and arc in range(4,10) or i==3 and arc in range(7,10)) else 'Skin'
+    loft(jaw,0,head,lambda v:mix('Jaw','Head',(v[2]-1.54)/.06),36,faceform)
+    loft('Skin',0,[(1.602,.011,.01,.107),(1.610,.018,.016,.11),(1.618,.014,.017,.112),(1.633,.011,.013,.11),(1.67,.008,.008,.105)],'Head',14)
+    for s in (-1,1):
+        oval('Skin','Head',s*.087,.001,1.621,.014,.019,.032,-s*.14)
+        oval('Lip','Head',s*.096,.011,1.623,.005,.01,.019)
+        oval('White','Head',s*.035,.092,1.65,.015,.005,.0048,s*.095)
+        oval('Eye','Head',s*.035,.096,1.65,.0052,.003,.006)
+        oval('Hair','Head',s*.036,.104,1.671,.024,.004,.0045,s*.13)
+        oval('Eye','Head',s*.009,.122,1.609,.004,.002,.002)
+    oval('Lip','Jaw',0,.109,1.582,.023,.004,.005)
+    oval('Eye','Jaw',0,.112,1.583,.021,.002,.0014)
+    def haircut(v,a,i):
+        v[2]-=(.028*(1-cos(a))+.064*max(0,-cos(a))+.024*abs(sin(a))**8)*(1-i/5)**2
+        v[0]*=1.056;v[1]*=1.05
+        v[2]+=[.016,.003,.044,.025,.008][style]*i/5+.004*sin(12*a)
+        v[0]+=(i/5)**2*[.018,0,0,-.024,0][style]
+    loft('Hair',0,[(1.71,.09,.114,-.005),(1.729,.092,.11,-.01),(1.756,.085,.096,-.012),(1.778,.067,.082,-.008),(1.789,.048,.056,0),(1.795,.009,.018,0)],'Head',32,haircut)
+    if style in (0,3,4):
+        for i in range(-6,7):
+            a=i*.145
+            oval('Hair','Head',.081*sin(a),.093*cos(a),1.73+.006*cos(i),.014,.02,.037,.35+.12*sin(i))
+    if style in (2,3):
+        for i in range(15):
+            a=i*2*pi/15
+            oval('Hair','Head',sin(a)*.072,cos(a)*.087,1.774,.026,.029,.034)
+    for i in range(skullStart,len(verts)):
+        x,y,z=verts[i];verts[i]=(x*1.01,y*1.02,1.494+(z-1.53)*1.04)
+    mesh=bpy.data.meshes.new('Tailored strip');mesh.from_pydata(verts,[],faces);mesh.update()
+    uv=mesh.uv_layers.new(name='Weave')
+    for p,slot,layout in zip(mesh.polygons,slots,uvs):
+        p.material_index=slot;p.use_smooth=len(p.vertices)<=4
+        for idx,xy in zip(p.loop_indices,layout):uv.data[idx].uv=xy
+    for name,rgb in colors.items():
+        m=bpy.data.materials.new(name);m.diffuse_color=(*rgb,1);mesh.materials.append(m)
+    player=bpy.data.objects.new('Player',mesh);C.collection.objects.link(player)
+    groups={b.name:player.vertex_groups.new(name=b.name) for b in rig.bones}
+    for i,d in enumerate(weights):
+        assert abs(sum(d.values())-1)<.0001
+        for key,v in d.items():
+            if v>0:groups[key].add([i],v,'REPLACE')
+    player.parent=obj;player.modifiers.new('Skin','ARMATURE').object=obj
+    print('PROFILE',style,len(verts),'vertices',len(groups),'bones',len(faces),'polygons')
+    return obj,player
+def fit(rig,model):
+    scene=C.scene
+    scene.render.engine='CYCLES';scene.cycles.samples=6
+    scene.render.resolution_percentage=100;scene.render.resolution_x=520;scene.render.resolution_y=720
+    scene.world=bpy.data.worlds.new('Studio');scene.world.color=(.22,.25,.31)
+    bpy.ops.object.camera_add(location=(1.55,4.6,1.48))
+    camera=C.object;scene.camera=camera;camera.data.lens=87
+    camera.rotation_euler=(Vector((0,0,.92))-camera.location).to_track_quat('-Z','Y').to_euler()
+    for pos,e in [((-2,3,4),330),((2,-1,3),205)]:
+        bpy.ops.object.light_add(type='AREA',location=pos);light=C.object;light.data.energy=e;light.data.size=2.3
+        light.rotation_euler=(Vector((0,0,1))-light.location).to_track_quat('-Z','Y').to_euler()
+    for n,a in [('Thigh0',.72),('Leg0',-1.24),('Arm1',.52),('Fore1',.88),('Arm0',-.6),('Fore0',.6),('Leg1',-.22),('Spine',.13)]:
+        b=rig.pose.bones[n];b.rotation_mode='XYZ';b.rotation_euler.x=a
+    C.view_layer.update()
+    bent=model.evaluated_get(C.evaluated_depsgraph_get()).data
+    print("DEFORMATION",max((a.co-b.co).length for a,b in zip(model.data.vertices,bent.vertices)))
+    scene.render.filepath=str(here.parents[2]/'fit.png')
+    bpy.ops.render.render(write_still=True)
+if 'reference' in sys.argv: fit(*build(0))
+# Keyed pose library. Channels in degrees: thigh, flexion, ankle, arm, elbow, spine, roll.
+# Kicking clips meet the ball at 60 percent. Gait snapshots describe one leg.
+clips={
+ 'Walk':[(23,13,-7,-21,22,-4,2),(20,26,6,-12,23,-5,1),(2,11,7,6,24,-5,0),(-17,13,19,21,30,-4,-2),(-18,37,19,19,31,-4,-2),(1,51,23,8,32,-5,-1),(22,37,8,-8,28,-5,0),(29,21,-4,-17,24,-5,2),(23,13,-7,-21,22,-4,2)],
+ 'Jog':[(36,24,-12,-31,49,-8,3),(21,30,9,-19,52,-9,2),(-2,20,19,5,54,-8,0),(-27,27,22,26,59,-9,-3),(-24,69,22,33,65,-9,-3),(3,93,14,19,64,-9,-1),(41,80,12,-5,60,-8,0),(51,51,1,-25,54,-7,2),(36,24,-12,-31,49,-8,3)],
+ 'Sprint':[(41,25,-16,-47,68,-14,4),(12,25,13,-27,72,-17,2),(-20,14,25,8,75,-14,0),(-35,50,11,36,79,-13,-4),(-14,102,5,47,86,-14,-4),(21,115,8,27,86,-17,-2),(65,94,4,-8,80,-14,0),(68,54,-12,-36,75,-13,3),(41,25,-16,-47,68,-14,4)],
+ 'Carry':[(29,18,-11,-26,48,-13,3),(18,22,4,-14,51,-15,2),(-6,22,22,7,53,-13,0),(-22,29,21,22,58,-12,-2),(-18,60,16,26,59,-13,-3),(6,70,19,15,59,-15,-2),(38,60,11,-7,55,-13,0),(44,37,-10,-23,51,-12,2),(29,18,-11,-26,48,-13,3)],
+ 'Drive':[(6,17,4,-5,28,-7,0),(-16,39,8,-11,32,-9,4),(-36,74,8,-28,38,-14,9),(-39,98,4,-41,38,-16,12),(-8,78,3,-38,39,-17,11),(24,49,5,-29,45,-14,9),(32,39,6,-23,52,-11,7),(61,15,-30,-4,56,-7,4),(78,12,-33,8,45,-4,0),(46,34,-14,16,37,-5,-2),(8,15,0,0,24,-7,0)],
+ 'Pass':[(7,18,1,0,24,-8,0),(-6,32,4,-6,28,-9,1),(-20,47,9,-12,32,-9,4),(-20,62,10,-19,34,-11,6),(-6,58,13,-21,32,-12,6),(16,46,9,-17,35,-10,5),(30,36,6,-12,38,-9,4),(48,22,-16,-5,38,-7,2),(51,17,-18,5,36,-5,0),(32,25,-5,9,29,-7,-2),(7,20,0,0,23,-7,0)],
+ 'Receive':[(5,14,0,-2,21,-5,0),(24,31,7,8,33,-8,6),(39,32,-7,16,31,-10,9),(19,39,20,21,29,-12,6),(7,16,2,4,24,-8,0)],
+ 'Brake':[(12,22,0,5,30,-10,0),(36,35,1,24,48,4,5),(44,55,11,30,44,7,6),(26,46,12,18,31,-5,3),(11,22,4,2,22,-6,0)],
+ 'Tackle':[(7,16,2,0,20,-5,0),(41,39,3,-17,26,-13,6),(78,11,-21,-38,33,-24,9),(53,32,-12,-19,29,-18,5),(7,17,4,3,24,-7,0)],
+ 'Slide':[(21,35,12,-16,35,-15,0),(48,55,6,-19,26,-23,10),(8,8,0,-21,15,-46,17),(3,6,0,-18,17,-44,16),(20,32,14,-6,21,-34,7),(35,62,25,19,34,-17,3),(8,22,3,5,27,-7,0)],
+ 'Dive':[(17,29,5,32,45,-17,0),(28,49,6,68,38,-16,21),(3,30,6,133,19,-9,53),(-15,33,4,166,12,-6,72),(-12,45,1,157,13,-9,78),(7,57,6,111,34,-15,61),(23,46,12,57,39,-20,26),(12,23,9,22,31,-9,0)],
+ 'Celebrate':[(9,21,8,12,28,-8,0),(21,44,13,86,34,-11,5),(6,9,-5,158,28,3,-3),(3,12,-7,132,54,6,4),(21,34,5,164,17,-8,-2),(10,19,4,15,32,-6,0)],
+ 'Fall':[(8,17,2,12,22,-9,0),(22,46,4,56,48,-19,8),(3,71,7,85,30,-22,14),(-19,41,12,101,28,-12,22),(31,72,23,59,45,-22,13),(17,29,4,12,30,-9,0)]}
+def actions(obj):
+    obj.animation_data_create()
+    for name,keys in clips.items():
+        act=bpy.data.actions.new(name);act.use_fake_user=True;obj.animation_data.action=act
+        for i,key in enumerate(keys):
+            vals={'Spine':key[5],'Thigh1':key[0],'Leg1':-key[1],'Foot1':key[2],'Arm1':key[3],'Fore1':key[4]}
+            if name in ['Walk','Jog','Sprint','Carry']:
+                q=keys[(i+4)%8];vals.update(Thigh0=q[0],Leg0=-q[1],Foot0=q[2],Arm0=q[3],Fore0=q[4])
+            for n,x in vals.items():
+                b=obj.pose.bones[n];b.rotation_mode='XYZ';b.rotation_euler=(x*pi/180,key[6]*pi/180 if n=='Spine' else 0,0)
+                b.keyframe_insert(data_path='rotation_euler',frame=i*3+1)
+        obj.animation_data.action=None
+        for b in obj.pose.bones:b.matrix_basis.identity();b.rotation_euler=(0,0,0)
 
-bpy.ops.export_scene.gltf(filepath=os.path.join(root,'godot/models/Footballer.glb'),export_animations=False)
-
-# Derive editable head profiles and hair silhouettes on the bound topology.
-base=player.data
-for style in [1,2,3]:
-    shape=base.copy();shape.name='Profile'+str(style)
-    for v in shape.vertices:
-        x,y,z=v.co
-        if z<1.51:continue
-        cap=max(0,min(1,(z-1.66)/.08))
-        v.co.x*= [1,1.09,.95,1.03][style]
-        v.co.y*= [1,1.03,1.08,.98][style]
-        if style==1:
-            v.co.z+=cap*(.035+max(0,y)*.32);v.co.y+=.023*cap
-        if style==2:
-            v.co.x*=1+.25*cap;v.co.y*=1+.19*cap
-            v.co.z+=cap*(.062+.009*sin(179*x)*cos(133*y))
-        if style==3:
-            v.co.z+=cap*.025;v.co.y-=cap*.052
-    for p in shape.polygons:
-        x,y,z=p.center
-        if style==2 and z>1.636+.27*y and p.material_index==0:p.material_index=6
-        if style==3 and 1.512<z<1.55 and y>.027 and p.material_index==0:p.material_index=6
-    player.data=shape
-    bpy.ops.export_scene.gltf(filepath=os.path.join(root,'godot/models/Footballer%d.glb'%style),export_animations=False)
-    shape.use_fake_user=True
-player.data=base
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(root,'tools/blender/Footballer.blend'))
+if 'squad' in sys.argv:
+    text='// Generated by tools/blender/footballer.py from the keyed actions.\ninternal static class Moves {\n'
+    for name,keys in clips.items():
+        text+='    internal static readonly float[] '+name+' = [\n'+''.join('        '+','.join(map(str,row))+',\n' for row in keys)+'    ];\n'
+    (godot/'Moves.cs').write_text(text+'}\n')
+    for style in range(5):
+        rig,model=build(style)
+        name='Footballer'+(str(style) if style else '')
+        bpy.ops.export_scene.gltf(filepath=str(out/(name+'.glb')),export_animations=False)
+        actions(rig)
+        bpy.ops.wm.save_as_mainfile(filepath=str(here/(name+'.blend')),compress=True)

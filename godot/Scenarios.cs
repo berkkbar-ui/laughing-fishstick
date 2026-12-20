@@ -37,6 +37,8 @@ public partial class KickOff
         for (int i = 0; i < 22; i++) players[i].Kit(Colors.RoyalBlue, Colors.DarkBlue, i % 11 == 0);
         var m = new Match(seed);
         for (int i = 0; i < 240; i++) m.Step(default(Command));
+        Observe(m);
+        m.GiveBall(9);
         return m;
     }
 
@@ -70,7 +72,7 @@ public partial class KickOff
                 // The lower boot carries the body's weight: it should stay put on the pitch.
                 int low1 = players[9].AnkleAt(0).Y < players[9].AnkleAt(1).Y ? 0 : 1;
                 var a = players[9].AnkleAt(low1);
-                if (lastLow == low1)
+                if (lastLow == low1 && a.Y<.078f && last[low1].Y<.078f)
                 {
                     slip += new Vector2(a.X - last[low1].X, a.Z - last[low1].Z).Length() * 120;
                     planted++;
@@ -90,7 +92,8 @@ public partial class KickOff
         GD.Print($"[{name}] speed {meanSpeed:F2} m/s, ankle {low:F3}..{high:F3} m, planted slip {meanSlip:F2} m/s, max yaw/tick {maxTurn:F3}, facing error {headingErr:F3}");
         Check(low > .035f, $"{name}: boots never sink into the pitch");
         Check(high < .30f, $"{name}: feet stay near the pitch");
-        Check(meanSlip < .3f * Mathf.Max(meanSpeed, 1), $"{name}: planted foot barely slides");
+        GD.Print($"loaded samples {planted}/{samples}");
+        Check(planted>samples*.16f && meanSlip < .25f, $"{name}: planted foot barely slides");
         Check(maxTurn < .12f, $"{name}: no heading snaps");
         Check(headingErr < facing, $"{name}: faces the way it runs");
     }
@@ -143,8 +146,13 @@ public partial class KickOff
         float peak = 0;
         for (int t = 0; t < 40; t++)
         {
-            Frame(m, active, new Command());
-            peak = Mathf.Max(peak, players[9].ThighAngle(1));
+            var sample=Frame(m, active, new Command());
+            if(sample.Age==0){
+                float gap=players[9].ToeAt(sample.Foot).DistanceTo(sample.Target);
+                GD.Print($"Boot centre-to-toe distance {gap:F3} m, foot {sample.Foot}");
+                Check(Mathf.Abs(gap-MathGame.R)<.045f,"toe reaches ball surface at strike");
+            }
+            peak = Mathf.Max(peak, players[9].ThighAngle(m.Players[9].KickFoot));
         }
         GD.Print($"[pass] kicking thigh peak {peak:F2} rad");
         Check(peak > .8f, "kicking leg swings through the ball");
@@ -169,8 +177,13 @@ public partial class KickOff
         Check(speed > 18, $"shot is powerful ({speed:F1} m/s)");
         for (int t = 0; t < 40; t++)
         {
-            Frame(m, active, new Command());
-            peak = Mathf.Max(peak, players[9].ThighAngle(1));
+            var sample=Frame(m, active, new Command());
+            if(sample.Age==0){
+                float gap=players[9].ToeAt(sample.Foot).DistanceTo(sample.Target);
+                GD.Print($"Boot centre-to-toe distance {gap:F3} m, foot {sample.Foot}");
+                Check(Mathf.Abs(gap-MathGame.R)<.045f,"toe reaches ball surface at strike");
+            }
+            peak = Mathf.Max(peak, players[9].ThighAngle(m.Players[9].KickFoot));
             lean = Mathf.Max(lean, Mathf.Abs(players[9].HipsRoll));
         }
         GD.Print($"[shot] kicking thigh peak {peak:F2} rad");
@@ -187,7 +200,7 @@ public partial class KickOff
         var o = m.Players[12];
         o.P = new V(0, 0); o.Face = V.UnitX; o.Velocity = default;
         a.P = sprinting ? new V(8, 0) : new V(1.35f, 0); a.Face = -V.UnitX; a.Velocity = sprinting ? new V(-7, 0) : default;
-        m.Selected[1] = 12;
+        m.GiveBall(12);
         m.Ball = new Ball { P = new V(.45f, 0), H = MathGame.R };
         return (m, [9, 12]);
     }
@@ -207,7 +220,7 @@ public partial class KickOff
             bool slid = false;
             for (int t = 0; t < end; t++)
             {
-                bool go = (started < 0 || (contact < 0 && t < started + 30)) && (slide ? V.Distance(m.Players[9].P, m.Ball.P) < 4.2f : t >= 0);
+                bool go = (started < 0 || (contact < 0 && t < started + 30)) && (slide ? V.Distance(m.Players[9].P, m.Ball.P) < 3.1f : t >= 0);
                 var f = Frame(m, active, new Command { Move = slide ? -V.UnitX : default, Sprint = slide, Action = go ? Act.Tackle : Act.None },
                     new Command { Move = V.UnitX * .001f });
                 if (go && started < 0) started = t;
@@ -345,7 +358,9 @@ public partial class KickOff
             string label = $"{(high ? "high" : "low")} {(side > 0 ? "right" : "left")}";
             var m = Arena();
             var active = new[] { 9, 8, 11 };
-            Loose(m, active);
+            m.Players[9].P=new V(27.5f,0);
+            m.Ball=new Ball{P=new V(28,0),H=MathGame.R};
+            Check(Strike(m,active,new Command{Action=Act.Shoot, Power=1}, Touch.Laces,out _)>=0,"live shot registered");
             var keeper = m.Players[11];
             keeper.P = new V(51, 0); keeper.Face = -V.UnitX; keeper.Velocity = default;
             m.Players[9].P = Park(9); m.Players[8].P = Park(8);
@@ -356,7 +371,12 @@ public partial class KickOff
             bool saved = false;
             for (int t = 0; t < 260; t++)
             {
-                Frame(m, [11], new Command(), null, 11);
+                var pose=Frame(m, [11], new Command(), null, 11);
+                if(m.Tick==keeper.SaveTick+Lag){
+                    float gap=players[11].GloveGap(pose.Target);
+                    GD.Print($"[{label}] palm to ball centre {gap:F3} m");
+                    Check(gap<.19f,"glove meets ball");
+                }
                 var k = m.Players[11];
                 if (k.LastAction == m.Tick && k.Contact == Touch.Save && !saved)
                 {

@@ -1,5 +1,21 @@
 # Football Kick Off changelog
 
+## 0.2.0-alpha
+
+### Players and animation
+- Five original Blender profiles with 41 deform bones, shaped faces and hair, kit seams, gloves, fingers, cleats and studs. All meshes and action keys are generated locally.
+- Thirteen keyed actions drive the pose mixer. The simulation supplies the strike tick, kicking side, dribble touches and glove targets. A two-link solver plants support feet and steers the active limbs.
+- Longer replays retain up to 1,200 samples at 120 Hz. Early goals use the available history. Broadcast tracking leads fast passes and tightens around slower play.
+
+### Match play
+- Kicks wind up before release. Dribble touches, ball interception, keeper dives and tackles resolve over time. A clean slide prevents an immediate same-tick recovery by the dispossessed player.
+- The CPU evaluates shooting lanes, predicted receiver arrival, through balls, overlaps, defensive cover and match length. One-touch plans check momentum before committing.
+- Charge kicks, choose pass assistance, call a run with switch, hold jockey for a give-and-go or sprint with loft to cross.
+
+### Verification
+- Added paired seed comparisons, slide recovery, replay duration and passing preview checks. Live pose scenarios track planted slip, boot and glove contact.
+- Original crowd recording, stadium, local multiplayer, HUD and audio remain in place.
+
 ## 0.1.0-alpha
 
 First semantic release after Windows build 8.1 (696b44d). Existing releases retain their original identifiers.

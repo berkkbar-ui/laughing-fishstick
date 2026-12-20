@@ -5,7 +5,7 @@ public class AssetContract
 {
     [Theory]
     [InlineData("Pitch", 118)]
-    [InlineData("Goals", 108.616)]
+    [InlineData("Goals", 109.15)] // net stanchions at ±54.55 m (tools/blender/generate_all.py)
     [InlineData("Stadium", 153)]
     [InlineData("Ball", .22)]
     public void ExportIsMeterScale(string name, double width)
