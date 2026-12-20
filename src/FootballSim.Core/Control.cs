@@ -186,7 +186,7 @@ namespace FootballSim
             {
                 // Assisted slide: steer toward where the ball will be when the boot arrives, within 25 degrees.
                 float speed = Max(p.Velocity.Length() * 1.1f, 7f);
-                float arrive = Math.Clamp((d - .9f) / speed, .05f, .5f);
+                float arrive = Math.Clamp((d - .92f) / speed, .05f, .5f);
                 V pred = Ball.P + Ball.Velocity * arrive;
                 V aim = Unit(pred - p.P);
                 // A CPU slider has already lined up on its own interception point (move and face agree): keep it.

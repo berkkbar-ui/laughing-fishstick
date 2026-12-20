@@ -90,26 +90,27 @@ namespace FootballSim
     public static class MathGame
     {
         public const float Dt = 1f / 120, R = .11f, End = 52.5f, Side = 34, Post = 3.66f, Bar = 2.44f;
+        // FIFA posts and bar are 12 cm tubes; centres sit one radius outside the 7.32 x 2.44 m mouth.
+        public const float Tube = .06f, Gravity = 9.81f, Drag = .0105f, RollDecel = 1.28f;
         public static V Unit(V v) => v.LengthSquared() < .00001f ? default : V.Normalize(v);
         public static V Limit(V v, float m) => v.LengthSquared() > m * m ? Unit(v) * m : v;
         public static V Rotate(V v, float a) => new V(v.X * Cos(a) - v.Y * Sin(a), v.Y * Cos(a) + v.X * Sin(a));
         public static V Left(V face) => new V(-face.Y, face.X);
         public static float Cross2(V a, V b) => a.X * b.Y - a.Y * b.X;
         // Closed form for dv/dt = -a - k v². Clamp at rest.
-        const float A = 1.28f, K = .0105f;
-        public static float Launch(float d, float residual) => Sqrt((residual * residual + A / K) * Exp(2 * K * d) - A / K);
+        public static float Launch(float d, float residual) => Sqrt((residual * residual + RollDecel / Drag) * Exp(2 * Drag * d) - RollDecel / Drag);
         public static float Roll(float s, float t)
         {
-            float u = Atan(s * Sqrt(K / A));
-            return Log(Cos(Max(0, u - t * Sqrt(A * K))) / Cos(u)) / K;
+            float u = Atan(s * Sqrt(Drag / RollDecel));
+            return Log(Cos(Max(0, u - t * Sqrt(RollDecel * Drag))) / Cos(u)) / Drag;
         }
         // Time for a rolling ball launched at s to cover d (infinity when it stops short).
         public static float RollTime(float s, float d)
         {
-            float u = Atan(s * Sqrt(K / A));
-            float c = Cos(u) * Exp(K * d);
+            float u = Atan(s * Sqrt(Drag / RollDecel));
+            float c = Cos(u) * Exp(Drag * d);
             if (c >= 1) return float.PositiveInfinity;
-            return (u - Acos(c)) / Sqrt(A * K);
+            return (u - Acos(c)) / Sqrt(RollDecel * Drag);
         }
 
         // Step length of a running footballer (metres per footfall). Cadence = speed / step.
@@ -163,16 +164,16 @@ namespace FootballSim
             float s = Velocity.Length();
             if (H <= R && Lift <= 0)
             {
-                float next = Max(0, s - (1.28f + .0105f * s * s) * Dt);
+                float next = Max(0, s - (RollDecel + Drag * s * s) * Dt);
                 P += Velocity * (Dt * .5f * (1 + next / Max(.00001f, s)));
                 Velocity *= next / Max(.00001f, s);
                 Spin *= .98f;
             }
             else
             {
-                float drag = .0105f * Sqrt(s * s + Lift * Lift);
+                float drag = Drag * Sqrt(s * s + Lift * Lift);
                 Velocity += Dt * (new V(-Velocity.Y, Velocity.X) * (.007f * Spin) - drag * Velocity);
-                Lift -= Dt * (9.81f + drag * Lift);
+                Lift -= Dt * (Gravity + drag * Lift);
                 H += Lift * Dt;
                 P += Velocity * Dt;
                 Spin *= .998f;
@@ -184,13 +185,20 @@ namespace FootballSim
                 }
             }
 
-            float x = Abs(P.X) - End, y = Abs(P.Y) - Post, z = H - Bar;
-            bool bar = Abs(z) < .17f && y < 0;
-            float d = x * x + (bar ? z * z : y * y);
-            if (d < .17f * .17f && H < Bar + .17f)
+            // Collide with the post and bar tubes, not the inner mouth edges.
+            float hit = R + Tube, x = Abs(P.X) - End;
+            float postY = Post + Tube, yPost = Abs(P.Y) - postY;
+            float barH = Bar + Tube, zBar = H - barH;
+            float dPost = x * x + yPost * yPost, dBar = x * x + zBar * zBar;
+            bool hitPost = dPost < hit * hit && H < Bar + Tube + R;
+            bool hitBar = dBar < hit * hit && Abs(P.Y) < postY + Tube;
+            if (hitPost || hitBar)
             {
-                var normal = new V(Sign(P.X) * x, bar ? 0 : Sign(P.Y) * y);
-                float approach = V.Dot(normal, Velocity) + (bar ? z * Lift : 0);
+                bool bar = hitBar && (!hitPost || dBar < dPost);
+                float d = bar ? dBar : dPost;
+                var normal = new V(Sign(P.X) * x, bar ? 0 : Sign(P.Y) * yPost);
+                float z = bar ? zBar : 0;
+                float approach = V.Dot(normal, Velocity) + z * Lift;
                 if (approach < 0)
                 {
                     float impulse = 1.7f * approach / Max(.00001f, d);

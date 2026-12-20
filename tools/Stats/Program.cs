@@ -53,7 +53,7 @@ for (int s = first; s < first + count; s++)
                 var shooter = m.Players[m.Last];
                 var at = before.P; int dir = m.Direction(t);
                 float dx = 52.5f - at.X * dir, dy = Math.Abs(at.Y);
-                float d = MathF.Sqrt(dx * dx + dy * dy);
+                float d = DetMath.Sqrt(dx * dx + dy * dy);
                 shots++; distSum += d;
                 if (dx <= 16.5f && dy <= 20.16f) inBox++;
                 if (d > 20) beyond20++;

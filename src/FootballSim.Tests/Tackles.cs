@@ -85,7 +85,7 @@ public class Tackles(ITestOutputHelper log)
         for (int i = 0; i < 160; i++)
         {
             m.Step(new Command { Action = i == 0 ? Act.Tackle : Act.None, Sprint = true, Move = -Vector2.UnitX }, default(Command));
-            if (p.Slide > 0) { slideTicks++; Assert.Equal(-Vector2.UnitX.X, MathF.Round(p.Face.X)); }
+            if (p.Slide > 0) { slideTicks++; Assert.InRange(p.Face.X, -1.01f, -.99f); }
             else if (slideTicks > 0 && p.Cooldown > 0) recovery++;
             Assert.True(float.IsFinite(p.P.X));
         }

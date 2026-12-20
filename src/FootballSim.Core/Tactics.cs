@@ -234,7 +234,7 @@ namespace FootballSim
                     V axis = Unit(Ball.Velocity);
                     float along = V.Dot(p.P - b, axis);
                     p.Target = b + axis * Max(0, Min(along + (through ? 4 : -1), Roll(speed, 3)));
-                    if (Ball.H > R) p.Target = b + Ball.Velocity * Max(.2f, (Ball.Lift + Sqrt(Max(0, Ball.Lift * Ball.Lift + 2 * 9.81f * (Ball.H - 1)))) / 9.81f);
+                    if (Ball.H > R) p.Target = b + Ball.Velocity * Max(.2f, (Ball.Lift + Sqrt(Max(0, Ball.Lift * Ball.Lift + 2 * Gravity * (Ball.H - 1)))) / Gravity);
                     continue;
                 }
                 if (i == chaser[team] && Carrier < 0 && (!attack || Receiver < 0))
@@ -487,16 +487,15 @@ namespace FootballSim
             return b.P;
         }
 
-        // Predictive slide: the leading boot (0.9 m ahead of the hip) must meet the ball's predicted position.
+        // Predictive slide: the leading boot (0.92 m ahead of the hip) must meet the ball's predicted position.
         bool Slide(Player p, out V aim)
         {
             aim = default;
             float v0 = Max(p.Velocity.Length() * 1.1f, 7);
-            var b = Ball;
             // Only within the part of the slide where the boot sweeps the ground (ages 3 to 42).
-            for (int k = 6; k <= 39; k += 3)
+            for (int k = 6; k <= 39; k++)
             {
-                b = Ball.After(k);
+                var b = Ball.After(k);
                 float t = k * Dt;
                 float travel = v0 * (1 - Exp(-1.1f * t)) / 1.1f;
                 V to = b.P - p.P;

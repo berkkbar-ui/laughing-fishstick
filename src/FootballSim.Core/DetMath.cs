@@ -19,10 +19,6 @@ namespace FootballSim
         public static float Max(float a, float b) => MathF.Max(a, b);
         public static float Sqrt(float x) => MathF.Sqrt(x);
         public static int Sign(float x) => MathF.Sign(x);
-        public static float Floor(float x) => MathF.Floor(x);
-        public static float Ceiling(float x) => MathF.Ceiling(x);
-        public static float Round(float x) => MathF.Round(x);
-
         public static float Sin(float x)
         {
             if (!float.IsFinite(x)) return float.NaN;
@@ -35,12 +31,6 @@ namespace FootballSim
             if (!float.IsFinite(x)) return float.NaN;
             SinCos(x, out _, out float c);
             return c;
-        }
-
-        public static float Tan(float x)
-        {
-            SinCos(x, out float s, out float c);
-            return s / c;
         }
 
         public static float Atan(float x)
@@ -82,13 +72,6 @@ namespace FootballSim
             if (x == -1) return PI;
             double xd = x;
             return (float)Atan2D(Math.Sqrt((1 - xd) * (1 + xd)), xd);
-        }
-
-        public static float Asin(float x)
-        {
-            if (float.IsNaN(x) || x < -1 || x > 1) return float.NaN;
-            double xd = x;
-            return (float)Atan2D(xd, Math.Sqrt((1 - xd) * (1 + xd)));
         }
 
         public static float Exp(float x)

@@ -395,7 +395,7 @@ namespace FootballSim
             float residual = kind == Kick.Through ? 5.5f + 3 * (human ? p.KickPower : .5f) : 5 + (human ? 3 * p.KickPower : 2);
             float launch = kind switch
             {
-                Kick.Throw => Max(7, Sqrt(d * 9.81f * .9f)),
+                Kick.Throw => Max(7, Sqrt(d * Gravity * .9f)),
                 Kick.Punt => Max(18, Sqrt(d * 10.5f)),
                 _ when air => Max(11, Sqrt(d * 12)),
                 _ => Launch(d, residual)

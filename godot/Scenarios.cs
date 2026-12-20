@@ -252,7 +252,7 @@ public partial class KickOff
             {
                 bool go = t % 150 == 20;
                 tackles += go ? 1 : 0;
-                Frame(m, active, new Command { Move = new V(Mathf.Cos(t * .01f), Mathf.Sin(t * .01f)), Sprint = true, Action = go ? Act.Tackle : Act.None }, new Command { Move = V.UnitY });
+                Frame(m, active, new Command { Move = new V(DetMath.Cos(t * .01f), DetMath.Sin(t * .01f)), Sprint = true, Action = go ? Act.Tackle : Act.None }, new Command { Move = V.UnitY });
                 if (!Finite(m)) { Check(false, "repeated tackles: state finite"); return; }
             }
             Check(tackles == 8 && Mathf.Abs(players[9].HipsPitch) < .1f, "repeated tackles: player ends upright and valid");
