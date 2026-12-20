@@ -1,5 +1,16 @@
 # Football Kick Off changelog
 
+## 0.3.1
+
+### Match play
+- Seeded simulation math now uses portable trigonometric and length functions so Linux and Windows produce the same results.
+- Goal-frame collisions use the post and bar tube centres. Rolling and air drag share the same gravity and drag constants.
+- Penalty and shootout keepers use the same dive reaction as open play. On-target shots follow the ball flight.
+
+### Presentation
+- The five skinned footballers use denser meshes, stronger faces and kit shapes, and rebuilt walk, run, pass, shot, dive and tackle clips.
+- Pitch, stadium, lighting, kits, nets, boards and the terrace crowd were raised toward a denser match look. Venue spans stay on the existing contracts.
+
 ## 0.3.0-alpha
 
 ### Presentation
