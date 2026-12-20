@@ -17,7 +17,7 @@ public partial class KickOff
 
     // Visuals trail the simulation by Lag ticks (42 ms) so wind-ups can be shown before the touch that
     // the simulation has already resolved. Input and simulation are not delayed.
-    private const int History = 180, ReplayTicks = 300, Lag = 5;
+    private const int History = Match.ReplaySamples, ReplayTicks = Match.ReplayLength, Lag = 5;
     private readonly Picture[] tape = Enumerable.Range(0,History).Select(_ => new Picture()).ToArray();
     private int write, replayTicks, goalTick, impactTick;
     private Vector3 impact, springSpeed;
@@ -104,13 +104,15 @@ public partial class KickOff
         int index = Replaying ? (write + (int)cursor) % History : (write + History-1-Lag)%History;
         if (Replaying) alpha = Mathf.Clamp(cursor - Mathf.Floor(cursor) + alpha*History/ReplayTicks, 0, 1);
         var frame = tape[index];
-        var nextFrame = tape[(index+1)%History];
-        bool live = screen == Screen.Live && !Replaying;
+        var nextFrame = Replaying && (int)cursor==History-1 ? frame : tape[(index+1)%History];
+        bool live=screen==Screen.Live && !Replaying;
+        int nextHome=live?match.NextSwitch(0):-1,nextAway=live&&local?match.NextSwitch(1):-1;
+
         for (int i=0;i<22;i++)
         {
             var body = Blend(frame.Bodies[i], nextFrame.Bodies[i], alpha);
             int team = i / 11;
-            int mark = !live || !(local || team == 0) ? 0 : match.Selected[team] == i ? 1 : match.NextSwitch(team) == i ? 2 : 0;
+            int mark = !live || !(local || team == 0) ? 0 : match.Selected[team] == i ? 1 : (team==0?nextHome:nextAway) == i ? 2 : 0;
             players[i].Render(body, screen == Screen.Setup ? (float)Time.GetTicksMsec()/1000 : frame.Tick/120f + alpha/120f, mark);
             shadows[i] = body.Position;
         }
@@ -126,7 +128,7 @@ public partial class KickOff
         var velocity = new Vector3(b.Velocity.X,0,-b.Velocity.Y);
         var spin = Vector3.Up.Cross(velocity)/MathGame.R + Vector3.Up*b.Spin;
         if (spin.LengthSquared() > .001f && dt > 0)
-            ball.Rotate(spin.Normalized(),spin.Length()*dt*(Replaying ? .5f : 1f));
+            ball.Rotate(spin.Normalized(),spin.Length()*dt*(Replaying ? Match.ReplayRate : 1f));
         int id = match.Carrier;
         int target = live && id >= 0 && (id < 11 || local) && id == match.Selected[id/11]
             ? match.PreviewTarget(id,id < 11 ? home.Aim : away.Aim) : -1;
@@ -145,7 +147,7 @@ public partial class KickOff
     private void CameraFollow(float dt, Vector3 velocity)
     {
         // One broadcast camera: elevated, close enough to read footballers, leading the play.
-        Vector3 target = ball.Position * new Vector3(1,.3f,1) + velocity.LimitLength(20)*.2f;
+        Vector3 target = ball.Position * new Vector3(1,.3f,1) + velocity.LimitLength(21)*.28f;
         if (!Replaying && match.State == Phase.Play)
             target.X += match.Direction(match.Last/11)*3f;
         target.X = Mathf.Clamp(target.X,-50f,50f);
@@ -164,9 +166,9 @@ public partial class KickOff
         // Slightly wider when the ball is in the air or travelling fast so the pass stays framed.
         float wide = Mathf.Clamp(velocity.Length()/26f,0,1)*.7f + Mathf.Clamp(ball.Position.Y/6f,0,1)*.3f;
         zoom = Mathf.Lerp(zoom,wide,1-Mathf.Exp(-2.5f*dt));
-        float fov = Replaying ? 36 : 36 + 4*zoom;
+        float fov = Replaying ? 36 : 36 + 5*zoom;
         Vector3 offset = Replaying ? new Vector3(-Mathf.Sign(impact.X == 0 ? focus.X : impact.X)*12,6,13)
-            : new Vector3(-focus.X*.12f,16f + 2.5f*zoom,24 + focus.Z*.3f + 3*zoom);
+            : new Vector3(-focus.X*.12f,13.8f + 4.2f*zoom,20 + focus.Z*.22f + 5*zoom);
         var wanted = focus + offset;
         wanted.Z = Mathf.Clamp(wanted.Z,-38,38);
         wanted.Y = Mathf.Max(wanted.Y,3);

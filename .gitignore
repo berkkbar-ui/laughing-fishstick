@@ -4,3 +4,5 @@
 godot/.godot/
 godot/.mono/
 build/
+
+*.blend[0-9]*

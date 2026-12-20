@@ -48,10 +48,10 @@ public partial class KickOff
                 }},
                 AmbientLightSource = Godot.Environment.AmbientSource.Sky, AmbientLightSkyContribution = 1f, AmbientLightEnergy = .8f,
                 ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
-                TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapExposure = .92f, TonemapWhite = 6,
+                TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapExposure = .81f, TonemapWhite = 6,
                 SsaoEnabled = true, SsaoRadius = 1.4f, SsaoIntensity = 2.2f, SsaoPower = 1.6f, SsaoDetail = .6f,
                 GlowEnabled = true, GlowIntensity = .5f, GlowBloom = .06f, GlowHdrThreshold = 1.1f, GlowNormalized = false,
-                AdjustmentEnabled = true, AdjustmentContrast = 1.07f, AdjustmentSaturation = 1.1f,
+                AdjustmentEnabled = true, AdjustmentContrast = 1.07f, AdjustmentSaturation = 1.03f,
                 FogEnabled = true, FogLightColor = new Color("cfe0f2"), FogDensity = .0009f, FogAerialPerspective = .5f, FogSkyAffect = .4f
             },
             CameraAttributes = new CameraAttributesPractical
@@ -68,9 +68,9 @@ public partial class KickOff
         AddChild(new DirectionalLight3D
         {
             RotationDegrees = new(-38, -32, 0), ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
-            DirectionalShadowMaxDistance = 130, DirectionalShadowBlendSplits = true, LightAngularDistance = .6f,
+            DirectionalShadowMaxDistance = 130, DirectionalShadowBlendSplits = true, LightAngularDistance = 1.15f,
             ShadowBias = .04f, ShadowNormalBias = 1.2f, ShadowBlur = 1.2f,
-            LightColor = new Color("fff0d6"), LightEnergy = 2.3f, LightSpecular = .6f
+            LightColor = new Color("fff0d6"), LightEnergy = 1.89f, LightSpecular = .6f
         });
     }
 }

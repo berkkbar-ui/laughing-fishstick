@@ -7,9 +7,9 @@ using Rg = (float t, float a, float b, float off, bool z);
 internal readonly record struct BodyFrame(Vector3 Position, float Heading, float Speed,
     float Stride, float Lean, float Pitch, float Shield, bool Carry, bool Rushing,
     Touch Contact, float Age, float Windup, float Dive, bool Keeper, bool Slide,
-    float Gaze, float Reach, float Cheer, bool Sad, float Altitude);
+    float Gaze, float Reach, float Cheer, bool Sad, float Altitude, float Fall=0);
 
-// One articulated 1.80 m footballer built from Node3D joint pivots and shared tapered meshes.
+// Procedural pose driver for the skinned Blender rig.
 // Axes: forward is -Z, right is +X. A positive X rotation swings a hanging limb forward.
 // Render() is the only writer of every joint.
 internal sealed class Athlete
@@ -18,9 +18,8 @@ internal sealed class Athlete
     private static readonly Color[] Skin = [new("f1c9a5"), new("d9a47c"), new("a86f4c"), new("6f4430")];
     private static readonly Color[] Hair = [new("1c1612"), new("4a3220"), new("a8794a"), new("d9c08a")];
     private static readonly Dictionary<(string, Color), StandardMaterial3D> Materials = new();
-    private static ArrayMesh[] hairMeshes = null!;
-    private static ArrayMesh? faceBit, earBit, eyeBit, pelvisMesh, torsoMesh, neckMesh, headMesh, armMesh, foreMesh, thighMesh, shinMesh, bootMesh;
-
+    private readonly Skeleton3D skeleton;
+    private readonly List<(int index, Node3D joint, Basis rest)> bones=new();
     private readonly Node3D body, hips, spine, neck, head;
     private readonly Node3D[] shoulder = new Node3D[2], elbow = new Node3D[2];
     private readonly Node3D[] hip = new Node3D[2], knee = new Node3D[2], ankle = new Node3D[2];
@@ -32,29 +31,28 @@ internal sealed class Athlete
     private Touch action;
     private int actionTick = -1000;
     private bool sliding;
+    private readonly Vector3[] support=new Vector3[2];
+    private readonly bool[] planting=new bool[2];
     private float dive, altitude, heading, lastTime = -1;
 
     public Athlete(Node3D parent, int team, int id)
     {
         this.id = id;
-        BuildMeshes();
+
         body = new Node3D();
         parent.AddChild(body);
         hips = Pivot(body, 0, .95f, 0);
-        Part(hips, pelvisMesh!);
         spine = Pivot(hips, 0, 0, 0);
-        Part(spine, torsoMesh!);
         neck = Pivot(spine, 0, .48f, 0);
-        Part(neck, neckMesh!);
         head = Pivot(neck, 0, .10f, 0);
-        Part(head, headMesh!);
-        foreach (var hairStyle in hairMeshes) hair.Add(Part(head, hairStyle));
-        Part(head, faceBit!, new Vector3(0, .105f, -.104f), new Vector3(-Mathf.Pi / 2 + .25f, 0, 0));
-        for (int e = -1; e <= 1; e += 2) Part(head, earBit!, new Vector3(e * .092f, .13f, .01f), new Vector3(0, 0, -e * Mathf.Pi / 2));
-        for (int e = -1; e <= 1; e += 2) Part(head, eyeBit!, new Vector3(e * .036f, .152f, -.098f), default);
+        var style=(id*3+id/4)%4;
+        var model=GD.Load<PackedScene>("res://models/Footballer"+(style==0?"":style.ToString())+".glb").Instantiate<Node3D>();
+        body.AddChild(model);
+        skeleton=(Skeleton3D)model.FindChildren("*","Skeleton3D",true,false)[0];
+        foreach(MeshInstance3D part in model.FindChildren("*","MeshInstance3D",true,false))parts.Add(part);
         number = new Label3D
         {
-            Text = (id % 11 + 1).ToString(), FontSize = 96, PixelSize = .0034f, OutlineSize = 10, Shaded = false,
+            Text = (id % 11 + 1).ToString(), FontSize = 96, PixelSize = .0026f, OutlineSize = 10, Shaded = false,
             Position = new(0, .21f, .127f), AlphaCut = Label3D.AlphaCutMode.Discard,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
@@ -62,17 +60,22 @@ internal sealed class Athlete
         for (int i = 0; i < 2; i++)
         {
             int side = i == 0 ? -1 : 1;
-            shoulder[i] = Pivot(spine, side * .2f, .415f, 0);
-            Part(shoulder[i], armMesh!);
-            elbow[i] = Pivot(shoulder[i], 0, -.30f, 0);
-            Part(elbow[i], foreMesh!);
-            hip[i] = Pivot(hips, side * HipX, HipY, 0);
-            Part(hip[i], thighMesh!);
-            knee[i] = Pivot(hip[i], 0, -Thigh, 0);
-            Part(knee[i], shinMesh!);
-            ankle[i] = Pivot(knee[i], 0, -Shin, 0);
-            Part(ankle[i], bootMesh!);
+            shoulder[i] = Pivot(spine, side * .208f, .415f, 0);
+                elbow[i] = Pivot(shoulder[i], 0, -.30f, 0);
+                hip[i] = Pivot(hips, side * HipX, HipY, 0);
+                knee[i] = Pivot(hip[i], 0, -Thigh, 0);
+                ankle[i] = Pivot(knee[i], 0, -Shin, 0);
+            }
+        void Bind(string name,Node3D joint){
+            int index=skeleton.FindBone(name);
+            if(index<0)throw new InvalidOperationException(name);
+            bones.Add((index,joint,skeleton.GetBoneGlobalRest(index).Basis.Orthonormalized()));
         }
+        Bind("Hips",hips); Bind("Spine",spine);Bind("Neck",neck);Bind("Head",head);
+        for(int j=0;j<2;j++){
+            Bind("Arm"+j,shoulder[j]);Bind("Fore"+j,elbow[j]);Bind("Thigh"+j,hip[j]);Bind("Leg"+j,knee[j]);Bind("Foot"+j,ankle[j]);
+        }
+        spine.AddChild(new Label3D{Text=KickOff.Names[id].ToUpperInvariant(),Position=new(0,.337f,.124f),FontSize=48,PixelSize=.00093f,OutlineSize=8,AlphaCut=Label3D.AlphaCutMode.Discard});
         string color = team == 0 ? "dcff46" : "ff68c4";
         ring = Ring(parent, color, .54f);
         nextRing = Ring(parent, color, .5f, .035f);
@@ -90,14 +93,6 @@ internal sealed class Athlete
         var node = new Node3D { Position = new(x, y, z) };
         parent.AddChild(node);
         return node;
-    }
-
-    private MeshInstance3D Part(Node3D parent, ArrayMesh mesh, Vector3 at = default, Vector3 rotation = default)
-    {
-        var instance = new MeshInstance3D { Mesh = mesh, Position = at, Rotation = rotation };
-        parent.AddChild(instance);
-        parts.Add(instance);
-        return instance;
     }
 
     public static MeshInstance3D Ring(Node3D parent, string color, float radius, float width = .085f)
@@ -149,9 +144,7 @@ internal sealed class Athlete
         actionTick = -1000;
         sliding = false;
         var skin = Skin[(id * 7 + 3) % Skin.Length];
-        var hairColor = Hair[(id * 5 + 1) % Hair.Length];
-        int style = (id * 3 + id / 4) % hairMeshes.Length;
-        for (int h = 0; h < hair.Count; h++) hair[h].Visible = h == style;
+        var hairColor = Hair[(id * 3 + id/5) % Hair.Length];
         // Reusable body presets: height and build vary per player.
         float tall = .96f + (id * 13 % 9) * .0125f, build = .94f + (id * 7 % 8) * .02f;
         body.Scale = new Vector3(build, tall, build);
@@ -162,7 +155,7 @@ internal sealed class Athlete
         foreach (var part in parts)
             for (int s = 0; s < part.Mesh.GetSurfaceCount(); s++)
             {
-                string slot = ((ArrayMesh)part.Mesh).SurfaceGetName(s);
+                string slot = part.Mesh.SurfaceGetMaterial(s).ResourceName.Split('.')[0];
                 part.SetSurfaceOverrideMaterial(s, slot switch
                 {
                     "Shirt" => keeper ? Cloth(shirt, shirt.Darkened(.2f), 0) : Cloth(shirt, shirt.Luminance > .6f ? shirt.Darkened(.14f) : shirt.Lightened(.12f), pattern),
@@ -170,7 +163,8 @@ internal sealed class Athlete
                     "Shorts" => Material(slot, shorts),
                     "Socks" => Material(slot, sock),
                     "Hair" => Material(slot, hairColor),
-                    "Collar" => Material(slot, shirt.Darkened(.28f)),
+                    "Collar" => Material(slot, shorts),
+                    "White" => Material(slot,Colors.White),
                     "Eye" => Material(slot, new Color("120c0a")),
                     "Boots" => Material(slot, new Color(keeper ? "e8f23c" : "15181d")),
                     "Hand" => keeper ? Material("Glove", Colors.White.Darkened(.05f)) : Material("Skin", skin),
@@ -221,7 +215,7 @@ internal sealed class Athlete
         return new BodyFrame(new(p.P.X, 0, -p.P.Y), Mathf.Atan2(-p.Face.X, p.Face.Y),
             match.State == Phase.Play ? p.Velocity.Length() : 0, p.Stride, lean, pitch,
             p.Shield, p.Id == match.Carrier, p.Rushing, action, (match.Tick - actionTick) / 120f, windup, dive,
-            p.Keeper, sliding, gaze, p.Keeper ? Reach(p, match) : 0, cheer, sad, altitude);
+            p.Keeper, sliding, gaze, p.Keeper ? Reach(p, match) : 0, cheer, sad, altitude, Envelope((match.Tick-p.FallTick)/120f,.24f,.94f));
     }
 
     // Signed lateral offset (positive = the keeper's right) of a point in the keeper's frame.
@@ -296,11 +290,11 @@ internal sealed class Athlete
         float slump = p.Sad ? 1 : 0;
 
         // Locomotion: left leg at phase, right leg opposite; arms counter-swing their opposite leg.
-        var thigh = new float[2]; var shin = new float[2]; var foot = new float[2];
-        var arm = new float[2]; var armOut = new float[2]; var fore = new float[2];
+        Span<float> thigh = stackalloc float[2]; Span<float> shin = stackalloc float[2]; Span<float> foot = stackalloc float[2];
+        Span<float> arm = stackalloc float[2]; Span<float> armOut = stackalloc float[2]; Span<float> fore = stackalloc float[2];
         float stance = .06f + .04f * run + .1f * p.Shield + (p.Keeper ? .3f : 0);
         float baseKnee = .12f + (p.Keeper ? .4f : 0) + .12f * p.Shield;
-        float swing = amp * (p.Carry ? .85f : 1);
+        float swing = .87f * amp * (p.Carry ? .85f : 1);
         for (int i = 0; i < 2; i++)
         {
             int side = i == 0 ? -1 : 1;
@@ -314,7 +308,7 @@ internal sealed class Athlete
             thigh[i] = stance + swing * wave + (p.Carry ? .1f * bell * run : 0);
             shin[i] = baseKnee + (.2f + 1.25f * run * swing / .82f) * Mathf.Pow(bell, 1.2f) * Ease(.25f, 1.3f, speed)
                       + .16f * run * load;
-            float armSwing = -swing * (.55f + .9f * run) * Mathf.Cos(phase);
+            float armSwing = -swing * (.51f + .62f * run) * Mathf.Cos(phase);
             arm[i] = armSwing - .05f;
             armOut[i] = side * (.1f + .12f * run + .5f * p.Shield + (p.Rushing ? .2f : 0) + (p.Keeper ? .55f : 0) + .03f * breathe);
             fore[i] = .35f + .9f * run + (p.Keeper ? .5f : 0) + .12f * Mathf.Max(0, armSwing);
@@ -408,6 +402,25 @@ internal sealed class Athlete
             for (int i = 0; i < 2; i++) { arm[i] = Mathf.Lerp(arm[i], .1f, slump); fore[i] = Mathf.Lerp(fore[i], 1.2f, slump); armOut[i] += (i == 0 ? -1 : 1) * .35f * slump; }
         }
 
+        // Lock stance in world space. Solve the sagittal two-link chain, blending through toe off.
+        for(int leg=0;leg<2;leg++){
+            float u=Mathf.PosMod(p.Stride/Mathf.Tau+.5f*leg,1);
+            bool onGround=u<.5f && p.Speed>1 && kick+slide+save+jump+stab+p.Fall<.015f && dt>0 && dt<.09f;
+            if(onGround){
+                if(!planting[leg]){
+                    float z=-Mathf.Min(.66f,p.Speed*Mathf.Pi*.5f/Mathf.Max(1,Mathf.Min(18,p.Speed*2.6f)));
+                    support[leg]=body.ToGlobal(new Vector3(leg==0?-HipX:HipX,Ankle,z));
+                }
+                float forward=Mathf.Clamp(-body.ToLocal(support[leg]).Z,-.67f,.67f);
+                float down=Mathf.Sqrt(Mathf.Max(.15f,.84f*.84f-forward*forward));
+                float bend=Mathf.Acos(Mathf.Clamp((forward*forward+down*down-Thigh*Thigh-Shin*Shin)/(2*Thigh*Shin),-.9f,.999f));
+                float a=Mathf.Atan2(forward,down)+Mathf.Atan2(Shin*Mathf.Sin(bend),Thigh+Shin*Mathf.Cos(bend));
+                float weight=.95f*Ease(0,.035f,u)*(1-Ease(.445f,.5f,u));
+                thigh[leg]=Mathf.Lerp(thigh[leg],a,weight);
+                shin[leg]=Mathf.Lerp(shin[leg],bend,weight);
+            }
+            planting[leg]=onGround;
+        }
         // Ankles keep the sole flat while planted and relaxed in flight.
         for (int i = 0; i < 2; i++)
         {
@@ -421,7 +434,8 @@ internal sealed class Athlete
         if (pelvisY == null) y += extra + .006f * breathe;
         else if (save > 0 || slide > 0) y = Mathf.Lerp(Ankle - Mathf.Min(AnkleHeight(thigh[0], shin[0]), AnkleHeight(thigh[1], shin[1])), y,
             Mathf.Max(save, slide));
-        hips.Position = new(0, y, 0);
+        hips.Position = new(0, Mathf.Lerp(y,.26f,p.Fall), 0);
+        hipsPitch=Mathf.Lerp(hipsPitch,-1.22f,p.Fall);
         hips.Rotation = new(hipsPitch, hipsYaw, hipsRoll);
         spine.Rotation = new(spinePitch, spineYaw, spineRoll + .02f * breathe);
         neck.Rotation = new(-spinePitch * .4f + .03f * breathe * 0, p.Gaze * .35f, 0);
@@ -434,6 +448,11 @@ internal sealed class Athlete
             knee[i].Rotation = new(-shin[i], 0, 0);
             ankle[i].Rotation = new(foot[i], 0, 0);
         }
+        foreach(var (index,joint,rest) in bones){
+            Basis local=skeleton.GetBoneRest(index).Basis.Orthonormalized()*rest.Inverse()*joint.Basis*rest;
+            skeleton.SetBonePoseRotation(index,local.GetRotationQuaternion());
+        }
+        skeleton.SetBonePosePosition(bones[0].index,hips.Position);
     }
 
     // Ankle height relative to the pelvis origin for a thigh angle and knee flexion (rad).
@@ -453,67 +472,4 @@ internal sealed class Athlete
     public float LowestAnkle() => Mathf.Min(ankle[0].GlobalPosition.Y, ankle[1].GlobalPosition.Y);
     public Vector3 BootLocal() => body.ToLocal(ankle[1].GlobalPosition);
 
-    // ----- Shared tapered meshes -----
-    private static void BuildMeshes()
-    {
-        if (pelvisMesh != null) return;
-        pelvisMesh = Build(S("Shorts", Y(-.17f, .168f, .112f), Y(-.1f, .182f, .12f), Y(-.02f, .176f, .115f), Y(.05f, .165f, .108f), Y(.085f, .155f, .1f)));
-        torsoMesh = Build(
-            S("Shirt", Y(-.13f, .17f, .11f), Y(-.03f, .158f, .1f), Y(.1f, .16f, .1f), Y(.2f, .18f, .108f), Y(.3f, .205f, .12f),
-                Y(.38f, .224f, .124f), Y(.44f, .214f, .11f), Y(.475f, .165f, .088f), Y(.497f, .098f, .072f), Y(.505f, .07f, .062f)),
-            S("Collar", Y(.462f, .087f, .078f), Y(.49f, .08f, .072f), Y(.515f, .073f, .067f)));
-        neckMesh = Build(S("Skin", Y(-.02f, .064f, .064f), Y(.05f, .056f, .056f), Y(.12f, .052f, .054f)));
-        headMesh = Build(S("Skin", Y(-.012f, .042f, .056f, -.012f), Y(.03f, .068f, .08f, -.008f), Y(.07f, .08f, .094f), Y(.11f, .086f, .102f, .004f),
-                Y(.16f, .09f, .108f, .006f), Y(.2f, .084f, .1f, .004f), Y(.24f, .064f, .078f), Y(.268f, .034f, .046f), Y(.28f, .01f, .012f)));
-        hairMeshes = [
-            Build(S("Hair", Y(.12f, 0.108f, 0.120f, .008f), Y(.17f, 0.111f, 0.128f, .014f), Y(.225f, 0.100f, 0.114f, .01f), Y(.268f, 0.059f, 0.074f, .006f), Y(.286f, .008f, .01f))),
-            Build(S("Hair", Y(.06f, 0.111f, 0.126f, .022f), Y(.13f, 0.122f, 0.138f, .022f), Y(.19f, 0.118f, 0.134f, .016f), Y(.24f, 0.100f, 0.114f, .008f), Y(.28f, 0.064f, 0.074f), Y(.305f, .01f, .012f))),
-            Build(S("Hair", Y(.13f, 0.104f, 0.119f, .005f), Y(.18f, 0.106f, 0.124f, .008f), Y(.23f, 0.089f, 0.102f, .004f), Y(.27f, 0.050f, 0.062f, .002f), Y(.282f, .008f, .01f)))];
-        eyeBit = Build(S("Eye", Y(-.008f, .002f, .002f), Y(0f, .011f, .008f), Y(.008f, .002f, .002f)));
-        faceBit = Build(S("Skin", Y(-.03f, .004f, .004f), Y(-.01f, .02f, .02f), Y(.02f, .026f, .026f), Y(.05f, .012f, .012f), Y(.06f, .002f, .002f)));
-        earBit = Build(S("Skin", Y(-.025f, .006f, .014f), Y(0f, .016f, .024f), Y(.025f, .008f, .016f)));
-        armMesh = Build(S("Skin", Y(.045f, .036f, .036f), Y(.0f, .056f, .056f), Y(-.1f, .054f, .054f), Y(-.2f, .046f, .046f), Y(-.3f, .04f, .04f), Y(-.325f, .028f, .028f)),
-            S("Sleeve", Y(.05f, .05f, .05f), Y(.015f, .069f, .067f), Y(-.05f, .068f, .066f), Y(-.12f, .064f, .062f), Y(-.158f, .063f, .06f)));
-        foreMesh = Build(S("Skin", Y(.03f, .04f, .04f), Y(-.04f, .045f, .045f), Y(-.15f, .038f, .038f), Y(-.25f, .029f, .029f), Y(-.275f, .024f, .024f)),
-            S("Hand", Y(-.255f, .03f, .02f), Y(-.3f, .042f, .028f), Y(-.35f, .036f, .024f), Y(-.385f, .016f, .012f)));
-        thighMesh = Build(S("Skin", Y(.05f, .09f, .09f), Y(-.02f, .103f, .103f), Y(-.15f, .096f, .096f), Y(-.28f, .08f, .08f), Y(-.38f, .064f, .064f), Y(-.435f, .05f, .05f)),
-            S("Shorts", Y(.06f, .108f, .108f), Y(-.03f, .118f, .118f), Y(-.14f, .122f, .122f), Y(-.22f, .12f, .12f), Y(-.235f, .118f, .118f)));
-        shinMesh = Build(S("Skin", Y(.035f, .05f, .05f), Y(-.06f, .056f, .056f), Y(-.2f, .047f, .05f, .012f), Y(-.35f, .037f, .037f), Y(-.4f, .034f, .034f)),
-            S("Socks", Y(-.075f, .06f, .06f), Y(-.15f, .062f, .064f, .012f), Y(-.2f, .054f, .058f, .012f), Y(-.32f, .042f, .042f), Y(-.4f, .039f, .039f), Y(-.415f, .037f, .037f)));
-        bootMesh = Build(S("Boots", Z(.10f, .033f, .035f, -.03f), Z(.07f, .042f, .05f, -.02f), Z(.0f, .047f, .045f, -.025f),
-            Z(-.07f, .05f, .038f, -.032f), Z(-.14f, .048f, .03f, -.04f), Z(-.21f, .035f, .02f, -.05f), Z(-.235f, .015f, .01f, -.056f)));
-    }
-
-    private static Rg Y(float t, float a, float b, float off = 0) => (t, a, b, off, false);
-    private static Rg Z(float t, float a, float b, float off) => (t, a, b, off, true);
-    private static (string, Rg[]) S(string slot, params Rg[] rings) => (slot, rings);
-
-    // Each surface is a lofted ellipse stack; the last ring tapers shut so joints read as rounded.
-    private static ArrayMesh Build(params (string slot, Rg[] rings)[] surfaces)
-    {
-        var mesh = new ArrayMesh();
-        const int n = 20;
-        foreach (var (slot, rings) in surfaces)
-        {
-            var st = new SurfaceTool();
-            st.Begin(Godot.Mesh.PrimitiveType.Triangles);
-            foreach (var r in rings)
-                for (int i = 0; i < n; i++)
-                {
-                    float angle = i * Mathf.Tau / n, c = Mathf.Cos(angle) * r.a, s = Mathf.Sin(angle) * r.b;
-                    st.AddVertex(r.z ? new Vector3(c, r.off + s, r.t) : new Vector3(c, r.t, r.off + s));
-                }
-            for (int k = 0; k < rings.Length - 1; k++)
-                for (int i = 0; i < n; i++)
-                {
-                    int v0 = k * n + i, v1 = k * n + (i + 1) % n, v2 = (k + 1) * n + (i + 1) % n, v3 = (k + 1) * n + i;
-                    int[] quad = [v0, v2, v1, v0, v3, v2];
-                    foreach (int v in quad) st.AddIndex(v);
-                }
-            st.GenerateNormals();
-            st.Commit(mesh);
-            mesh.SurfaceSetName(mesh.GetSurfaceCount() - 1, slot);
-        }
-        return mesh;
-    }
 }

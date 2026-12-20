@@ -17,7 +17,7 @@ namespace FootballSim
         {
             Carrier = -1;
             int t = p.Team, dir = Direction(t);
-            if (offside == p.Id)
+            if ((offside & (1<<p.Id))!=0)
             {
                 Restart(Phase.FreeKick, 1 - t, Ball.P);
                 return;
@@ -35,11 +35,12 @@ namespace FootballSim
             bool fresh = Last != p.Id;
             int previous = Last;
             Last = p.Id;
-            Receiver = passer = offside = shooter = -1;
+            Receiver = passer = shooter = -1;offside=0;
+            var origin=restartKind;restartKind=Phase.Play;
             Selected[t] = p.Id;
             p.LastAction = Tick;
             if (fresh)
-                p.Decision = Tick + (int)((185 + Rand() * 345) * (human ? 1 : 1.24f - .12f * Level[t]));
+                p.Decision = Tick + (int)((Quick ? 65 + Rand()*135 : 185 + Rand() * 345) * (human ? 1 : 1.24f - .12f * Level[t]));
             V goal = new V(dir * End, 0), toGoal = goal - Ball.P;
             float distance = toGoal.Length();
             float facing = V.Dot(p.Face, Unit(toGoal));
@@ -57,7 +58,9 @@ namespace FootballSim
                 Ball.Spin = 0;
                 if (speed > 19 && Rand() > .58f)
                 {
-                    Ball.Velocity = Unit(p.Face + new V(dir, Sign(p.P.Y) * 2)) * 7;
+                    float side=Sign(p.P.Y);
+                    if(Quick && side==0)side=Ball.P.Y>=0?1:-1;
+                    Ball.Velocity = Unit(p.Face + new V(dir, side * (Quick?3:2))) * (Quick?Math.Clamp(speed*.32f,6,10):7);
                     Ball.Lift = 2;
                 }
 
@@ -78,7 +81,7 @@ namespace FootballSim
             {
                 if (p.P.X * dir < -35 && Abs(p.P.Y) < 20)
                     act = Act.Pass;
-                else if ((distance < 21.5f && Abs(p.P.Y) < 15 && facing > -.25f && (Tick >= p.Decision || distance < 16.5f || header)))
+                else if ((distance < (Quick?29:21.5f) && Abs(p.P.Y) < 15 && facing > -.25f && (Tick >= p.Decision || distance < (Quick?23:16.5f) || header)))
                     act = Act.Shoot;
                 else if (Tick >= p.Decision || pressure > .76f && !fresh || p.Keeper && !fresh)
                 {
@@ -99,13 +102,14 @@ namespace FootballSim
                 float aim = human && Abs(cmd.Move.Y) > .15f ? Math.Clamp(cmd.Move.Y, -1, 1) * 3.1f
                     : keeperAt > 0 ? -2.3f : 2.3f;
                 // Bounded error: shrinks with composure, grows gently with distance, capped at two goal widths of miss.
-                float spread = (2.4f + distance * .25f) * (1.65f - composure) * (human ? .5f : 1.9f);
+                float spread = (2.4f + distance * .25f) * (1.65f - composure) * (human ? .43f : Quick ? (Level[t] switch {0=>1.28f,1=>.84f,2=>.55f,_=>.43f}) : half>=2700*120 ? 2.15f : 1.9f);
                 float error = Math.Clamp((Rand() + Rand() + Rand() - 1.5f) * 2 * spread, -Post * 2.2f, Post * 2.2f);
                 error *= Min(1.3f, distance / Max(1, Abs(toGoal.X)));
                 float power = cmd.Power > 0 ? cmd.Power : .36f + .52f * composure;
+                if(Quick && !human)power=Min(1,power+Math.Clamp((distance-10)*.014f,0,.22f));
                 Ball.Velocity = Unit(toGoal + new V(0, aim + error)) * (header ? 16 : 16 + power * 9 + composure * 3) + p.Velocity * .17f;
                 // Loft rises with distance; random part is small so clean strikes stay on frame.
-                Ball.Lift = Max(.2f, distance * .17f + (Rand() - .5f) * 2.4f);
+                Ball.Lift = Max(.2f, distance * (Quick||human?.15f:.17f) + (Rand() - .5f) * 2.4f);
                 Ball.Spin = (Rand() - .5f) * 8 + aim * .6f;
                 p.Contact = header ? Touch.Header : Touch.Laces;
                 p.Cooldown = 36;
@@ -120,18 +124,22 @@ namespace FootballSim
                     var target = Players[id];
                     V dest = target.P + target.Velocity * .4f;
                     if (act == Act.Through)
-                        dest.X += dir * 6;
+                        dest += Quick ? new V(dir*8,target.Velocity.Y*.3f) : new V(dir*6,0);
                     if (act == Act.Cross)
                         dest = new V(dir * 43, dest.Y * .23f);
                     V delta = dest - Ball.P;
                     float d = delta.Length();
                     bool air = act == Act.Cross || act == Act.Loft;
                     float launch = air ? Max(11, Sqrt(d * 12)) : Launch(d, act == Act.Through ? 13 : 11);
-                    Ball.Velocity = Rotate(Unit(delta), (Rand() - .5f) * (.045f + .18f * (1 - composure)) * (human ? .4f : 1)) * Min(29, launch);
+                    if(human&&!air)launch*=.93f+.21f*cmd.Power;
+                Ball.Velocity = Rotate(Unit(delta), (Rand() - .5f) * (.045f + .18f * (1 - composure)) * (human ? .4f : 1)) * Min(29, launch);
                     Ball.Lift = air ? d * 5.3f / launch : 0;
                     Ball.Spin = air ? 8 * Sign(delta.Y) : 0;
-                    if (target.P.X * dir > Line(t))
-                        offside = id;
+                    if(origin is not (Phase.Throw or Phase.Corner or Phase.GoalKick)){
+                        float line=Line(t);
+                        foreach(var mate in Players)
+                            if(!mate.SentOff && mate.Team==t && mate.Id!=p.Id && mate.P.X*dir>line)offside|=1<<mate.Id;
+                    }
                     through = act == Act.Through;
                     Receiver = Selected[t] = id;
                     passer = p.Id;

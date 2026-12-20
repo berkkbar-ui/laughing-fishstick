@@ -12,7 +12,7 @@ internal sealed class Controls(bool away)
     public float Windup => charging ? .35f + .6f*Power :
         buffer.Pending is Act.Pass or Act.Loft or Act.Through or Act.Cross or Act.Shoot ?
             .55f * System.Math.Min(1,(ActionBuffer.Lifetime-buffer.Remaining)/6f) : 0;
-    private readonly Key[] bindings = away
+    public readonly Key[] Bindings = away
         ? [Key.Kp1, Key.Kp3, Key.Kp4, Key.Kp2, Key.Kp5, Key.Kp6]
         : [Key.J, Key.L, Key.U, Key.K, Key.I, Key.O];
     private static readonly JoyButton[] Buttons =
@@ -31,7 +31,7 @@ internal sealed class Controls(bool away)
         if (e.IsEcho()) return;
         int i = e switch
         {
-            InputEventKey key => System.Array.IndexOf(bindings, key.Keycode),
+            InputEventKey key => System.Array.IndexOf(Bindings, key.Keycode),
             InputEventJoypadButton button when button.Device == Pad(local) => System.Array.IndexOf(Buttons, button.ButtonIndex),
             _ => -1
         };
@@ -83,7 +83,7 @@ internal sealed class Controls(bool away)
             buffer.Queue(Act.Cross);
         bool prepare = match.Carrier == match.Selected[away ? 1 : 0] &&
             buffer.Pending is Act.Pass or Act.Through or Act.Loft or Act.Cross;
-        bool live = match.State is Phase.Play or Phase.Shootout ||
+        bool live = match.State is Phase.Play or Phase.Shootout or Phase.Penalty ||
             (match.State is Phase.KickOff or Phase.Corner or Phase.GoalKick or Phase.FreeKick or Phase.Throw
                 && buffer.Pending != Act.Switch);
         var action = buffer.Read(live && (!prepare || buffer.Remaining <= ActionBuffer.Lifetime-6));
