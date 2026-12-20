@@ -7,7 +7,7 @@ public class Alpha {
     [Fact] public void PreviewIsReadOnlyThroughKick(){
         var m=new Match(); for(int i=0;i<240;i++)m.Step(new Command());
         var b=m.Snapshot();
-        for(int i=0;i<18;i++){
+        for(int i=0;i<48;i++){
             var c=new Command{Action=i>=6?Act.Pass:Act.None,Move=V.UnitX,Power=.34f};
             b.PreviewTarget(9,V.UnitX);b.PreviewTarget(9,V.UnitY);m.Step(c);b.Step(c);
             Assert.Equal(m.Receiver,b.Receiver);
@@ -15,8 +15,12 @@ public class Alpha {
         Assert.True(m.Receiver>=0);
     }
     [Fact] public void CpuSlides(){
-        var m=new Match(1,halfSeconds:180);
-        for(int t=0;t<43200;t++){m.Step();if(m.Players.Any(p=>!p.Keeper&&p.Slide>0))return;}
+        // CPU defenders slide only when the boot is predicted to reach the ball first, so a slide is a rarer,
+        // deliberate event: at least one must happen across three short matches.
+        for(uint seed=1;seed<=3;seed++){
+            var m=new Match(seed,halfSeconds:180);
+            for(int t=0;t<43200;t++){m.Step();if(m.Players.Any(p=>!p.Keeper&&p.Slide>0))return;}
+        }
         Assert.Fail("No committed challenge");
     }
     [Fact] public void CountSlideOnce(){
@@ -30,24 +34,30 @@ public class Alpha {
     public void BoxDecision(float x,Phase result){
         var m=new Match(){State=Phase.Play};var p=m.Players[9];p.P=new V(x,0);
         m.Ball=new Ball{P=p.P,H=.11f};
-        Invoke(m,"Contact",p,new Command(),true);
-        m.Players[12].Slide=15;m.Players[12].P=p.P-new V(.7f,0);m.Players[12].Face=-V.UnitX;
+        Invoke(m,"Receive",p,new Command(),true);
+        m.Players[12].Slide=15;m.Players[12].P=p.P-new V(.7f,0);m.Players[12].Face=V.UnitX;
         Invoke(m,"Foul");Assert.Equal(result,m.State);
     }
     [Fact] public void HumanMustShoot(){
         var m=new Match{State=Phase.Shootout};Invoke(m,"SetPenalty");
         for(int i=0;i<500;i++)m.Step(new Command());
         Assert.Equal(0,m.Teams[0].Kicks);Assert.Equal(V.Zero,m.Ball.Velocity);
-        m.Step(new Command{Action=Act.Shoot});Assert.True(m.Ball.Velocity.X>0);
+        // The penalty is a timed strike: wind-up, then the boot meets the ball.
+        m.Step(new Command{Action=Act.Shoot});
+        for(int i=0;i<80&&m.Ball.Velocity.X<=0;i++)m.Step(new Command());
+        Assert.True(m.Ball.Velocity.X>0);
     }
     [Theory][InlineData(Phase.Play,true)][InlineData(Phase.Throw,false)][InlineData(Phase.GoalKick,false)][InlineData(Phase.Corner,false)]
     public void OffsideThirdRunner(Phase origin,bool whistle){
         var m=new Match();Invoke(m,"Restart",origin,0,V.Zero);m.State=Phase.Play;
         foreach(var p in m.Players)p.P=new V(10,p.Id);
         m.Players[9].P=V.Zero;m.Players[7].P=new V(7,0);m.Players[10].P=new V(30,0);
-        Invoke(m,"Contact",m.Players[9],new Command{Action=Act.Pass,Move=V.UnitX},true);
+        var passer=m.Players[9];
+        m.GiveBall(9);
+        passer.KickHuman=true;passer.KickAim=V.UnitX;passer.KickPower=.34f;passer.KickAssist=global::FootballSim.Assist.Assisted;
+        Invoke(m,"LaunchBall",passer,Kick.Pass);
         Assert.NotEqual(10,m.Receiver);
-        Invoke(m,"Contact",m.Players[10],new Command(),true);
+        Invoke(m,"Receive",m.Players[10],new Command(),true);
         Assert.Equal(whistle,m.State==Phase.FreeKick);
     }
     [Fact] public void OwnGoal(){

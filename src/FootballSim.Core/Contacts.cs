@@ -185,7 +185,7 @@ namespace FootballSim
                 return;
             }
             float angle = Atan2(Cross2(p.Face, p.KickDir), V.Dot(p.Face, p.KickDir));
-            float turn = Dt * (own ? 9f : 7f);
+            float turn = Dt * (own ? 11f : 8f);
             p.Face = Unit(Rotate(p.Face, Math.Clamp(angle, -turn, turn)));
             if (own)
             {
@@ -257,7 +257,12 @@ namespace FootballSim
             // Physical contact: the ball centre is at the boot (or head or hands) at this tick.
             // A possession strike was rolled onto the boot by GuideBall, so the residual here is millimetres.
             if (own && kind is not (Kick.Throw or Kick.Punt)) { Ball.P = contact; Ball.H = R; }
+
+            V strikeBall = Ball.P; float strikeH = Ball.H;
             LaunchBall(p, kind);
+            float contactH = kind switch { Kick.Header => 1.75f, Kick.Throw or Kick.Punt => Ball.H, Kick.Volley => Ball.H, _ => R };
+            Contacted?.Invoke(new ContactEvent(Tick, p.Id, kind, false, kind is Kick.Throw or Kick.Punt ? Ball.P : contact, contactH,
+                strikeBall, strikeH, p.Face, Unit(Ball.Velocity), p.KickFoot));
             p.KickKind = Kick.None;
             p.KickResult = 0;
         }
@@ -305,9 +310,9 @@ namespace FootballSim
                 var keeper = Players[(1 - t) * 11];
                 // Aim: the stick picks a side; otherwise aim for the side the keeper leaves open.
                 float aim = human && Abs(p.KickAim.Y) > .15f ? Math.Clamp(p.KickAim.Y, -1, 1) * 3.1f
-                    : (keeper.P.Y - Ball.P.Y * .12f > 0 ? -2.9f : 2.9f);
+                    : (keeper.P.Y - Ball.P.Y * .12f > 0 ? -3.05f : 3.05f);
                 float spread = (2.0f + distance * .2f) * (1.65f - composure)
-                    * (human ? .43f : Level[t] switch { 0 => .8f, 1 => .62f, 2 => .5f, _ => .42f });
+                    * (human ? .43f : Level[t] switch { 0 => .72f, 1 => .55f, 2 => .43f, _ => .36f });
                 float error = Math.Clamp((Rand() + Rand() + Rand() - 1.5f) * 2 * spread, -Post * 2.2f, Post * 2.2f);
                 error *= Min(1.3f, distance / Max(1, Abs(toGoal.X)));
                 float power = human ? p.KickPower : Math.Clamp(.45f + .3f * composure + Max(0, distance - 14) * .02f, 0, 1);
@@ -364,7 +369,7 @@ namespace FootballSim
             dest = new V(Math.Clamp(dest.X, -End + .5f, End - .5f), Math.Clamp(dest.Y, -Side + .5f, Side - .5f));
             V delta = dest - Ball.P;
             float d = delta.Length();
-            float residual = kind == Kick.Through ? 3.5f + 2.5f * p.KickPower : 5 + (human ? 3 * p.KickPower : 2);
+            float residual = kind == Kick.Through ? 5.5f + 3 * (human ? p.KickPower : .5f) : 5 + (human ? 3 * p.KickPower : 2);
             float launch = kind switch
             {
                 Kick.Throw => Max(7, Sqrt(d * 9.81f * .9f)),
@@ -372,6 +377,12 @@ namespace FootballSim
                 _ when air => Max(11, Sqrt(d * 12)),
                 _ => Launch(d, residual)
             };
+            // The boot can only send the ball within about 75 degrees of where the body faces (inside or outside of the foot).
+            if (kind is not (Kick.Throw or Kick.Punt) && delta.LengthSquared() > .01f)
+            {
+                float off = Atan2(Cross2(p.Face, delta), V.Dot(p.Face, delta));
+                if (Abs(off) > 1.3f) { delta = Rotate(p.Face, Sign(off) * 1.3f) * delta.Length(); composure *= .8f; }
+            }
             float err = (Rand() - .5f) * (.04f + .17f * (1 - composure)) * (human ? .45f : 1);
             Ball.Velocity = Rotate(Unit(delta), err) * Min(30, launch);
             if (kind == Kick.Throw)
@@ -439,7 +450,7 @@ namespace FootballSim
                 float d = V.DistanceSquared(p.P, Ball.P);
                 bool hands = Hands(p);
                 // Standing hands: generous for slow balls, tight for a struck shot the keeper has to react to.
-                float reach = hands ? (p.Rushing ? 1.3f : Ball.Velocity.Length() > 16 ? .72f : 1.0f) : p.Id == Receiver ? .85f : .68f;
+                float reach = hands ? (p.Rushing ? 1.3f : Ball.Velocity.Length() > 16 ? .45f : 1.0f) : p.Id == Receiver ? .85f : .68f;
                 float top = hands ? 2.6f : 1.95f;
                 if (Ball.H > top || d > reach * reach || d >= best) continue;
                 best = d;
@@ -477,7 +488,9 @@ namespace FootballSim
                 // A keeper gathers the ball into his hands: a save if it was a shot.
                 if (wasShot) stats.Saves++;
                 bool hold = speed < 22 || Rand() < .4f;
-                RecordSave(p, hold);
+                // Standing save: the hands go to the ball within arm's reach of the body.
+                V reachTo = Ball.P - p.P;
+                RecordSave(p, hold, p.P + Limit(reachTo, .95f), Math.Clamp(Ball.H, .2f, 2.3f));
                 p.Contact = Touch.Save;
                 p.Cooldown = hold ? 0 : 18;
                 if (hold)
@@ -498,7 +511,7 @@ namespace FootballSim
                 return;
             }
             // Time on the ball: a receiver in space settles and looks up before choosing; a pressed one acts quickly.
-            if (fresh) p.Decision = Tick + (human ? 0 : (int)((14 + 10 * (3 - Level[t])) + Rand() * 22 + Math.Min(Space(t, p.P), 8) * 7));
+            if (fresh) p.Decision = Tick + (human ? 0 : (int)((14 + 10 * (3 - Level[t])) + Rand() * 22 + Math.Min(Space(t, p.P), 8) * 7 + (Quick ? 0 : 60 + Rand() * 90)));
             if (speed > 18 && fresh)
             {
                 // A fast ball into a body is a block, not a controlled touch.

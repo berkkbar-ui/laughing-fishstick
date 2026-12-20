@@ -93,6 +93,7 @@ public class Assist(ITestOutputHelper log)
     {
         var m = Carrier(21, new Vector2(-20, 0));
         m.Ball = new Ball { P = new Vector2(30, 10), H = MathGame.R };
+        m.GiveBall(-1);
         int next = m.NextSwitch(0);
         Assert.NotEqual(9, next);
         Assert.False(m.Players[next].Keeper);
@@ -102,6 +103,22 @@ public class Assist(ITestOutputHelper log)
             if (q.Team == 0 && !q.Keeper && q.Id != 9) Assert.True(Vector2.Distance(q.P, m.Ball.P) >= d - 3.01f);
         m.Step(new Command { Action = Act.Switch }, default(Command));
         Assert.Equal(next, m.Selected[0]);
+    }
+
+    [Fact]
+    public void SwitchInPossessionCallsATeammateRunInstead()
+    {
+        var m = Carrier(21, new Vector2(-20, 0));
+        Assert.Equal(9, m.Carrier);
+        int runs = m.Teams[0].Runs;
+        m.Step(new Command { Action = Act.Switch }, default(Command));
+        Assert.Equal(9, m.Selected[0]);
+        Assert.Equal(runs + 1, m.Teams[0].Runs);
+        var runner = m.Players.Where(p => p.Team == 0).MaxBy(p => p.RunUntil)!;
+        Assert.True(runner.RunUntil > m.Tick);
+        Assert.False(runner.Keeper);
+        // The run goes forward, past the carrier.
+        Assert.True(runner.RunTarget.X * m.Direction(0) > m.Players[9].P.X * m.Direction(0));
     }
 
     [Fact]

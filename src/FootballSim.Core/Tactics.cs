@@ -351,7 +351,7 @@ namespace FootballSim
             V b = Ball.P;
             int dir = Direction(team);
             float dist = V.Distance(goal, b);
-            p.Rushing = !attack && dist < 16 && Abs(b.Y) < 10 && (speed < 15 || p.Rushing || Abs(Ball.Velocity.Y) < 10) && first > 5 && Ball.H < 1.5f;
+            p.Rushing = !attack && dist < 16 && Abs(b.Y) < 10 && shooter < 0 && (speed < 15 || p.Rushing) && first > 5 && Ball.H < 1.5f;
             V angle = Unit(Unit(b - goal - new V(0, Post)) + Unit(b - goal + new V(0, Post)));
             p.Target = goal + angle * Math.Clamp(dist * (.16f + .012f * Level[team]), 1, 6);
             if (p.Rushing && speed < 13 || attack && Last == p.Id && speed < 9 && dist < 15)
@@ -384,7 +384,8 @@ namespace FootballSim
             // Ball chasers and receivers run to the earliest point where they can meet the ball.
             if (Carrier < 0 && !p.Keeper && (p.Id == Receiver || p.Id == chaser[p.Team] && (Receiver < 0 || Receiver / 11 != p.Team)) && p.Cooldown <= 0)
             {
-                V meet = Intercept(p, out float when);
+                // A through ball is run onto: the receiver keeps going and meets it ahead of him, not by coming back.
+                V meet = Intercept(p, out float when, p.Id == Receiver && through && attack ? Direction(p.Team) : 0);
                 V to = meet - p.P;
                 c.Move = to.LengthSquared() < .0004f ? default : Limit(to * 4, 1);
                 c.Sprint = to.Length() > 2.5f || when > .6f || !attack;
@@ -427,10 +428,10 @@ namespace FootballSim
                     return c;
                 }
                 // Last-ditch slide: only when the boot will reach the ball's predicted position before the carrier's next touch.
-                if (p.Velocity.Length() > 4.5f && toBall is > 2f and < 6f && (exposed > 1.15f || carrier.TouchKind == 2 && exposed > .8f) && Slide(p, out V aim))
+                if (p.Velocity.Length() > 4.5f && toBall is > 2f and < 6f && (exposed > .85f || carrier.TouchKind == 2 && exposed > .6f) && Slide(p, out V aim))
                 {
                     bool danger = carrier.P.X * Direction(carrier.Team) > 15 || V.Dot(carrier.P - p.P, new V(-Direction(p.Team), 0)) > 0;
-                    if (danger && Rand() < .05f + .02f * Level[p.Team])
+                    if (danger && Rand() < .12f + .04f * Level[p.Team])
                     {
                         c.Action = Act.Tackle; c.Sprint = true; c.Move = aim;
                         p.Face = aim;
@@ -451,7 +452,7 @@ namespace FootballSim
         }
 
         // Earliest reachable point on the ball's path (where the boot meets it), and the time to get there.
-        V Intercept(Player p, out float when)
+        V Intercept(Player p, out float when, int forward = 0)
         {
             var b = Ball;
             float speed = p.Velocity.Length();
@@ -460,6 +461,7 @@ namespace FootballSim
                 if (k > 0) for (int j = 0; j < 5; j++) b.Step();
                 float t = k * Dt;
                 if (b.H > 2.2f) continue;
+                if (forward != 0 && (b.P.X - p.P.X) * forward < -.3f && b.Velocity.Length() > 2.5f) continue;
                 float can = Min(p.Pace, speed + 5 * t) * t + .45f;
                 if (V.Distance(p.P, b.P) <= can)
                 {
@@ -477,7 +479,8 @@ namespace FootballSim
             aim = default;
             float v0 = Max(p.Velocity.Length() * 1.1f, 7);
             var b = Ball;
-            for (int k = 6; k <= 48; k += 3)
+            // Only within the part of the slide where the boot sweeps the ground (ages 3 to 42).
+            for (int k = 6; k <= 39; k += 3)
             {
                 b = Ball.After(k);
                 float t = k * Dt;
@@ -523,7 +526,7 @@ namespace FootballSim
             float pressure = Max(0, 1 - Space(p.Team, p.P) / 4);
             V forward = new V(dir, 0);
             // Holding the ball is worth less the nearer the goal: the defence is setting itself, so act while the chance is there.
-            float bestValue = Threat(Ball.P, p.Team) * (1 - .75f * pressure) * .85f;
+            float bestValue = Threat(Ball.P, p.Team) * (1 - .75f * pressure) * (Quick || Ball.P.X * dir > 28 ? .85f : 1.55f);
             Act bestAct = Act.None;
             V bestPoint = p.P + forward * 2;
             int bestTarget = -1;
@@ -535,7 +538,9 @@ namespace FootballSim
             {
                 float xg = Xg(Ball.P, p.Team, p.Skill * (1 - .3f * pressure));
                 // Inside the box a shot is rarely wrong: the alternatives are crowded and the chance is gone in a moment.
-                float value = xg * (InBox(Ball.P, dir) ? 2.3f : 1.35f) * Jitter();
+                float value = xg * (InBox(Ball.P, dir) ? (Quick ? 2.3f : .32f) : (Quick ? 1.35f : 1.0f)) * Jitter();
+                // A clear chance close in is always taken, whatever the tempo.
+                if (xg > .3f) value = Max(value, xg * 2f);
                 dbgShot = value;
                 if (value > bestValue) { bestValue = value; bestAct = Act.Shoot; bestPower = .8f; }
             }
@@ -623,7 +628,7 @@ namespace FootballSim
             p.PlanAct = bestAct;
             p.PlanPower = bestPower;
             giveGo = bestAct == Act.Pass && bestTarget >= 0 && Ball.P.X * dir > 10 && Rand() < .3f ? p.Id : -1;
-            p.Decision = Tick + 8 + 5 * (3 - level) + (int)(Rand() * 6);
+            p.Decision = Tick + 8 + 5 * (3 - level) + (int)(Rand() * 6) + (Quick ? 0 : 30 + (int)(Rand() * 40));
             if (bestAct == Act.None)
             {
                 p.Target = bestPoint;

@@ -90,6 +90,13 @@ namespace FootballSim
             return (seed >> 8) / 16777216f;
         }
 
+        // Short matches compress a game's events into minutes, as arcade football does; a regulation-length match
+        // plays at a patient, real-football tempo: longer on the ball, fewer speculative shots.
+        public bool Quick => half <= 120 * 300;
+
+        // Every physical contact with the ball (boot, head, hands) as it happens: tests and the presentation
+        // use it to check and to synchronise contact. Not part of the simulation state.
+        public event Action<ContactEvent>? Contacted;
         public Match(uint seed = 1, Shape a = 0, Shape b = 0, int halfSeconds = 2700, bool knockout = true, int home = 0, int away = 1)
         {
             this.seed = seed;
@@ -281,6 +288,8 @@ namespace FootballSim
                 if (restartKind == Phase.Throw) { Players[Last].Holding = true; }
             }
 
+            // A restart is over once its taker no longer has the ball.
+            if (setPiece && Carrier < 0) setPiece = false;
             Teams[Last / 11].Possession++;
             if (Tick % 10 == 0 || pause == 0)
             {
@@ -578,7 +587,7 @@ namespace FootballSim
             bool save = (V.Distance(keeper.P, Ball.P) < 1.17f || V.Distance(hands, Ball.P) < .5f) && Ball.H < 2.38f;
             if (!save && dir * Ball.P.X < End + R && --flight > 0)
                 return;
-            if (save) RecordSave(keeper, Ball.Velocity.Length() < 18);
+            if (save) RecordSave(keeper, Ball.Velocity.Length() < 18, V.Distance(hands, Ball.P) < .5f ? hands : keeper.P + Limit(Ball.P - keeper.P, .95f), Math.Clamp(Ball.H, .2f, 2.3f));
             if (live)
             {
                 State = Phase.Play; offside = 0; shooter = passer = Receiver = -1;
@@ -600,5 +609,20 @@ namespace FootballSim
                 SetPenalty();
             }
         }
+    }
+
+    public readonly struct ContactEvent
+    {
+        public readonly int Tick, Player, Foot;
+        public readonly Kick Kind;
+        public readonly bool Save;
+        public readonly V Point, Ball, Face, Direction;
+        public readonly float PointHeight, BallHeight;
+        public ContactEvent(int tick, int player, Kick kind, bool save, V point, float pointHeight, V ball, float ballHeight, V face, V direction, int foot)
+        {
+            Tick = tick; Player = player; Kind = kind; Save = save; Point = point; PointHeight = pointHeight;
+            Ball = ball; BallHeight = ballHeight; Face = face; Direction = direction; Foot = foot;
+        }
+        public float Gap => System.MathF.Sqrt(System.Numerics.Vector2.DistanceSquared(Point, Ball) + (PointHeight - BallHeight) * (PointHeight - BallHeight));
     }
 }

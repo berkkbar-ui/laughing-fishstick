@@ -263,6 +263,9 @@ namespace FootballSim
         // Goalkeeper dive: side (+1 keeper's left in world Y terms), target height and lateral goal.
         public float DiveSide, DiveH;
         public int DiveFor = -1000;
+        // The backswing begins at most one full wind-up before contact; before that a first-time striker is still
+        // running onto the ball (the presentation plays approach strides, then the swing).
+        public int SwingStart => Math.Max(KickStart, KickStrike - MathGame.WindUp(KickKind, KickPower));
         public bool Kicking(int tick) => KickKind != Kick.None && tick <= KickStrike;
 
         public void Move(Command input, V ball, bool carrying = false)

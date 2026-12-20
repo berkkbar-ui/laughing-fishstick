@@ -156,7 +156,9 @@ public class Telemetry(ITestOutputHelper log)
 
         log.WriteLine($"Through counter completed {completed}/60 mean advance {gain / 60:F1} m");
         Assert.InRange(completed, 20, 59);
-        Assert.True(gain > 540);
+        // The pass is a timed strike (about a sixth of a second of wind-up), so the counter gains a little less
+        // ground than the old instantaneous kick did; it must still move the ball well forward on average.
+        Assert.True(gain > 480);
     }
 
     [Fact]
@@ -278,7 +280,11 @@ public class Telemetry(ITestOutputHelper log)
         m.Players[12].P = new V(14, 1);
         var before = m.Selected[1];
         m.Step(new Command { Action = Act.Shoot }, new Command { Action = Act.Switch });
-        Assert.Equal(1, m.Teams[0].Shots);
+        // The switch is immediate; the shot is struck when the wind-up reaches the ball.
         Assert.NotEqual(before, m.Selected[1]);
+        Assert.Equal(0, m.Teams[0].Shots);
+        Assert.True(m.Players[9].Kicking(m.Tick));
+        for (int i = 0; i < 60 && m.Teams[0].Shots == 0; i++) m.Step(new Command(), new Command());
+        Assert.Equal(1, m.Teams[0].Shots);
     }
 }

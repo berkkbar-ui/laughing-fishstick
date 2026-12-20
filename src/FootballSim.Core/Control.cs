@@ -32,6 +32,16 @@ namespace FootballSim
     {
         // Last records touch attribution, Carrier tracks the player in possession (the ball may roll between touches).
         public int Carrier { get; private set; } = -1;
+
+        // Scenario and test setup: hand the ball to a player where it lies.
+        public void GiveBall(int id)
+        {
+            Carrier = id;
+            Last = id;
+            Receiver = passer = shooter = -1;
+            setPiece = false;
+            if (id >= 0) { Players[id].TouchTick = Tick; Selected[id / 11] = id; }
+        }
         // Ticks from a standing-tackle lunge to the moment the boot arrives.
         public const int Lunge = 9;
 
@@ -88,7 +98,7 @@ namespace FootballSim
                 heading = Unit(new V(0, p.P.Y >= 0 ? 1 : -1) + new V(-own * .3f, 0));
             // Under pressure the ball is kept nearer the boot: touches shorten as the nearest opponent closes in.
             float near = Max(0, 1 - (Space(p.Team, p.P) - 1) / 4);
-            float lead = close ? .5f : .6f + .2f * speed * (1 - .7f * near);
+            float lead = close ? .5f : .55f + .1f * speed * (1 - .7f * near);
             float ahead = V.Dot(rel, heading), side = Abs(Cross2(heading, rel));
             int since = Tick - p.TouchTick;
             bool behind = ahead < lead * .45f && speed > .6f;
@@ -108,9 +118,17 @@ namespace FootballSim
             }
             if (speed < 1.2f) foot = Cross2(p.Face, rel) > 0 ? 0 : 1;
 
-            float targetSpeed = want == default ? 0 : Math.Clamp(Max(speed, 2.5f), 0, order.Sprint ? p.Pace * .92f : 5.4f * .9f);
+            // The touch is weighted for the speed the carrier will have along the new heading, not his current speed:
+            // a sharp turn is a soft cut or drag-back that the body can follow.
+            float along = Max(0, V.Dot(p.Velocity, heading));
+            bool turning = want != default && along < speed * .5f && speed > 1.5f;
+            if (turning) { close = true; knock = false; }
+            float targetSpeed = want == default ? 0 : Math.Clamp(Max(along + 1.2f, 2.5f), 0, order.Sprint ? p.Pace * .92f : 5.4f * .9f);
+            if (turning) targetSpeed = 1.5f;
+            if (knock) targetSpeed = along;
             float interval = knock ? 1.0f : close ? .34f : Math.Clamp(2 * StepLength(Max(speed, 1)) / Max(speed, 1), .45f, .72f) * (1 - .35f * near);
-            if (knock) lead = 4.2f + .3f * Space(p.Team, p.P + want * 6) * .2f;
+            // Knock-on: pushed about two metres beyond where the sprinter will be a second later.
+            if (knock) lead = 1.4f + .08f * Min(Space(p.Team, p.P + want * 6), 12);
             V goalPoint = p.P + heading * (targetSpeed * interval + lead);
             if (want == default && speed < .6f) goalPoint = p.P + p.Face * .4f;
             V move = goalPoint - Ball.P;
@@ -118,7 +136,9 @@ namespace FootballSim
             float s0 = d / interval + .5f * 1.6f * interval;
             float pressure = Max(0, 1 - Space(p.Team, p.P) / 3.5f);
             float sloppy = (1 - p.Skill) * (.6f + pressure) * (order.Sprint ? 1.4f : .8f) * (Rand() - .5f) * .25f;
-            Ball.Velocity = Rotate(Unit(move), sloppy) * Min(s0, knock ? 14 : 10);
+            Ball.Velocity = Rotate(Unit(move), sloppy) * Min(s0, knock ? 11 : 10);
+            // A sharp turn is a drag-back or cut: the ball is rolled gently onto the new line for the body to follow.
+            if (turning) Ball.Velocity = Rotate(heading, sloppy) * Math.Clamp(1.4f + .5f * Max(0, V.Dot(rel, heading)), 1.2f, 2.6f);
             Ball.Lift = 0;
             Ball.Spin *= .5f;
             p.TouchTick = Tick;

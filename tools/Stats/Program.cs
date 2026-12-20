@@ -17,10 +17,12 @@ long slides = 0, slideBall = 0, slideFoul = 0, standing = 0, standingWon = 0, sa
 long[] bins = new long[6]; // <6, 6-11, 11-16.5, 16.5-20, 20-25, 25+
 double distSum = 0;
 var perMatchGoals = new List<int>();
+var saveKinds = new Dictionary<string, int> { ["dive"] = 0, ["standing"] = 0 };
 var goalKinds = new Dictionary<string,int>();
 for (int s = first; s < first + count; s++)
 {
     var m = new Match((uint)s, halfSeconds: half);
+    m.Contacted += e => { if (e.Save) { var kk = m.Players[e.Player]; saveKinds[kk.Slide > 0 ? "dive" : "standing"]++; if (Environment.GetEnvironmentVariable("SAVES") == "1") Console.WriteLine($"SAVE {(kk.Slide > 0 ? "dive" : "stand")} keeper ({kk.P.X:F1},{kk.P.Y:F1}) ball ({e.Ball.X:F1},{e.Ball.Y:F1},h{e.BallHeight:F2}) speed {m.Ball.Velocity.Length():F1} lastAct {m.Players[m.Last].Contact} hands ({e.Point.X:F1},{e.Point.Y:F1})"); } };
     m.Level[0] = m.Level[1] = level;
     var prevShots = new int[2];
     var slideOpen = new int[22];
@@ -36,6 +38,11 @@ for (int s = first; s < first + count; s++)
             var sc = m.Players[m.Last];
             string key = (sc.Team == m.ScoringTeam ? "" : "own ") + sc.Contact + (m.Tick - sc.LastAction < 400 ? "" : " old");
             goalKinds[key] = goalKinds.GetValueOrDefault(key) + 1;
+            if (Environment.GetEnvironmentVariable("GOALS") == "1")
+            {
+                var k = m.Players[(1 - m.ScoringTeam) * 11];
+                Console.WriteLine($"GOAL t{m.Tick} by p{sc.Id} {sc.Contact} from ({sc.P.X:F1},{sc.P.Y:F1}) ball at line ({before.P.X:F1},{before.P.Y:F1},h{before.H:F2}) v {before.Velocity.Length():F1} keeper ({k.P.X:F1},{k.P.Y:F1}) dive {k.Slide} age {m.Tick - k.DiveTick} down {k.Down} cd {k.Cooldown}");
+            }
         }
         if (m.Period >= 2) { if (m.State == Phase.Finished) break; else continue; }
         if (m.Period == 1 && m.State is Phase.Interval or Phase.Finished && ntGoals < 0) ntGoals = m.Teams[0].Goals + m.Teams[1].Goals;
@@ -88,3 +95,4 @@ Console.WriteLine("goal touches: " + string.Join(", ", goalKinds.OrderByDescendi
 Console.WriteLine($"fouls: slide {slideF} trip {tripF}   per match {(slideF + tripF) / (double)count:F2}");
 Console.WriteLine($"per match: crosses {crossN / (double)count:F1} through balls {throughN / (double)count:F1} runs {runsN / (double)count:F1} one-touch {oneT / (double)count:F1} give-and-go {ggN / (double)count:F1} knock-ons {dribN / (double)count:F1} interceptions {intN / (double)count:F1} whiffs {whiff / (double)count:F2} (miss {missN / (double)count:F2}, dispossessed {dispN / (double)count:F2}) catches {catches / (double)count:F2} parries {parries / (double)count:F2}");
 Console.WriteLine($"standing tackle attempts {standing} ball won {standingWon}   saves {saves}");
+Console.WriteLine($"keeper hand contacts: dive {saveKinds["dive"]} standing {saveKinds["standing"]}");

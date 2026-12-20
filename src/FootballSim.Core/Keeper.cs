@@ -22,21 +22,28 @@ namespace FootballSim
         {
             if (shooter < 0 || Players[shooter].Team == k.Team || Last != shooter || k.DiveFor == shotTick) return;
             if (Tick - shotTick < ReactionTicks(k.Team)) return;
-            k.DiveFor = shotTick;
             int g = -Direction(k.Team);
             // Find where the ball crosses the keeper's plane.
             var b = Ball;
             int t = 0;
             while (t < 150 && (b.P.X - k.P.X) * g < 0) { b.Step(); t++; }
-            if (t >= 150) return;
+            if (t >= 150) { k.DiveFor = shotTick; return; }
             float dy = b.P.Y - k.P.Y;
             // Off target by a distance: watch it go.
             var e = b;
             int u = 0;
             while (u < 60 && Abs(e.P.X) < End) { e.Step(); u++; }
             bool target = Abs(e.P.Y) < Post + .35f && e.H < Bar + .3f;
-            if (!target && Abs(dy) > .9f) return;
-            if (Abs(dy) < .6f && b.H < 1.95f)
+            if (!target && Abs(dy) > .9f) { k.DiveFor = shotTick; return; }
+            // Too early to leave the ground: hold the set position, then dive so the hands
+            // reach full stretch as the ball arrives (a dive lasts DiveTicks and is fully extended after about 24).
+            if (t > 30 && Abs(dy) >= .45f)
+            {
+                k.Target = k.P;
+                return;
+            }
+            k.DiveFor = shotTick;
+            if (Abs(dy) < .45f && b.H < 1.95f)
             {
                 // Set and gather: shuffle into line, the save is made by the body and hands at the ball.
                 k.Target = new V(k.P.X, b.P.Y);
@@ -44,7 +51,7 @@ namespace FootballSim
             }
             float side = Sign(dy);
             float need = Max(0, Abs(dy) - DiveReach(Math.Min(t, 30)) * .55f);
-            float push = Math.Clamp(need / Max(t * Dt, .12f) + .6f, 1.8f, 3.3f) * (.85f + .15f * k.Skill);
+            float push = Math.Clamp(need / Max(t * Dt, .12f) + .4f, 1.6f, 2.7f) * (.85f + .15f * k.Skill);
             k.Face = new V(-g, 0);
             k.Velocity = new V(k.Velocity.X * .3f, side * push);
             k.Slide = DiveTicks;
@@ -81,7 +88,7 @@ namespace FootballSim
             bool hold = speed < 15 + 6 * k.Skill && stretch < .65f && Rand() < .55f + .3f * k.Skill;
             var stats = Teams[k.Team];
             if (shooter >= 0) stats.Saves++;
-            RecordSave(k, hold);
+            RecordSave(k, hold, reached ? hands : mid, reached ? handH : Max(handH, .6f));
             Last = k.Id;
             shooter = passer = Receiver = -1;
             k.LastAction = Tick;
@@ -112,8 +119,9 @@ namespace FootballSim
             }
         }
 
-        void RecordSave(Player k, bool hold)
+        void RecordSave(Player k, bool hold, V hands, float handH)
         {
+            Contacted?.Invoke(new ContactEvent(Tick, k.Id, Kick.None, true, hands, handH, Ball.P, Ball.H, k.Face, Unit(Ball.Velocity), -1));
             k.SaveTick = Tick;
             k.SaveX = Ball.P.X;
             k.SaveY = Ball.P.Y;
