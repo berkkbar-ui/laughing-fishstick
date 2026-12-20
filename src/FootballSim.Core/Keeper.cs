@@ -1,6 +1,6 @@
 using System;
 using V = System.Numerics.Vector2;
-using static System.MathF;
+using static FootballSim.DetMath;
 using static FootballSim.MathGame;
 
 namespace FootballSim
@@ -14,7 +14,7 @@ namespace FootballSim
         public const int DiveTicks = 42;
 
         // Lateral reach of the hands from the keeper's root during a dive, by dive age in ticks.
-        public static float DiveReach(int age) => .5f + 1.15f * Math.Clamp(age / 24f, 0, 1) * (2 - Math.Clamp(age / 24f, 0, 1));
+        public static float DiveReach(int age) => .5f + 1.18f * Math.Clamp(age / 24f, 0, 1) * (2 - Math.Clamp(age / 24f, 0, 1));
         public static float DiveHandHeight(int age, float target) =>
             1.25f + (Math.Clamp(target, .15f, 2.35f) - 1.25f) * Math.Clamp(age / 18f, 0, 1);
 

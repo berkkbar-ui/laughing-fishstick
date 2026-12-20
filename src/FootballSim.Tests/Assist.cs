@@ -49,7 +49,7 @@ public class Assist(ITestOutputHelper log)
     public void PreviewDoesNotChangeMatchState()
     {
         var a = Carrier(5, Vector2.Zero); var b = Carrier(5, Vector2.Zero);
-        for (int i = 0; i < 50; i++) a.PreviewTarget(9, new Vector2(MathF.Cos(i), MathF.Sin(i)));
+        for (int i = 0; i < 50; i++) a.PreviewTarget(9, new Vector2(DetMath.Cos(i), DetMath.Sin(i)));
         for (int i = 0; i < 300; i++)
         {
             var cmd = new Command { Move = Vector2.UnitX, Sprint = true };

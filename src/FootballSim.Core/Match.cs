@@ -1,6 +1,6 @@
 using System;
 using V = System.Numerics.Vector2;
-using static System.MathF;
+using static FootballSim.DetMath;
 using static FootballSim.MathGame;
 
 namespace FootballSim
@@ -632,6 +632,6 @@ namespace FootballSim
             Tick = tick; Player = player; Kind = kind; Save = save; Point = point; PointHeight = pointHeight;
             Ball = ball; BallHeight = ballHeight; Face = face; Direction = direction; Foot = foot;
         }
-        public float Gap => MathF.Sqrt(V.DistanceSquared(Point, Ball) + (PointHeight - BallHeight) * (PointHeight - BallHeight));
+        public float Gap => DetMath.Sqrt(V.DistanceSquared(Point, Ball) + (PointHeight - BallHeight) * (PointHeight - BallHeight));
     }
 }

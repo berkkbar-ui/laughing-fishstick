@@ -51,8 +51,8 @@ public class Tackles(ITestOutputHelper log)
         for (int t = 0; t < 1500; t++)
         {
             var tackle = t % 40 == 0 ? Act.Tackle : Act.None;
-            m.Step(new Command { Move = new Vector2(MathF.Cos(t * .02f), MathF.Sin(t * .02f)), Sprint = t % 7 < 4, Action = tackle },
-                new Command { Move = new Vector2(MathF.Sin(t * .03f), MathF.Cos(t * .03f)) });
+            m.Step(new Command { Move = new Vector2(DetMath.Cos(t * .02f), DetMath.Sin(t * .02f)), Sprint = t % 7 < 4, Action = tackle },
+                new Command { Move = new Vector2(DetMath.Sin(t * .03f), DetMath.Cos(t * .03f)) });
             foreach (var p in m.Players)
             {
                 Assert.True(float.IsFinite(p.P.X) && float.IsFinite(p.P.Y) && float.IsFinite(p.Velocity.X));
