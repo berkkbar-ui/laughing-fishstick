@@ -1,44 +1,46 @@
 {
-  "version": "0.3.0-alpha",
-  "target": "4ee5cb9eddbc64568f01affc120bcc0d519e3d45",
+  "version": "0.3.1",
+  "target": "ae7f3bc54240508e67d9d2a96db253bb738e1f79",
   "assets": [
     {
-      "name": "FootballKickOff-0.3.0-alpha-QA.zip",
-      "size": 21585507,
-      "sha256": "d8a60e8497affab02e6a7271fcc450d18dc3a8bfbcb7180be4ab23ab0ea38065",
+      "name": "FootballKickOff-0.3.1-QA.zip",
+      "size": 23601061,
+      "sha256": "3329aca18621df59b01cfbc1e5af3c009bdaf564c7ca250402bba158fce276fd",
       "parts": [
-        "320198671b61f495d0bcd90cde82413bbb6eeb8e",
-        "7cdf22de66b421799e07cec70ec4d7a87de4896e",
-        "8fbc12b2e4826221b59da67a5a55c3b759608d36",
-        "93b16b684868af8c485b9b2f441a2c9f5aa23350"
+        "8c6b1c23568a49673bff545b4d0397a8a10ce46a",
+        "0bf8019a8bff197fc6bb5151ea079fc709970a97",
+        "365823b99b4bb256d50ad1f4bb8281b6ac8718bf",
+        "4aaedc3c757eb0bed194b62938823d575b7fa516"
       ]
     },
     {
-      "name": "FootballKickOff-0.3.0-alpha-source.zip",
-      "size": 6015981,
-      "sha256": "e0a391f8a8dc00d4ff2684b491d0bab21092049d943e1ee951907ad02468ad08",
+      "name": "FootballKickOff-0.3.1-source.zip",
+      "size": 8565027,
+      "sha256": "52d7582d24260ecba3c41514abe64e134ea18228c8a931c59261fca604f673d3",
       "parts": [
-        "e2bc9e7673e562d737c5134de52b72b62b6a3d40"
+        "bedbc3c4456481148d743bdad74e3f4b7cb6ef5a",
+        "0d2cad465c5c7d1eca38595c08cc6243b494729a"
       ]
     },
     {
-      "name": "FootballKickOff-0.3.0-alpha-win64.zip",
-      "size": 82750178,
-      "sha256": "d10293fbe04b2d4bf8c28ec08566a0064d101f2d6f57b071ec8474209a2bfc54",
+      "name": "FootballKickOff-0.3.1-win64.zip",
+      "size": 84445601,
+      "sha256": "cd94fdd63369aa8b948e940d8997a47c75461bfda1d6743d650381752b4ed1f7",
       "parts": [
-        "57dd4cffa7faa1fc8b8852024b23e44e6344ec26",
-        "8bcbf40506877115e647af047b6b13de94556e5f",
-        "5941615180e0c60a86bff299875be92b87117e8a",
-        "0785341a38932aa459291866edad0c5acd00a3c1",
-        "a586aa1ec4272869e9fa3e97bd96bb9390145383",
-        "e002a82fa9bae4cb2f58679064f777e7b3cd7711",
-        "578ae3be6b9e353971a7ae606fbf25b411246019",
-        "99fdea2f044cee9df58b136c2790d42ef5b39aa1",
-        "fc19bb24280b387c1b38faef4547f9a00cfa308d",
-        "7bc7f2fb4904b6155734ea1eeed421862634b553",
-        "3c71790b2122704a951a6af644ca24c093f7105b",
-        "f3bd1342d4b40f23e3d9edd54d0e42f94fe2a0d3",
-        "faf7b2c30849e49cbf38753227963220b32b2dcc"
+        "9179646b6d51b9e465c94ff7d845818630ee25e6",
+        "7a3660b0aa43c0a461848869d100fae1e026a844",
+        "ea0e0cf900dc7d788067c9f96fd9858bb08dd5f8",
+        "080f9fc2f1e1b62bb435884626549fdd238cb7a5",
+        "08180555768a1353cd43296b3ec69f5e076e8e7f",
+        "469f462b9105f3d6d8a82a20365893e90f4cf18e",
+        "1a9016b76e1b62827ce72c0979b4ddaa183bde24",
+        "a5ef4effb618f3e2f53b9153921ed2646d40f4e0",
+        "3dae000f582a446a5705803aaf78745fb9f46770",
+        "377bdb0f7483d0edf538275aee58fcf38331d305",
+        "524b6dc621051ec6921d488b56f32c9146fdada4",
+        "4207c79e83e66e129e6ec53d639951e762dd36ac",
+        "11857619009a015fee696e175dab16f5aa5d530c",
+        "e228360645f45d9ae871f7469ba4fd609cd0b9dc"
       ]
     }
   ]
