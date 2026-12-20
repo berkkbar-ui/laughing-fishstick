@@ -30,6 +30,22 @@ namespace FootballSim
         Save
     }
 
+    // The physical technique of a timed strike. Every kind has a wind-up, a contact tick and a follow-through.
+    public enum Kick
+    {
+        None,
+        Pass,
+        Through,
+        Loft,
+        Cross,
+        Shot,
+        Volley,
+        Header,
+        Clear,
+        Throw,
+        Punt
+    }
+
     public enum Phase
     {
         KickOff,
@@ -52,12 +68,23 @@ namespace FootballSim
         ThreeFiveTwo
     }
 
+    // Passing assistance: Assisted picks the receiver from the stick, Semi only snaps to a team-mate close to
+    // the stick line, Manual sends the ball exactly where the stick points with the distance set by the hold.
+    public enum Assist : byte
+    {
+        Assisted,
+        Semi,
+        Manual
+    }
+
     public struct Command
     {
         public V Move;
         public Act Action;
+        // Jockey doubles as the "close control" modifier in possession and as give-and-go on a pass.
         public bool Sprint, Jockey;
         public float Power;
+        public Assist Assist;
     }
 
     public static class MathGame
@@ -66,6 +93,8 @@ namespace FootballSim
         public static V Unit(V v) => v.LengthSquared() < .00001f ? default : V.Normalize(v);
         public static V Limit(V v, float m) => v.LengthSquared() > m * m ? Unit(v) * m : v;
         public static V Rotate(V v, float a) => new V(v.X * Cos(a) - v.Y * Sin(a), v.Y * Cos(a) + v.X * Sin(a));
+        public static V Left(V face) => new V(-face.Y, face.X);
+        public static float Cross2(V a, V b) => a.X * b.Y - a.Y * b.X;
         // Closed form for dv/dt = -a - k v². Clamp at rest.
         const float A = 1.28f, K = .0105f;
         public static float Launch(float d, float residual) => Sqrt((residual * residual + A / K) * Exp(2 * K * d) - A / K);
@@ -74,6 +103,55 @@ namespace FootballSim
             float u = Atan(s * Sqrt(K / A));
             return Log(Cos(Max(0, u - t * Sqrt(A * K))) / Cos(u)) / K;
         }
+        // Time for a rolling ball launched at s to cover d (infinity when it stops short).
+        public static float RollTime(float s, float d)
+        {
+            float u = Atan(s * Sqrt(K / A));
+            float c = Cos(u) * Exp(K * d);
+            if (c >= 1) return float.PositiveInfinity;
+            return (u - Acos(c)) / Sqrt(A * K);
+        }
+
+        // Step length of a running footballer (metres per footfall). Cadence = speed / step.
+        // The presentation authors its locomotion clips with exactly this relation so stance feet do not skate.
+        public static float StepLength(float speed) => Math.Clamp(.55f + .19f * speed, .6f, 2.1f);
+
+        // Body-frame contact geometry shared by the simulation and the animation clips.
+        // At the strike the ball centre sits KickReach ahead of the pelvis and KickSide toward the kicking foot.
+        public const float KickReach = .34f, KickSide = .11f, PlantSide = .19f;
+        public static V ContactPoint(V p, V face, int foot, Kick kind)
+        {
+            float reach = kind switch { Kick.Header => .16f, Kick.Volley => .52f, Kick.Throw => .3f, Kick.Punt => .45f, Kick.Clear => .4f, _ => KickReach };
+            float side = kind is Kick.Header or Kick.Throw ? 0 : kind == Kick.Volley ? .2f : KickSide;
+            return p + face * reach + Left(face) * (foot == 0 ? side : -side);
+        }
+
+        // Wind-up length in ticks (120 Hz) from the start of the backswing to boot-ball contact.
+        public static int WindUp(Kick kind, float power) => kind switch
+        {
+            Kick.Pass => 19 + (int)(5 * power),
+            Kick.Through => 21 + (int)(4 * power),
+            Kick.Loft => 26,
+            Kick.Cross => 28,
+            Kick.Shot => 25 + (int)(7 * power),
+            Kick.Volley => 18,
+            Kick.Header => 14,
+            Kick.Clear => 24,
+            Kick.Throw => 36,
+            Kick.Punt => 44,
+            _ => 20
+        };
+
+        // Follow-through ticks after contact during which the kicker cannot play the ball again.
+        public static int FollowThrough(Kick kind) => kind switch
+        {
+            Kick.Pass or Kick.Through => 30,
+            Kick.Shot or Kick.Volley => 46,
+            Kick.Header => 40,
+            Kick.Throw => 30,
+            Kick.Punt => 50,
+            _ => 38
+        };
     }
 
     public struct Ball
@@ -122,6 +200,14 @@ namespace FootballSim
                 }
             }
         }
+
+        // Ballistic prediction without mutating the ball.
+        public Ball After(int ticks)
+        {
+            var b = this;
+            for (int i = 0; i < ticks; i++) b.Step();
+            return b;
+        }
     }
 
     public sealed class Player
@@ -131,8 +217,8 @@ namespace FootballSim
         // Tick of the latest tackle attempt, whether or not it reached the ball (read by presentation).
         public int TackleTick = -1000, DiveTick = -1000;
         // Ticks left in a slide tackle or keeper dive (steering locked while > 0).
-        public int Slide, Down, Bookings, FallTick=-999;
-        public bool SentOff=>Bookings>=2;
+        public int Slide, Down, Bookings, FallTick = -999;
+        public bool SentOff => Bookings >= 2;
         public int Team => Id / 11;
         public bool Keeper => Id % 11 == 0;
 
@@ -141,30 +227,92 @@ namespace FootballSim
         public Touch Contact;
         public bool Rushing;
         public float Stride, Shield, Stamina = 1;
+        // Preferred foot: 0 left, 1 right. WeakFoot scales accuracy with the other foot (0..1).
+        public int Foot = 1;
+        public float WeakFoot = .5f;
+
+        // Timed strike. KickStrike is the tick of boot (or head or hand) contact with the ball.
+        public Kick KickKind;
+        public int KickStart = -1000, KickStrike = -1000, KickFoot = 1, KickTarget = -1, KickResult;
+        public V KickAim;
+        public float KickPower;
+        public bool KickHuman, KickGiveGo;
+        public Assist KickAssist;
+        public Act KickAct;
+        // Dribble touches: tick and foot of the latest touch, and its kind (0 close, 1 running, 2 knock-on, 3 first touch).
+        public int TouchTick = -1000, TouchFoot, TouchKind;
+        // Goalkeeper hand contact: tick, ball centre at contact (x, y, height), catch or parry, hands used (1 L, 2 R, 3 both).
+        public int SaveTick = -1000, SaveHands;
+        public float SaveX, SaveY, SaveH;
+        public bool SaveCatch, Holding;
+        // Standing tackle lunge and its foot.
+        public int LungeTick = -1000, LungeFoot = 1;
+        // A collision stagger (presentation) and the tick a run was requested until.
+        public int StumbleTick = -1000, RunUntil = -1;
+        public V RunTarget, StumbleDir;
+        // Direction of the strike chosen at wind-up (the body turns toward it).
+        public V KickDir;
+        // A pressed action waiting for the ball (one-touch passes, volleys, headers).
+        public Command Intent;
+        public int IntentUntil = -1;
+        // CPU plan for the next strike: receiver, destination and technique.
+        public int PlanTarget = -1;
+        public V PlanDest;
+        public Act PlanAct;
+        public float PlanPower;
+        // Goalkeeper dive: side (+1 keeper's left in world Y terms), target height and lateral goal.
+        public float DiveSide, DiveH;
+        public int DiveFor = -1000;
+        public bool Kicking(int tick) => KickKind != Kick.None && tick <= KickStrike;
+
         public void Move(Command input, V ball, bool carrying = false)
         {
             // Fatigue trims sprint speed and acceleration gradually; a spent player is slower, never unusable.
             float fit = .88f + .12f * Stamina;
-            V desired = Limit(input.Move, 1) * (input.Jockey ? 3.8f : input.Sprint ? Pace * fit : 5.6f);
+            float top = input.Jockey ? 3.6f : input.Sprint ? Pace * fit : 5.4f;
+            if (carrying) top *= input.Jockey ? .8f : input.Sprint ? .92f : .9f;
+            V desired = Limit(input.Move, 1) * top;
             // Getting up after a slide or dive: slow, heavy first steps.
             if (Down > 0) { Down--; desired *= .3f; }
-            V turn = input.Jockey ? ball - P : desired;
+            V turn = input.Jockey && !carrying ? ball - P : desired;
             float angle = turn.LengthSquared() < .01f ? 0 : Atan2(Face.X * turn.Y - Face.Y * turn.X, V.Dot(Face, turn));
             bool pivot = carrying && !input.Sprint;
-            float rate = Dt * (pivot ? 18f : 12 - .85f * Velocity.Length());
+            float rate = Dt * (pivot ? 14f : Max(4.2f, 12 - .9f * Velocity.Length()));
             Face = Unit(Rotate(Face, Math.Clamp(angle, -rate, rate)));
-            V acc = Limit((desired - Velocity) * 9, (V.Dot(Velocity, desired - Velocity) < 0 ? (pivot ? 22 : 15) : 10) * Balance * (.9f + .1f * Stamina));
+            float brake = V.Dot(Velocity, desired - Velocity) < 0 ? (pivot ? 20 : 15) : 9.5f;
+            V acc = Limit((desired - Velocity) * 8, brake * Balance * (.9f + .1f * Stamina));
+            // Running speed is tied to where the body faces: a player cannot sprint sideways or backwards.
             Lean += (acc * .016f - Lean) * Dt * 10;
             Balance += Dt * 4 * (1 - .22f * Abs(Sin(angle)) * Velocity.Length() / 8 - Balance);
             Velocity += acc * Dt;
-            float speed = Velocity.Length();
-            Stride = (Stride + Dt * Min(18, speed * 2.6f)) % (2 * PI);
+            float along = V.Dot(Velocity, Face), speed = Velocity.Length();
+            if (speed > 4.2f && along < speed * .7f && !input.Jockey)
+                Velocity *= 1 - Dt * 2.5f;
+            Advance(Dt);
             Stamina = Math.Clamp(Stamina + Dt * (speed > 6 ? -.022f : speed < 3 ? .014f : .002f), 0, 1);
             if (!carrying) Shield = 0;
             P += Velocity * Dt;
-            P.X = Math.Clamp(P.X, -End, End);
-            P.Y = Math.Clamp(P.Y, -Side, Side);
+            P.X = Math.Clamp(P.X, -End - 1.5f, End + 1.5f);
+            P.Y = Math.Clamp(P.Y, -Side - 1.5f, Side + 1.5f);
             Cooldown--;
         }
+
+        // Advance the gait phase from ground speed so footfalls match the distance covered (two steps per cycle).
+        public void Advance(float dt)
+        {
+            float speed = Velocity.Length();
+            if (speed < .25f)
+            {
+                // Settle into the nearest double-support phase while standing.
+                float target = Stride < PI * .5f || Stride > PI * 1.5f ? (Stride > PI ? 2 * PI : 0) : PI;
+                Stride += Math.Clamp(target - Stride, -dt * 3, dt * 3);
+                Stride = (Stride + 2 * PI) % (2 * PI);
+                return;
+            }
+            Stride = (Stride + dt * PI * speed / StepLength(speed)) % (2 * PI);
+        }
+
+        // Gait phase of one foot in [0, 1): 0 is its footfall, 0..~.4 stance, then swing.
+        public float FootPhase(int foot) => ((Stride / (2 * PI) + (foot == 0 ? 0 : .5f)) % 1 + 1) % 1;
     }
 }
