@@ -613,6 +613,6 @@ internal sealed class Athlete
     public float HandHeight() => Mathf.Max(elbow[0].ToGlobal(new Vector3(0, -.38f, 0)).Y, elbow[1].ToGlobal(new Vector3(0, -.38f, 0)).Y);
     public Vector3 Forward => -body.GlobalTransform.Basis.Z;
     public float LowestAnkle() => Mathf.Min(ankle[0].GlobalPosition.Y, ankle[1].GlobalPosition.Y);
-    public Vector3 BootLocal() => body.ToLocal(ankle[1].GlobalPosition);
+    public Vector3 BodyLocal(int leg) => body.ToLocal(ankle[leg].GlobalPosition);
 
 }

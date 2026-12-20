@@ -76,7 +76,7 @@ public class Assist(ITestOutputHelper log)
                     m.Step(new Command { Action = Act.Shoot, Move = new Vector2(0, stick), Power = .7f }, default(Command));
                 var v = m.Ball.Velocity; int dir = m.Direction(0);
                 float t = (MathGame.End * dir - m.Ball.P.X) / v.X;
-                float y = m.Ball.P.Y + v.Y * t; sum += y; n++; if (DetMath.Abs(y) < 3.66f) onFrame++;
+                float y = m.Ball.P.Y + v.Y * t; sum += y; n++; if (DetMath.Abs(y) < MathGame.Post) onFrame++;
             }
             framed += onFrame; total += n; return sum / n;
         }

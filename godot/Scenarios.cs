@@ -173,7 +173,7 @@ public partial class KickOff
         int at = Strike(m, active, new Command { Action = Act.Shoot, Power = 1 }, Touch.Laces, out var got);
         Check(got == Touch.Laces && at >= 0, "shoot registers a laces touch");
         if (at < 0) return;
-        float speed = m.Ball.Velocity.Length(), peak = 0, lean = 0;
+        float speed = m.Ball.Velocity.Length(), peak = 0;
         Check(speed > 18, $"shot is powerful ({speed:F1} m/s)");
         for (int t = 0; t < 40; t++)
         {
@@ -184,7 +184,6 @@ public partial class KickOff
                 Check(Mathf.Abs(gap-MathGame.R)<.045f,"toe reaches ball surface at strike");
             }
             peak = Mathf.Max(peak, players[9].ThighAngle(m.Players[9].KickFoot));
-            lean = Mathf.Max(lean, Mathf.Abs(players[9].HipsRoll));
         }
         GD.Print($"[shot] kicking thigh peak {peak:F2} rad");
         Check(peak > 1.2f, "shot has a full follow-through");

@@ -78,7 +78,7 @@ internal sealed class Controls(bool away)
         if (touch is Touch.Laces or Touch.Instep or Touch.Header or Touch.Tackle) Clear();
     }
 
-    public Command Read(bool local, int proDirection, Match match)
+    public Command Read(bool local, Match match)
     {
         if (Charging && ++charge >= FullCharge) Release();
         if (!Charging && buffer.Remaining == 0) charge = 0;
@@ -90,7 +90,6 @@ internal sealed class Controls(bool away)
         var move = MathGame.Limit(stick + new V(
             KeyAxis(Key.D, Key.Right) - KeyAxis(Key.A, Key.Left),
             KeyAxis(Key.W, Key.Up) - KeyAxis(Key.S, Key.Down)), 1);
-        if (proDirection != 0) move = new V(move.Y, -move.X) * proDirection;
         bool sprint = KeyAxis(Key.Shift, Key.Kp0) > 0 || Axis(JoyAxis.TriggerRight) > .4f;
         bool modifier = KeyAxis(Key.Ctrl, Key.KpPeriod) > 0 || Axis(JoyAxis.TriggerLeft) > .4f;
         Aim = move;

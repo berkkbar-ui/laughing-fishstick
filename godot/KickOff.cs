@@ -22,7 +22,7 @@ public partial class KickOff : Node3D
     private bool smoke, survey;
     private int smokeSteps, replayDuration;
     private MeshInstance3D targetRing = null!;
-    private Vector3? restBoot;
+    private Vector3? restBoot, restRight;
     private float displacement, lowestAnkle = 9;
 
     public override void _Ready()
@@ -169,10 +169,9 @@ public partial class KickOff : Node3D
             return;
         }
         Phase last = match.State;
-        int pro = 0;
         if (smoke && smokeSteps is 361 or 367)
             home.Press(new InputEventKey { Keycode = home.Bindings[0], Pressed = smokeSteps == 361 }, local);
-        var input = home.Read(local, pro, match);
+        var input = home.Read(local, match);
         if (smoke && smokeSteps is >= 239 and < 430)
         {
             input.Move = System.Numerics.Vector2.UnitX;
@@ -181,7 +180,7 @@ public partial class KickOff : Node3D
         }
         int h=match.Selected[0],a=match.Selected[1];
         if(survey && frames>=312)input=match.Tick==250 ? new Command{Action=Act.Shoot,Power=1,Move=System.Numerics.Vector2.UnitX}:new Command();
-        match.Step(survey&&frames<312?null:input, local ? away.Read(true, pro, match) : null);
+        match.Step(survey&&frames<312?null:input, local ? away.Read(true, match) : null);
         var actor = match.Players[match.Last];
         if (actor.LastAction == match.Tick && (actor.Id==h||actor.Id==a)) (actor.Team == 0 ? home : away).Contact(actor.Contact);
         Capture();
@@ -219,9 +218,11 @@ public partial class KickOff : Node3D
         if (screen != Screen.Pause) DrawGame(screen == Screen.Live ? (float)delta : 0);
         if (smoke && smokeSteps > 12 && smokeSteps < 430)
         {
-            var boot = players[9].BootLocal();
-            restBoot ??= boot;
-            displacement = Mathf.Max(displacement,boot.DistanceTo(restBoot.Value));
+            var left = players[9].BodyLocal(0);
+            var right = players[9].BodyLocal(1);
+            restBoot ??= left;
+            restRight ??= right;
+            displacement = Mathf.Max(displacement, Mathf.Max(left.DistanceTo(restBoot.Value), right.DistanceTo(restRight.Value)));
             lowestAnkle = Mathf.Min(lowestAnkle,players[9].LowestAnkle());
         }
         if(survey && frames>313)RigView();

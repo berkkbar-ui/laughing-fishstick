@@ -44,6 +44,8 @@ namespace FootballSim
         }
         // Ticks from a standing-tackle lunge to the moment the boot arrives.
         public const int Lunge = 9;
+        // Outfield slide duration. Keepers dive for DiveTicks instead.
+        public const int SlideTicks = 58;
 
         // Individual dribble touches. The ball rolls freely between touches; each touch is made by the foot that is
         // swinging forward at that moment and sends the ball to where the player will be at the next touch.
@@ -192,7 +194,7 @@ namespace FootballSim
                 // A CPU slider has already lined up on its own interception point (move and face agree): keep it.
                 bool planned = order.Move != default && V.Dot(Unit(order.Move), p.Face) > .995f;
                 if (!planned && V.Dot(aim, p.Face) > .9f) p.Face = aim;
-                p.Slide = 58;
+                p.Slide = SlideTicks;
                 p.Velocity = p.Face * speed;
                 p.Cooldown = 0;
                 p.KickResult = 0;
@@ -257,7 +259,7 @@ namespace FootballSim
             p.P.X = Math.Clamp(p.P.X, -End - 1.5f, End + 1.5f);
             p.P.Y = Math.Clamp(p.P.Y, -Side - 1.5f, Side + 1.5f);
             p.Stride = (p.Stride + Dt * 4) % (2 * PI);
-            int age = 58 - p.Slide;
+            int age = SlideTicks - p.Slide;
             if (p.KickResult == 0 && age >= 3 && age <= 42 && Ball.H < .45f && State == Phase.Play)
             {
                 // The leading boot sweeps along the ground ahead of the hip.

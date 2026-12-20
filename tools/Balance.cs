@@ -15,8 +15,8 @@ public static class Balance {
  var a=m.Teams[0];var b=m.Teams[1];
  if(a.Goals+b.Goals==0)zero++;
  goals+=a.Goals+b.Goals;shots+=a.Shots+b.Shots;home+=a.Goals;away+=b.Goals;
+ slides+=a.Slides+b.Slides;
  }
- if(m.State==Phase.Play)foreach(var p in m.Players)if(!p.Keeper&&p.Slide==57)slides++;
  }
  if(m.State!=Phase.Finished)throw new Exception("timeout");
  foreach(var t in m.Teams){fouls+=t.Fouls;dives+=t.Dives;allGoals+=t.Goals;allShots+=t.Shots;}

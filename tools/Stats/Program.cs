@@ -52,15 +52,15 @@ for (int s = first; s < first + count; s++)
             {
                 var shooter = m.Players[m.Last];
                 var at = before.P; int dir = m.Direction(t);
-                float dx = 52.5f - at.X * dir, dy = Math.Abs(at.Y);
+                float dx = MathGame.End - at.X * dir, dy = Math.Abs(at.Y);
                 float d = DetMath.Sqrt(dx * dx + dy * dy);
                 shots++; distSum += d;
                 if (dx <= 16.5f && dy <= 20.16f) inBox++;
                 if (d > 20) beyond20++;
                 bins[d < 6 ? 0 : d < 11 ? 1 : d < 16.5 ? 2 : d < 20 ? 3 : d < 25 ? 4 : 5]++;
                 // projected on target
-                var b = m.Ball; float tt = (52.5f * dir - b.P.X) / (b.Velocity.X == 0 ? 1e-3f : b.Velocity.X);
-                if (tt > 0 && Math.Abs(b.P.Y + b.Velocity.Y * tt) < 3.66f) onTarget++;
+                var b = m.Ball; float tt = (MathGame.End * dir - b.P.X) / (b.Velocity.X == 0 ? 1e-3f : b.Velocity.X);
+                if (tt > 0 && Math.Abs(b.P.Y + b.Velocity.Y * tt) < MathGame.Post) onTarget++;
             }
             prevShots[t] = m.Teams[t].Shots;
         }

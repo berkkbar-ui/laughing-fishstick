@@ -8,12 +8,11 @@ public static class Paired {
  m.Level[0]=m.Level[1]=2;
  while(m.State!=Phase.Finished && m.Period<2 && m.Tick<150000){
  m.Step();
- foreach(var p in m.Players)if(!p.Keeper && p.Slide==57)slides++;
  if(m.Period==1 && m.State==Phase.Interval)break;
  }
  if(m.Tick>=150000)throw new Exception("timeout "+seed);
  if(m.Teams[0].Goals+m.Teams[1].Goals==0)nil++;
- foreach(var s in m.Teams){goals+=s.Goals;shots+=s.Shots;attempts+=s.Attempts;complete+=s.Completed;}
+ foreach(var s in m.Teams){goals+=s.Goals;shots+=s.Shots;attempts+=s.Attempts;complete+=s.Completed;slides+=s.Slides;}
  }
  Console.WriteLine($"First {first}, n {count}, goals {goals}, shots {shots}, scoreless {nil}, passing {complete}/{attempts}, slides {slides}");
  }
