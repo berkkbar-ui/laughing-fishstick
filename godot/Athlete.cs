@@ -25,12 +25,13 @@ internal sealed class Athlete
     private readonly Node3D[] shoulder = new Node3D[2], elbow = new Node3D[2];
     private readonly Node3D[] hip = new Node3D[2], knee = new Node3D[2], ankle = new Node3D[2];
     private readonly List<MeshInstance3D> parts = new();
-    private readonly List<MeshInstance3D> hair = new();
     private readonly MeshInstance3D ring, nextRing, chevron;
     private readonly Label3D number;
     private readonly int id;
     private readonly Node3D[,] fingers=new Node3D[2,5];
     private readonly Node3D[] wrist=new Node3D[2], toe=new Node3D[2];
+    private readonly Node3D ribs, ribcage, jaw;
+    private readonly Node3D[] clav=new Node3D[2], biceps=new Node3D[2], twist=new Node3D[2], quad=new Node3D[2], calf=new Node3D[2];
     private Touch action;
     private int foot=1;
     private float duration;
@@ -49,8 +50,11 @@ internal sealed class Athlete
         parent.AddChild(body);
         hips = Pivot(body, 0, .95f, 0);
         spine = Pivot(hips, 0, 0, 0);
-        neck = Pivot(spine, 0, .48f, 0);
+        ribs = Pivot(spine, 0, .19f, 0);
+        ribcage = Pivot(ribs, 0, .13f, 0);
+        neck = Pivot(ribcage, 0, .16f, 0);
         head = Pivot(neck, 0, .10f, 0);
+        jaw = Pivot(head, 0, .05f, .02f);
         var style=id%11==0?4:(id*3+id/4)%4;
         var model=GD.Load<PackedScene>("res://models/Footballer"+(style==0?"":style.ToString())+".glb").Instantiate<Node3D>();
         body.AddChild(model);
@@ -66,18 +70,24 @@ internal sealed class Athlete
         for (int i = 0; i < 2; i++)
         {
             int side = i == 0 ? -1 : 1;
-            shoulder[i] = Pivot(spine, side * .208f, .415f, 0);
-                elbow[i] = Pivot(shoulder[i], 0, -.30f, 0);
-                hip[i] = Pivot(hips, side * HipX, HipY, 0);
-                knee[i] = Pivot(hip[i], 0, -Thigh, 0);
-                ankle[i] = Pivot(knee[i], 0, -Shin, 0);
-            }
+            clav[i] = Pivot(ribcage, side * .075f, .09f, 0);
+            shoulder[i] = Pivot(clav[i], side * .133f, -.005f, 0);
+            biceps[i] = Pivot(shoulder[i], side * .016f, -.175f, 0);
+            elbow[i] = Pivot(shoulder[i], 0, -.30f, 0);
+            twist[i] = Pivot(elbow[i], side * .022f, -.155f, 0);
+            hip[i] = Pivot(hips, side * HipX, HipY, 0);
+            quad[i] = Pivot(hip[i], 0, -.19f, 0);
+            knee[i] = Pivot(hip[i], 0, -Thigh, 0);
+            calf[i] = Pivot(knee[i], 0, -.20f, 0);
+            ankle[i] = Pivot(knee[i], 0, -Shin, 0);
+        }
         void Bind(string name,Node3D joint){
             int index=skeleton.FindBone(name);
             if(index<0)throw new InvalidOperationException(name);
             bones.Add((index,joint,skeleton.GetBoneGlobalRest(index).Basis.Orthonormalized()));
         }
-        Bind("Hips",hips); Bind("Spine",spine);Bind("Neck",neck);Bind("Head",head);
+        Bind("Hips",hips); Bind("Spine",spine); Bind("Ribs",ribs); Bind("Chest",ribcage);
+        Bind("Neck",neck); Bind("Head",head); Bind("Jaw",jaw);
         for(int j=0;j<2;j++){
             wrist[j]=Pivot(elbow[j],(2*j-1)*.027f,-.272f,-.018f);
             toe[j]=Pivot(ankle[j],0,-.034f,-.116f);
@@ -86,7 +96,9 @@ internal sealed class Athlete
                 Bind("Finger"+j+f,fingers[j,f]);
             }
             Bind("Hand"+j,wrist[j]);Bind("Toe"+j,toe[j]);
-            Bind("Arm"+j,shoulder[j]);Bind("Fore"+j,elbow[j]);Bind("Thigh"+j,hip[j]);Bind("Leg"+j,knee[j]);Bind("Foot"+j,ankle[j]);
+            Bind("Clav"+j,clav[j]);Bind("Arm"+j,shoulder[j]);Bind("Biceps"+j,biceps[j]);
+            Bind("Fore"+j,elbow[j]);Bind("Twist"+j,twist[j]);
+            Bind("Thigh"+j,hip[j]);Bind("Quad"+j,quad[j]);Bind("Leg"+j,knee[j]);Bind("Calf"+j,calf[j]);Bind("Foot"+j,ankle[j]);
         }
         spine.AddChild(new Label3D{Text=KickOff.Names[id].ToUpperInvariant(),Position=new(0,.337f,.12f),FontSize=48,PixelSize=.00093f,OutlineSize=8,AlphaCut=Label3D.AlphaCutMode.Discard});
         string color = team == 0 ? "dcff46" : "ff68c4";
@@ -175,7 +187,6 @@ internal sealed class Athlete
                 part.SetSurfaceOverrideMaterial(s, slot switch
                 {
                     "Shirt" => keeper ? Cloth(shirt, shirt.Darkened(.2f), 0) : Cloth(shirt, shirt.Luminance > .6f ? shirt.Darkened(.14f) : shirt.Lightened(.12f), pattern),
-                    "Sleeve" => Cloth(shirt, shirt, 0),
                     "Shorts" => Material(slot, shorts),
                     "Socks" => Material(slot, sock),
                     "Glove" => Material(slot,new Color("edf0dd")),
@@ -471,14 +482,23 @@ internal sealed class Athlete
         hipsPitch=Mathf.Lerp(hipsPitch,-1.22f,p.Fall);
         hips.Rotation = new(hipsPitch, hipsYaw, hipsRoll);
         spine.Rotation = new(spinePitch, spineYaw, spineRoll + .02f * breathe);
-        neck.Rotation = new(-spinePitch * .4f + .03f * breathe * 0, p.Gaze * .35f, 0);
+        ribs.Rotation = new(spinePitch * .18f + .012f * breathe, spineYaw * .35f, spineRoll * .25f);
+        ribcage.Rotation = new(spinePitch * .12f + .02f * breathe, spineYaw * .2f, 0);
+        neck.Rotation = new(-spinePitch * .4f, p.Gaze * .35f, 0);
         head.Rotation = new(-spinePitch * .35f - (p.Sad ? .3f : 0), p.Gaze * .65f, 0);
+        jaw.Rotation = new(.08f * cheer + .12f * jump + .04f * Mathf.Max(0, breathe), 0, 0);
         for (int i = 0; i < 2; i++)
         {
+            int side = i == 0 ? -1 : 1;
+            clav[i].Rotation = new(0, 0, side * (.04f + .08f * run));
             shoulder[i].Rotation = new(Mathf.Lerp(arm[i],Key(Moves.Fall,.5f,3),p.Fall), 0, armOut[i]);
+            biceps[i].Rotation = new(shoulder[i].Rotation.X * .18f, 0, 0);
             elbow[i].Rotation = new(fore[i], 0, 0);
-            hip[i].Rotation = new(thigh[i], 0, (i == 0 ? -1 : 1) * .05f);
+            twist[i].Rotation = new(0, side * fore[i] * .22f, 0);
+            hip[i].Rotation = new(thigh[i], 0, side * .05f);
+            quad[i].Rotation = new(thigh[i] * .12f, 0, 0);
             knee[i].Rotation = new(-shin[i], 0, 0);
+            calf[i].Rotation = new(-shin[i] * .16f, 0, 0);
             ankle[i].Rotation = new(foot[i], 0, 0);
         }
         if(p.Grip>0){
@@ -561,10 +581,6 @@ internal sealed class Athlete
         }
         skeleton.SetBonePosePosition(bones[0].index,hips.Position);
     }
-
-    // Ankle height relative to the pelvis origin for a thigh angle and knee flexion (rad).
-    private static float AnkleHeight(float thigh, float flex) =>
-        HipY - Thigh * Mathf.Cos(thigh) - Shin * Mathf.Cos(thigh - flex);
 
     // Positions used by the smoke test: world ankle heights and boot travel in the body's frame.
     public Vector3 Position => body.Position;

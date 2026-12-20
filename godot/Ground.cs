@@ -13,10 +13,14 @@ public partial class KickOff
                 "Turf" or "Stripe" => grass,
                 "Net" => net,
                 "LED" => boards,
-                "Seats" => new StandardMaterial3D { AlbedoColor = new Color("182135") },
-                "Lamp" => new StandardMaterial3D { AlbedoColor = new Color("d8e2ee") },
+                "Seats" => new StandardMaterial3D { AlbedoColor = new Color("1a2740"), Roughness = .78f },
+                "Lamp" => new StandardMaterial3D { AlbedoColor = new Color("f4f7ff"), EmissionEnabled = true, Emission = new Color("dce8ff"), EmissionEnergyMultiplier = 3.4f, Roughness = .2f },
+                "Post" => new StandardMaterial3D { AlbedoColor = new Color("eef2f6"), Roughness = .28f, Metallic = .08f },
+                "Roof" => new StandardMaterial3D { AlbedoColor = new Color("1c2433"), Roughness = .55f, Metallic = .12f },
+                "Steel" => new StandardMaterial3D { AlbedoColor = new Color("2a3344"), Roughness = .4f, Metallic = .35f },
                 "Gold" => new StandardMaterial3D { Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color(1,1,1,0) },
-                "Chalk" => new StandardMaterial3D { AlbedoColor = Colors.White, EmissionEnabled = true, Emission = new Color("6c7c85") },
+                "Chalk" => new StandardMaterial3D { AlbedoColor = Colors.White, EmissionEnabled = true, Emission = new Color("8aa0aa"), Roughness = .55f },
+                "Panel" => new StandardMaterial3D { AlbedoColor = new Color("12151c"), Roughness = .38f },
                 _ => null
             };
             if (surface != null) mesh.SetSurfaceOverrideMaterial(i, surface);
@@ -29,7 +33,7 @@ public partial class KickOff
     private ShaderMaterial grass = null!, net = null!, boards = null!;
     private readonly Vector3[] shadows = new Vector3[23];
 
-    // Late-afternoon match light (Forward+): physical sky, soft PCSS-style sun shadows, SSAO, bloom, filmic grade.
+    // Evening floodlit match: cool sky fill, warm key, stadium practicals, SSAO and a filmic grade.
     private void Day()
     {
         grass = ShaderSurface("grass");
@@ -42,36 +46,44 @@ public partial class KickOff
                 BackgroundMode = Godot.Environment.BGMode.Sky,
                 Sky = new Sky { SkyMaterial = new PhysicalSkyMaterial
                 {
-                    RayleighCoefficient = 2.3f, RayleighColor = new Color("4a86d8"), MieCoefficient = .006f,
-                    MieColor = new Color("ffe6c2"), Turbidity = 9, SunDiskScale = 1.2f, GroundColor = new Color("5b6672"),
-                    EnergyMultiplier = 1.1f
+                    RayleighCoefficient = 2.8f, RayleighColor = new Color("2a4f8a"), MieCoefficient = .012f,
+                    MieColor = new Color("ffd2a0"), Turbidity = 6.4f, SunDiskScale = .7f, GroundColor = new Color("1c2430"),
+                    EnergyMultiplier = .72f
                 }},
-                AmbientLightSource = Godot.Environment.AmbientSource.Sky, AmbientLightSkyContribution = 1f, AmbientLightEnergy = .96f,
+                AmbientLightSource = Godot.Environment.AmbientSource.Sky, AmbientLightSkyContribution = .85f, AmbientLightEnergy = .78f,
                 ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
-                TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapExposure = .81f, TonemapWhite = 6,
-                SsaoEnabled = true, SsaoRadius = 1.4f, SsaoIntensity = 2.2f, SsaoPower = 1.6f, SsaoDetail = .6f,
-                GlowEnabled = true, GlowIntensity = .5f, GlowBloom = .06f, GlowHdrThreshold = 1.1f, GlowNormalized = false,
-                AdjustmentEnabled = true, AdjustmentContrast = 1.07f, AdjustmentSaturation = 1.03f,
-                FogEnabled = true, FogLightColor = new Color("cfe0f2"), FogDensity = .0009f, FogAerialPerspective = .5f, FogSkyAffect = .4f
+                TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapExposure = .92f, TonemapWhite = 6.4f,
+                SsaoEnabled = true, SsaoRadius = 1.15f, SsaoIntensity = 2.4f, SsaoPower = 1.5f, SsaoDetail = .7f,
+                GlowEnabled = true, GlowIntensity = .72f, GlowBloom = .12f, GlowHdrThreshold = .95f, GlowNormalized = false,
+                AdjustmentEnabled = true, AdjustmentContrast = 1.1f, AdjustmentSaturation = 1.08f,
+                FogEnabled = true, FogLightColor = new Color("9bb4d4"), FogDensity = .00115f, FogAerialPerspective = .55f, FogSkyAffect = .35f
             },
             CameraAttributes = new CameraAttributesPractical
             {
-                DofBlurFarEnabled = true, DofBlurFarDistance = 70, DofBlurFarTransition = 45, DofBlurAmount = .05f
+                DofBlurFarEnabled = true, DofBlurFarDistance = 78, DofBlurFarTransition = 42, DofBlurAmount = .04f
             }
         });
         AddChild(new MeshInstance3D
         {
             Mesh = new PlaneMesh { Size = new(900, 900) },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("56606c"), Roughness = 1 },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("1a222c"), Roughness = 1 },
             Position = new(0, -.05f, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
-        AddChild(new DirectionalLight3D { RotationDegrees=new(-28,138,0),LightEnergy=.48f,LightSpecular=.15f,LightColor=new Color("e2eeff") });
+        AddChild(new DirectionalLight3D { RotationDegrees=new(-18,150,0),LightEnergy=.32f,LightSpecular=.12f,LightColor=new Color("9eb6e0") });
         AddChild(new DirectionalLight3D
         {
-            RotationDegrees = new(-38, -32, 0), ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
-            DirectionalShadowMaxDistance = 130, DirectionalShadowBlendSplits = true, LightAngularDistance = 1.42f,
-            ShadowBias = .04f, ShadowNormalBias = .68f, ShadowBlur = 1.2f,
-            LightColor = new Color("fff0d6"), LightEnergy = 1.89f, LightSpecular = .6f
+            RotationDegrees = new(-52, -28, 0), ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
+            DirectionalShadowMaxDistance = 130, DirectionalShadowBlendSplits = true, LightAngularDistance = 1.1f,
+            ShadowBias = .035f, ShadowNormalBias = .62f, ShadowBlur = 1.05f,
+            LightColor = new Color("fff4dc"), LightEnergy = 2.15f, LightSpecular = .7f
         });
+        foreach (var (pos, yaw) in new (Vector3, float)[] { (new(-56, 26, 37), 40), (new(56, 26, 37), -40), (new(-56, 26, -37), 140), (new(56, 26, -37), -140) })
+        {
+            AddChild(new SpotLight3D
+            {
+                Position = pos, RotationDegrees = new(-58, yaw, 0), SpotRange = 92, SpotAngle = 48,
+                LightEnergy = 6.4f, LightColor = new Color("eef4ff"), ShadowEnabled = false, LightSpecular = .45f
+            });
+        }
     }
 }

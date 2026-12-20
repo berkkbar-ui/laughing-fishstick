@@ -6,8 +6,8 @@ using V = Godot.Vector2;
 
 public partial class KickOff
 {
-    private static readonly Color Ink = new("080e1d"), Ice = new("f5f9ff"), Lime = new("cbff48"),
-        Muted = new("abc1d3"), Stroke = new("adcce83a"), Glass = new("0a1529ee");
+    private static readonly Color Ink = new("071018"), Ice = new("f7fbff"), Lime = new("d6ff4a"),
+        Muted = new("b7c9d8"), Stroke = new("c5ddf04a"), Glass = new("07111ee8");
     private static readonly string[] Short = ["HBR","ATL","UNI","ROV"];
     internal static readonly string[] Names = ["Reed","Okafor","Costa","Ishikawa","Bennett","Silva",
         "Navarro","Arslan","Doyle","Vega","Bako","Novak","Santos","Kane","Idris","Paz",
@@ -278,8 +278,8 @@ public partial class KickOff
     {
         int seconds=match.Clock<=240 && match.State==Phase.KickOff ? (match.Period<2?match.Period*45:90+15*(match.Period-2))*60 : (int)(match.Minute*60);
         bool added=match.Added>0 && match.Remaining<=match.Added;
-        Card(40,33,477,61,Glass);
-        Txt($"{seconds/60:00}:{seconds%60:00}",40,73,24,Lime,125);
+        Card(36,28,492,68,Glass,16);
+        Txt($"{seconds/60:00}:{seconds%60:00}",40,76,26,Lime,125);
         for(int t=0;t<2;t++)
         {
             int x=t==0?165:397;
