@@ -1,43 +1,46 @@
 {
-  "version": "0.1.0-alpha",
-  "target": "fbacdf9d1916461affcef6312880fdd30709ad3a",
+  "version": "0.2.0-alpha",
+  "target": "440e8d46b0ca604f696fcd09612e3b91a3bff081",
   "assets": [
     {
-      "name": "FootballKickOff-0.1.0-alpha-QA.zip",
-      "size": 6046997,
-      "sha256": "40b4af6b164a520184f03f247cf317eda0d3429632338622f1f6e850dd7e4ca0",
+      "name": "FootballKickOff-0.2.0-alpha-QA.zip",
+      "size": 21155747,
+      "sha256": "b252f769392744eebc6024fc025d8dbfe0472cb42954c6d8a24634a7c5c540ef",
       "parts": [
-        "32119f3d0f9bf6bed3a18cd95072013bc0acf966"
+        "f27c955845d8da9f1649f057416dae675e604d48",
+        "976ff9e266e8219979a95272ce418ee95aa64992",
+        "748eca8c00d2a3208038ee3d63ce9664ceb77f23",
+        "31cce27f1a69026db37bd0d50a4a297033e1ca95"
       ]
     },
     {
-      "name": "FootballKickOff-0.1.0-alpha-source.zip",
-      "size": 5365383,
-      "sha256": "bc6ef166d233cff3121f7a4f5e99fb844b0a0dbd5bbf3a723b65c1b1ab8c60c1",
+      "name": "FootballKickOff-0.2.0-alpha-source.zip",
+      "size": 9898959,
+      "sha256": "af4653ca8f47cf374d2e3f0d61f866ea26f14c2690b8d470bef38f34cb14c8a3",
       "parts": [
-        "43e54ecca103357a15fdac5ca27e14ca4e51f19b"
+        "d40842f0af117e45b47cf60d8f5d29f58eebb786",
+        "d98f25857905b6077a143008eb117a6421f03ac0"
       ]
     },
     {
-      "name": "FootballKickOff-0.1.0-alpha-win64.zip",
-      "size": 81730011,
-      "sha256": "23536f26239d4bfdfc3761497cf63816da086c5479271299f52f572fc22e4240",
+      "name": "FootballKickOff-0.2.0-alpha-win64.zip",
+      "size": 82307097,
+      "sha256": "03380c3dd60af6313a5721a309150fe946a7622fed2aa52670c23964083313a9",
       "parts": [
-        "cbef8a8b273f859c087eb8886aeeebf6b6641b69",
-        "26d61406f52c0d8d8ce0d955c701b943594c7c7f",
-        "c71641bf121ab27fcbcaccaf664ddc7caa95115f",
-        "914ec47056d07b090512faf565d2aa25db1232ce",
-        "829a14054eb9f57f29a94cb1c1e22bb2d6d7ec60",
-        "8ca1f593eed0ce816d7264b4aee1a5b8b7fd013a",
-        "6d3997768fa77681f37ed779542d37618e4526bd",
-        "d3c0b661a09f4b95e1131fb8e03c536134f930b6",
-        "16464b4a36b7606e70fde1be78a9b0128ba284fd",
-        "3d9942c0ccb8111c785658c9b9dd777683dece39",
-        "64a10a4239bf118cf3caa38a5e70f7c81ad1bfa5",
-        "854c300fbbaa28c58002cc51f0e510e5c65c877b",
-        "87a52346ff72ebb1f0a090a72c1dc077b4ff6e12"
+        "c9d0a073e2face96162a6245732d3b49315c16d9",
+        "197ef12a2adc57a19080ac9a63ba73aaaf37a6d4",
+        "3085fd123c7ef424c7f54262b1e2a329e7fd81d8",
+        "f3c6902e162c6bf51d85e859a8dc6971b6cf1f7c",
+        "1000bd8b6ecb81da7023717f89f8bc0c6a6966c6",
+        "d5310353fc1e7ad3ed2d7c98cea7154f6e7a6d15",
+        "865638fad668f28a777fbc2a4b8282f2daf62525",
+        "e45cae93b4fa67fca34877089eb18361845a2345",
+        "bfe4ef18a02f2e7760137cc4c4f026c2ca837423",
+        "f8f387fd9755188fec3ca633e785dd359ce92461",
+        "0a7041a2958b10b7ef710b4867f742b881c748b3",
+        "762860379c6299a323dd6e24d12315b55ae92925",
+        "07e119663aaefe4c941c4c081743d9055a6a3151"
       ]
     }
-  ],
-  "publication": "main after code equivalence check"
+  ]
 }
