@@ -6,6 +6,7 @@ public class AssetContract
     [Theory]
     [InlineData("Pitch", 118)]
     [InlineData("Goals", 108.616)]
+    [InlineData("Stadium", 153)]
     [InlineData("Ball", .22)]
     public void ExportIsMeterScale(string name, double width)
     {

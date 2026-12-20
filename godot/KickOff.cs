@@ -21,6 +21,7 @@ public partial class KickOff : Node3D
     private Screen screen;
     private bool local, regulation;
     private int view;
+    private ulong camChanged;
     private Vector3 focus;
     private bool smoke;
     private int smokeSteps, replayDuration;
@@ -33,13 +34,14 @@ public partial class KickOff : Node3D
         Day();
         AddChild(camera);
         camera.Current = true;
-        foreach (var name in new[] { "Pitch", "Goals" })
+        foreach (var name in new[] { "Pitch", "Goals", "Stadium" })
         {
             var model = Model(name).Instantiate<Node3D>();
             AddChild(model);
             foreach (MeshInstance3D mesh in model.FindChildren("*", "MeshInstance3D", true, false))
                 SetSurfaceColors(mesh);
         }
+        FillStands();
         BuildVenue();
         ball = Model("Ball").Instantiate<Node3D>();
         AddChild(ball);
@@ -66,10 +68,11 @@ public partial class KickOff : Node3D
         return (uint)(Time.GetUnixTimeFromSystem() * 1000) | 1;
     }
 
-    private void Preview(int selection = 6)
+    private void Preview(int selection = 7)
     {
         match = new Match(MatchSeed(), (Shape)shapes[0], (Shape)shapes[1], regulation ? 2700 : 180,
             true, teams[0], teams[1]);
+        match.Level[0] = match.Level[1] = difficulty;
         for (int i = 0; i < 22; i++)
         {
             var p = match.Players[i];
@@ -122,6 +125,7 @@ public partial class KickOff : Node3D
         if (key == Key.C || pad == JoyButton.Back)
         {
             view = (view + 1) % 4;
+            camChanged = Time.GetTicksMsec();
             return;
         }
         if (key == Key.Escape && screen == Screen.Setup) return;
