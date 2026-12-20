@@ -2,7 +2,6 @@
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
-    <DefineConstants>$(DefineConstants);FOOTBALL_READY</DefineConstants>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
@@ -22,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../../unity/Assets/Scripts/Online.cs" Link="Online.cs" />
+    <Compile Include="..\..\tools\network\Online.cs" Link="Online.cs" />
     <ProjectReference Include="..\FootballSim.Core\FootballSim.Core.csproj" />
   </ItemGroup>
 

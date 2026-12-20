@@ -1,9 +1,8 @@
-#if FOOTBALL_READY
 using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace FootballSim.Unity
+namespace FootballSim.Network
 {
     public interface IEosLobby
     {
@@ -86,4 +85,3 @@ namespace FootballSim.Unity
         }
     }
 }
-#endif

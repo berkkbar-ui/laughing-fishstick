@@ -92,28 +92,42 @@ public partial class KickOff
         foreach (int sz in new[] { -1, 1 })
             Box(new Vector3(sx * 68, 20, sz * 54), new Vector3(17, .54f, 12), Paint("9aa4b2", .6f));
 
-        AddInstances(new BoxMesh { Size = new Vector3(.5f, .42f, .46f) }, seatXf, seatCol);
-        Color[] colours=[new("2353a2"),new("dcdcca"),new("921e21"),new("10182b"),new("293247"),new("ebaf42")];
-        Color[] skin=[new("81482c"),new("422b25"),new("da9965"),new("c78b66")];
+        AddInstances(new BoxMesh { Size = new Vector3(.48f, .08f, .44f) }, seatXf, seatCol);
+        var backs = new List<Transform3D>(); var backCol = new List<Color>();
+        for (int i = 0; i < seatXf.Count; i++)
+        {
+            var at = seatXf[i];
+            backs.Add(new Transform3D(at.Basis, at.Origin + at.Basis * new Vector3(0, .22f, .2f)));
+            backCol.Add(seatCol[i]);
+        }
+        AddInstances(new BoxMesh { Size = new Vector3(.48f, .46f, .08f) }, backs, backCol);
+        Color[] colours=[new("1f4ea8"),new("e8e4d2"),new("b4232a"),new("121a2c"),new("2d3a52"),new("e0b03a"),new("2f7d4a")];
+        Color[] skin=[new("8a5234"),new("4a3128"),new("e0b089"),new("c9926c"),new("6b4030")];
+        Color[] hair=[new("1a1410"),new("3d2a1c"),new("8a6238"),new("d8c48a")];
         for(int g=0;g<4;g++){
             var arms=new List<Transform3D>();var sleeves=new List<Color>();var bodies=new List<Transform3D>();var heads=new List<Transform3D>();
-            var kit=new List<Color>();var faces=new List<Color>();
+            var hairs=new List<Transform3D>();var kit=new List<Color>();var faces=new List<Color>();var locks=new List<Color>();
             for(int i=g;i<seatXf.Count;i+=4){
                 if(rng.Next(9)==0)continue;
-                var at=seatXf[i];at.Origin+=Vector3.Up*(.46f+.18f*rng.NextSingle());
-                bodies.Add(at);kit.Add(colours[rng.Next(colours.Length)]);
+                var at=seatXf[i];at.Origin+=Vector3.Up*(.42f+.16f*rng.NextSingle());
+                bodies.Add(new Transform3D(at.Basis.Scaled(new Vector3(1.05f,1.15f,.82f)), at.Origin));
+                kit.Add(colours[rng.Next(colours.Length)]);
                 if(i%7<3){
                     float angle=i%3==0?2.48f:.42f;
                     foreach(int sign in new[]{-1,1}){
-                        arms.Add(new Transform3D(at.Basis*new Basis(Vector3.Back,sign*angle),at.Origin+at.Basis*new Vector3(.22f*sign,angle>1?.36f:.04f,0)));
+                        arms.Add(new Transform3D(at.Basis*new Basis(Vector3.Back,sign*angle),at.Origin+at.Basis*new Vector3(.24f*sign,angle>1?.38f:.05f,0)));
                         sleeves.Add(kit[^1]);
                     }
                 }
-                at.Origin+=Vector3.Up*.407f;heads.Add(at);faces.Add(skin[rng.Next(skin.Length)]);
+                var headAt=at; headAt.Origin+=Vector3.Up*.43f;
+                heads.Add(headAt);faces.Add(skin[rng.Next(skin.Length)]);
+                var hairAt=headAt; hairAt.Origin+=Vector3.Up*.07f;
+                hairs.Add(hairAt);locks.Add(hair[rng.Next(hair.Length)]);
             }
-            fans.Add(AddInstances(new CapsuleMesh{Radius=.205f,Height=.7f,RadialSegments=6,Rings=1},bodies,kit));
-            fans.Add(AddInstances(new CapsuleMesh{Radius=.063f,Height=.57f,RadialSegments=5,Rings=1},arms,sleeves));
-            fans.Add(AddInstances(new SphereMesh{Radius=.128f,Height=.267f,RadialSegments=6,Rings=3},heads,faces));
+            fans.Add(AddInstances(new CapsuleMesh{Radius=.19f,Height=.62f,RadialSegments=8,Rings=2},bodies,kit));
+            fans.Add(AddInstances(new CapsuleMesh{Radius=.055f,Height=.52f,RadialSegments=6,Rings=1},arms,sleeves));
+            fans.Add(AddInstances(new SphereMesh{Radius=.125f,Height=.25f,RadialSegments=10,Rings=6},heads,faces));
+            fans.Add(AddInstances(new SphereMesh{Radius=.128f,Height=.16f,RadialSegments=8,Rings=4},hairs,locks));
         }
         var steel=Paint("b8bfcc");
         foreach(int sign in new[]{-1,1}){
