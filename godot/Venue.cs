@@ -70,8 +70,10 @@ public partial class KickOff
         }
         // Corner stands: nested stepped blocks, seated along the exposed strip of each step.
         var corner = new List<Transform3D>(); var cornerCol = new List<Color>();
-        foreach (int sx in new[] { -1, 1 })
-        foreach (int sz in new[] { -1, 1 })
+        for (int cx = 0; cx < 2; cx++)
+        for (int cz = 0; cz < 2; cz++)
+        {
+            int sx = cx == 0 ? -1 : 1, sz = cz == 0 ? -1 : 1;
             for (int row = 0; row < 18; row++)
             {
                 float top = RowTop(row);
@@ -86,11 +88,12 @@ public partial class KickOff
                 for (float x = x0 + 1.4f; x < x1 - .3f; x += .6f)
                     Seat(new Vector3(sx * x, top, sz * (z0 + .5f)), sz > 0 ? 0 : Mathf.Pi, row, index++);
             }
+        }
         AddInstances(new BoxMesh { Size = Vector3.One }, corner, cornerCol);
         // Concrete roof over the corners, matching the bowl canopy.
-        foreach (int sx in new[] { -1, 1 })
-        foreach (int sz in new[] { -1, 1 })
-            Box(new Vector3(sx * 68, 20, sz * 54), new Vector3(17, .54f, 12), Paint("9aa4b2", .6f));
+        for (int cx = 0; cx < 2; cx++)
+        for (int cz = 0; cz < 2; cz++)
+            Box(new Vector3((cx == 0 ? -1 : 1) * 68, 20, (cz == 0 ? -1 : 1) * 54), new Vector3(17, .54f, 12), Paint("9aa4b2", .6f));
 
         AddInstances(new BoxMesh { Size = new Vector3(.48f, .08f, .44f) }, seatXf, seatCol);
         var backs = new List<Transform3D>(); var backCol = new List<Color>();
@@ -114,7 +117,8 @@ public partial class KickOff
                 kit.Add(colours[rng.Next(colours.Length)]);
                 if(i%7<3){
                     float angle=i%3==0?2.48f:.42f;
-                    foreach(int sign in new[]{-1,1}){
+                    for(int s=0;s<2;s++){
+                        int sign=s==0?-1:1;
                         arms.Add(new Transform3D(at.Basis*new Basis(Vector3.Back,sign*angle),at.Origin+at.Basis*new Vector3(.24f*sign,angle>1?.38f:.05f,0)));
                         sleeves.Add(kit[^1]);
                     }
@@ -130,7 +134,8 @@ public partial class KickOff
             fans.Add(AddInstances(new SphereMesh{Radius=.128f,Height=.16f,RadialSegments=8,Rings=4},hairs,locks));
         }
         var steel=Paint("b8bfcc");
-        foreach(int sign in new[]{-1,1}){
+        for(int s=0;s<2;s++){
+            int sign=s==0?-1:1;
             Box(new(0,9.64f,sign*49.25f),new(116,.12f,.1f),steel);
             for(int i=-9;i<=9;i++){
                 Box(new(i*6,9.15f,sign*49.25f),new(.08f,1,.08f),steel);
@@ -166,9 +171,10 @@ public partial class KickOff
         // Corner flags wave gently; the GLB cloth is hidden in SetSurfaceColors.
         var cloth = new QuadMesh { Size = new(.44f, .28f) };
         var flagMaterial = new StandardMaterial3D { AlbedoColor = new Color("ffcb29"), CullMode = BaseMaterial3D.CullModeEnum.Disabled };
-        foreach (int sx in new[] { -1, 1 })
-        foreach (int sz in new[] { -1, 1 })
+        for (int cx = 0; cx < 2; cx++)
+        for (int cz = 0; cz < 2; cz++)
         {
+            int sx = cx == 0 ? -1 : 1, sz = cz == 0 ? -1 : 1;
             var pivot = new Node3D { Position = new(sx * 52.5f, 1.4f, sz * 34f) };
             pivot.AddChild(new MeshInstance3D { Mesh = cloth, MaterialOverride = flagMaterial, Position = new(0, 0, 0) });
             AddChild(pivot);

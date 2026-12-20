@@ -32,7 +32,7 @@ namespace FootballSim
             9,
             20
         };
-        readonly Shape[] shapes;
+        readonly Shape homeShape, awayShape;
         int[] chaser = new int[2], cover = new int[2];
         // The player a Switch press would take control of.
         // Best outfield team-mate to take over: closest to where the ball will be, with a bonus for
@@ -42,8 +42,9 @@ namespace FootballSim
             var ahead = Ball.P + Ball.Velocity * .6f;
             int own = -Direction(team), best = -1;
             float bestScore = float.MaxValue;
-            foreach (var q in Players)
+            for (int i = 0; i < 22; i++)
             {
+                var q = Players[i];
                 if (q.SentOff || q.Team != team || q.Keeper || q.Id == Selected[team]) continue;
                 float score = V.Distance(q.P, ahead);
                 if (Last / 11 != team && (q.P.X - ahead.X) * own > 0) score -= 3;
@@ -102,11 +103,8 @@ namespace FootballSim
             this.seed = seed;
             half = halfSeconds * 120;
             this.knockout = knockout;
-            shapes = new[]
-            {
-                a,
-                b
-            };
+            homeShape = a;
+            awayShape = b;
             for (int i = 0; i < 22; i++)
             {
                 int style = i < 11 ? home : away;
@@ -129,7 +127,7 @@ namespace FootballSim
             int i = p.Id % 11;
             if (i == 0)
                 return new V(-50, 0);
-            Shape s = shapes[p.Team];
+            Shape s = p.Team == 0 ? homeShape : awayShape;
             int back = s == Shape.ThreeFiveTwo ? 3 : 4, mid = s == Shape.FourThreeThree ? 3 : s == Shape.FourFourTwo ? 4 : 5;
             int row = i <= back ? 0 : i <= back + mid ? 1 : 2;
             int count = row == 0 ? back : row == 1 ? mid : 10 - back - mid;
@@ -142,8 +140,9 @@ namespace FootballSim
 
         void Kickoff(int team = -1)
         {
-            foreach (var p in Players)
+            for (int i = 0; i < 22; i++)
             {
+                var p = Players[i];
                 V basePos = Slot(p);
                 ClearActions(p);
                 if (p.SentOff) { p.P = new V(0, 45); continue; }
@@ -182,15 +181,21 @@ namespace FootballSim
             advantageEnd = 0;
             restartKind = state;
             int id = team * 11 + 9;
-            if (Players[id].SentOff) id = Array.FindIndex(Players, q => q.Team == team && !q.Keeper && !q.SentOff);
+            if (Players[id].SentOff)
+                for (int i = team * 11 + 1; i < team * 11 + 11; i++)
+                    if (!Players[i].SentOff) { id = i; break; }
             if (state == Phase.GoalKick)
                 id = team * 11;
             else if (state != Phase.KickOff)
-                foreach (var p in Players)
+                for (int i = 0; i < 22; i++)
+                {
+                    var p = Players[i];
                     if (!p.SentOff && p.Team == team && !p.Keeper && V.DistanceSquared(p.P, spot) < V.DistanceSquared(Players[id].P, spot))
                         id = p.Id;
-            foreach (var p in Players)
+                }
+            for (int i = 0; i < 22; i++)
             {
+                var p = Players[i];
                 p.Velocity = default;
                 p.Slide = p.Down = 0;
                 p.KickKind = Kick.None;
@@ -273,7 +278,7 @@ namespace FootballSim
                     if (Ball.H >= Bar - R)
                         Ball.Lift *= -.2f;
                     // Players slow to a stop and celebrate or trudge back.
-                    foreach (var p in Players) { p.Velocity *= 1 - 2 * Dt; p.P += p.Velocity * Dt; p.Advance(Dt); }
+                    for (int i = 0; i < 22; i++) { var p = Players[i]; p.Velocity *= 1 - 2 * Dt; p.P += p.Velocity * Dt; p.Advance(Dt); }
                     if (--pause <= 0)
                         Kickoff(conceding);
                     return;
@@ -314,8 +319,9 @@ namespace FootballSim
                 }
             }
 
-            foreach (var p in Players)
+            for (int n = 0; n < 22; n++)
             {
+                var p = Players[n];
                 if (p.SentOff) continue;
                 bool human = p.Id == Selected[p.Team] && (p.Team == 0 ? home : away).HasValue;
                 var input = human ? (p.Team == 0 ? home : away) : null;
@@ -372,8 +378,9 @@ namespace FootballSim
             if (Foul()) return;
 
             // Timed events that resolve this tick: boot-ball contact, standing-tackle lunges.
-            foreach (var p in Players)
+            for (int i = 0; i < 22; i++)
             {
+                var p = Players[i];
                 if (p.SentOff) continue;
                 if (p.KickKind != Kick.None && p.KickStrike == Tick) Strike(p);
                 if (State != Phase.Play) return;
@@ -426,8 +433,9 @@ namespace FootballSim
         // A slider who takes man before ball is penalised; the ball-first challenge is legal and the carrier goes down.
         bool Foul()
         {
-            foreach (var p in Players)
+            for (int i = 0; i < 22; i++)
             {
+                var p = Players[i];
                 if (p.Slide <= 0 || p.Keeper || p.SentOff) continue;
                 int victimId = Carrier >= 0 ? Carrier : (Last / 11 != p.Team && V.Distance(Players[Last].P, Ball.P) < 2 ? Last : -1);
                 if (victimId < 0) continue;
@@ -522,8 +530,9 @@ namespace FootballSim
             while (Players[11 * k + candidate].SentOff) candidate = (candidate + 10) % 11;
             Last = Selected[k] = 11 * k + candidate;
             Selected[1 - k] = 11 * (1 - k);
-            foreach (var p in Players)
+            for (int i = 0; i < 22; i++)
             {
+                var p = Players[i];
                 p.Slide = p.Down = p.Cooldown = 0;
                 p.KickKind = Kick.None;
                 p.Holding = false;
@@ -623,6 +632,6 @@ namespace FootballSim
             Tick = tick; Player = player; Kind = kind; Save = save; Point = point; PointHeight = pointHeight;
             Ball = ball; BallHeight = ballHeight; Face = face; Direction = direction; Foot = foot;
         }
-        public float Gap => System.MathF.Sqrt(System.Numerics.Vector2.DistanceSquared(Point, Ball) + (PointHeight - BallHeight) * (PointHeight - BallHeight));
+        public float Gap => MathF.Sqrt(V.DistanceSquared(Point, Ball) + (PointHeight - BallHeight) * (PointHeight - BallHeight));
     }
 }

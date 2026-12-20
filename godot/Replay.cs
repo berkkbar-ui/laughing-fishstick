@@ -1,7 +1,6 @@
 using Godot;
 using FootballSim;
 using System;
-using System.Linq;
 
 public partial class KickOff
 {
@@ -18,7 +17,13 @@ public partial class KickOff
     // Visuals trail the simulation by Lag ticks (42 ms) so wind-ups can be shown before the touch that
     // the simulation has already resolved. Input and simulation are not delayed.
     private const int History = Match.ReplaySamples, ReplayTicks = Match.ReplayLength, Lag = 5;
-    private readonly Picture[] tape = Enumerable.Range(0,History).Select(_ => new Picture()).ToArray();
+    private readonly Picture[] tape = CreateTape();
+    private static Picture[] CreateTape()
+    {
+        var frames = new Picture[History];
+        for (int i = 0; i < History; i++) frames[i] = new Picture();
+        return frames;
+    }
     private int write, replayTicks, goalTick, impactTick;
     private Vector3 impact, springSpeed;
     private float zoom;
@@ -59,8 +64,9 @@ public partial class KickOff
         else goalTick = -1;
         frame.Impact = impact;
         frame.Ripple = impactTick < 0 ? 3 : (match.Tick-impactTick)/120f;
-        foreach (var p in match.Players)
+        for (int i = 0; i < 22; i++)
         {
+            var p = match.Players[i];
             var pad = p.Team == 0 ? home : away;
             float prep = match.Selected[p.Team] == p.Id && (p.Team == 0 || local) ? pad.Windup : 0;
             bool scorer = match.State == Phase.Goal && p.Team == (match.Direction(0) == Mathf.Sign(match.Ball.P.X) ? 0 : 1);
@@ -69,8 +75,9 @@ public partial class KickOff
                 cheer, match.State == Phase.Goal && !scorer,hit?.Player==p.Id?hit:null);
         }
         // Back-fill the lead-in of each event the simulation just resolved.
-        foreach (var p in match.Players)
+        for (int i = 0; i < 22; i++)
         {
+            var p = match.Players[i];
             var now = frame.Bodies[p.Id];
             if(now.Tap==0 || p.SaveTick==match.Tick || hit?.Player==p.Id){
                 for(int j=1;j<=Lag;j++){

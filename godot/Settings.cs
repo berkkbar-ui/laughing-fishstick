@@ -3,6 +3,7 @@ public partial class KickOff {
     bool options, listening, second;
     Key[] EditKeys=>second?away.Bindings:home.Bindings;
     int opt, quality=1;
+    WorldEnvironment? world;
     readonly ConfigFile prefs=new();
     const string SettingsPath="user://match.cfg";
     static readonly string[] Rows=["Graphics","Stadium","Ball & tackles","Whistle","Pass","Through ball","Loft","Shoot","Tackle","Switch","Pass assistance"];
@@ -22,7 +23,8 @@ public partial class KickOff {
         var v=GetViewport();
         v.Msaa3D=quality==0?Viewport.Msaa.Disabled:quality==1?Viewport.Msaa.Msaa2X:Viewport.Msaa.Msaa4X;
         v.Scaling3DScale=quality==0?.76f:1f;
-        foreach(WorldEnvironment w in FindChildren("*","WorldEnvironment",true,false))w.Environment.SsaoEnabled=quality>0;
+        world??=FindChildren("*","WorldEnvironment",true,false)[0] as WorldEnvironment;
+        if(world!=null)world.Environment.SsaoEnabled=quality>0;
     }
     bool Preferences(Key key){
         if(screen!=Screen.Setup && screen!=Screen.Pause)return false;

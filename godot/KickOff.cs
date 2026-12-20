@@ -1,7 +1,6 @@
 using Godot;
 using FootballSim;
 using System;
-using System.Linq;
 using Shape = FootballSim.Shape;
 
 public partial class KickOff : Node3D
@@ -31,7 +30,7 @@ public partial class KickOff : Node3D
         Day();
         AddChild(camera);
         camera.Current = true;
-        foreach (var name in new[] { "Pitch", "Goals", "Stadium" })
+        foreach (var name in Models)
         {
             var model = Model(name).Instantiate<Node3D>();
             AddChild(model);
@@ -48,10 +47,19 @@ public partial class KickOff : Node3D
         audio = new StadiumAudio(this);
         BuildHud();LoadPrefs();
         Preview();
-        smoke = OS.GetCmdlineUserArgs().Contains("--smoke");
-        survey=OS.GetCmdlineUserArgs().Contains("--survey");
+        smoke = HasArg("--smoke");
+        survey = HasArg("--survey");
         if (smoke) StartGame();
-        if (OS.GetCmdlineUserArgs().Contains("--scenarios")){audio.Stop();GetTree().Quit(RunScenarios() ? 0 : 1);}
+        if (HasArg("--scenarios")) { audio.Stop(); GetTree().Quit(RunScenarios() ? 0 : 1); }
+    }
+
+    private static readonly string[] Models = ["Pitch", "Goals", "Stadium"];
+
+    private static bool HasArg(string name)
+    {
+        foreach (var arg in OS.GetCmdlineUserArgs())
+            if (arg == name) return true;
+        return false;
     }
 
     private static PackedScene Model(string name) =>
@@ -62,7 +70,7 @@ public partial class KickOff : Node3D
     {
         foreach (var arg in OS.GetCmdlineUserArgs())
             if (arg.StartsWith("--seed=") && uint.TryParse(arg.AsSpan(7), out var fixedSeed)) return fixedSeed;
-        if (OS.GetCmdlineUserArgs().Contains("--smoke")) return 318;
+        if (HasArg("--smoke")) return 318;
         return (uint)(Time.GetUnixTimeFromSystem() * 1000) | 1;
     }
 

@@ -20,7 +20,9 @@ internal sealed class Athlete
     private static readonly Color[] Hair = [new("1c1612"), new("4a3220"), new("a8794a"), new("d9c08a")];
     private static readonly Dictionary<(string, Color), StandardMaterial3D> Materials = new();
     private readonly Skeleton3D skeleton;
-    private readonly List<(int index, Node3D joint, Basis rest)> bones=new();
+    private readonly List<(int index, Node3D joint, Basis rest)> boneList=new();
+    private (int index, Node3D joint, Basis rest)[] bones = [];
+    private string[][] slots = [];
     private readonly Node3D body, hips, spine, neck, head;
     private readonly Node3D[] shoulder = new Node3D[2], elbow = new Node3D[2];
     private readonly Node3D[] hip = new Node3D[2], knee = new Node3D[2], ankle = new Node3D[2];
@@ -84,7 +86,7 @@ internal sealed class Athlete
         void Bind(string name,Node3D joint){
             int index=skeleton.FindBone(name);
             if(index<0)throw new InvalidOperationException(name);
-            bones.Add((index,joint,skeleton.GetBoneGlobalRest(index).Basis.Orthonormalized()));
+            boneList.Add((index,joint,skeleton.GetBoneGlobalRest(index).Basis.Orthonormalized()));
         }
         Bind("Hips",hips); Bind("Spine",spine); Bind("Ribs",ribs); Bind("Chest",ribcage);
         Bind("Neck",neck); Bind("Head",head); Bind("Jaw",jaw);
@@ -111,6 +113,19 @@ internal sealed class Athlete
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false
         };
         parent.AddChild(chevron);
+        bones = boneList.ToArray();
+        slots = new string[parts.Count][];
+        for (int p = 0; p < parts.Count; p++)
+        {
+            var mesh = parts[p].Mesh;
+            slots[p] = new string[mesh.GetSurfaceCount()];
+            for (int s = 0; s < slots[p].Length; s++)
+            {
+                string name = mesh.SurfaceGetMaterial(s).ResourceName;
+                int dot = name.IndexOf('.');
+                slots[p][s] = dot < 0 ? name : name[..dot];
+            }
+        }
     }
 
     private static Node3D Pivot(Node3D parent, float x, float y, float z)
@@ -180,11 +195,11 @@ internal sealed class Athlete
         bool lightShirt = shirt.Luminance > .5f;
         number.Modulate = lightShirt ? new Color("0b1220") : Colors.White;
         number.OutlineModulate = lightShirt ? Colors.White : new Color("0b1220");
-        foreach (var part in parts)
-            for (int s = 0; s < part.Mesh.GetSurfaceCount(); s++)
+        for (int p = 0; p < parts.Count; p++)
+            for (int s = 0; s < slots[p].Length; s++)
             {
-                string slot = part.Mesh.SurfaceGetMaterial(s).ResourceName.Split('.')[0];
-                part.SetSurfaceOverrideMaterial(s, slot switch
+                string slot = slots[p][s];
+                parts[p].SetSurfaceOverrideMaterial(s, slot switch
                 {
                     "Shirt" => keeper ? Cloth(shirt, shirt.Darkened(.2f), 0) : Cloth(shirt, shirt.Luminance > .6f ? shirt.Darkened(.14f) : shirt.Lightened(.12f), pattern),
                     "Shorts" => Material(slot, shorts),
@@ -575,7 +590,8 @@ internal sealed class Athlete
             if((p.Hands & (1<<i))!=0 && p.Grip>0)
                 ReachIK(shoulder[i],elbow[i],p.Target+body.Basis.X*side*.08f,.30f,.355f,new Vector3(side,-1,.35f),p.Grip);
         }
-        foreach(var (index,joint,rest) in bones){
+        for(int b=0;b<bones.Length;b++){
+            var (index,joint,rest)=bones[b];
             Basis local=skeleton.GetBoneRest(index).Basis.Orthonormalized()*rest.Inverse()*joint.Basis*rest;
             skeleton.SetBonePoseRotation(index,local.GetRotationQuaternion());
         }

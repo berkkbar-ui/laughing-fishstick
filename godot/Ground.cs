@@ -77,11 +77,13 @@ public partial class KickOff
             ShadowBias = .035f, ShadowNormalBias = .62f, ShadowBlur = 1.05f,
             LightColor = new Color("fff4dc"), LightEnergy = 2.15f, LightSpecular = .7f
         });
-        foreach (var (pos, yaw) in new (Vector3, float)[] { (new(-56, 26, 37), 40), (new(56, 26, 37), -40), (new(-56, 26, -37), 140), (new(56, 26, -37), -140) })
+        Vector3[] lamps = [new(-56, 26, 37), new(56, 26, 37), new(-56, 26, -37), new(56, 26, -37)];
+        float[] yaws = [40, -40, 140, -140];
+        for (int i = 0; i < 4; i++)
         {
             AddChild(new SpotLight3D
             {
-                Position = pos, RotationDegrees = new(-58, yaw, 0), SpotRange = 92, SpotAngle = 48,
+                Position = lamps[i], RotationDegrees = new(-58, yaws[i], 0), SpotRange = 92, SpotAngle = 48,
                 LightEnergy = 6.4f, LightColor = new Color("eef4ff"), ShadowEnabled = false, LightSpecular = .45f
             });
         }

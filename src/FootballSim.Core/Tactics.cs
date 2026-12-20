@@ -18,7 +18,9 @@ namespace FootballSim
         float Line(int team)
         {
             float first = -53, second = -53;
-            foreach (var q in Players)
+            for (int p1 = 0; p1 < 22; p1++)
+            {
+                var q = Players[p1];
                 if (!q.SentOff && q.Team != team)
                 {
                     float x = q.P.X * Direction(team);
@@ -30,6 +32,7 @@ namespace FootballSim
                     else
                         second = Max(second, x);
                 }
+            }
 
             return Max(0, Max(second, Ball.P.X * Direction(team)));
         }
@@ -77,8 +80,9 @@ namespace FootballSim
             if (d < 1) return 1;
             float safe = 1;
             int dir = Direction(p.Team);
-            foreach (var o in Players)
+            for (int p2 = 0; p2 < 22; p2++)
             {
+                var o = Players[p2];
                 if (o.SentOff || o.Team == p.Team) continue;
                 if (o.Keeper && !InBox(dest, dir) && !air) continue;
                 float worst = 0;
@@ -117,8 +121,9 @@ namespace FootballSim
             V path = point - p.P;
             float len = Max(.1f, path.Length());
             float pace = Max(3.5f, Min(p.Velocity.Length() + 1.5f, 6.5f));
-            foreach (var o in Players)
+            for (int p3 = 0; p3 < 22; p3++)
             {
+                var o = Players[p3];
                 if (o.SentOff || o.Team == p.Team || o.Keeper) continue;
                 float worst = 0;
                 for (int i = 1; i <= 4; i++)
@@ -171,16 +176,20 @@ namespace FootballSim
             var carrier = Carrier >= 0 ? Players[Carrier] : null;
             bool wideFinal = attack && carrier != null && Abs(b.Y) > 13 && bx > 26;
             int supports = 0, runners = 0;
-            foreach (var q in Players)
-                if (q.Team == team && q.RunUntil > Tick) runners++;
+            for (int p4 = 0; p4 < 22; p4++)
+            {
+                var q = Players[p4];
+                    if (q.Team == team && q.RunUntil > Tick) runners++;
+            }
             // Plan one run in behind per think when the carrier can play forward.
             if (attack && carrier != null && carrier.Team == team && runners < 2 && bx > -30 && V.Dot(carrier.Face, new V(dir, 0)) > .2f
                 && Tick >= nextRun[team] && Rand() < .2f + .05f * Level[team])
             {
                 Player? runner = null;
                 float bestGap = 0;
-                foreach (var q in Players)
+                for (int p5 = 0; p5 < 22; p5++)
                 {
+                    var q = Players[p5];
                     if (q.Team != team || q.SentOff || q.Keeper || q.Id == Carrier || q.RunUntil > Tick || Row(q) == 0) continue;
                     float ax = q.P.X * dir;
                     if (ax < bx - 5 || ax > line + .5f) continue;
@@ -197,15 +206,18 @@ namespace FootballSim
             }
             // Overlap: the full-back on the ball side goes outside a wide carrier in the attacking half.
             if (attack && carrier != null && carrier.Team == team && Abs(carrier.P.Y) > 15 && bx > -5 && Tick >= nextOverlap[team] && Rand() < .25f)
-                foreach (var q in Players)
-                    if (q.Team == team && !q.SentOff && Row(q) == 0 && Abs(Slot(q).Y) > 15 && Sign(Slot(q).Y * dir) == Sign(carrier.P.Y) && q.RunUntil < Tick)
-                    {
-                        q.RunUntil = Tick + 180;
-                        nextOverlap[team] = Tick + 480;
-                        q.RunTarget = new V(dir * Min(End - 10, bx + 12), Sign(carrier.P.Y) * 29);
-                        Teams[team].Runs++;
-                        break;
-                    }
+                for (int p6 = 0; p6 < 22; p6++)
+                {
+                    var q = Players[p6];
+                        if (q.Team == team && !q.SentOff && Row(q) == 0 && Abs(Slot(q).Y) > 15 && Sign(Slot(q).Y * dir) == Sign(carrier.P.Y) && q.RunUntil < Tick)
+                        {
+                            q.RunUntil = Tick + 180;
+                            nextOverlap[team] = Tick + 480;
+                            q.RunTarget = new V(dir * Min(End - 10, bx + 12), Sign(carrier.P.Y) * 29);
+                            Teams[team].Runs++;
+                            break;
+                        }
+                }
 
             for (int i = team * 11; i < team * 11 + 11; i++)
             {
@@ -292,8 +304,9 @@ namespace FootballSim
                     // Mark the most dangerous attacker near this zone, goal-side, and follow runners.
                     Player? mark = null;
                     float bestRisk = 0;
-                    foreach (var a in Players)
+                    for (int p7 = 0; p7 < 22; p7++)
                     {
+                        var a = Players[p7];
                         if (a.SentOff || a.Team == team || a.Keeper || a.Id == Carrier) continue;
                         float dz = V.Distance(a.P, p.Target);
                         if (dz > 13) continue;
@@ -332,8 +345,9 @@ namespace FootballSim
                     V spot = carrier.P + Rotate(new V(dir, 0), a) * dist;
                     if (Abs(spot.Y) > Side - 2 || Abs(spot.X) > End - 3 || spot.X * dir > line - .5f) continue;
                     float lane = 9;
-                    foreach (var o in Players)
+                    for (int p8 = 0; p8 < 22; p8++)
                     {
+                        var o = Players[p8];
                         if (o.SentOff || o.Team == p.Team) continue;
                         V rel = o.P - carrier.P, path = spot - carrier.P;
                         float t = Math.Clamp(V.Dot(rel, path) / path.LengthSquared(), 0, 1);
@@ -552,8 +566,9 @@ namespace FootballSim
 
             // Passes to feet, into space ahead of runners, and crosses into the box.
             bool wide = Abs(Ball.P.Y) > 12 && Ball.P.X * dir > 26;
-            foreach (var q in Players)
+            for (int p9 = 0; p9 < 22; p9++)
             {
+                var q = Players[p9];
                 if (q.SentOff || q.Team != p.Team || q.Id == p.Id) continue;
                 if (q.Keeper) continue;
                 // Never play a ball across the face of your own goal.
@@ -662,8 +677,9 @@ namespace FootballSim
             int id = -1, dir = Direction(p.Team);
             float best = float.MinValue, line = Line(p.Team);
             bool steering = human && aim.LengthSquared() > .09f;
-            foreach (var q in Players)
+            for (int p10 = 0; p10 < 22; p10++)
             {
+                var q = Players[p10];
                 if (q.SentOff || q.Team != p.Team || q.Id == p.Id)
                     continue;
                 V delta = q.P - Ball.P;
@@ -678,14 +694,17 @@ namespace FootballSim
                 V lead = q.P + q.Velocity * Min(.6f, d / 20);
                 V run = lead - Ball.P;
                 float runLength = Max(.1f, run.Length());
-                foreach (var o in Players)
-                    if (o.Team != p.Team && !o.SentOff)
-                    {
-                        V relative = o.P + o.Velocity * .25f - Ball.P;
-                        float t = Math.Clamp(V.Dot(relative, run) / (runLength * runLength), 0, 1);
-                        if (t > .06f)
-                            lane = Min(lane, V.Distance(relative, t * run));
-                    }
+                for (int p11 = 0; p11 < 22; p11++)
+                {
+                    var o = Players[p11];
+                        if (o.Team != p.Team && !o.SentOff)
+                        {
+                            V relative = o.P + o.Velocity * .25f - Ball.P;
+                            float t = Math.Clamp(V.Dot(relative, run) / (runLength * runLength), 0, 1);
+                            if (t > .06f)
+                                lane = Min(lane, V.Distance(relative, t * run));
+                        }
+                }
 
                 float score = (p.P.X * dir < -30 ? delta.X * dir * .72f : 0) + Min(9, Space(p.Team, q.P)) + .24f * dir * delta.X - Abs(d - 12) * .72f + lane * 2.3f;
                 if (!human)

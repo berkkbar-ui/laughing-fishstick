@@ -18,8 +18,38 @@ public partial class KickOff
     private Font title = null!, bold = null!;
     private int cursor;
     private static readonly string[] Levels = ["BEGINNER","AMATEUR","PROFESSIONAL","WORLD CLASS"];
+    private static readonly string[] ShirtNumbers = CreateShirtNumbers();
+    private static readonly string[] UpperNames = CreateUpperNames();
+    private static readonly string[] PillLabels = CreatePillLabels();
+    private static readonly int[][] FormLines = [[1,4,3,3],[1,4,4,2],[1,3,5,2]];
+    private static readonly V[] CrestOutline = [new(-49,-39),new(0,-55),new(49,-39),new(44,16),new(28,39),new(0,58),new(-28,39),new(-44,16)];
+    private readonly V[] cardCorner = new V[10];
+    private readonly V[] crestScratch = new V[8], crestScratchB = new V[8];
+    private int hudSeconds = -1, hudGoals0 = -1, hudGoals1 = -1, hudAdded = -1, hudPeriod = -1, hudPen0 = -1, hudPen1 = -1;
+    private int hudLast = -1, hudScoring = -1, hudOwn = -1, hudGoal0 = -1, hudGoal1 = -1;
+    private int hudIntervalPeriod = -1, hudInterval0 = -1, hudInterval1 = -1;
+    private string hudClock = "00:00", hudScore0 = "0", hudScore1 = "0", hudPeriodLabel = "H1", hudPens = "PEN   0 – 0";
+    private string hudGoalLine = "", hudInterval = "HALF TIME   0 – 0";
     private int difficulty = 2;
     private int RowCount => screen == Screen.Setup ? 8 : screen == Screen.Result ? 1 : 2;
+    private static string[] CreateShirtNumbers()
+    {
+        var n = new string[11];
+        for (int i = 0; i < 11; i++) n[i] = $"{i + 1:00}";
+        return n;
+    }
+    private static string[] CreateUpperNames()
+    {
+        var n = new string[Names.Length];
+        for (int i = 0; i < Names.Length; i++) n[i] = Names[i].ToUpperInvariant();
+        return n;
+    }
+    private static string[] CreatePillLabels()
+    {
+        var n = new string[Names.Length];
+        for (int i = 0; i < Names.Length; i++) n[i] = $"{ShirtNumbers[i % 11]}    {UpperNames[i]}";
+        return n;
+    }
 
     private void BuildHud()
     {
@@ -88,42 +118,45 @@ public partial class KickOff
         {
             float a = i*Mathf.Pi/2;
             var center = new V(i is 0 or 3 ? x+w-radius : x+radius, i<2 ? y+h-radius : y+radius);
-            var corners = new V[10];
-            corners[0] = center;
-            for(int j=0;j<=8;j++) corners[j+1] = center + V.FromAngle(a+j*Mathf.Pi/16)*radius;
-            overlay.DrawColoredPolygon(corners,color);
+            cardCorner[0] = center;
+            for(int j=0;j<=8;j++) cardCorner[j+1] = center + V.FromAngle(a+j*Mathf.Pi/16)*radius;
+            overlay.DrawColoredPolygon(cardCorner,color);
         }
     }
 
     private void Crest(int club,V pos,float scale)
     {
         Color c = Kits[club], trim = Trim[club];
-        void Shape(Color color,float size,params V[] path)
+        void Shape(Color color,float size,V[] path,V[] dest)
         {
-            for(int k=0;k<path.Length;k++) path[k]=pos+path[k]*scale*size;
+            for(int k=0;k<path.Length;k++) dest[k]=pos+path[k]*scale*size;
+            overlay.DrawColoredPolygon(dest,color);
+        }
+        void Glyph(Color color,params V[] path)
+        {
+            for(int k=0;k<path.Length;k++) path[k]=pos+path[k]*scale;
             overlay.DrawColoredPolygon(path,color);
         }
-        V[] shape = [new(-49,-39),new(0,-55),new(49,-39),new(44,16),new(28,39),new(0,58),new(-28,39),new(-44,16)];
-        Shape(Ice,1.03f,(V[])shape.Clone());
-        Shape(trim,.965f,(V[])shape.Clone());
-        Shape(c,.86f,shape);
+        Shape(Ice,1.03f,CrestOutline,crestScratch);
+        Shape(trim,.965f,CrestOutline,crestScratchB);
+        Shape(c,.86f,CrestOutline,crestScratch);
         switch (club)
         {
             case 0:
-                Shape(Ice,1,new(-26,8),new(0,-31),new(0,8));
-                Shape(Ice,1,new(6,-19),new(26,8),new(6,8));
-                Shape(trim,1,new(-28,13),new(28,13),new(16,23),new(-16,23));
+                Glyph(Ice,new(-26,8),new(0,-31),new(0,8));
+                Glyph(Ice,new(6,-19),new(26,8),new(6,8));
+                Glyph(trim,new(-28,13),new(28,13),new(16,23),new(-16,23));
                 break;
             case 1:
-                Shape(trim,1,new(-32,19),new(-1,-29),new(31,19),new(14,19),new(-1,-5),new(-16,19));
-                Shape(trim,1,new(-7,19),new(0,9),new(7,19));
+                Glyph(trim,new(-32,19),new(-1,-29),new(31,19),new(14,19),new(-1,-5),new(-16,19));
+                Glyph(trim,new(-7,19),new(0,9),new(7,19));
                 break;
             case 2:
-                Shape(trim,1,new(-21,-23),new(-8,-23),new(-8,10),new(0,16),new(8,10),new(8,-23),
+                Glyph(trim,new(-21,-23),new(-8,-23),new(-8,10),new(0,16),new(8,10),new(8,-23),
                     new(21,-23),new(21,17),new(0,31),new(-21,17));
                 break;
             default:
-                Shape(trim,1,new(5,-29),new(-22,5),new(-3,5),new(-9,31),new(23,-8),new(6,-8),new(20,-29));
+                Glyph(trim,new(5,-29),new(-22,5),new(-3,5),new(-9,31),new(23,-8),new(6,-8),new(20,-29));
                 break;
         }
     }
@@ -195,7 +228,7 @@ public partial class KickOff
         Txt(Clubs[club].ToUpperInvariant(),x+179,389,45,Ice,0,title);
         Arrows(x,315,115,row);
         Field(new Rect2(x+120,447,394,186),new Color("83afa865"));
-        var lines = shapes[t] switch { 0 => new[]{1,4,3,3}, 1 => new[]{1,4,4,2}, _ => new[]{1,3,5,2} };
+        var lines = FormLines[shapes[t]];
         for(int line=0;line<4;line++)
         for(int slot=0;slot<lines[line];slot++)
         {
@@ -264,8 +297,9 @@ public partial class KickOff
         Line(new(mid.X,pitch.Position.Y),new(mid.X,pitch.End.Y),color);
         overlay.DrawArc(mid,pitch.Size.Y*.15f,0,Mathf.Tau,48,color,1.5f,true);
         Dot(mid,2,color);
-        foreach(int side in new[]{-1,1})
+        for(int s=0;s<2;s++)
         {
+            int side=s==0?-1:1;
             float x=mid.X+side*pitch.Size.X*.5f;
             var width=pitch.Size.X*.155f;
             overlay.DrawRect(new(x-(side==1?width:0),mid.Y-pitch.Size.Y*.29f,width,pitch.Size.Y*.58f),color,false,1.5f);
@@ -278,8 +312,21 @@ public partial class KickOff
     {
         int seconds=match.Clock<=240 && match.State==Phase.KickOff ? (match.Period<2?match.Period*45:90+15*(match.Period-2))*60 : (int)(match.Minute*60);
         bool added=match.Added>0 && match.Remaining<=match.Added;
+        if(seconds!=hudSeconds){hudSeconds=seconds;hudClock=$"{seconds/60:00}:{seconds%60:00}";}
+        if(match.Teams[0].Goals!=hudGoals0){hudGoals0=match.Teams[0].Goals;hudScore0=hudGoals0.ToString();}
+        if(match.Teams[1].Goals!=hudGoals1){hudGoals1=match.Teams[1].Goals;hudScore1=hudGoals1.ToString();}
+        int addedMin=added?(int)Math.Ceiling(match.Added*45.0/((regulation?2700:180)*120)):0;
+        if(match.Teams[0].Penalties!=hudPen0 || match.Teams[1].Penalties!=hudPen1){
+            hudPen0=match.Teams[0].Penalties;hudPen1=match.Teams[1].Penalties;
+            hudPens=$"PEN   {hudPen0} – {hudPen1}";
+        }
+        if(match.Period!=hudPeriod || addedMin!=hudAdded){
+            hudPeriod=match.Period;hudAdded=addedMin;
+            hudPeriodLabel=match.Period<2? (match.Period==0?"H1":"H2") : (match.Period==2?"ET1":"ET2");
+            if(addedMin>0) hudPeriodLabel += "   +"+addedMin;
+        }
         Card(36,28,492,68,Glass,16);
-        Txt($"{seconds/60:00}:{seconds%60:00}",40,76,26,Lime,125);
+        Txt(hudClock,40,76,26,Lime,125);
         for(int t=0;t<2;t++)
         {
             int x=t==0?165:397;
@@ -287,17 +334,17 @@ public partial class KickOff
             Rect(t==0?x:x+108,33,7,61,Kits[teams[t]]);
             Txt(Short[teams[t]],x,73,25,Ice,115,title);
             Rect(280+58*t,33,57,61,Ice);
-            Txt($"{match.Teams[t].Goals}",280+58*t,74,28,Ink,57,title);
+            Txt(t==0?hudScore0:hudScore1,280+58*t,74,28,Ink,57,title);
         }
-        string period=match.Period<2?$"H{match.Period+1}":$"ET{match.Period-1}";
-        if(added) period += "   +"+Math.Ceiling(match.Added*45.0/((regulation?2700:180)*120));
+        string period=hudPeriodLabel;
         string label=match.State switch
         {
-            Phase.Shootout => $"PEN   {match.Teams[0].Penalties} – {match.Teams[1].Penalties}",
+            Phase.Shootout => hudPens,
             Phase.Play => match.Advantage?"ADVANTAGE":period,
             Phase.KickOff => "KICK OFF", Phase.Goal => "GOAL", Phase.Penalty => "PENALTY • SHOOT", Phase.Interval => match.IntervalTitle,
             Phase.GoalKick => "GOAL KICK", Phase.FreeKick => "FREE KICK",
-            _ => match.State.ToString().ToUpperInvariant()
+            Phase.Throw => "THROW", Phase.Corner => "CORNER",
+            _ => "FINISHED"
         };
         Card(40,99,236,39,Glass,8);
         Txt(label,40,125,17,Ice,236);
@@ -312,15 +359,27 @@ public partial class KickOff
         if(match.State==Phase.Goal)
         {
             int scoring=match.ScoringTeam;
+            int own=match.OwnGoal?1:0;
+            if(match.Last!=hudLast || scoring!=hudScoring || own!=hudOwn || match.Teams[0].Goals!=hudGoal0 || match.Teams[1].Goals!=hudGoal1)
+            {
+                hudLast=match.Last;hudScoring=scoring;hudOwn=own;
+                hudGoal0=match.Teams[0].Goals;hudGoal1=match.Teams[1].Goals;
+                hudGoalLine=$"{UpperNames[match.Last]}   ·   {Short[teams[scoring]]}   {hudScore0} – {hudScore1}";
+            }
             Card(520,292,560,150,new Color("041222e0"),22);
             Rect(537,292,526,7,Kits[teams[scoring]]);
-            Txt(match.OwnGoal?"OWN GOAL":"GOAL!",520,372,76,Lime,560,title);
-            Txt($"{Names[match.Last].ToUpperInvariant()}   ·   {Short[teams[scoring]]}   {match.Teams[0].Goals} – {match.Teams[1].Goals}",520,418,24,Ice,560);
+            Txt(own==1?"OWN GOAL":"GOAL!",520,372,76,Lime,560,title);
+            Txt(hudGoalLine,520,418,24,Ice,560);
         }
         else if(match.State==Phase.Interval)
         {
+            if(match.Period!=hudIntervalPeriod || match.Teams[0].Goals!=hudInterval0 || match.Teams[1].Goals!=hudInterval1)
+            {
+                hudIntervalPeriod=match.Period;hudInterval0=match.Teams[0].Goals;hudInterval1=match.Teams[1].Goals;
+                hudInterval=$"{match.IntervalTitle}   {hudScore0} – {hudScore1}";
+            }
             Card(560,300,480,120,new Color("041222d8"),22);
-            Txt($"{match.IntervalTitle}   {match.Teams[0].Goals} – {match.Teams[1].Goals}",560,376,42,Ice,480,title);
+            Txt(hudInterval,560,376,42,Ice,480,title);
         }
         PlayerPill(0,40);
         PlayerPill(1,1200);
@@ -328,8 +387,9 @@ public partial class KickOff
         Rect(667,715,266,149,new Color("1f6a3a55"));
         Field(new(667,715,266,149),new Color("d8efe8a8"));
         V Radar(System.Numerics.Vector2 p) => new(800+p.X*266/105,789.5f-p.Y*149/68);
-        foreach(var p in match.Players)
+        for(int i=0;i<22;i++)
         {
+            var p=match.Players[i];
             if(p.SentOff)continue;
             var pos=Radar(p.P);
             if(p.Id==match.Selected[p.Team]) Dot(pos,7,Ice);
@@ -347,7 +407,7 @@ public partial class KickOff
         var player=match.Players[id];
         Card(x,769,360,88,Glass,22);
         Crest(teams[t],new(x+42,813),.48f);
-        Txt($"{id%11+1:00}    {Names[id].ToUpperInvariant()}",x+83,809,23,Ice,0,title);
+        Txt(PillLabels[id],x+83,809,23,Ice,0,title);
         Rect(x+83,824,188,7,Stroke);
         Rect(x+83,824,188*player.Stamina,7,player.Stamina>.3f?Lime:new Color("ff7656"));
         float power=t==0 ? home.Power : local ? away.Power : 0;

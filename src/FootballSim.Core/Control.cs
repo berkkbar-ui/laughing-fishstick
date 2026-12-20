@@ -62,7 +62,9 @@ namespace FootballSim
             }
             // An opponent closer to a ball that has left the carrier's feet nicks it.
             if (dist > .7f)
-                foreach (var o in Players)
+                for (int p1 = 0; p1 < 22; p1++)
+                {
+                    var o = Players[p1];
                     if (!o.SentOff && o.Team != p.Team && o.Cooldown <= 0 && o.Slide == 0 && !o.Kicking(Tick)
                         && V.DistanceSquared(o.P, Ball.P) < .36f && V.DistanceSquared(o.P, Ball.P) < dist * dist)
                     {
@@ -72,14 +74,16 @@ namespace FootballSim
                         Teams[o.Team].Interceptions++;
                         return;
                     }
+                }
             Ball.Step();
             rel = Ball.P - p.P;
             dist = rel.Length();
 
             // Shielding: an opponent close behind the carrier.
             p.Shield = 0;
-            foreach (var opponent in Players)
+            for (int p2 = 0; p2 < 22; p2++)
             {
+                var opponent = Players[p2];
                 if (opponent.Team == p.Team || opponent.SentOff) continue;
                 var gap = opponent.P - p.P;
                 if (gap.LengthSquared() < 3.24f && V.Dot(gap, p.Face) < -.22f)
@@ -292,9 +296,12 @@ namespace FootballSim
             float open = Space(p.Team, p.P + forward * 4);
             if (open > 4) return forward;
             V away = default;
-            foreach (var o in Players)
+            for (int p3 = 0; p3 < 22; p3++)
+            {
+                var o = Players[p3];
                 if (!o.SentOff && o.Team != p.Team && V.DistanceSquared(o.P, p.P) < 25)
                     away += Unit(p.P - o.P);
+            }
             if (away == default) return default;
             away = Unit(away + forward * .5f);
             // Never cushion the ball back toward your own goal mouth.
@@ -309,8 +316,9 @@ namespace FootballSim
             float line = Line(team);
             Player? best = null;
             float bestScore = float.MinValue;
-            foreach (var q in Players)
+            for (int p4 = 0; p4 < 22; p4++)
             {
+                var q = Players[p4];
                 if (q.SentOff || q.Team != team || q.Keeper || q.Id == Carrier || q.RunUntil > Tick) continue;
                 float ax = q.P.X * dir;
                 float score = ax * .8f + Min(10, Space(team, q.P + new V(dir * 8, 0))) * 2 - Abs(q.P.Y) * .1f;

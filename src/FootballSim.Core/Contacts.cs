@@ -29,8 +29,9 @@ namespace FootballSim
             float xg = Quality(End - ball.X * dir, Abs(ball.Y), composure);
             if (dist < .5f) return xg;
             V axis = to / dist;
-            foreach (var o in Players)
+            for (int p1 = 0; p1 < 22; p1++)
             {
+                var o = Players[p1];
                 if (o.SentOff || o.Team == team || o.Keeper) continue;
                 V v = o.P - ball;
                 float along = V.Dot(v, axis);
@@ -315,10 +316,12 @@ namespace FootballSim
                 // Compare shooting corridors at the predicted time of interception.
                 if(Quick && !human && kind!=Kick.Header){
                     float bestLane=float.NegativeInfinity;
-                    foreach(float y in new[]{-2.65f,0,2.65f}){
+                    for(int lane=0;lane<3;lane++){
+                        float y=lane==0?-2.65f:lane==1?0:2.65f;
                         V ray=toGoal+new V(0,y);
                         float clearance=3;
-                        foreach(var defender in Players){
+                        for(int i=0;i<22;i++){
+                            var defender=Players[i];
                             if(defender.Team==t || defender.SentOff)continue;
                             V rel=defender.P-Ball.P;
                             float fraction=V.Dot(rel,ray)/Max(.01f,ray.LengthSquared());
@@ -416,8 +419,11 @@ namespace FootballSim
             if (origin is not (Phase.Throw or Phase.Corner or Phase.GoalKick))
             {
                 float line = Line(t);
-                foreach (var mate in Players)
-                    if (!mate.SentOff && mate.Team == t && mate.Id != p.Id && mate.P.X * dir > line) offside |= 1 << mate.Id;
+                for (int p2 = 0; p2 < 22; p2++)
+                {
+                    var mate = Players[p2];
+                        if (!mate.SentOff && mate.Team == t && mate.Id != p.Id && mate.P.X * dir > line) offside |= 1 << mate.Id;
+                }
             }
             through = kind == Kick.Through;
             if (id >= 0) Receiver = Selected[t] = id;
@@ -463,8 +469,9 @@ namespace FootballSim
         {
             int hit = -1;
             float best = float.MaxValue;
-            foreach (var p in Players)
+            for (int p3 = 0; p3 < 22; p3++)
             {
+                var p = Players[p3];
                 if (p.SentOff || p.Cooldown > 0 || p.Slide > 0 || p.Kicking(Tick)) continue;
                 if (p.Id == Last && Tick - p.LastAction < 30 && p.Contact != Touch.Control && p.Contact != Touch.Chest) continue;
                 float d = V.DistanceSquared(p.P, Ball.P);

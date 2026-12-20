@@ -63,7 +63,7 @@ namespace FootballSim
             World = authority.Snapshot();
             while (pending.Count > 0 && pending.Peek().Tick <= confirmed)
                 pending.Dequeue();
-            foreach (var f in pending)
+            foreach (Frame f in pending)
                 World.Step(f.Home, f.Away);
         }
     }
