@@ -90,8 +90,8 @@ public class Fouls
         Assert.False(m.Advantage, "an old advantage must not interrupt play after the penalty");
     }
 
-    // Away 12 lunges through the back of home 9 and misses the ball. Whether a clip is a foul is seeded.
-    static Match StandingFoul(float speed)
+    // An away player lunges through the back of home 9 and misses the ball. Whether a clip is a foul is seeded.
+    static Match StandingFoul(float speed, int id = 12)
     {
         for (uint seed = 1; seed <= 40; seed++)
         {
@@ -99,7 +99,7 @@ public class Fouls
             foreach (var p in m.Players) { p.P = new V(p.Id * 2 - 42, p.Team == 0 ? 31 : -31); p.Velocity = default; }
             var victim = m.Players[9];
             victim.P = default; victim.Face = V.UnitX;
-            var tackler = m.Players[12];
+            var tackler = m.Players[id];
             tackler.P = new V(-.8f, 0); tackler.Face = V.UnitX; tackler.Velocity = V.UnitX * speed;
             m.Ball = new Ball { P = new V(.9f, 0), H = MathGame.R };
             m.GiveBall(9);
@@ -118,6 +118,17 @@ public class Fouls
 
     [Fact]
     public void AStandingFoulAtARunIsBooked() => Assert.Equal(1, StandingFoul(4.5f).Players[12].Bookings);
+
+    // Players resolve in order, so a foul by the last one must end the tick as well.
+    [Theory]
+    [InlineData(12)]
+    [InlineData(21)]
+    public void TheFreeKickIsUntouchedUntilItIsTaken(int tackler)
+    {
+        var m = StandingFoul(2.4f, tackler);
+        Assert.Equal(-1, m.Carrier);
+        Assert.Equal(V.Zero, m.Ball.Velocity);
+    }
 
     [Fact]
     public void ASlideFromBehindIsBookedAtAnySpeed()

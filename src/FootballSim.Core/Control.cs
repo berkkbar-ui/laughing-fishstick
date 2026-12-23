@@ -59,7 +59,7 @@ namespace FootballSim
             {
                 Carrier = -1;
                 Ball.Step();
-                Loose(null, null);
+                Loose();
                 return;
             }
             // An opponent closer to a ball that has left the carrier's feet nicks it.
@@ -72,7 +72,7 @@ namespace FootballSim
                     {
                         Carrier = -1;
                         Ball.Step();
-                        Receive(o, orders[o.Id], false);
+                        Receive(o, orders[o.Id], Human(o));
                         Teams[o.Team].Interceptions++;
                         return;
                     }

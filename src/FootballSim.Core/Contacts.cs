@@ -471,7 +471,7 @@ namespace FootballSim
         }
 
         // Loose ball: the nearest player who can legally play it brings it under control, heads, chests or blocks it.
-        void Loose(Command? home, Command? away)
+        void Loose()
         {
             int hit = -1;
             float best = float.MaxValue;
@@ -491,8 +491,7 @@ namespace FootballSim
             }
             if (hit < 0) return;
             var r = Players[hit];
-            bool human = hit == Selected[r.Team] && (r.Team == 0 ? home : away).HasValue;
-            Receive(r, orders[hit], human);
+            Receive(r, orders[hit], Human(r));
         }
 
         void Receive(Player p, Command cmd, bool human)

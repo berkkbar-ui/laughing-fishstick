@@ -53,6 +53,9 @@ namespace FootballSim
             return best >= 0 ? best : Selected[team];
         }
         Command[] orders = new Command[22];
+        // Whether each team has a human at the controls this tick, who then steers the selected player.
+        bool[] manned = new bool[2];
+        bool Human(Player p) => manned[p.Team] && p.Id == Selected[p.Team];
         readonly int half;
         readonly bool knockout;
         // CPU difficulty per team: 0 Beginner, 1 Amateur, 2 Professional (baseline), 3 World Class.
@@ -220,6 +223,8 @@ namespace FootballSim
             if (State == Phase.Finished)
                 return;
             Tick++;
+            manned[0] = home.HasValue;
+            manned[1] = away.HasValue;
             if (State is Phase.Shootout or Phase.Penalty)
             {
                 Penalty(home, away);
@@ -322,7 +327,7 @@ namespace FootballSim
             {
                 var p = Players[n];
                 if (p.SentOff) continue;
-                bool human = p.Id == Selected[p.Team] && (p.Team == 0 ? home : away).HasValue;
+                bool human = Human(p);
                 var input = human ? (p.Team == 0 ? home : away) : null;
                 var order = input ?? Bot(p);
                 if (input.HasValue && Receiver == p.Id && order.Move == default && order.Action == Act.None)
@@ -384,6 +389,7 @@ namespace FootballSim
                 if (p.KickKind != Kick.None && p.KickStrike == Tick) Strike(p);
                 if (State != Phase.Play) return;
                 if (p.LungeTick > 0 && p.LungeTick + Lunge == Tick) ResolveLunge(p);
+                if (State != Phase.Play) return;
             }
 
             if (Carrier >= 0)
@@ -397,7 +403,7 @@ namespace FootballSim
             else
             {
                 Ball.Step();
-                Loose(home, away);
+                Loose();
             }
             if (State != Phase.Play)
                 return;

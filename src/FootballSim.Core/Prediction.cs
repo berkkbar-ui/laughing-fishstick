@@ -14,6 +14,7 @@ namespace FootballSim
             m.chaser = (int[])chaser.Clone();
             m.cover = (int[])cover.Clone();
             m.orders = (Command[])orders.Clone();
+            m.manned = (bool[])manned.Clone();
             m.Level = (int[])Level.Clone();
             m.nextRun = (int[])nextRun.Clone();
             m.nextOverlap = (int[])nextOverlap.Clone();
