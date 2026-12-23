@@ -99,6 +99,10 @@ namespace FootballSim
         public static V Rotate(V v, float a) => new V(v.X * Cos(a) - v.Y * Sin(a), v.Y * Cos(a) + v.X * Sin(a));
         public static V Left(V face) => new V(-face.Y, face.X);
         public static float Cross2(V a, V b) => a.X * b.Y - a.Y * b.X;
+        // System.Numerics' own Lerp and Reflect use FMA where the CPU has it, which changes the last bit and
+        // makes seeded matches drift between machines. Use these in the simulation instead.
+        public static V Lerp(V a, V b, float t) => a * (1 - t) + b * t;
+        public static V Reflect(V v, V n) => v - 2 * V.Dot(v, n) * n;
         // Closed form for dv/dt = -a - k v². Clamp at rest.
         public static float Launch(float d, float residual) => Sqrt((residual * residual + RollDecel / Drag) * Exp(2 * Drag * d) - RollDecel / Drag);
         public static float Roll(float s, float t)

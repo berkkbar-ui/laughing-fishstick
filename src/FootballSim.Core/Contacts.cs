@@ -366,7 +366,7 @@ namespace FootballSim
                 var q = Players[id];
                 // Lead a moving receiver by the flight time.
                 float flight = Dist(Ball.P, p.PlanDest) / (air ? 18 : 15);
-                dest = p.PlanAct == Act.Through || kind == Kick.Cross ? p.PlanDest : V.Lerp(p.PlanDest, q.P + q.Velocity * flight, .6f);
+                dest = p.PlanAct == Act.Through || kind == Kick.Cross ? p.PlanDest : Lerp(p.PlanDest, q.P + q.Velocity * flight, .6f);
             }
             else if (kind is Kick.Clear or Kick.Punt && !human)
             {
@@ -551,7 +551,7 @@ namespace FootballSim
                 p.Contact = Touch.Block;
                 stats.Blocks++;
                 p.Cooldown = 22;
-                Ball.Velocity = V.Reflect(Ball.Velocity, Unit(Ball.P - p.P)) * .38f + p.Velocity * .25f;
+                Ball.Velocity = Reflect(Ball.Velocity, Unit(Ball.P - p.P)) * .38f + p.Velocity * .25f;
                 Ball.Lift = Rand() * 3;
                 return;
             }

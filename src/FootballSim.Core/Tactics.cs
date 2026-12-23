@@ -324,7 +324,7 @@ namespace FootballSim
                         V goalSide = mark.P + mark.Velocity * .25f + Unit(goal - mark.P) * gap + Unit(b - mark.P) * .6f;
                         float w = runner ? .75f : own < -30 ? .55f : own < -15 ? .45f : .3f;
                         if (Dist(mark.P, b) > 30) w *= .4f;
-                        p.Target = V.Lerp(p.Target, goalSide, Math.Clamp(w + .04f * (Level[team] - 2), 0, .9f));
+                        p.Target = Lerp(p.Target, goalSide, Math.Clamp(w + .04f * (Level[team] - 2), 0, .9f));
                     }
                 }
             }

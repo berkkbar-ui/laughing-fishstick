@@ -27,6 +27,10 @@ jobs:
         run: |
           dotnet build -c Release
           dotnet test -c Release --no-build --logger "console;verbosity=detailed"
+      - name: Check that seeded matches do not depend on AVX2 or FMA
+        run: dotnet test -c Release --no-build --filter "FullyQualifiedName~Determinism"
+        env:
+          DOTNET_EnableAVX2: "0"
       - name: Build, import and smoke-test the game
         run: |
           dotnet build godot/FootballKickOff.csproj -c Debug

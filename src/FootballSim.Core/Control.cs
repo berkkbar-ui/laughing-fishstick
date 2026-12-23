@@ -204,7 +204,7 @@ namespace FootballSim
             p.LungeTick = Tick;
             p.LungeFoot = Cross2(p.Face, Ball.P - p.P) > 0 ? 0 : 1;
             V to = Unit(Ball.P + Ball.Velocity * (Lunge * Dt) - p.P);
-            if (to != default && V.Dot(to, p.Face) > 0) p.Face = Unit(V.Lerp(p.Face, to, .7f));
+            if (to != default && V.Dot(to, p.Face) > 0) p.Face = Unit(Lerp(p.Face, to, .7f));
             Teams[p.Team].StandingTackles++;
         }
 
