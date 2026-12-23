@@ -98,7 +98,7 @@ namespace FootballSim
         // Every physical contact with the ball (boot, head, hands) as it happens: tests and the presentation
         // use it to check and to synchronise contact. Not part of the simulation state.
         public event Action<ContactEvent>? Contacted;
-        public Match(uint seed = 1, Shape a = 0, Shape b = 0, int halfSeconds = 2700, bool knockout = true, int home = 0, int away = 1)
+        public Match(uint seed = 1, Shape a = 0, Shape b = 0, int halfSeconds = 2700, bool knockout = true)
         {
             this.seed = seed;
             half = halfSeconds * 120;
@@ -107,12 +107,11 @@ namespace FootballSim
             awayShape = b;
             for (int i = 0; i < 22; i++)
             {
-                int style = i < 11 ? home : away;
                 Players[i] = new Player
                 {
                     Id = i,
-                    Pace = 7.2f + Rand() + .15f * style,
-                    Skill = .79f + .19f * Rand() - .02f * style
+                    Pace = 7.2f + Rand(),
+                    Skill = .79f + .19f * Rand()
                 };
                 float foot = Rand();
                 Players[i].Foot = foot < .24f ? 0 : 1;

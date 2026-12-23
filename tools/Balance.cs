@@ -5,7 +5,7 @@ public static class Balance {
  for(int sample=0;sample<=4;sample++){
  int n=sample==0?100:25,zero=0,pen=0,shots=0,goals=0,slides=0,fouls=0,dives=0,red=0,allGoals=0,allShots=0,home=0,away=0;
  for(int i=1;i<=n;i++){
- var m=sample==0 ? new Match((uint)i,halfSeconds:180):new Match((uint)(300+i*17),(Shape)(i%3),(Shape)((i+1)%3),180,true,i%4,(i+1)%4);
+ var m=sample==0 ? new Match((uint)i,halfSeconds:180):new Match((uint)(300+i*17),(Shape)(i%3),(Shape)((i+1)%3),180);
  if(sample>0){m.Level[0]=sample-1;m.Level[1]=2;}
  while(m.State!=Phase.Finished && m.Tick<160000){
  var previous=m.State;
