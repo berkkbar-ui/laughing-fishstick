@@ -1,47 +1,31 @@
 {
-  "version": "0.3.1",
-  "target": "ae7f3bc54240508e67d9d2a96db253bb738e1f79",
+  "version": "0.3.2",
+  "target": "19aa831c81d47deb5de44eab589d681e9cac2200",
   "assets": [
     {
-      "name": "FootballKickOff-0.3.1-QA.zip",
-      "size": 23601061,
-      "sha256": "3329aca18621df59b01cfbc1e5af3c009bdaf564c7ca250402bba158fce276fd",
+      "name": "FootballKickOff-0.3.2-QA.zip",
+      "size": 15782643,
+      "sha256": "ad162267e6d4c16cbb754b75c673e349c1e00baea0aa78ac7cc3d15aa12a6b99",
       "parts": [
-        "8c6b1c23568a49673bff545b4d0397a8a10ce46a",
-        "0bf8019a8bff197fc6bb5151ea079fc709970a97",
-        "365823b99b4bb256d50ad1f4bb8281b6ac8718bf",
-        "4aaedc3c757eb0bed194b62938823d575b7fa516"
+        "0cf6cbe008972c4e1caae40327f03e41a68b7d77",
+        "eea4188bc7af0a07b61f3f7fe7ab0fdbbb2d2d34",
+        "a404f2a2f34890f019fe20ea12fa416a769122d3"
       ]
     },
     {
-      "name": "FootballKickOff-0.3.1-source.zip",
-      "size": 8565027,
-      "sha256": "52d7582d24260ecba3c41514abe64e134ea18228c8a931c59261fca604f673d3",
+      "name": "FootballKickOff-0.3.2-source.zip",
+      "size": 8590180,
+      "sha256": "cf0dd03b72d5319a02f6aa9fe76968d2931c1e002b17337d4f373cc43c343fd1",
       "parts": [
-        "bedbc3c4456481148d743bdad74e3f4b7cb6ef5a",
-        "0d2cad465c5c7d1eca38595c08cc6243b494729a"
+        "985e7845909c01439c967ed0d6bd1704d7abd901",
+        "973ce3681d8e7a9b77509e8621ec6563c5deb26d"
       ]
     },
     {
-      "name": "FootballKickOff-0.3.1-win64.zip",
-      "size": 84445601,
-      "sha256": "cd94fdd63369aa8b948e940d8997a47c75461bfda1d6743d650381752b4ed1f7",
-      "parts": [
-        "9179646b6d51b9e465c94ff7d845818630ee25e6",
-        "7a3660b0aa43c0a461848869d100fae1e026a844",
-        "ea0e0cf900dc7d788067c9f96fd9858bb08dd5f8",
-        "080f9fc2f1e1b62bb435884626549fdd238cb7a5",
-        "08180555768a1353cd43296b3ec69f5e076e8e7f",
-        "469f462b9105f3d6d8a82a20365893e90f4cf18e",
-        "1a9016b76e1b62827ce72c0979b4ddaa183bde24",
-        "a5ef4effb618f3e2f53b9153921ed2646d40f4e0",
-        "3dae000f582a446a5705803aaf78745fb9f46770",
-        "377bdb0f7483d0edf538275aee58fcf38331d305",
-        "524b6dc621051ec6921d488b56f32c9146fdada4",
-        "4207c79e83e66e129e6ec53d639951e762dd36ac",
-        "11857619009a015fee696e175dab16f5aa5d530c",
-        "e228360645f45d9ae871f7469ba4fd609cd0b9dc"
-      ]
+      "name": "FootballKickOff-0.3.2-win64.zip",
+      "size": 86966532,
+      "sha256": "7914c4582204ea1b20b272470ddb55bad293e18353b8522c5dbc197ec4e773e6",
+      "run": 51410401225
     }
   ]
 }
