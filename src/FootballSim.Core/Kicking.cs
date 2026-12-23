@@ -102,7 +102,7 @@ namespace FootballSim
                 V need = b.P - ContactPoint(default, face, foot, at);
                 float t = k * Dt, run = Dist(p.P, need);
                 float can = Min(p.Pace, speed + 6 * t) * t + .12f;
-                if (run <= can && Dist(p.P+p.Velocity*t,need) <= 11*t*t+.14f)
+                if (run <= can && Dist(p.P + p.Velocity * t, need) <= 11 * t * t + .14f)
                 {
                     kind = at;
                     return k;

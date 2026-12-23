@@ -166,7 +166,7 @@ public partial class KickOff
                 // The lower boot carries the body's weight: it should stay put on the pitch.
                 int low1 = players[9].AnkleAt(0).Y < players[9].AnkleAt(1).Y ? 0 : 1;
                 var a = players[9].AnkleAt(low1);
-                if (lastLow == low1 && a.Y<.078f && last[low1].Y<.078f)
+                if (lastLow == low1 && a.Y < .078f && last[low1].Y < .078f)
                 {
                     slip += new Vector2(a.X - last[low1].X, a.Z - last[low1].Z).Length() * 120;
                     planted++;
@@ -187,7 +187,7 @@ public partial class KickOff
         Check(low > .035f, $"{name}: boots never sink into the pitch");
         Check(high < .30f, $"{name}: feet stay near the pitch");
         GD.Print($"loaded samples {planted}/{samples}");
-        Check(planted>samples*.16f && meanSlip < .25f, $"{name}: planted foot barely slides");
+        Check(planted > samples * .16f && meanSlip < .25f, $"{name}: planted foot barely slides");
         Check(maxTurn < .12f, $"{name}: no heading snaps");
         Check(headingErr < facing, $"{name}: faces the way it runs");
     }
@@ -240,11 +240,12 @@ public partial class KickOff
         float peak = 0;
         for (int t = 0; t < 40; t++)
         {
-            var sample=Frame(m, active, new Command());
-            if(sample.Age==0){
-                float gap=players[9].ToeAt(sample.Foot).DistanceTo(sample.Target);
+            var sample = Frame(m, active, new Command());
+            if (sample.Age == 0)
+            {
+                float gap = players[9].ToeAt(sample.Foot).DistanceTo(sample.Target);
                 GD.Print($"Boot centre-to-toe distance {gap:F3} m, foot {sample.Foot}");
-                Check(Mathf.Abs(gap-MathGame.R)<.045f,"toe reaches ball surface at strike");
+                Check(Mathf.Abs(gap - MathGame.R) < .045f, "toe reaches ball surface at strike");
             }
             peak = Mathf.Max(peak, players[9].ThighAngle(m.Players[9].KickFoot));
         }
@@ -271,11 +272,12 @@ public partial class KickOff
         Check(speed > 18, $"shot is powerful ({speed:F1} m/s)");
         for (int t = 0; t < 40; t++)
         {
-            var sample=Frame(m, active, new Command());
-            if(sample.Age==0){
-                float gap=players[9].ToeAt(sample.Foot).DistanceTo(sample.Target);
+            var sample = Frame(m, active, new Command());
+            if (sample.Age == 0)
+            {
+                float gap = players[9].ToeAt(sample.Foot).DistanceTo(sample.Target);
                 GD.Print($"Boot centre-to-toe distance {gap:F3} m, foot {sample.Foot}");
-                Check(Mathf.Abs(gap-MathGame.R)<.045f,"toe reaches ball surface at strike");
+                Check(Mathf.Abs(gap - MathGame.R) < .045f, "toe reaches ball surface at strike");
             }
             peak = Mathf.Max(peak, players[9].ThighAngle(m.Players[9].KickFoot));
         }
@@ -396,41 +398,41 @@ public partial class KickOff
         GD.Print("Goalkeeper saves");
         int saves = 0, rights = 0, lefts = 0, lowSaves = 0, highSaves = 0, wrongSide = 0, unrecovered = 0;
         foreach (float y in new[] { -9f, -3f, 0f, 4f, 10f })
-        foreach (float aim in new[] { -1f, -.4f, .4f, 1f })
-        foreach (float x in new[] { 30f, 38f })
-        {
-            var m = Arena(11);
-            var active = new[] { 9, 11 };
-            m.Players[9].P = new V(x, y); m.Players[9].Face = V.UnitX; m.Players[9].Velocity = default;
-            m.Ball = new Ball { P = new V(x + .5f, y), H = MathGame.R };
-            for (int t = 0; t < 20; t++) Frame(m, active, new Command());
-            if (m.Carrier != 9) continue;
-            float roll = 0, hands = 0, side = 0;
-            bool saved = false, recovered = true;
-            int since = 0;
-            for (int t = 0; t < 400; t++)
-            {
-                Frame(m, active, t < 80 ? new Command { Action = Act.Shoot, Move = new V(0, aim), Power = 1 } : new Command(), null, 11);
-                var k = m.Players[11];
-                if (k.LastAction == m.Tick && k.Contact == Touch.Save && !saved)
+            foreach (float aim in new[] { -1f, -.4f, .4f, 1f })
+                foreach (float x in new[] { 30f, 38f })
                 {
-                    saved = true;
-                    side = (m.Ball.P.X - k.P.X) * k.Face.Y - (m.Ball.P.Y - k.P.Y) * k.Face.X;
+                    var m = Arena(11);
+                    var active = new[] { 9, 11 };
+                    m.Players[9].P = new V(x, y); m.Players[9].Face = V.UnitX; m.Players[9].Velocity = default;
+                    m.Ball = new Ball { P = new V(x + .5f, y), H = MathGame.R };
+                    for (int t = 0; t < 20; t++) Frame(m, active, new Command());
+                    if (m.Carrier != 9) continue;
+                    float roll = 0, hands = 0, side = 0;
+                    bool saved = false, recovered = true;
+                    int since = 0;
+                    for (int t = 0; t < 400; t++)
+                    {
+                        Frame(m, active, t < 80 ? new Command { Action = Act.Shoot, Move = new V(0, aim), Power = 1 } : new Command(), null, 11);
+                        var k = m.Players[11];
+                        if (k.LastAction == m.Tick && k.Contact == Touch.Save && !saved)
+                        {
+                            saved = true;
+                            side = (m.Ball.P.X - k.P.X) * k.Face.Y - (m.Ball.P.Y - k.P.Y) * k.Face.X;
+                        }
+                        if (saved && Mathf.Abs(players[11].HipsRoll) > Mathf.Abs(roll)) { roll = players[11].HipsRoll; hands = players[11].HandHeight(); }
+                        // Judge recovery 1.25 s after the save, unless the keeper has moved on to another action.
+                        if (saved && ++since == 150 && k.Contact == Touch.Save)
+                            recovered = Mathf.Abs(players[11].HipsRoll) < .05f && players[11].HipsY > .7f;
+                        if (!Finite(m)) { Check(false, "saves: state finite"); return; }
+                    }
+                    if (!saved) continue;
+                    saves++;
+                    if (roll < -.3f) rights++; else if (roll > .3f) lefts++;
+                    if (hands < 1.3f) lowSaves++; else highSaves++;
+                    // Right of the keeper is positive "side"; a right dive rolls the hips negative.
+                    if (Mathf.Abs(side) > .6f && Mathf.Abs(roll) > .3f && Mathf.Sign(roll) == Mathf.Sign(side)) wrongSide++;
+                    if (!recovered) unrecovered++;
                 }
-                if (saved && Mathf.Abs(players[11].HipsRoll) > Mathf.Abs(roll)) { roll = players[11].HipsRoll; hands = players[11].HandHeight(); }
-                // Judge recovery 1.25 s after the save, unless the keeper has moved on to another action.
-                if (saved && ++since == 150 && k.Contact == Touch.Save)
-                    recovered = Mathf.Abs(players[11].HipsRoll) < .05f && players[11].HipsY > .7f;
-                if (!Finite(m)) { Check(false, "saves: state finite"); return; }
-            }
-            if (!saved) continue;
-            saves++;
-            if (roll < -.3f) rights++; else if (roll > .3f) lefts++;
-            if (hands < 1.3f) lowSaves++; else highSaves++;
-            // Right of the keeper is positive "side"; a right dive rolls the hips negative.
-            if (Mathf.Abs(side) > .6f && Mathf.Abs(roll) > .3f && Mathf.Sign(roll) == Mathf.Sign(side)) wrongSide++;
-            if (!recovered) unrecovered++;
-        }
         GD.Print($"[saves] {saves} saves, dives right {rights} / left {lefts}, low {lowSaves} / high {highSaves}, wrong side {wrongSide}, unrecovered {unrecovered}");
         Check(saves >= 6, "keeper makes saves against real shots");
         Check(rights > 0 && lefts > 0, "keeper dives both ways");
@@ -451,9 +453,9 @@ public partial class KickOff
             string label = $"{(high ? "high" : "low")} {(side > 0 ? "right" : "left")}";
             var m = Arena();
             var active = new[] { 9, 8, 11 };
-            m.Players[9].P=new V(27.5f,0);
-            m.Ball=new Ball{P=new V(28,0),H=MathGame.R};
-            Check(Strike(m,active,new Command{Action=Act.Shoot, Power=1}, Touch.Laces,out _)>=0,"live shot registered");
+            m.Players[9].P = new V(27.5f, 0);
+            m.Ball = new Ball { P = new V(28, 0), H = MathGame.R };
+            Check(Strike(m, active, new Command { Action = Act.Shoot, Power = 1 }, Touch.Laces, out _) >= 0, "live shot registered");
             var keeper = m.Players[11];
             keeper.P = new V(51, 0); keeper.Face = -V.UnitX; keeper.Velocity = default;
             m.Players[9].P = Park(9); m.Players[8].P = Park(8);
@@ -464,11 +466,12 @@ public partial class KickOff
             bool saved = false;
             for (int t = 0; t < 260; t++)
             {
-                var pose=Frame(m, [11], new Command(), null, 11);
-                if(m.Tick==keeper.SaveTick+Lag){
-                    float gap=players[11].GloveGap(pose.Target);
+                var pose = Frame(m, [11], new Command(), null, 11);
+                if (m.Tick == keeper.SaveTick + Lag)
+                {
+                    float gap = players[11].GloveGap(pose.Target);
                     GD.Print($"[{label}] palm to ball centre {gap:F3} m");
-                    Check(gap<.19f,"glove meets ball");
+                    Check(gap < .19f, "glove meets ball");
                 }
                 var k = m.Players[11];
                 if (k.LastAction == m.Tick && k.Contact == Touch.Save && !saved)

@@ -18,12 +18,11 @@ public partial class KickOff : Node3D
     private Match match = null!;
     private Screen screen;
     private bool local, regulation;
-    private Vector3 focus;
+    private readonly BroadcastCamera broadcast;
     private bool smoke, survey;
-    private int smokeSteps, replayDuration;
     private MeshInstance3D targetRing = null!;
-    private Vector3? restBoot, restRight;
-    private float displacement, lowestAnkle = 9;
+
+    public KickOff() => broadcast = new(camera);
 
     public override void _Ready()
     {
@@ -42,10 +41,10 @@ public partial class KickOff : Node3D
         ball = Model("Ball").Instantiate<Node3D>();
         AddChild(ball);
         for (int i = 0; i < players.Length; i++) players[i] = new Athlete(this, i / 11, i);
-        targetRing = Athlete.Ring(this,"e0ffec",.39f);
-        targetRing.Scale = new Vector3(.8f,.42f,.8f);
+        targetRing = Athlete.Ring(this, "e0ffec", .39f);
+        targetRing.Scale = new Vector3(.8f, .42f, .8f);
         audio = new StadiumAudio(this);
-        BuildHud();LoadPrefs();
+        BuildHud(); LoadPrefs();
         Preview();
         smoke = HasArg("--smoke");
         survey = HasArg("--survey");
@@ -88,7 +87,7 @@ public partial class KickOff : Node3D
             players[i].Kit(shirt, Trim[teams[p.Team]], p.Keeper, teams[p.Team] % 4);
         }
         screen = Screen.Setup;
-        focus = Vector3.Zero;
+        broadcast.Reset();
         cursor = selection;
         impactTick = goalTick = -1;
         replayTicks = write = 0;
@@ -124,15 +123,15 @@ public partial class KickOff : Node3D
         if (e.IsEcho()) return;
         if (screen == Screen.Live && !Replaying)
         {
-            home.Press(e,local);
-            if (local) away.Press(e,true);
+            home.Press(e, local);
+            if (local) away.Press(e, true);
         }
         if (!e.IsPressed()) return;
         var key = e is InputEventKey k ? k.Keycode : Key.None;
         var pad = e is InputEventJoypadButton b ? b.ButtonIndex : JoyButton.Invalid;
-        if(Preferences(key,pad))return;
-        if(screen==Screen.Result && key==Key.R){Preview();StartGame();return;}
-        if(screen==Screen.Live && Replaying && (key==Key.Enter || pad==JoyButton.A)){replayTicks=0;return;}
+        if (Preferences(key, pad)) return;
+        if (screen == Screen.Result && key == Key.R) { Preview(); StartGame(); return; }
+        if (screen == Screen.Live && Replaying && (key == Key.Enter || pad == JoyButton.A)) { replayTicks = 0; return; }
         if (key == Key.Escape && screen == Screen.Setup) return;
         if (pad == JoyButton.Start && screen == Screen.Setup) { StartGame(); return; }
         if (key == Key.Escape || pad == JoyButton.Start)
@@ -141,16 +140,16 @@ public partial class KickOff : Node3D
             else Pause();
             return;
         }
-        if (screen != Screen.Live)
-        {
-            if (key == Key.Up || pad == JoyButton.DpadUp) SelectRow(-1);
-            if (key == Key.Down || pad == JoyButton.DpadDown) SelectRow(1);
-            if (key == Key.Left || pad == JoyButton.DpadLeft) Activate(-1);
-            if (key is Key.Enter or Key.Right || pad is JoyButton.A or JoyButton.DpadRight) Activate(1);
-            if (pad == JoyButton.B && screen == Screen.Pause) Pause();
-            return;
-        }
+        if (screen != Screen.Live) Navigate(key, pad);
+    }
 
+    private void Navigate(Key key, JoyButton pad)
+    {
+        if (key == Key.Up || pad == JoyButton.DpadUp) SelectRow(-1);
+        if (key == Key.Down || pad == JoyButton.DpadDown) SelectRow(1);
+        if (key == Key.Left || pad == JoyButton.DpadLeft) Activate(-1);
+        if (key is Key.Enter or Key.Right || pad is JoyButton.A or JoyButton.DpadRight) Activate(1);
+        if (pad == JoyButton.B && screen == Screen.Pause) Pause();
     }
 
     public override void _ExitTree() => audio?.Stop();
@@ -170,63 +169,30 @@ public partial class KickOff : Node3D
             return;
         }
         Phase last = match.State;
-        if (smoke && smokeSteps is 361 or 367)
-            home.Press(new InputEventKey { Keycode = home.Bindings[0], Pressed = smokeSteps == 361 }, local);
-        var input = home.Read(local, match);
-        if (smoke && smokeSteps is >= 239 and < 430)
-        {
-            input.Move = System.Numerics.Vector2.UnitX;
-            input.Sprint = true;
-
-        }
-        int h=match.Selected[0],a=match.Selected[1];
-        if(survey && frames>=312)input=match.Tick==250 ? new Command{Action=Act.Shoot,Power=1,Move=System.Numerics.Vector2.UnitX}:new Command();
-        match.Step(survey&&frames<312?null:input, local ? away.Read(true, match) : null);
+        int h = match.Selected[0], a = match.Selected[1];
+        Command? input = smoke ? SmokeInput() : survey ? SurveyInput() : home.Read(local, match);
+        match.Step(input, local ? away.Read(true, match) : null);
         var actor = match.Players[match.Last];
-        if (actor.LastAction == match.Tick && (actor.Id==h||actor.Id==a)) (actor.Team == 0 ? home : away).Contact(actor.Contact);
+        if (actor.LastAction == match.Tick && (actor.Id == h || actor.Id == a)) (actor.Team == 0 ? home : away).Contact(actor.Contact);
         Capture();
-        if (!smoke || smokeSteps < 430) audio.Tick(match, last);
-        else if (smokeSteps == 430) audio.Stop();
+        if (!smoke || smokeSteps < SmokeGoal) audio.Tick(match, last);
         if (match.State == Phase.Finished)
         {
             screen = Screen.Result;
             cursor = 0;
             RefreshMenu();
         }
-        if (smoke)
-        {
-            smokeSteps++;
-            if (smokeSteps == 430)
-            {
-                // Exercise the normal goal, net and replay paths after a live pass.
-                match.Ball = new Ball { P = new(44,0), H = .3f, Velocity = new(24,0) };
-                match.Players[11].P = new(46,7);
-            }
-            if (smokeSteps == 530)
-            {
-                bool ok = match.Tick == 530 && match.Teams[0].Attempts > 0 && replayed &&
-                    impactTick > 0 && replayDuration == (int)((goalTick + 36)/Match.ReplayRate) && match.State == Phase.Goal && displacement > .1f && lowestAnkle > .03f;
-                GD.Print($"Smoke tick {match.Tick}, passes {match.Teams[0].Attempts}, boot travel {displacement:F3} m, lowest ankle {lowestAnkle:F3} m, replay {replayDuration} ticks, impact {impactTick}");
-                GetTree().Quit(ok ? 0 : 1);
-            }
-        }
+        if (smoke) SmokeStep();
     }
 
     public override void _Process(double delta)
     {
-        if(survey)Survey();audio.Update(delta);
+        if (survey) Survey();
+        audio.Update(delta);
         WaveFlags((float)Time.GetTicksMsec() / 1000);
         if (screen != Screen.Pause) DrawGame(screen == Screen.Live ? (float)delta : 0);
-        if (smoke && smokeSteps > 12 && smokeSteps < 430)
-        {
-            var left = players[9].BodyLocal(0);
-            var right = players[9].BodyLocal(1);
-            restBoot ??= left;
-            restRight ??= right;
-            displacement = Mathf.Max(displacement, Mathf.Max(left.DistanceTo(restBoot.Value), right.DistanceTo(restRight.Value)));
-            lowestAnkle = Mathf.Min(lowestAnkle,players[9].LowestAnkle());
-        }
-        if(survey && frames>313)RigView();
+        if (smoke) SmokeMeasure();
+        if (survey && frames > 313) RigView();
         if (screen == Screen.Live) overlay.QueueRedraw();
     }
 }

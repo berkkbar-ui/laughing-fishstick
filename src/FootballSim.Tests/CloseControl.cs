@@ -104,12 +104,12 @@ public class CloseControl(ITestOutputHelper log)
     {
         var buffer = new ActionBuffer();
         buffer.Queue(action);
-        for (int i = 0; i < 17; i++) Assert.Equal(Act.None,buffer.Read(false));
-        Assert.Equal(action,buffer.Read(true));
-        Assert.Equal(Act.None,buffer.Read(true));
+        for (int i = 0; i < 17; i++) Assert.Equal(Act.None, buffer.Read(false));
+        Assert.Equal(action, buffer.Read(true));
+        Assert.Equal(Act.None, buffer.Read(true));
         buffer.Queue(action);
         for (int i = 0; i < 18; i++) buffer.Read(false);
-        Assert.Equal(Act.None,buffer.Read(true));
+        Assert.Equal(Act.None, buffer.Read(true));
     }
 
     [Fact]
@@ -120,9 +120,9 @@ public class CloseControl(ITestOutputHelper log)
         var kick = new Command { Action = Act.Pass, Move = Vector2.UnitY };
         for (int i = 0; i < 20; i++)
         {
-            Assert.True(m.PreviewTarget(9,kick.Move)>=0);
+            Assert.True(m.PreviewTarget(9, kick.Move) >= 0);
             m.Step(kick); copy.Step(kick);
-            Assert.Equal(m.Ball.P,copy.Ball.P);
+            Assert.Equal(m.Ball.P, copy.Ball.P);
         }
     }
 }

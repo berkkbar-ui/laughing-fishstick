@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 namespace FootballSim.Tests;
+
 public class AssetContract
 {
     [Theory]

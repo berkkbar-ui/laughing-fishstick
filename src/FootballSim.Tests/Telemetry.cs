@@ -3,6 +3,7 @@ using Xunit.Abstractions;
 using V = System.Numerics.Vector2;
 
 namespace FootballSim.Tests;
+
 public class Telemetry(ITestOutputHelper log)
 {
     [Theory]
@@ -18,14 +19,14 @@ public class Telemetry(ITestOutputHelper log)
             m.Step();
         double ms = timer.Elapsed.TotalMilliseconds / m.Tick;
         log.WriteLine($"Seed {seed} ticks {m.Tick} ms/tick {ms:F5}");
-        for(int team=0;team<2;team++)
+        for (int team = 0; team < 2; team++)
         {
             var s = m.Teams[team];
-            int faced = s.Saves + m.Teams[1-team].Goals;
-            string rate = faced == 0 ? "n/a" : $"{100.0*s.Saves/faced:F1}%";
+            int faced = s.Saves + m.Teams[1 - team].Goals;
+            string rate = faced == 0 ? "n/a" : $"{100.0 * s.Saves / faced:F1}%";
             log.WriteLine($"goals {s.Goals} shots {s.Shots} xG {s.Xg:F2} " +
-                $"passes {s.Completed}/{s.Attempts} {100.0*s.Completed/s.Attempts:F1}% " +
-                $"possession {100.0*s.Possession/m.Teams.Sum(t=>t.Possession):F1}% " +
+                $"passes {s.Completed}/{s.Attempts} {100.0 * s.Completed / s.Attempts:F1}% " +
+                $"possession {100.0 * s.Possession / m.Teams.Sum(t => t.Possession):F1}% " +
                 $"saves {s.Saves}/{faced} {rate} blocks {s.Blocks}");
         }
         Assert.InRange(m.Teams.Sum(t => t.Shots), 8, 55);

@@ -235,7 +235,14 @@ namespace FootballSim
             V forward = new V(dir, 0);
             var plan = new Plan
             {
-                Point = p.P + forward * 2, Target = -1, Power = .5f, Shot = -1, Pass = -1, Through = -1, Cross = -1, Dribble = -1,
+                Point = p.P + forward * 2,
+                Target = -1,
+                Power = .5f,
+                Shot = -1,
+                Pass = -1,
+                Through = -1,
+                Cross = -1,
+                Dribble = -1,
                 // Holding the ball is worth less the nearer the goal: the defence is setting itself, so act while the chance is there.
                 Value = Threat(Ball.P, p.Team) * (1 - .75f * pressure) * (Quick || Ball.P.X * dir > 28 ? .85f : 1.55f)
             };

@@ -104,10 +104,13 @@ internal sealed class Controls(bool away)
         float power = action == Act.Shoot ? .34f + .66f * released : released;
         return new Command
         {
-            Move = move, Sprint = sprint,
+            Move = move,
+            Sprint = sprint,
             // On the ball the modifier shields; held as a pass is released it makes the pass a give-and-go.
             Jockey = modifier,
-            Action = action, Power = power, Assist = Assist,
+            Action = action,
+            Power = power,
+            Assist = Assist,
         };
     }
 }
