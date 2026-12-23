@@ -1,5 +1,11 @@
 # Football Kick Off
 
+Football Kick Off is a fast 11-a-side football game for Windows. Play the CPU at four difficulty levels or a friend on the same machine, with keyboard or gamepad, in three-minute or 45-minute halves. Passes, shots, tackles and saves are timed physical contacts with the ball, in a deterministic 120 Hz C# simulation that is separate from the Godot 4.8 front end.
+
+[Download the latest release](https://github.com/berkkbar-ui/laughing-fishstick/releases)
+
+*Screenshot placeholder: replace this line with an image of a match.*
+
 Extract the entire Windows ZIP to a writable folder. Launch FootballKickOff.exe alongside its PCK and data directory. The executable is unsigned. The version appears on the setup screen and in the executable properties.
 
 ## Play
