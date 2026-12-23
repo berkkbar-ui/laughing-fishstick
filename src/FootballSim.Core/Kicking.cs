@@ -330,7 +330,7 @@ namespace FootballSim
             var keeper = Players[(1 - p.Team) * 11];
             if (p.KickHuman && Abs(p.KickAim.Y) > .15f) return Math.Clamp(p.KickAim.Y, -1, 1) * 3.1f;
             float aim = keeper.P.Y - Ball.P.Y * .12f > 0 ? -3.05f : 3.05f;
-            if (!Quick || p.KickHuman || kind == Kick.Header) return aim;
+            if (p.KickHuman || kind == Kick.Header) return aim;
             // Compare shooting corridors at the predicted time of interception.
             float best = float.NegativeInfinity;
             for (int lane = -1; lane <= 1; lane++)

@@ -29,6 +29,8 @@ namespace FootballSim
                 PlanOverlap(carrier);
             }
 
+            Span<int> marks = stackalloc int[11];
+            if (!attack) PickMarks(team, urgency, marks);
             int supports = 0;
             for (int i = team * 11; i < team * 11 + 11; i++)
             {
@@ -39,7 +41,7 @@ namespace FootballSim
                 else if (i == Receiver) p.Target = ReceivePoint(p, speed);
                 else if (i == sides[team].Chaser && Carrier < 0 && !Dead && (!attack || Receiver < 0)) p.Target = lead;
                 else if (attack) p.Target = AttackPoint(p, carrier, line, urgency, ref supports);
-                else p.Target = DefendPoint(p, carrier, goal, lead, urgency);
+                else p.Target = DefendPoint(p, carrier, goal, lead, urgency, marks[i - team * 11]);
                 if (Dead && !attack && !p.Keeper) p.Target = KeepOff(p.Target);
             }
         }
@@ -171,10 +173,10 @@ namespace FootballSim
         }
 
         // Defending: press, cover, then a compact block with goal-side marking.
-        V DefendPoint(Player p, Player? carrier, V goal, V lead, float urgency)
+        V DefendPoint(Player p, Player? carrier, V goal, V lead, float urgency, int marked)
         {
             int team = p.Team, dir = Direction(team);
-            V b = Ball.P, slot = Slot(p);
+            V b = Ball.P;
             float bx = b.X * dir;
             if (p.Id == sides[team].Chaser)
             {
@@ -189,15 +191,14 @@ namespace FootballSim
                 if (hunting && carrier != null) return carrier.P + Unit(carrier.P - presser.P) * 2.4f;
                 return presser.P + Unit(goal - presser.P) * 4.5f + new V(0, -Sign(b.Y) * 1.5f);
             }
-            float x = Math.Clamp(bx * .66f + slot.X - 9 + urgency * .5f + (hunting ? 5 : 0), -45.5f, 30);
-            V zone = new V(dir * x, Math.Clamp(slot.Y * dir * .72f + .35f * b.Y, -30, 30));
-            var mark = PickMark(team, zone);
-            if (mark == null) return zone;
+            V zone = Zone(p, urgency);
+            if (marked < 0) return zone;
+            var mark = Players[marked];
             // Goal-side and a step off: tight near goal or on a runner, zonal in midfield.
             float own = mark.P.X * dir;
             float gap = own < -30 ? 1.8f : own < -15 ? 2.6f : hunting ? 2.8f : 4.2f;
             V goalSide = mark.P + mark.Velocity * .25f + Unit(goal - mark.P) * gap + Unit(b - mark.P) * .6f;
-            float w = Bursting(mark) ? .75f : own < -30 ? .55f : own < -15 ? .45f : .3f;
+            float w = Bursting(mark) ? .7f : own < -30 ? .48f : own < -15 ? .4f : .3f;
             if (Dist(mark.P, b) > 30) w *= .4f;
             return Lerp(zone, goalSide, Math.Clamp(w + .04f * (Level[team] - 2), 0, .9f));
         }
@@ -205,23 +206,50 @@ namespace FootballSim
         // Running in behind, by plan or by pace toward the other goal.
         bool Bursting(Player p) => p.RunUntil > Tick || V.Dot(p.Velocity, new V(Direction(p.Team), 0)) > 4;
 
-        // The most dangerous attacker near a defender's zone.
-        Player? PickMark(int team, V zone)
+        // Where a defender stands with nobody to mark: the shape moves with the ball and narrows towards it. The wide men of a
+        // front three come back beside the midfield, so that the team defends with eight or nine.
+        V Zone(Player p, float urgency)
         {
-            int dir = Direction(team);
-            Player? mark = null;
-            float bestRisk = 0;
-            for (int i = 0; i < 22; i++)
+            int dir = Direction(p.Team);
+            V slot = Slot(p);
+            float bx = Ball.P.X * dir;
+            if (Row(p) == 2 && Abs(slot.Y) > 12) slot.X -= 11 * Math.Clamp((18 - bx) / 18, 0, 1);
+            float x = Math.Clamp(bx * .66f + slot.X - 9 + urgency * .5f + (Hunting(p.Team) ? 5 : 0), -45.5f, 30);
+            return new V(dir * x, Math.Clamp(slot.Y * dir * .72f + .35f * Ball.P.Y, -30, 30));
+        }
+
+        // Share out the attackers, the most dangerous pairing first, so that no two defenders follow the same man.
+        void PickMarks(int team, float urgency, Span<int> mark)
+        {
+            mark.Fill(-1);
+            Span<V> zone = stackalloc V[11];
+            for (int i = 1; i < 11; i++) zone[i] = Zone(Players[team * 11 + i], urgency);
+            int dir = Direction(team), taken = 0;
+            for (int round = 0; round < 10; round++)
             {
-                var a = Players[i];
-                if (a.SentOff || a.Team == team || a.Keeper || a.Id == Carrier) continue;
-                float dz = Dist(a.P, zone);
-                if (dz > 13) continue;
-                float danger = Math.Clamp((a.P.X * -dir + End) / (2 * End), 0, 1);
-                float risk = (Bursting(a) ? 1.6f : 1) * (1 + 2 * danger) / (2 + dz);
-                if (risk > bestRisk) { bestRisk = risk; mark = a; }
+                int who = -1, whom = -1;
+                float bestRisk = 0;
+                for (int j = (1 - team) * 11 + 1; j < (1 - team) * 11 + 11; j++)
+                {
+                    var a = Players[j];
+                    if (a.SentOff || j == Carrier || (taken & (1 << j)) != 0) continue;
+                    float danger = Math.Clamp((a.P.X * -dir + End) / (2 * End), 0, 1);
+                    for (int i = 1; i < 11; i++)
+                    {
+                        int id = team * 11 + i;
+                        if (mark[i] >= 0 || Players[id].SentOff || id == sides[team].Chaser || id == sides[team].Cover) continue;
+                        float far = Dist(a.P, zone[i]);
+                        float risk = (Bursting(a) ? 1.6f : 1) * (1 + 2 * danger) / (2 + far);
+                        if (far > 13 || risk <= bestRisk) continue;
+                        bestRisk = risk;
+                        who = i;
+                        whom = j;
+                    }
+                }
+                if (who < 0) return;
+                mark[who] = whom;
+                taken |= 1 << whom;
             }
-            return mark;
         }
 
         // A support position: an angle off the carrier with a clear lane and space around it.

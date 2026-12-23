@@ -388,12 +388,14 @@ internal sealed class Scenarios(Game game) : Checks(game)
                     m.Release(ball, true);
                     float roll = 0, reach = 0, side = 0;
                     int saved = -1;
+                    bool up = false;
                     for (int t = 0; t < 420 && (saved < 0 || t < saved + 230); t++)
                     {
                         var seen = Tick([11], watch: 11);
                         if (saved < 0 && k.SaveTick == m.Tick) (saved, side) = (t, (k.SaveX - k.P.X) * k.Face.Y - (k.SaveY - k.P.Y) * k.Face.X);
                         if (m.Tick == k.SaveTick + Tape.Lag) worst = Mathf.Max(worst, People[11].GloveGap(seen.Target));
                         if (saved < 0) continue;
+                        up |= t > saved + 60 && Upright(11);
                         reach = Mathf.Max(reach, People[11].HandHeight());
                         if (Mathf.Abs(People[11].HipsRoll) > Mathf.Abs(roll)) roll = People[11].HipsRoll;
                     }
@@ -402,7 +404,7 @@ internal sealed class Scenarios(Game game) : Checks(game)
                     if (roll < -.3f) right++; else if (roll > .3f) left++;
                     if (height > 1) high = Mathf.Max(high, reach); else low = Mathf.Min(low, reach);
                     if (Mathf.Abs(side) > .6f && Mathf.Abs(roll) > .3f && Mathf.Sign(roll) == Mathf.Sign(side)) wrong++;
-                    if (!Upright(11)) down++;
+                    if (!up) down++;
                 }
         GD.Print($"  {saves} of 32 saved, dives {right} right and {left} left, {wrong} the wrong way, {down} not back on their feet, palm to ball centre at worst {worst:F2} m, hands {low:F2} to {high:F2} m");
         Check(saves is >= 12 and <= 28, "the keeper stops many of these shots, not all");

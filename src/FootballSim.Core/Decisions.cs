@@ -161,7 +161,7 @@ namespace FootballSim
                         if (along < Len(to) - .2f && Abs(Cross2(Unit(to), c.P - p.P)) < .55f) return false;
                         // ...and the boot must arrive before the carrier can play his next touch.
                         float reach = (Dist(c.P, b.P) - .7f) / Max(Len(c.Velocity), 2.5f);
-                        if (reach < t + .06f) continue;
+                        if (reach < t + .12f) continue;
                     }
                     aim = Unit(to);
                     return true;
@@ -349,11 +349,11 @@ namespace FootballSim
             if (distance >= 34) return;
             float xg = Xg(Ball.P, p.Team, p.Skill * (1 - .3f * pressure));
             // Inside the box a shot is rarely wrong: the alternatives are crowded and the chance is gone in a moment.
-            float value = xg * (InBox(Ball.P, dir) ? (Quick ? 2.3f : .32f) : (Quick ? 1.35f : 1.0f)) * Jitter(p.Team);
+            float value = xg * (InBox(Ball.P, dir) ? (Quick ? 2.3f : 1.3f) : (Quick ? 1.35f : 1.0f)) * Jitter(p.Team);
             // A clear chance close in is always taken, whatever the tempo.
             if (xg > .3f) value = Max(value, xg * 2f);
             // Recycle a screened speculative attempt if the defenders have closed the lane.
-            if (Quick && distance > 20 && xg < .045f && pressure < .75f) value *= .32f;
+            if (distance > 20 && xg < .045f && pressure < .75f) value *= .32f;
             plan.Offer(ref plan.Shot, value, Act.Shoot, plan.Point, -1, .8f);
         }
 
@@ -377,7 +377,7 @@ namespace FootballSim
         {
             int dir = Direction(p.Team);
             V forward = new V(dir, 0);
-            bool running = q.RunUntil > Tick || V.Dot(q.Velocity, forward) > 3.5f;
+            bool running = q.RunUntil > Tick || V.Dot(q.Velocity, forward) > 5;
             if (!running || q.P.X * dir <= Ball.P.X * dir - 4) return;
             for (int lead = 4; lead <= 12; lead += 4)
             {
@@ -385,11 +385,11 @@ namespace FootballSim
                 space.X = dir * Min(space.X * dir, End - 6);
                 space.Y = Math.Clamp(space.Y, -Side + 2, Side - 2);
                 float d = Dist(Ball.P, space);
-                float pace = Launch(d, Quick ? 7 : 4);
+                float pace = Launch(d, 7);
                 // Compare the runner's arrival to the pass with the actual through-ball speed.
-                if (Quick && Arrive(q, space, .8f, 0) > RollTime(pace, d) + .35f) continue;
+                if (Arrive(q, space, .8f, 0) > RollTime(pace, d) + .35f) continue;
                 float safe = PassSafety(p, space, pace, false, q.Id);
-                plan.Offer(ref plan.Through, PassValue(p.Team, space, safe, .3f) * Jitter(p.Team), Act.Through, space, q.Id, .5f);
+                plan.Offer(ref plan.Through, PassValue(p.Team, space, safe, .5f) * Jitter(p.Team), Act.Through, space, q.Id, .5f);
             }
         }
 

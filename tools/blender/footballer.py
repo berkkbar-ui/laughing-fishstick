@@ -18,27 +18,27 @@ SLOTS = ["Skin", "Hand", "Eye", "Brow", "Hair", "Shirt", "Shorts", "Socks", "Boo
 SOLE = .021           # the trainers' soles reach this far below the bare foot
 STUD = .009
 
-# Body build, face and hair of each model. 4 and 9 are goalkeepers and wear gloves.
+# Stature in metres, body build (muscle, weight, height, proportions), face and hair of each model. 4 and 9 are goalkeepers and wear gloves.
 FACES = [
-    dict(build=(.70, .42, .52, .80), race=dict(caucasian=.75, african=.25), hair="short02", brow=1,
+    dict(tall=1.80, build=(.70, .42, .52, .80), race=dict(caucasian=.75, african=.25), hair="short02", brow=1,
          face={"head/head-oval": .6, "chin/chin-width-incr": .3, "nose/nose-hump-incr": .3, "cheek/*-cheek-bones-incr": .3}),
-    dict(build=(.74, .38, .58, .75), race=dict(african=.9, caucasian=.1), hair="none", brow=5,
+    dict(tall=1.83, build=(.74, .38, .58, .75), race=dict(african=.9, caucasian=.1), hair="none", brow=5,
          face={"head/head-rectangular": .3, "chin/chin-prominent-incr": .3, "cheek/*-cheek-bones-incr": .5, "nose/nose-width3-incr": .2}),
-    dict(build=(.62, .44, .42, .85), race=dict(asian=.8, caucasian=.2), hair="short04", brow=2,
+    dict(tall=1.75, build=(.62, .44, .42, .85), race=dict(asian=.8, caucasian=.2), hair="short04", brow=2,
          face={"head/head-round": .25, "chin/chin-triangle": .3, "nose/nose-scale-vert-decr": .3}),
-    dict(build=(.78, .45, .62, .70), race=dict(caucasian=1), hair="short01", brow=3,
+    dict(tall=1.86, build=(.78, .45, .62, .70), race=dict(caucasian=1), hair="short01", brow=3,
          face={"head/head-square": .5, "chin/chin-jaw-drop-incr": .3, "chin/chin-cleft-incr": .5, "nose/nose-scale-vert-incr": .3, "forehead/forehead-scale-vert-incr": .3}),
-    dict(build=(.72, .44, .78, .75), race=dict(caucasian=.85, asian=.15), hair="short04", brow=6, keeper=True,
+    dict(tall=1.90, build=(.72, .44, .78, .75), race=dict(caucasian=.85, asian=.15), hair="short04", brow=6, keeper=True,
          face={"head/head-rectangular": .5, "nose/nose-curve-convex": .4, "chin/chin-height-incr": .4}),
-    dict(build=(.68, .36, .50, .85), race=dict(african=.55, caucasian=.45), hair="afro01", brow=4,
+    dict(tall=1.79, build=(.68, .36, .50, .85), race=dict(african=.55, caucasian=.45), hair="afro01", brow=4,
          face={"head/head-diamond": .4, "nose/nose-width2-decr": .3, "mouth/mouth-scale-horiz-incr": .3}),
-    dict(build=(.66, .46, .46, .80), race=dict(caucasian=.6, asian=.4), hair="none", brow=7,
+    dict(tall=1.76, build=(.66, .46, .46, .80), race=dict(caucasian=.6, asian=.4), hair="none", brow=7,
          face={"head/head-invertedtriangular": .4, "nose/nose-point-up": .3, "cheek/*-cheek-inner-decr": .4}),
-    dict(build=(.80, .42, .60, .72), race=dict(african=.7, asian=.3), hair="short01", brow=8,
+    dict(tall=1.87, build=(.80, .42, .60, .72), race=dict(african=.7, asian=.3), hair="short01", brow=8,
          face={"head/head-square": .3, "nose/nose-volume-incr": .2, "forehead/forehead-temple-decr": .3, "chin/chin-width-incr": .4}),
-    dict(build=(.64, .40, .55, .85), race=dict(caucasian=.9, african=.1), hair="short04", brow=9,
+    dict(tall=1.81, build=(.64, .40, .55, .85), race=dict(caucasian=.9, african=.1), hair="short04", brow=9,
          face={"head/head-triangular": .3, "nose/nose-greek-incr": .4, "cheek/*-cheek-volume-decr": .5, "chin/chin-prognathism-incr": .15}),
-    dict(build=(.76, .43, .72, .75), race=dict(african=.75, caucasian=.25), hair="none", brow=10, keeper=True,
+    dict(tall=1.92, build=(.76, .43, .72, .75), race=dict(african=.75, caucasian=.25), hair="none", brow=10, keeper=True,
          face={"head/head-oval": .4, "chin/chin-prominent-incr": .4, "nose/nose-flaring-incr": .2}),
 ]
 # Lean, trained legs and arms on every body.
@@ -113,6 +113,9 @@ def build(number):
     keeper = spec.get("keeper", False)
     base = human.base()
     raw = human.morph(targets(spec))
+    skin = sorted({i for f, g in zip(base.faces, base.groups) if g == "body" for i in f})
+    stand = human.axes(raw[skin])[:, 2]
+    raw = raw * (spec["tall"] / (stand.max() - stand.min()))
     lift = -human.axes(human.joint(raw, "ground"))[2] + SOLE - .004
     place = lambda x: human.axes(x) + (0, 0, lift)
     v, p, w = place(raw), rig.joints(raw, lift), rig.weights()

@@ -1,0 +1,292 @@
+using System;
+using System.Buffers.Binary;
+using V = System.Numerics.Vector2;
+
+namespace FootballSim
+{
+    // Unreliable datagrams of up to 1,170 bytes to and from the one opponent, in any order. Epic's peer-to-peer interface
+    // offers exactly this, and so does anything else that can carry a packet.
+    public interface IChannel
+    {
+        void Send(ReadOnlySpan<byte> packet);
+        // The length of the next packet, copied to the buffer, or 0 when there is none.
+        int Receive(Span<byte> buffer);
+    }
+
+    // A command as it travels: eight bytes. Both machines play the unpacked form, also of their own input, so that neither
+    // ever sees a stick position the other does not.
+    public static class Wire
+    {
+        public const int Size = 8;
+
+        public static ulong Pack(in Command c)
+        {
+            static ulong Byte(float value) => (byte)(sbyte)MathF.Round(Math.Clamp(value, -1, 1) * 127);
+            ulong flags = (c.Sprint ? 1u : 0) | (c.Jockey ? 2u : 0) | (c.Contain ? 4u : 0) | (c.Press ? 8u : 0) | (c.Rush ? 16u : 0) | (c.GiveGo ? 32u : 0) | (c.Skip ? 64u : 0);
+            return (ulong)c.Action | (ulong)c.Trick << 4 | (ulong)c.Style << 8 | (ulong)c.Assist << 12 | flags << 16
+                | (ulong)MathF.Round(Math.Clamp(c.Power, 0, 1) * 255) << 24
+                | Byte(c.Move.X) << 32 | Byte(c.Move.Y) << 40 | Byte(c.Look.X) << 48 | Byte(c.Look.Y) << 56;
+        }
+
+        public static Command Unpack(ulong bits)
+        {
+            static float Axis(ulong value) => Math.Max((sbyte)(byte)value / 127f, -1);
+            uint flags = (uint)(bits >> 16) & 255;
+            return new Command
+            {
+                Action = (Act)Math.Min((int)(bits & 15), (int)Act.Slide),
+                Trick = (Trick)Math.Min((int)(bits >> 4 & 15), (int)Trick.FakeShot),
+                Style = (Style)Math.Min((int)(bits >> 8 & 15), (int)Style.Driven),
+                Assist = (Assist)Math.Min((int)(bits >> 12 & 15), (int)Assist.Manual),
+                Sprint = (flags & 1) != 0,
+                Jockey = (flags & 2) != 0,
+                Contain = (flags & 4) != 0,
+                Press = (flags & 8) != 0,
+                Rush = (flags & 16) != 0,
+                GiveGo = (flags & 32) != 0,
+                Skip = (flags & 64) != 0,
+                Power = (bits >> 24 & 255) / 255f,
+                Move = new V(Axis(bits >> 32), Axis(bits >> 40)),
+                Look = new V(Axis(bits >> 48), Axis(bits >> 56))
+            };
+        }
+
+        // What an opponent who has not been heard from is presumably doing: what he did last, except that a press is not repeated.
+        public static ulong Held(ulong bits) => bits & ~0x4000FFul;
+    }
+
+    public enum Link : byte { Greeting, Playing, Refused, Lost, Desynced }
+
+    // A match between two machines. Only commands travel. Each side plays on at once with a guess of what the other is doing;
+    // when the real command arrives and differs, the match goes back to that tick and is played again up to the present.
+    // The host is the home side and sends the setup.
+    public sealed class Netplay
+    {
+        // Raise this whenever the simulation or a packet changes: two versions cannot play each other.
+        public const int Protocol = 1;
+        // Local commands take effect a little later, which hides most of the way to the opponent without being felt.
+        public const int Delay = 4;
+        // The furthest the present may run ahead of what both sides know. Beyond it the match waits.
+        public const int Horizon = 48;
+        const int Ring = 256, Silence = 720, Audit = 120;
+        const byte Hello = 1, Ready = 2, Input = 3, Bye = 4, Refuse = 5;
+
+        readonly IChannel channel;
+        readonly byte[] packet = new byte[1170];
+        // Commands by tick, this side's and the other's, and the guesses the present was played with.
+        readonly ulong[] mine = new ulong[Ring], theirs = new ulong[Ring], guessed = new ulong[Ring];
+        readonly uint[] audits = new uint[8];
+        MatchSetup setup;
+        Match? truth;
+        // The latest tick played, played with both real commands, received without a gap from the other side, and received there.
+        int now, settled, heard, acknowledged;
+        int silent, polls, waited, latest;
+        // How far ahead of the other's last word each side is, averaged so that a late packet does not pass for a slow clock.
+        float lead, theirLead;
+        // A press made in a tick that did not pass. It counts in the next one.
+        Command missed;
+
+        public Netplay(IChannel channel, MatchSetup? host = null)
+        {
+            this.channel = channel;
+            Team = host.HasValue ? 0 : 1;
+            if (host.HasValue) Begin(host.Value);
+        }
+
+        public int Team { get; }
+        public Link Link { get; private set; }
+        public MatchSetup Setup => setup;
+        // The match to show and steer. The object stays the same however often it goes back.
+        public Match? World { get; private set; }
+        // The same match as far as both sides know it: ask here before announcing a goal, a card or a result.
+        public Match? Settled => truth;
+        public int Ahead => now - settled;
+        public int Rollbacks { get; private set; }
+        public int Replayed { get; private set; }
+
+        void Begin(MatchSetup agreed)
+        {
+            setup = agreed;
+            truth = agreed.Kickoff();
+            World = agreed.Kickoff();
+        }
+
+        // Call once for each tick of real time. Returns whether the match moved on: not while greeting, nor for the odd
+        // tick in which it waits for the other side.
+        public bool Advance(in Command local)
+        {
+            polls++;
+            if (Link is Link.Refused) return false;
+            while (Link != Link.Lost && channel.Receive(packet) is int length and > 0) Read(packet.AsSpan(0, length));
+            if (Link is Link.Greeting && polls % 12 == 1) Greet();
+            if (World == null || Link is Link.Greeting or Link.Refused) return false;
+            if (Link == Link.Playing && ++silent > Silence) Link = Link.Lost;
+            if (Link == Link.Desynced) return false;
+            if (Link == Link.Lost)
+            {
+                // The computer takes over for whoever has gone.
+                Play(World, Wire.Pack(local), null);
+                return true;
+            }
+            Settle();
+            var command = local;
+            if (command.Action == Act.None && missed.Action != Act.None) (command.Action, command.Power, command.Style) = (missed.Action, missed.Power, missed.Style);
+            if (command.Trick == Trick.None && missed.Trick != Trick.None) (command.Trick, command.Look) = (missed.Trick, missed.Look);
+            command.Skip |= missed.Skip;
+            if (Ahead >= Horizon || Early()) { missed = command; Tell(); return false; }
+            missed = default;
+            now++;
+            Store(mine, now + Delay, Wire.Pack(command));
+            ulong guess = heard >= now ? theirs[now % Ring] : Wire.Held(theirs[heard % Ring]);
+            guessed[now % Ring] = guess;
+            Play(World, mine[now % Ring], guess);
+            if (now % 2 == 0) Tell();
+            return true;
+        }
+
+        // Tell the other side at once instead of leaving it to wait in vain.
+        public void Leave()
+        {
+            Span<byte> bye = [Bye];
+            for (int i = 0; i < 3; i++) channel.Send(bye);
+            Link = Link.Lost;
+        }
+
+        void Play(Match m, ulong own, ulong? other, bool again = false)
+        {
+            Command? a = Wire.Unpack(own), b = other.HasValue ? Wire.Unpack(other.Value) : null;
+            if (Team == 1) (a, b) = (b, a);
+            if (again) m.Repeat(a, b); else m.Step(a, b);
+        }
+
+        static void Store(ulong[] ring, int tick, ulong bits) => ring[tick % Ring] = bits;
+
+        // Play the known part for good. If a guess in it was wrong, go back and play everything since then again.
+        void Settle()
+        {
+            bool wrong = false;
+            while (settled < Math.Min(now, heard))
+            {
+                settled++;
+                wrong |= guessed[settled % Ring] != theirs[settled % Ring];
+                Play(truth!, mine[settled % Ring], theirs[settled % Ring]);
+                if (settled % Audit == 0) audits[settled / Audit % audits.Length] = truth!.Checksum();
+            }
+            if (!wrong) return;
+            Rollbacks++;
+            World!.Restore(truth!);
+            for (int tick = settled + 1; tick <= now; tick++)
+            {
+                guessed[tick % Ring] = Wire.Held(theirs[heard % Ring]);
+                Play(World, mine[tick % Ring], guessed[tick % Ring], true);
+                Replayed++;
+            }
+        }
+
+        // Whichever side runs ahead gives way, at most one tick in ten, until both guess equally far.
+        bool Early()
+        {
+            if (lead - theirLead < 3 || polls - waited < 10) return false;
+            waited = polls;
+            return true;
+        }
+
+        void Greet()
+        {
+            var w = packet.AsSpan();
+            BinaryPrimitives.WriteInt32LittleEndian(w[1..], Protocol);
+            if (Team == 1)
+            {
+                w[0] = Ready;
+                if (World != null) channel.Send(w[..5]);
+                return;
+            }
+            w[0] = Hello;
+            BinaryPrimitives.WriteUInt32LittleEndian(w[5..], setup.Seed);
+            BinaryPrimitives.WriteInt32LittleEndian(w[9..], setup.HalfSeconds);
+            w[13] = (byte)setup.Home;
+            w[14] = (byte)setup.Away;
+            w[15] = (byte)(setup.Knockout ? 1 : 0);
+            w[16] = (byte)setup.HomeLevel;
+            w[17] = (byte)setup.AwayLevel;
+            channel.Send(w[..18]);
+        }
+
+        // All commands the other side has not confirmed, newest last, with what it needs to keep time and to compare notes.
+        void Tell()
+        {
+            var w = packet.AsSpan();
+            int last = now + Delay, first = Math.Max(1, Math.Max(acknowledged + 1, last - 100)), audit = settled / Audit;
+            w[0] = Input;
+            BinaryPrimitives.WriteInt32LittleEndian(w[1..], first);
+            BinaryPrimitives.WriteInt32LittleEndian(w[5..], heard);
+            BinaryPrimitives.WriteInt32LittleEndian(w[9..], now);
+            BinaryPrimitives.WriteInt32LittleEndian(w[13..], audit);
+            BinaryPrimitives.WriteUInt32LittleEndian(w[17..], audits[audit % audits.Length]);
+            w[21] = (byte)(sbyte)Math.Clamp(lead * 2, -100, 100);
+            w[22] = (byte)(last - first + 1);
+            int at = 23;
+            for (int tick = first; tick <= last; tick++, at += Wire.Size)
+                BinaryPrimitives.WriteUInt64LittleEndian(w[at..], mine[tick % Ring]);
+            channel.Send(w[..at]);
+        }
+
+        // Nothing in a packet is trusted: a malformed one is dropped.
+        void Read(ReadOnlySpan<byte> r)
+        {
+            switch (r[0])
+            {
+                case Hello when Team == 1 && Link == Link.Greeting && r.Length == 18:
+                    if (BinaryPrimitives.ReadInt32LittleEndian(r[1..]) != Protocol) { Turn(); return; }
+                    if (World != null) return;
+                    int half = BinaryPrimitives.ReadInt32LittleEndian(r[9..]);
+                    if (half is < 60 or > 3600 || r[13] > (int)Shape.ThreeFiveTwo || r[14] > (int)Shape.ThreeFiveTwo || r[16] > 3 || r[17] > 3) return;
+                    Begin(new MatchSetup(BinaryPrimitives.ReadUInt32LittleEndian(r[5..]), (Shape)r[13], (Shape)r[14], half, r[15] == 1, r[16], r[17]));
+                    polls = 0;
+                    return;
+                case Ready when Team == 0 && Link == Link.Greeting && r.Length == 5:
+                    if (BinaryPrimitives.ReadInt32LittleEndian(r[1..]) != Protocol) { Turn(); return; }
+                    Link = Link.Playing;
+                    return;
+                case Bye when Link == Link.Playing:
+                    Link = Link.Lost;
+                    return;
+                case Refuse when Link == Link.Greeting:
+                    Link = Link.Refused;
+                    return;
+                case Input when World != null && Link is Link.Greeting or Link.Playing:
+                    Hear(r);
+                    return;
+            }
+        }
+
+        void Turn()
+        {
+            Span<byte> no = [Refuse];
+            for (int i = 0; i < 3; i++) channel.Send(no);
+            Link = Link.Refused;
+        }
+
+        void Hear(ReadOnlySpan<byte> r)
+        {
+            if (r.Length < 23 || r.Length != 23 + r[22] * Wire.Size) return;
+            int first = BinaryPrimitives.ReadInt32LittleEndian(r[1..]), ack = BinaryPrimitives.ReadInt32LittleEndian(r[5..]),
+                tick = BinaryPrimitives.ReadInt32LittleEndian(r[9..]), audit = BinaryPrimitives.ReadInt32LittleEndian(r[13..]);
+            if (first < 1 || ack > now + Delay || first > heard + 1) return;
+            // The guest hears the host play and starts too.
+            Link = Link.Playing;
+            silent = 0;
+            acknowledged = Math.Max(acknowledged, ack);
+            for (int i = 0; i < r[22]; i++)
+            {
+                int at = first + i;
+                if (at != heard + 1 || at > settled + Ring / 2) continue;
+                Store(theirs, at, BinaryPrimitives.ReadUInt64LittleEndian(r[(23 + i * Wire.Size)..]));
+                heard = at;
+            }
+            if (tick > latest) (latest, lead, theirLead) = (tick, lead + (now - tick - lead) * .05f, (sbyte)r[21] * .5f);
+            bool comparable = audit > 0 && audit * Audit <= settled && audit > settled / Audit - audits.Length;
+            if (comparable && audits[audit % audits.Length] != BinaryPrimitives.ReadUInt32LittleEndian(r[17..])) Link = Link.Desynced;
+        }
+    }
+}

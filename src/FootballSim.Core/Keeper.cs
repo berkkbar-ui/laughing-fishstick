@@ -14,9 +14,9 @@ namespace FootballSim
         // Hands stay inside these heights: rolling on the turf, and fingertips over the bar.
         const float LowHands = .15f, HighHands = 2.5f, JumpHands = 2.75f;
 
-        // Ticks from the strike to the first movement: 0.14 to 0.27 s by level, longer if he was still moving when it came.
+        // Ticks from the strike to the first movement: 0.18 to 0.3 s by level, longer if he was still moving when it came.
         // Face to face with the striker he does not wait to read it but spreads himself as the foot comes through.
-        int ReactionTicks(int team) => Level[team] switch { 0 => 32, 1 => 26, 2 => 21, _ => 17 } / (keeperGap < 5 ? 2 : 1) + (int)(Min(4, keeperPace) * 2);
+        int ReactionTicks(int team) => Level[team] switch { 0 => 36, 1 => 30, 2 => 25, _ => 21 } / (keeperGap < 5 ? 2 : 1) + (int)(Min(4, keeperPace) * 2);
         // The keeper's speed and his distance from the ball at the latest strike at his goal.
         float keeperPace, keeperGap;
 
@@ -69,7 +69,7 @@ namespace FootballSim
                 k.Rushing = true;
                 k.Target = meet;
             }
-            else if (foe != null && dist < 17 && Alone(foe, goal))
+            else if (foe != null && dist < 23 && Alone(foe, goal))
             {
                 // Close him down, then stand tall two strides away and make him decide.
                 k.Rushing = Dist(k.P, b) > 3.4f;
@@ -161,7 +161,7 @@ namespace FootballSim
                 return;
             }
             float need = Max(0, Abs(across) - DiveReach(Math.Min(t, 30)) * .55f);
-            float push = Math.Clamp(need / Max(t * Dt, .12f) + .4f, 1.6f, 2.7f) * (.85f + .15f * k.Skill);
+            float push = Math.Clamp(need / Max(t * Dt, .12f) + .3f, 1.4f, 2.3f) * (.85f + .15f * k.Skill);
             k.Velocity = new V(k.Velocity.X * .3f, Sign(across) * push);
             GoDown(k, new V(0, Sign(across)), b.H, DiveTicks);
         }
@@ -207,10 +207,10 @@ namespace FootballSim
             if (State is not (Phase.Play or Phase.Penalty or Phase.Shootout) || Last / 11 == k.Team || Carrier >= 0 && Carrier / 11 == k.Team || Carrier >= 0 && Players[Carrier].Holding) return;
             V hands = DiveHands(k, age);
             float height = DiveHandHeight(k, age);
-            bool reached = V.DistanceSquared(hands, Ball.P) < .32f * .32f && Abs(Ball.H - height) < .45f;
+            bool reached = V.DistanceSquared(hands, Ball.P) < .28f * .28f && Abs(Ball.H - height) < .45f;
             // Forearms and chest stop what comes between the hands and the root.
             V mid = (hands + k.P) * .5f;
-            if (!reached && (V.DistanceSquared(mid, Ball.P) >= .28f * .28f || Ball.H >= Max(height, .6f) + .25f)) return;
+            if (!reached && (V.DistanceSquared(mid, Ball.P) >= .25f * .25f || Ball.H >= Max(height, .6f) + .25f)) return;
             float speed = Len(Ball.Velocity), stretch = jump ? .2f : Math.Clamp(Dist(Ball.P, k.P) / 1.8f, 0, 1);
             bool hold = speed < 15 + 6 * k.Skill && stretch < .65f && Rand() < .55f + .3f * k.Skill;
             Save(k, hold, reached ? hands : mid, reached ? height : Max(height, .6f));

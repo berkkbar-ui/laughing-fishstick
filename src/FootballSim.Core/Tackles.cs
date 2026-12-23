@@ -83,7 +83,7 @@ namespace FootballSim
         float Duel(Player p, Player c)
         {
             float exposed = Dist(Ball.P, c.P), front = V.Dot(Unit(p.P - c.P), c.Face);
-            return Math.Clamp(.4f + .8f * (exposed - .55f) + .12f * front - .4f * c.Shield + .5f * (p.Strength - c.Strength) + .9f * (p.Skill - c.Skill), .08f, .92f);
+            return Math.Clamp(.46f + .8f * (exposed - .55f) + .12f * front - .4f * c.Shield + .5f * (p.Strength - c.Strength) + .9f * (p.Skill - c.Skill), .08f, .92f);
         }
 
         void SlideStep(Player p)

@@ -2,12 +2,13 @@ using System.Text.Json;
 
 namespace FootballSim.Tests;
 
-public class AssetContract
+// What the game expects of the exported models: true size, one skeleton and the materials it dresses.
+public class Assets
 {
     [Theory]
     [InlineData("Pitch", 118)]
-    [InlineData("Goals", 109.15)] // net stanchions at ±54.55 m (tools/blender/generate_all.py)
-    [InlineData("Stadium", 153)]
+    [InlineData("Goals", 109.15)] // net stanchions at 54.55 m either way
+    [InlineData("Stadium", 193.6)]
     [InlineData("Ball", .22)]
     public void ExportIsMeterScale(string name, double width)
     {
@@ -34,6 +35,11 @@ public class AssetContract
     [InlineData("Footballer2")]
     [InlineData("Footballer3")]
     [InlineData("Footballer4")]
+    [InlineData("Footballer5")]
+    [InlineData("Footballer6")]
+    [InlineData("Footballer7")]
+    [InlineData("Footballer8")]
+    [InlineData("Footballer9")]
     public void FootballerIsSkinnedMeterRig(string name)
     {
         var root = FixtureRoot();

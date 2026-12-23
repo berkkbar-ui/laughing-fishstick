@@ -1,0 +1,187 @@
+using Xunit.Abstractions;
+using static FootballSim.Tests.Scenes;
+using V = System.Numerics.Vector2;
+
+namespace FootballSim.Tests;
+
+// Lunges, slides and what they win.
+public class Tackling(ITestOutputHelper log)
+{
+    [Fact]
+    public void TackleInReachUsuallyWinsTheBallAndAlwaysRecordsTheAttempt()
+    {
+        int won = 0, attempts = 0;
+        for (int delay = 0; delay < 40; delay++)
+        {
+            var m = Duel(false);
+            for (int i = 0; i < delay; i++) m.Step(new Command(), new Command());
+            if (m.Carrier != 12 || V.Distance(m.Players[9].P, m.Ball.P) > .95f || m.Players[9].Cooldown > 0) continue;
+            attempts++;
+            m.Step(new Command { Action = Act.Tackle }, new Command());
+            var p = m.Players[9];
+            Assert.Equal(m.Tick, p.TackleTick);
+            // A standing tackle is a timed lunge: the boot meets the ball a few ticks after the press.
+            int start = m.Tick;
+            for (int i = 0; i <= Match.Lunge; i++) m.Step(new Command(), new Command());
+            if (p.LastAction > start && p.Contact == Touch.Tackle && m.Carrier != 12) won++;
+        }
+        log.WriteLine($"{won}/{attempts} in-reach tackles won the ball");
+        Assert.True(attempts >= 20);
+        Assert.True(won >= attempts * .8, $"only {won}/{attempts} in-reach tackles connected");
+    }
+
+    [Fact]
+    public void RepeatedTacklesKeepPlayersValid()
+    {
+        var m = Duel(true);
+        for (int t = 0; t < 1500; t++)
+        {
+            var tackle = t % 40 == 0 ? Act.Tackle : Act.None;
+            m.Step(new Command { Move = new V(DetMath.Cos(t * .02f), DetMath.Sin(t * .02f)), Sprint = t % 7 < 4, Action = tackle },
+                new Command { Move = new V(DetMath.Sin(t * .03f), DetMath.Cos(t * .03f)) });
+            foreach (var p in m.Players)
+            {
+                Assert.True(float.IsFinite(p.P.X) && float.IsFinite(p.P.Y) && float.IsFinite(p.Velocity.X));
+                Assert.InRange(p.Stamina, 0f, 1f);
+                Assert.InRange(p.Face.Length(), .99f, 1.01f);
+            }
+            Assert.True(m.Ball.H >= 0 && float.IsFinite(m.Ball.P.X));
+        }
+    }
+
+    [Fact]
+    public void AttemptWithoutCooldownIsRecordedOnlyOnce()
+    {
+        var m = Duel(false);
+        var p = m.Players[9];
+        m.Step(new Command { Action = Act.Tackle });
+        int first = p.TackleTick;
+        Assert.Equal(m.Tick, first);
+        m.Step(new Command());
+        Assert.Equal(first, p.TackleTick);
+    }
+
+    [Fact]
+    public void SprintingTackleBecomesARealSlideThatEndsInRecovery()
+    {
+        var m = Duel(false);
+        var p = m.Players[9];
+        p.P = new V(4.5f, 0); p.Face = -V.UnitX; p.Velocity = new V(-6.5f, 0);
+        int slideTicks = 0, recovery = 0;
+        for (int i = 0; i < 160; i++)
+        {
+            m.Step(new Command { Action = i == 0 ? Act.Tackle : Act.None, Sprint = true, Move = -V.UnitX }, new Command());
+            if (p.Slide > 0) { slideTicks++; Assert.InRange(p.Face.X, -1.01f, -.99f); }
+            else if (slideTicks > 0 && p.Cooldown > 0) recovery++;
+            Assert.True(float.IsFinite(p.P.X));
+        }
+        Assert.InRange(slideTicks, 40, 70);
+        Assert.True(recovery > 20, "a slide must be followed by a recovery period");
+        Assert.Equal(0, p.Slide);
+        // Back to normal movement: the player answers a new stick direction again.
+        for (int i = 0; i < 90; i++) m.Step(new Command { Move = V.UnitY }, new Command());
+        Assert.True(p.Velocity.Y > 3f);
+    }
+
+    [Fact]
+    public void SlidingThroughACarrierWithoutTheBallIsAFoul()
+    {
+        int fouls = 0;
+        for (uint seed = 1; seed <= 12; seed++)
+        {
+            var m = Duel(false);
+            // Carrier shielded: ball is behind him, tackler comes from the side at speed.
+            // From behind: the carrier's body is reached long before the ball in front of him.
+            var p = m.Players[9];
+            p.P = new V(-2.4f, 0.05f * seed); p.Face = V.UnitX; p.Velocity = new V(6.5f, 0);
+            for (int i = 0; i < 120 && m.State == Phase.Play; i++)
+                m.Step(new Command { Action = Act.Tackle, Sprint = true, Move = V.UnitX }, new Command());
+            fouls += m.Teams[0].Fouls;
+            if (m.Teams[0].Fouls == 0) continue;
+            Whistle(m);
+            Assert.Equal(Phase.FreeKick, m.State);
+        }
+        log.WriteLine($"{fouls} fouls in 12 mistimed slides");
+        Assert.True(fouls >= 1);
+    }
+
+    [Fact]
+    public void CpuSlides()
+    {
+        // CPU defenders slide only when the boot is predicted to reach the ball first, so a slide is a rarer,
+        // deliberate event: at least one must happen across three short matches.
+        for (uint seed = 1; seed <= 3; seed++)
+        {
+            var m = new Match(seed, halfSeconds: 180);
+            for (int t = 0; t < 43200; t++) { m.Step(); if (m.Players.Any(p => !p.Keeper && p.Slide > 0)) return; }
+        }
+        Assert.Fail("No committed challenge");
+    }
+
+    [Fact]
+    public void CountSlideOnce()
+    {
+        var m = new Match(2) { State = Phase.Play, Tick = 321 };
+        var p = m.Players[1]; p.P = V.Zero; p.Face = V.UnitX; p.Velocity = V.UnitX * 6; m.Selected[0] = 1;
+        m.Ball = new Ball { P = new V(6, 0), H = .11f };
+        for (int i = 0; i < 60; i++) m.Step(new Command { Sprint = true, Action = i == 0 ? Act.Tackle : Act.None });
+        Assert.Equal(1, m.Teams[0].Tackles);
+    }
+
+    [Fact]
+    public void SlideCannotBeTrappedByVictimOnSameTick()
+    {
+        var m = UnderWay();
+        m.GiveBall(12);
+        var p = m.Players[9];
+        var o = m.Players[12];
+        o.P = default; o.Face = V.UnitX;
+        p.P = new V(2.75f, 0); p.Face = -V.UnitX; p.Velocity = p.Face * 7;
+        m.Ball = new Ball { P = new V(.45f, 0), H = MathGame.R };
+        for (int t = 0; t < 50; t++)
+        {
+            m.Step(new Command { Action = t == 0 ? Act.Tackle : Act.None, Sprint = true, Move = -V.UnitX }, new Command());
+            if (p.LastAction == m.Tick && p.Contact == Touch.Tackle)
+            {
+                Assert.NotEqual(12, m.Carrier);
+                Assert.True(o.Cooldown > 0);
+                return;
+            }
+        }
+        Assert.Fail("Slide never reached the ball");
+    }
+
+    [Fact]
+    public void Pressure()
+    {
+        int beat = 0, hold = 0, loss = 0;
+        for (int i = 0; i < 120; i++)
+        {
+            var m = Scene(i, 0, 0);
+            m.Players[12].P = new V(2 + i % 6 * .3f, i % 15 * .3f - 2);
+            var input = new Command
+            {
+                Move = V.Normalize(new V(1, i % 7 * .3f - .9f)),
+                Sprint = i % 2 == 0
+            };
+            for (int j = 0; j < 120; j++)
+            {
+                m.Step(input);
+                if (m.Last >= 11)
+                    break;
+            }
+
+            if (m.Last >= 11 || V.Distance(m.Ball.P, m.Players[9].P) > 2.2f)
+                loss++;
+            else if (m.Ball.P.X > m.Players[12].P.X + 1)
+                beat++;
+            else
+                hold++;
+        }
+
+        log.WriteLine($"Pressure n=120 beat {beat} hold {hold} loss {loss}");
+        // Measured over 20 blocks of 120 seeds: loss 56-68, beat 6-14.
+        Assert.InRange(loss, 48, 76);
+        Assert.InRange(beat, 3, 20);
+    }
+}

@@ -21,7 +21,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\..\tools\network\Online.cs" Link="Online.cs" />
     <ProjectReference Include="..\FootballSim.Core\FootballSim.Core.csproj" />
   </ItemGroup>
 
