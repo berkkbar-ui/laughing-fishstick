@@ -90,8 +90,9 @@ public class Telemetry(ITestOutputHelper log)
         }
 
         log.WriteLine($"Pressure n=120 beat {beat} hold {hold} loss {loss}");
-        Assert.InRange(loss, 1, 119);
-        Assert.True(beat > 0);
+        // Measured over 20 blocks of 120 seeds: loss 56-68, beat 6-14.
+        Assert.InRange(loss, 48, 76);
+        Assert.InRange(beat, 3, 20);
     }
 
     [Fact]
@@ -113,9 +114,10 @@ public class Telemetry(ITestOutputHelper log)
                 var m = Scene(i, 41, lateral);
                 m.Players[11].P = new V(50 + i % 3 * .7f, (i % 9 - 4) * .3f);
                 m.Step(new Command { Action = Act.Shoot, Move = new V(0, i % 2 == 0 ? .8f : -.8f) });
-                xg += m.Teams[0].Xg;
                 for (int j = 0; j < 145 && m.State == Phase.Play && m.Last == 9; j++)
                     m.Step(default(Command));
+                // Read after the wind-up: the shot is not struck, and has no xG, on the tick it is requested.
+                xg += m.Teams[0].Xg;
                 goals += m.Teams[0].Goals;
                 saves += m.Teams[1].Saves;
                 if (m.Teams[1].RushTicks > 0)
@@ -127,11 +129,16 @@ public class Telemetry(ITestOutputHelper log)
             {
                 central = goals;
                 Assert.True(rush > 0);
-                Assert.InRange(goals, 1, 159);
-                Assert.True(saves > 0);
+                // Measured over 20 blocks of 160 seeds: goals 44-62, saves 67-86 and xG .35 per shot (55 goals).
+                Assert.InRange(goals, 35, 71);
+                Assert.InRange(saves, 57, 95);
             }
             else
+            {
                 Assert.True(goals < central);
+                // Measured the same way: goals 16-30.
+                Assert.InRange(goals, 9, 37);
+            }
         }
     }
 

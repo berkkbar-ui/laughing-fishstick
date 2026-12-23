@@ -73,15 +73,20 @@ public class CpuMatches(ITestOutputHelper log)
     [Fact]
     public void HigherDifficultyBeatsLowerOverManySeeds()
     {
-        double strong = 0, weak = 0; int goalsStrong = 0, goalsWeak = 0;
+        double strong = 0, weak = 0; int goalsStrong = 0, goalsWeak = 0, targetStrong = 0, targetWeak = 0;
         for (uint i = 0; i < 24; i++)
         {
             var m = new Match(i * 131 + 9, Shape.FourThreeThree, Shape.FourThreeThree, 600) { Level = { [0] = 3, [1] = 0 } };
             while (m.State != Phase.Finished) m.Step();
             strong += m.Teams[0].Xg; weak += m.Teams[1].Xg;
             goalsStrong += m.Teams[0].Goals; goalsWeak += m.Teams[1].Goals;
+            targetStrong += m.Teams[0].ShotsOnTarget; targetWeak += m.Teams[1].ShotsOnTarget;
         }
-        log.WriteLine($"World Class xG {strong:F1} goals {goalsStrong} - Beginner xG {weak:F1} goals {goalsWeak} over 24 matches");
+        log.WriteLine($"World Class xG {strong:F1} goals {goalsStrong} on target {targetStrong} - Beginner xG {weak:F1} goals {goalsWeak} on target {targetWeak} over 24 matches");
         Assert.True(strong > weak * 1.1);
+        // xG contains a difficulty multiplier of up to 1.1 / .8 = 1.375, so it cannot show on its own that the stronger
+        // side plays better. Measured over four blocks of 24 matches: on target 2.7-4.0 times, goals 3.2-17 times.
+        Assert.True(targetStrong > targetWeak * 2, $"on target {targetStrong} against {targetWeak}");
+        Assert.True(goalsStrong > goalsWeak * 2, $"goals {goalsStrong} against {goalsWeak}");
     }
 }
