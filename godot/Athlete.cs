@@ -77,21 +77,6 @@ internal sealed partial class Athlete
         return result;
     }
 
-    private static readonly Dictionary<string, Shader> Shaders = new();
-    private static readonly Dictionary<string, Texture2D> Textures = new();
-
-    private static ShaderMaterial Shaded(string shader)
-    {
-        if (!Shaders.TryGetValue(shader, out var s)) Shaders[shader] = s = GD.Load<Shader>($"res://shaders/{shader}.gdshader");
-        return new ShaderMaterial { Shader = s };
-    }
-
-    private static Texture2D Picture(string name)
-    {
-        if (!Textures.TryGetValue(name, out var t)) Textures[name] = t = GD.Load<Texture2D>("res://textures/" + name);
-        return t;
-    }
-
     // Dress the player. club chooses the shirt's design; -1 is the goalkeepers' design.
     public void Kit(Color shirt, Color shorts, bool keeper, int club = 0)
     {
@@ -119,15 +104,15 @@ internal sealed partial class Athlete
             {
                 case "Shirt" or "Shorts" or "Socks":
                 {
-                    var m = Shaded("cloth");
+                    var m = Shaders.Material("cloth");
                     int part = slot == "Shirt" ? 0 : slot == "Shorts" ? 1 : 2;
                     m.SetShaderParameter("part", part);
                     m.SetShaderParameter("primary", part == 1 ? shorts : part == 2 && !keeper ? shirt.Darkened(.06f) : part == 2 ? shorts : shirt);
                     m.SetShaderParameter("secondary", second);
                     m.SetShaderParameter("trim", part == 1 ? shirt : trim);
                     m.SetShaderParameter("print", part == 1 ? shorts.Luminance > .42f ? new Color("10141c") : new Color("fbfbf6") : print);
-                    m.SetShaderParameter("folds", Picture("folds.png"));
-                    m.SetShaderParameter("sheet", Picture($"kit{(keeper || club < 0 ? 4 : club)}.png"));
+                    m.SetShaderParameter("folds", Shaders.Picture("folds.png"));
+                    m.SetShaderParameter("sheet", Shaders.Picture($"kit{(keeper || club < 0 ? 4 : club)}.png"));
                     m.SetShaderParameter("letters", KickOff.Letters);
                     m.SetShaderParameter("cell", new Vector2(id % 6 / 6f, id / 6 / 4f));
                     m.SetShaderParameter("seed", id * .37f);
@@ -135,33 +120,33 @@ internal sealed partial class Athlete
                 }
                 case "Hair":
                 {
-                    var m = Shaded("hair");
-                    if (HairStyle[face] != "") m.SetShaderParameter("strands", Picture($"hair_{HairStyle[face]}.png"));
+                    var m = Shaders.Material("hair");
+                    if (HairStyle[face] != "") m.SetShaderParameter("strands", Shaders.Picture($"hair_{HairStyle[face]}.png"));
                     m.SetShaderParameter("tint", hair);
                     return m;
                 }
                 case "Brow":
                 {
-                    var m = Shaded("brow");
+                    var m = Shaders.Material("brow");
                     int style = Brow[face] - 1;
-                    m.SetShaderParameter("sheet", Picture("brows.png"));
+                    m.SetShaderParameter("sheet", Shaders.Picture("brows.png"));
                     m.SetShaderParameter("cell", new Vector4(style % 5 * 205 / 1024f, style / 5 * .5f, 204 / 1024f, 204 / 512f));
                     m.SetShaderParameter("tint", hair.Darkened(.25f));
                     return m;
                 }
                 case "Eye":
                 {
-                    var m = Shaded("eye");
-                    m.SetShaderParameter("iris", Picture("eyes.jpg"));
+                    var m = Shaders.Material("eye");
+                    m.SetShaderParameter("iris", Shaders.Picture("eyes.jpg"));
                     m.SetShaderParameter("shift", tone >= 2 ? 0 : (id * 5 + 1) % 4 * .25f);
                     return m;
                 }
                 case "Boots":
                 {
-                    var m = Shaded("boots");
+                    var m = Shaders.Material("boots");
                     Color[] uppers = [new("16181d"), new("f2f2ee"), new("ff5a1f"), new("d7f23a"), new("1fb7e8"), new("e8296b")];
                     int style = (id * 5 + 2) % uppers.Length;
-                    m.SetShaderParameter("marks", Picture("boots.png"));
+                    m.SetShaderParameter("marks", Shaders.Picture("boots.png"));
                     m.SetShaderParameter("upper", uppers[style]);
                     m.SetShaderParameter("accent", style is 0 or 5 ? new Color("f2f2ee") : new Color("16181d"));
                     m.SetShaderParameter("sole", style is 0 ? new Color("ff5a1f") : new Color("23262c"));
@@ -171,9 +156,9 @@ internal sealed partial class Athlete
                     return new StandardMaterial3D { AlbedoColor = new Color("eef3f0"), Roughness = .72f };
                 default:
                 {
-                    var m = Shaded("skin");
-                    m.SetShaderParameter("tone", Picture($"skin{tone}.jpg"));
-                    m.SetShaderParameter("masks", Picture("skin_masks.png"));
+                    var m = Shaders.Material("skin");
+                    m.SetShaderParameter("tone", Shaders.Picture($"skin{tone}.jpg"));
+                    m.SetShaderParameter("masks", Shaders.Picture("skin_masks.png"));
                     m.SetShaderParameter("hair", hair);
                     m.SetShaderParameter("crop", HairStyle[face] == "" ? id % 3 == 0 ? .25f : .86f : .8f);
                     m.SetShaderParameter("beard", (id * 5 + 3) % 7 switch { 0 or 1 => .72f, 2 or 3 => .3f, 4 => .16f, _ => 0 });

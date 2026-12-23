@@ -5,87 +5,9 @@ using static FootballSim.MathGame;
 
 namespace FootballSim
 {
-    // Kick-offs, restarts, fouls, penalties and shootouts.
+    // Fouls, cards, penalties and shootouts.
     public sealed partial class Match
     {
-        void Kickoff(int team = -1)
-        {
-            for (int i = 0; i < 22; i++)
-            {
-                var p = Players[i];
-                V basePos = Slot(p);
-                ClearActions(p);
-                if (p.SentOff) { p.P = new V(0, 45); continue; }
-                p.P = new V(p.Keeper ? -50 : basePos.X - 18, basePos.Y) * Direction(p.Team);
-                if (Len(p.P) < 9.2f)
-                    p.P.X = -10 * Direction(p.Team);
-                p.Velocity = default;
-                p.Face = new V(Direction(p.Team), 0);
-                p.Cooldown = 0;
-            }
-
-            Restart(Phase.KickOff, team < 0 ? Period % 2 : team, default);
-        }
-
-        static void ClearActions(Player p)
-        {
-            p.KickKind = Kick.None;
-            p.KickStrike = -1000;
-            p.Holding = false;
-            p.Slide = p.Down = 0;
-            p.RunUntil = -1;
-        }
-
-        void Restart(Phase state, int team, V spot)
-        {
-            Carrier = -1;
-            State = state;
-            pause = state == Phase.KickOff ? 240 : 150;
-            Ball = new Ball
-            {
-                P = spot,
-                H = R
-            };
-            Receiver = passer = shooter = -1;
-            offside = 0;
-            advantageEnd = 0;
-            restartKind = state;
-            int id = team * 11 + 9;
-            if (Players[id].SentOff)
-                for (int i = team * 11 + 1; i < team * 11 + 11; i++)
-                    if (!Players[i].SentOff) { id = i; break; }
-            if (state == Phase.GoalKick)
-                id = team * 11;
-            else if (state != Phase.KickOff)
-                for (int i = 0; i < 22; i++)
-                {
-                    var p = Players[i];
-                    if (!p.SentOff && p.Team == team && !p.Keeper && V.DistanceSquared(p.P, spot) < V.DistanceSquared(Players[id].P, spot))
-                        id = p.Id;
-                }
-            for (int i = 0; i < 22; i++)
-            {
-                var p = Players[i];
-                p.Velocity = default;
-                p.Slide = p.Down = 0;
-                p.KickKind = Kick.None;
-                p.Holding = false;
-                if (p.Team != team && Dist(p.P, spot) < 5)
-                    p.P = spot + Unit(p.P - spot + new V(.01f, 0)) * 5;
-            }
-
-            Last = Selected[team] = id;
-            var taker = Players[id];
-            taker.Face = Unit(new V(Direction(team), -spot.Y * .1f));
-            if (state == Phase.Throw) taker.Face = Unit(new V(Direction(team) * .6f, -Sign(spot.Y)));
-            // The taker stands so the ball sits at the boot's contact point for a right- or left-footed strike.
-            int foot = taker.Foot;
-            taker.P = state == Phase.Throw ? spot - taker.Face * .25f : spot - (ContactPoint(default, taker.Face, foot, Kick.Pass));
-            taker.Cooldown = 0;
-            taker.Decision = Tick + 45;
-            setPiece = true;
-        }
-
         // A slider who takes man before ball is penalised; the ball-first challenge is legal and the carrier goes down.
         bool Foul()
         {
@@ -125,11 +47,13 @@ namespace FootballSim
             p.Slide = 0;
             p.Cooldown = 60;
             p.Down = 40;
+            Moment call = Moment.Foul;
             float speed = Len(p.Velocity);
             if (slide ? V.Dot(p.Face, victim.Face) > .35f || speed > 7 : speed > BookedLunge)
             {
                 p.Bookings++;
-                if (p.SentOff) { p.P = new V(0, 45); Selected[p.Team] = NextSwitch(p.Team); }
+                call = p.SentOff ? Moment.Red : Moment.Yellow;
+                if (p.SentOff) Selected[p.Team] = NextSwitch(p.Team);
             }
             bool box = InBox(victim.P, Direction(victim.Team));
             if (!box && victim.Velocity.X * Direction(victim.Team) > 3 && Space(victim.Team, victim.P + victim.Face * 4) > 3)
@@ -139,18 +63,14 @@ namespace FootballSim
             }
             victim.FallTick = Tick;
             victim.Velocity *= .2f;
-            if (box)
-            {
-                advantageEnd = 0;
-                State = Phase.Penalty; penaltyTeam = victim.Team; Carrier = -1; SetPenalty();
-            }
-            else Restart(Phase.FreeKick, victim.Team, victim.P);
+            Tell(call, p.Id, victim.Id);
+            Stop(victim.Team, victim.P, box, call == Moment.Foul ? box ? 300 : 110 : 420);
             return true;
         }
 
         void SetPenalty()
         {
-            pause = 240;
+            pause = 260;
             flight = 0;
             int k = penaltyTeam;
             int dir = State == Phase.Penalty ? Direction(k) : 1;
@@ -283,7 +203,11 @@ namespace FootballSim
                 Ball.Velocity = new V(-dir * 6, 3);
             }
             else if (over && Ball.InMouth) Score(penaltyTeam);
-            else if (over) Restart(Phase.GoalKick, 1 - penaltyTeam, new V(dir * 47, 0));
+            else if (over)
+            {
+                Tell(Moment.Miss, penaltyTeam * 11 + 9);
+                Restart(Phase.GoalKick, 1 - penaltyTeam, new V(dir * 47, 0));
+            }
         }
 
         void FinishShootoutKick(bool save)
@@ -298,6 +222,7 @@ namespace FootballSim
             if (beyondReach || a.Kicks >= 5 && a.Kicks == b.Kicks && a.Penalties != b.Penalties)
             {
                 State = Phase.Finished;
+                Tell(Moment.FullTime);
                 return;
             }
             penaltyTeam = 1 - k;

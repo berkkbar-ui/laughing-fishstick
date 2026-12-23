@@ -80,6 +80,8 @@ namespace FootballSim
         GoalKick,
         FreeKick,
         Goal,
+        // Whistle blown for a foul: the free kick or penalty follows.
+        Stopped,
         Interval,
         Shootout,
         Penalty,
@@ -118,6 +120,8 @@ namespace FootballSim
         public bool Contain, Press, Rush;
         // A pass and move: the passer runs on for the return ball.
         public bool GiveGo;
+        // Cut a stoppage short. It ends once everyone at the controls has asked for it.
+        public bool Skip;
     }
 
     public static class MathGame
@@ -332,6 +336,8 @@ namespace FootballSim
         // The backswing begins at most one full wind-up before contact; before that a first-time striker is still
         // running onto the ball (the presentation plays approach strides, then the swing).
         public int SwingStart => Math.Max(KickStart, KickStrike - MathGame.WindUp(KickKind, KickPower, KickStyle));
+        // On the ground after a fall, until he has climbed back to his feet.
+        public bool Grounded(int tick) => tick - FallTick < 165;
         public bool Tricking(int tick) => Trick != Trick.None && tick - TrickTick < Match.TrickTicks(Trick);
         public bool Kicking(int tick) => KickKind != Kick.None && tick <= KickStrike;
 

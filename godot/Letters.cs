@@ -4,7 +4,7 @@ using Godot;
 public partial class KickOff
 {
     private const int LetterColumns = 6, LetterRows = 4, LetterCell = 256;
-    internal static Texture2D Letters { get; private set; } = null!;
+    internal static ViewportTexture Letters { get; private set; } = null!;
 
     private void PrintLetters()
     {

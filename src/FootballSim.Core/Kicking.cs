@@ -211,6 +211,7 @@ namespace FootballSim
             if ((offside & (1 << p.Id)) != 0)
             {
                 p.KickKind = Kick.None;
+                Tell(Moment.Offside, p.Id);
                 Restart(Phase.FreeKick, 1 - p.Team, Ball.P);
                 return;
             }

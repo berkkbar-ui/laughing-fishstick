@@ -73,9 +73,6 @@ namespace FootballSim
         public bool Advantage => advantageEnd > Tick;
         public bool OwnGoal => State == Phase.Goal && Last / 11 == conceding;
         public string IntervalTitle => Period switch { 1 => "EXTRA TIME", 2 => "EXTRA TIME BREAK", _ => "HALF TIME" };
-        // Replays show the build-up: ten seconds of history at 60 samples per second, played back at 0.6x.
-        public const int ReplaySamples = 1200, ReplayLength = 2000;
-        public const float ReplayRate = (float)ReplaySamples / ReplayLength;
         int manualHome, manualAway, advantageEnd, advantageTeam;
         V foulSpot;
         Phase restartKind;
@@ -99,6 +96,9 @@ namespace FootballSim
         // Every physical contact with the ball (boot, head, hands) as it happens: tests and the presentation
         // use it to check and to synchronise contact. Not part of the simulation state.
         public event Action<ContactEvent>? Contacted;
+        // Goals, cards and the like, for commentary, sound and pictures. Not part of the simulation state either.
+        public event Action<Incident>? Happened;
+        void Tell(Moment kind, int player = -1, int other = -1) => Happened?.Invoke(new Incident(Tick, kind, player, other));
         public Match(uint seed = 1, Shape a = 0, Shape b = 0, int halfSeconds = 2700, bool knockout = true)
         {
             this.seed = seed;
@@ -144,8 +144,11 @@ namespace FootballSim
             Tick++;
             manned[0] = home.HasValue;
             manned[1] = away.HasValue;
+            HearSkips(home, away);
             if (State is Phase.Shootout or Phase.Penalty) { Penalty(home, away); return; }
+            // The clock stops for the interval and while a goal is celebrated and replayed.
             if (State == Phase.Interval) { Rest(); return; }
+            if (State == Phase.Goal) { Celebrate(); return; }
             if (Clock >= Duration + Added) { EndPeriod(); return; }
             Clock++;
             if (State != Phase.Play && !Resume()) return;
@@ -174,70 +177,6 @@ namespace FootballSim
             if (Foul() || !ResolveTouches()) return;
             MoveBall();
             if (State == Phase.Play) CheckLines();
-        }
-
-        void Rest()
-        {
-            if (--pause > 0) return;
-            Period++;
-            Clock = Added = 0;
-            Kickoff();
-        }
-
-        void EndPeriod()
-        {
-            Carrier = -1;
-            State = Phase.Interval;
-            pause = 360;
-            if (Period % 2 == 0) return;
-            if (!knockout || Teams[0].Goals != Teams[1].Goals)
-                State = Phase.Finished;
-            else if (Period == 3)
-            {
-                State = Phase.Shootout;
-                penaltyTeam = 0;
-                SetPenalty();
-            }
-        }
-
-        // The dead-ball time before a restart. Returns whether play resumes this tick.
-        bool Resume()
-        {
-            if (Clock <= Duration) Added++;
-            if (State == Phase.Goal)
-            {
-                Celebrate();
-                if (--pause <= 0) Kickoff(conceding);
-                return false;
-            }
-            if (State == Phase.Throw) Ball.H = 1.95f;
-            if (--pause > 0) return false;
-            State = Phase.Play;
-            // The taker starts in possession of the dead ball.
-            Carrier = Last;
-            if (restartKind == Phase.Throw) Players[Last].Holding = true;
-            return true;
-        }
-
-        void Celebrate()
-        {
-            // Let the scored ball travel into the back and side netting before the restart.
-            Ball.Step();
-            float sign = Direction(1 - conceding);
-            Ball.P.X = sign * Math.Clamp(sign * Ball.P.X, End + R, End + 1.8f - R);
-            Ball.P.Y = Math.Clamp(Ball.P.Y, -Post + R, Post - R);
-            Ball.H = Min(Ball.H, Bar - R);
-            if (sign * Ball.P.X >= End + 1.8f - R) Ball.Velocity.X *= -.14f;
-            if (Abs(Ball.P.Y) >= Post - R) Ball.Velocity.Y *= -.18f;
-            if (Ball.H >= Bar - R) Ball.Lift *= -.2f;
-            // Players slow to a stop and celebrate or trudge back.
-            for (int i = 0; i < 22; i++)
-            {
-                var p = Players[i];
-                p.Velocity *= 1 - 2 * Dt;
-                p.P += p.Velocity * Dt;
-                p.Advance(Dt);
-            }
         }
 
         void Switch(int team, Command? input)
@@ -282,6 +221,7 @@ namespace FootballSim
             var order = orders[p.Id] = Order(p, human ? (p.Team == 0 ? home : away) : null, human);
 
             if (p.Slide > 0) { SlideStep(p); return; }
+            if (p.Grounded(Tick)) { Lie(p); return; }
             if (p.Kicking(Tick)) { KickMotion(p, order); return; }
             if (p.KickKind != Kick.None && Tick > p.KickStrike) p.KickKind = Kick.None;
             if (p.Tricking(Tick)) { TrickMotion(p); return; }
@@ -368,7 +308,10 @@ namespace FootballSim
                     Score(attacking);
                 }
                 else if (Last / 11 == attacking)
+                {
+                    if (shooter >= 0) Tell(Moment.Miss, shooter);
                     Restart(Phase.GoalKick, 1 - attacking, new V(47 * end, 0));
+                }
                 else
                     Restart(Phase.Corner, attacking, new V(End * end, Ball.P.Y > 0 ? 34 : -34));
             }
@@ -381,13 +324,19 @@ namespace FootballSim
             Teams[team].Goals++;
             conceding = 1 - team;
             State = Phase.Goal;
-            pause = 240;
+            pause = GoalBreak;
+            Tell(Moment.Goal, Last);
         }
 
         public static bool InBox(V spot, int attack) => spot.X * attack >= 36 && Abs(spot.Y) <= 20.16f;
         bool Hands(Player p) => p.Keeper && p.P.X * Direction(p.Team) < -36 && Abs(p.P.Y) < 20.16f;
 
     }
+
+    public enum Moment : byte { KickOff, Goal, Save, Miss, Foul, Yellow, Red, Penalty, Offside, Corner, HalfTime, FullTime }
+
+    // Something worth telling the audience: who did it and, for a foul, who suffered it.
+    public readonly record struct Incident(int Tick, Moment Kind, int Player, int Other);
 
     public readonly struct ContactEvent
     {

@@ -12,8 +12,9 @@ public partial class KickOff : Node3D
     private readonly int[] teams = [0, 1], shapes = [0, 0];
     private readonly Athlete[] players = new Athlete[22];
     private readonly Controls home = new(false), away = new(true);
-    private readonly Camera3D camera = new() { Near = .08f, Far = 240 };
+    private readonly Camera3D camera = new() { Near = .15f, Far = 420 };
     private Node3D ball = null!;
+    private Stadium stadium = null!;
     private StadiumAudio audio = null!;
     private Match match = null!;
     private Screen screen;
@@ -27,19 +28,10 @@ public partial class KickOff : Node3D
     public override void _Ready()
     {
         PrintLetters();
-        Day();
         AddChild(camera);
         camera.Current = true;
-        foreach (var name in Models)
-        {
-            var model = Model(name).Instantiate<Node3D>();
-            AddChild(model);
-            foreach (MeshInstance3D mesh in model.FindChildren("*", "MeshInstance3D", true, false))
-                SetSurfaceColors(mesh);
-        }
-        FillStands();
-        BuildVenue();
-        ball = Model("Ball").Instantiate<Node3D>();
+        stadium = new Stadium(this);
+        ball = GD.Load<PackedScene>("res://models/Ball.glb").Instantiate<Node3D>();
         AddChild(ball);
         for (int i = 0; i < players.Length; i++) players[i] = new Athlete(this, i / 11, i);
         targetRing = Athlete.Ring(this, "e0ffec", .39f);
@@ -53,17 +45,12 @@ public partial class KickOff : Node3D
         if (HasArg("--scenarios")) { audio.Stop(); GetTree().Quit(RunScenarios() ? 0 : 1); }
     }
 
-    private static readonly string[] Models = ["Pitch", "Goals", "Stadium"];
-
     private static bool HasArg(string name)
     {
         foreach (var arg in OS.GetCmdlineUserArgs())
             if (arg == name) return true;
         return false;
     }
-
-    private static PackedScene Model(string name) =>
-        GD.Load<PackedScene>($"res://models/{name}.glb") ?? throw new InvalidOperationException(name);
 
     // Normal matches get a fresh seed; --smoke and --seed=N stay reproducible.
     private static uint MatchSeed()
@@ -87,6 +74,7 @@ public partial class KickOff : Node3D
             var shirt = p.Keeper ? KeeperColor(p.Team) : Kits[teams[p.Team]];
             players[i].Kit(shirt, Trim[teams[p.Team]], p.Keeper, teams[p.Team] % 4);
         }
+        stadium.Dress(Kits[teams[0]], Kits[teams[1]]);
         screen = Screen.Setup;
         broadcast.Reset();
         cursor = selection;
@@ -190,7 +178,6 @@ public partial class KickOff : Node3D
     {
         if (survey) { Survey(); return; }
         audio.Update(delta);
-        WaveFlags((float)Time.GetTicksMsec() / 1000);
         if (screen != Screen.Pause) DrawGame(screen == Screen.Live ? (float)delta : 0);
         if (smoke) SmokeMeasure();
         if (screen == Screen.Live) overlay.QueueRedraw();

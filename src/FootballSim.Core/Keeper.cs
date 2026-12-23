@@ -118,6 +118,7 @@ namespace FootballSim
         void RecordSave(Player k, bool hold, V hands, float handH)
         {
             Contacted?.Invoke(new ContactEvent(Tick, k.Id, Kick.None, true, hands, handH, Ball.P, Ball.H, k.Face, Unit(Ball.Velocity), -1));
+            if (shooter >= 0) Tell(Moment.Save, k.Id, shooter);
             k.SaveTick = Tick;
             k.SaveX = Ball.P.X;
             k.SaveY = Ball.P.Y;

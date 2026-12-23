@@ -4,7 +4,6 @@ public partial class KickOff
     bool options, listening, second;
     Key[] EditKeys => second ? away.Bindings : home.Bindings;
     int opt, quality = 1;
-    WorldEnvironment? world;
     readonly ConfigFile prefs = new();
     string settingsPath = "user://match.cfg", notice = "";
     static readonly string[] Rows = ["Graphics","Stadium","Ball & tackles","Whistle","Pass","Through ball","Loft","Shoot","Tackle","Switch",
@@ -27,8 +26,7 @@ public partial class KickOff
         var v = GetViewport();
         v.Msaa3D = quality == 0 ? Viewport.Msaa.Disabled : quality == 1 ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Msaa4X;
         v.Scaling3DScale = quality == 0 ? .76f : 1f;
-        world ??= FindChildren("*", "WorldEnvironment", true, false)[0] as WorldEnvironment;
-        if (world != null) world.Environment.SsaoEnabled = quality > 0;
+        stadium.Occlusion = quality > 0;
     }
     void SavePrefs()
     {

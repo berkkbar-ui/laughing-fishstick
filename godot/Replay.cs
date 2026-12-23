@@ -144,6 +144,9 @@ public partial class KickOff
         };
     }
 
+    // How close the ball is to a goal, for the crowd: 0 in midfield, about a half in the box.
+    private float Tension() => match.State == Phase.Play ? .5f * Mathf.SmoothStep(22, 46, Mathf.Abs(match.Ball.P.X)) : 0;
+
     private void DrawGame(float dt)
     {
         // Sub-tick interpolation between two recorded sim frames keeps motion smooth at any refresh rate.
@@ -162,17 +165,14 @@ public partial class KickOff
             int team = i / 11;
             int mark = !live || !(local || team == 0) ? 0 : match.Selected[team] == i ? 1 : (team == 0 ? nextHome : nextAway) == i ? 2 : 0;
             players[i].Render(body, screen == Screen.Setup ? (float)Time.GetTicksMsec() / 1000 : frame.Tick / 120f + alpha / 120f, survey && !overlay.Visible ? 0 : mark);
-            shadows[i] = body.Position;
         }
         var b = frame.Ball;
         var b2 = nextFrame.Ball;
         var ballAt = new Vector3(b.P.X, b.H, -b.P.Y);
         var ballNext = new Vector3(b2.P.X, b2.H, -b2.P.Y);
         ball.Position = ballAt.DistanceSquaredTo(ballNext) < 25 ? ballAt.Lerp(ballNext, alpha) : ballAt;
-        shadows[22] = ball.Position;
-        grass.SetShaderParameter("contacts", shadows);
-        net.SetShaderParameter("impact", frame.Impact);
-        net.SetShaderParameter("age", frame.Ripple);
+        stadium.Update(dt, match.State == Phase.Goal || Replaying ? 1 : Tension(), frame.Impact, frame.Ripple);
+        stadium.Show($"{Short[teams[0]]}  {match.Teams[0].Goals} - {match.Teams[1].Goals}  {Short[teams[1]]}");
         var velocity = new Vector3(b.Velocity.X, 0, -b.Velocity.Y);
         var spin = Vector3.Up.Cross(velocity) / MathGame.R + Vector3.Up * b.Spin;
         if (spin.LengthSquared() > .001f && dt > 0)
@@ -182,10 +182,10 @@ public partial class KickOff
         int target = live && id >= 0 && (id < 11 || local) && id == match.Selected[id / 11]
             ? match.PreviewTarget(id, pad.Aim, pad.Power, pad.Assist) : -1;
         targetRing.Visible = target >= 0;
-        if (target >= 0) targetRing.Position = shadows[target] + Vector3.Up * .05f;
+        if (target >= 0) targetRing.Position = players[target].Position + Vector3.Up * .05f;
         if (screen == Screen.Setup)
         {
-            broadcast.Setup();
+            broadcast.Setup(Time.GetTicksMsec() / 1000f);
             return;
         }
         float lead = !Replaying && match.State == Phase.Play ? match.Direction(match.Last / 11) * 1.8f : 0;

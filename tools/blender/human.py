@@ -61,21 +61,21 @@ def spread(value, low, middle, high):
     return {middle: 2 - 2 * value, high: 2 * value - 1}
 
 
-def macro(muscle=.5, weight=.5, height=.5, proportions=.5, race=None):
-    """Weighted macro targets of a young man. race maps african, asian and caucasian to shares that sum to 1."""
+def macro(muscle=.5, weight=.5, height=.5, proportions=.5, race=None, sex="male"):
+    """Weighted macro targets of a young adult. race maps african, asian and caucasian to shares that sum to 1."""
     out = {}
     for name, share in (race or dict(caucasian=1)).items():
-        out[f"macrodetails/{name}-male-young"] = share
+        out[f"macrodetails/{name}-{sex}-young"] = share
     m = spread(muscle, "minmuscle", "averagemuscle", "maxmuscle")
     w = spread(weight, "minweight", "averageweight", "maxweight")
     for (mn, mv), (wn, wv) in itertools.product(m.items(), w.items()):
         if mv * wv == 0:
             continue
-        out[f"macrodetails/universal-male-young-{mn}-{wn}"] = mv * wv
+        out[f"macrodetails/universal-{sex}-young-{mn}-{wn}"] = mv * wv
         if height != .5:
-            out[f"macrodetails/height/male-young-{mn}-{wn}-{'maxheight' if height > .5 else 'minheight'}"] = mv * wv * abs(2 * height - 1)
+            out[f"macrodetails/height/{sex}-young-{mn}-{wn}-{'maxheight' if height > .5 else 'minheight'}"] = mv * wv * abs(2 * height - 1)
         if proportions != .5:
-            out[f"macrodetails/proportions/male-young-{mn}-{wn}-{'idealproportions' if proportions > .5 else 'uncommonproportions'}"] = mv * wv * abs(2 * proportions - 1)
+            out[f"macrodetails/proportions/{sex}-young-{mn}-{wn}-{'idealproportions' if proportions > .5 else 'uncommonproportions'}"] = mv * wv * abs(2 * proportions - 1)
     return out
 
 

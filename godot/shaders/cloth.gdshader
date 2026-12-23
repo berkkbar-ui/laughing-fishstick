@@ -46,7 +46,7 @@ void fragment() {
 	} else if (part == 1) {
 		float z = (1. - UV2.y) * 1.1 + .55;
 		// A panel down each outer seam and a turned hem.
-		c = mix(c, trim, smoothstep(.150, .154, abs(x)));
+		c = mix(c, trim, smoothstep(.176, .179, abs(x)));
 		if (!back) ink = decal(vec2(x, z), vec2(.085, .70), vec2(.10, .10), vec2(.06, .24), vec2(.94, 1.));
 		shade = mix(1., f.b, .6);
 	} else {

@@ -242,7 +242,20 @@ def boots(size=512):
     save("boots.png", np.stack((np.clip(accent, 0, 1), sole.astype(float), laces.astype(float)), -1))
 
 
+def concrete(size=1024):
+    """Seamless wear in three scales: red broad clouds, green streaks and stains, blue pores and grit."""
+    rng = np.random.default_rng(9)
+    f = np.fft.fftfreq(size)[:, None], np.fft.rfftfreq(size)[None]
+
+    def field(low, high, stretch=1., power=1.6):
+        r = np.hypot(f[0] / stretch, f[1]) * size
+        band = np.where((r >= low) & (r <= high), 1 / np.maximum(r, 1) ** power, 0)
+        a = np.fft.irfft2(np.fft.rfft2(rng.normal(size=(size, size))) * band, (size, size))
+        return np.clip(.5 + (a - a.mean()) / a.std() * .19, 0, 1)
+    save("concrete.jpg", np.stack((field(1, 60), field(2, 200, .16, 1.2), field(60, 480, 1, .5)), -1), quality=90)
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    skins(), hair(), eyes(), folds(), kits(), boots()
+    skins(), hair(), eyes(), folds(), kits(), boots(), concrete()
     print(sum(f.stat().st_size for f in OUT.iterdir() if f.suffix in (".png", ".jpg")) // 1024, "KiB")

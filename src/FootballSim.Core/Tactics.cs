@@ -25,8 +25,8 @@ namespace FootballSim
             float first = PickPressers(team, lead, speed);
             if (!attack && Tick >= (team == 0 ? manualHome : manualAway) && Dist(Players[Selected[team]].P, b) > 15)
                 Selected[team] = chaser[team];
-            var carrier = Carrier >= 0 ? Players[Carrier] : null;
-            if (attack && carrier != null)
+            var carrier = Carrier >= 0 ? Players[Carrier] : Dead ? Players[Last] : null;
+            if (attack && carrier != null && !Dead)
             {
                 PlanRun(carrier, line);
                 PlanOverlap(carrier);
@@ -36,12 +36,14 @@ namespace FootballSim
             for (int i = team * 11; i < team * 11 + 11; i++)
             {
                 var p = Players[i];
-                if (p.SentOff || i == Carrier) continue;
+                if (p.SentOff || i == Carrier || Dead && i == Last) continue;
                 if (p.Keeper) Keep(p, team, goal, attack, first, lead, speed);
+                else if (Dead && SetPlace(p, attack, out V place)) p.Target = place;
                 else if (i == Receiver) p.Target = ReceivePoint(p, speed);
-                else if (i == chaser[team] && Carrier < 0 && (!attack || Receiver < 0)) p.Target = lead;
+                else if (i == chaser[team] && Carrier < 0 && !Dead && (!attack || Receiver < 0)) p.Target = lead;
                 else if (attack) p.Target = AttackPoint(p, carrier, line, urgency, ref supports);
                 else p.Target = DefendPoint(p, carrier, goal, lead, urgency);
+                if (Dead && !attack && !p.Keeper) p.Target = KeepOff(p.Target);
             }
         }
 

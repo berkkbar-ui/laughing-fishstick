@@ -37,6 +37,7 @@ namespace FootballSim
             int t = p.Team;
             if ((offside & (1 << p.Id)) != 0)
             {
+                Tell(Moment.Offside, p.Id);
                 Restart(Phase.FreeKick, 1 - t, Ball.P);
                 return;
             }
