@@ -40,12 +40,14 @@ For comparable six-minute CPU matches, run `pwsh -File tools/Paired.ps1 . 20401 
 
 ## Releases
 
-Use the same process for every version. The build workflow produces a Windows artifact on main. Only the verified release workflow publishes to GitHub Releases.
+Use the same process for every version. The Windows Kick Off workflow builds, tests and packages the Windows ZIP on every push to main. Only the verified release workflow publishes to GitHub Releases, and it publishes that CI build, never a local one.
 
-1. Set application/config/version in godot/project.godot to the new semantic version. Update the changelog, test the game and push the tested commit.
-2. Prepare FootballKickOff-VERSION-win64.zip, FootballKickOff-VERSION-source.zip and FootballKickOff-VERSION-QA.zip. Include editable assets in the source and the verification report, screenshots and test logs in QA. Test the extracted build.
-3. At that tested commit, run `python tools/publish.py stage DIRECTORY` with an authenticated GitHub CLI. The tool stages the ZIPs as Git blobs without committing binaries into source history. Merge the publishing files promptly because unattached staging blobs are temporary.
-4. Write releases/vVERSION.md with sections named ## Changelog, ## Benchmarks and ## Known limitations. Include units, test conditions, checksums and limitations. Review the generated releases/publish.json and commit the two release files. Keep the tested source unchanged.
-5. Merge to main. The publishing workflow checks sizes, SHA-256 and ZIP integrity, checks the game files against the tested commit, tags the publishing commit on main and publishes all three files. Semver suffixes such as -alpha become prereleases. It verifies the published archives over anonymous HTTPS. Never move published tags, replace older releases or reuse a version. Confirm the action summary and public release before announcing it.
+1. Set application/config/version in godot/project.godot to the new semantic version. Update the changelog, test the game and push the tested commit to main. Wait for Windows Kick Off to pass on it.
+2. Download the FootballKickOff-VERSION-win64 artifact from that run and test the extracted build. Prepare FootballKickOff-VERSION-source.zip and FootballKickOff-VERSION-QA.zip in one directory. Include editable assets in the source and the verification report, screenshots and test logs in QA.
+3. At that tested commit, run `python tools/publish.py stage DIRECTORY` with an authenticated GitHub CLI. The tool downloads the Windows ZIP of the successful run into DIRECTORY and records the run and its SHA-256. It refuses a different Windows ZIP already there. It stages the source and QA ZIPs as Git blobs without committing binaries into source history. Merge the publishing files promptly because unattached staging blobs are temporary and workflow artifacts expire after 90 days.
+4. Write releases/vVERSION.md with sections named ## Changelog, ## Benchmarks and ## Known limitations. Include units, test conditions, checksums and limitations. Review the generated releases/publish.json and commit the two release files. Keep the tested source unchanged. Run `python tools/publish.py check` to try everything short of publishing.
+5. Merge to main. The publishing workflow first builds the game and runs every test, and publishes nothing if one fails. It then checks that the Windows ZIP comes from a successful run on the tested commit, checks sizes, SHA-256 and ZIP integrity, checks the game files against the tested commit, tags the publishing commit on main and publishes all three files. Semver suffixes such as -alpha become prereleases. It verifies the published archives over anonymous HTTPS. Never move published tags, replace older releases or reuse a version. Confirm the action summary and public release before announcing it.
+
+Run `python tools/test_publish.py` after changing the tool. It uses a fake GitHub CLI and publishes nothing.
 
 See CREDITS.txt for licensing.

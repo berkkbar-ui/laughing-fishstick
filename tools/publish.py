@@ -1,5 +1,8 @@
-"""Stage a verified trio with gh, then publish it from a reviewed manifest on main."""
-import hashlib, json, os, pathlib, re, subprocess, sys, time, zipfile
+"""Stage a verified trio with gh, then publish it from a reviewed manifest on main.
+
+The QA and source archives are staged by hand. The Windows archive is always the one that the Windows Kick Off
+workflow built and tested from the target commit: the manifest records that run and the digest of its artifact."""
+import hashlib, json, os, pathlib, re, subprocess, sys, tempfile, time, zipfile
 from urllib.request import urlopen
 
 Path = pathlib.Path
@@ -10,6 +13,8 @@ if not re.fullmatch(r'\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?', version):
     raise ValueError("Invalid version")
 tag = "v" + version
 names = [f'FootballKickOff-{version}-{kind}.zip' for kind in ('QA','source','win64')]
+win64 = names[2]
+build = ".github/workflows/release.yml"
 notes = root / (tag + ".md")
 repo = os.environ.get("GITHUB_REPOSITORY", "berkkbar-ui/laughing-fishstick")
 
@@ -29,13 +34,39 @@ def check(file, expected=None):
     print(file.name,digest,flush=True)
     return digest
 
+def ci_win64(run_id, target, directory):
+    """Download the Windows ZIP from a successful CI build of the target commit."""
+    r = json.loads(api(f"actions/runs/{run_id}"))
+    if r["head_sha"] != target or r["conclusion"] != "success" or r["path"].split("@")[0] != build \
+            or r["head_repository"]["full_name"] != repo:
+        raise ValueError(f"Run {run_id} is not a successful Windows build of {target}")
+    with tempfile.TemporaryDirectory(dir=directory) as temp:
+        run("gh","run","download",str(run_id),"-R",repo,"-n",win64.removesuffix(".zip"),"-D",temp)
+        return (Path(temp)/win64).replace(directory/win64)
+
 def stage(directory):
     import base64
     target = run("git","rev-parse","HEAD").decode().strip()
     if json.loads(api("git/commits/"+target))["sha"] != target:
         raise ValueError("Push the tested commit first")
+    runs = json.loads(api(f"actions/workflows/release.yml/runs?head_sha={target}&status=success&per_page=1"))["workflow_runs"]
+    if not runs:
+        raise ValueError(f"No successful Windows Kick Off run for {target}. Push it to main and wait for the build")
+    run_id = runs[0]["id"]
+    # A Windows ZIP already in the directory must be the CI build, not a local one.
+    mine = check(directory/win64) if (directory/win64).exists() else None
+    with tempfile.TemporaryDirectory(dir=directory) as temp:
+        file = ci_win64(run_id, target, Path(temp))
+        digest = check(file)
+        if mine and mine != digest:
+            raise ValueError(f"{directory/win64} is not the CI build from run {run_id}")
+        windows = dict(name=win64, size=file.stat().st_size, sha256=digest, run=run_id)
+        file.replace(directory/win64)
     assets = []
     for name in names:
+        if name == win64:
+            assets.append(windows)
+            continue
         file = directory / name
         entry = dict(name=name, size=file.stat().st_size, sha256=check(file), parts=[])
         with file.open("rb") as f:
@@ -46,7 +77,8 @@ def stage(directory):
     root.mkdir(exist_ok=True)
     manifest.write_text(json.dumps(dict(version=version,target=target,assets=assets),indent=2)+"\n")
 
-def publish():
+def prepare():
+    """Check everything a release needs and download its archives to dist. Changes nothing on GitHub."""
     spec = json.loads(manifest.read_text())
     target = spec["target"]
     if spec["version"] != version or not re.fullmatch("[a-f0-9]{40}",target):
@@ -55,7 +87,7 @@ def publish():
     # A separate publishing commit can change delivery metadata only.
     changed = run("git","diff","--name-only",target,"HEAD").decode().splitlines()
     for p in changed:
-        if not (p.startswith(("releases/",".github/workflows/")) or p in ("README.md","tools/publish.py")):
+        if not (p.startswith(("releases/",".github/workflows/")) or p in ("README.md","tools/publish.py","tools/test_publish.py")):
             raise ValueError("Changes after tested build: "+p)
     if sorted(a["name"] for a in spec["assets"]) != names:
         raise ValueError("Expected Windows, source and QA ZIPs")
@@ -67,6 +99,11 @@ def publish():
     out.mkdir(exist_ok=True)
     for a in spec["assets"]:
         file = out/a['name']
+        if a["name"] == win64:
+            if "parts" in a or not isinstance(a.get("run"),int):
+                raise ValueError("The Windows ZIP must come from a CI run, not from staged files")
+            check(ci_win64(a["run"],target,out),a)
+            continue
         with file.open("wb") as f:
             for sha in a["parts"]:
                 if not re.fullmatch("[a-f0-9]{40}",sha):
@@ -77,10 +114,14 @@ def publish():
     # GitHub Actions can publish the current main commit with contents:write.
     # Its game files were checked against the tested target above.
     target = run("git","rev-parse","HEAD").decode().strip()
-    prerelease = "-" in version
     refs=json.loads(api("git/matching-refs/tags/"+tag))
     if any(r["ref"]=="refs/tags/"+tag and r["object"]["sha"]!=target for r in refs):
         raise ValueError("Refusing to move an existing tag")
+    return spec, target, out
+
+def publish():
+    spec, target, out = prepare()
+    prerelease = "-" in version
     # gh creates a draft, uploads all assets and then publishes. Never replace older releases.
     run("gh","release","create",tag,"--target",target,"--title","Football Kick Off "+version,
         "--notes-file",str(notes),*(["--prerelease","--latest=false"] if prerelease else []),
@@ -105,7 +146,10 @@ def publish():
 if __name__=="__main__":
     if sys.argv[1:]==["publish"]:
         publish()
+    elif sys.argv[1:]==["check"]:
+        prepare()
+        print("Ready to publish "+tag+". Nothing was published.")
     elif len(sys.argv)==3 and sys.argv[1]=="stage":
         stage(Path(sys.argv[2]))
     else:
-        sys.exit("Use stage DIRECTORY or publish")
+        sys.exit("Use stage DIRECTORY, check or publish")

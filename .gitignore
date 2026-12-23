@@ -4,5 +4,6 @@
 godot/.godot/
 godot/.mono/
 build/
+dist/
 
 *.blend[0-9]*
