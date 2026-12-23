@@ -7,7 +7,7 @@ public partial class KickOff : Node3D
 {
     private enum Screen { Setup, Live, Pause, Result }
     private static readonly string[] Clubs = ["Harbour", "Atlas", "Union", "Rovers"];
-    private static readonly Color[] Kits = [new("167bff"), new("ff4134"), new("ffcb29"), new("ab45fc")];
+    private static readonly Color[] Kits = [new("1f5fc4"), new("c8232e"), new("f2c01d"), new("5b2a8c")];
     private static readonly string[] Formations = ["4-3-3", "4-4-2", "3-5-2"];
     private readonly int[] teams = [0, 1], shapes = [0, 0];
     private readonly Athlete[] players = new Athlete[22];
@@ -26,6 +26,7 @@ public partial class KickOff : Node3D
 
     public override void _Ready()
     {
+        PrintLetters();
         Day();
         AddChild(camera);
         camera.Current = true;
@@ -47,7 +48,7 @@ public partial class KickOff : Node3D
         BuildHud(); LoadPrefs();
         Preview();
         smoke = HasArg("--smoke");
-        survey = HasArg("--survey");
+        if (SurveyArg() is string views) { survey = true; BeginSurvey(views); }
         if (smoke) StartGame();
         if (HasArg("--scenarios")) { audio.Stop(); GetTree().Quit(RunScenarios() ? 0 : 1); }
     }
@@ -161,7 +162,7 @@ public partial class KickOff : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (screen != Screen.Live) return;
+        if (screen != Screen.Live || survey) return;
         if (Replaying)
         {
             if (smoke) replayDuration++;
@@ -170,7 +171,7 @@ public partial class KickOff : Node3D
         }
         Phase last = match.State;
         int h = match.Selected[0], a = match.Selected[1];
-        Command? input = smoke ? SmokeInput() : survey ? SurveyInput() : home.Read(local, match);
+        Command? input = smoke ? SmokeInput() : home.Read(local, match);
         match.Step(input, local ? away.Read(true, match) : null);
         var actor = match.Players[match.Last];
         if (actor.LastAction == match.Tick && (actor.Id == h || actor.Id == a)) (actor.Team == 0 ? home : away).Contact(actor.Contact);
@@ -187,12 +188,11 @@ public partial class KickOff : Node3D
 
     public override void _Process(double delta)
     {
-        if (survey) Survey();
+        if (survey) { Survey(); return; }
         audio.Update(delta);
         WaveFlags((float)Time.GetTicksMsec() / 1000);
         if (screen != Screen.Pause) DrawGame(screen == Screen.Live ? (float)delta : 0);
         if (smoke) SmokeMeasure();
-        if (survey && frames > 313) RigView();
         if (screen == Screen.Live) overlay.QueueRedraw();
     }
 }

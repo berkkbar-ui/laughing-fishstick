@@ -14,7 +14,32 @@ namespace FootballSim
         Cross,
         Shoot,
         Tackle,
-        Switch
+        Switch,
+        Slide
+    }
+
+    // How a kick button is modified. Shots: finesse, low driven, power or chip. Passes: driven (threaded for a
+    // through ball), or chipped (a lofted through ball).
+    public enum Style : byte
+    {
+        Normal,
+        Finesse,
+        Low,
+        Power,
+        Chip,
+        Driven
+    }
+
+    // Skill moves on the ball (see Skills.cs).
+    public enum Trick : byte
+    {
+        None,
+        Stepover,
+        Feint,
+        Roll,
+        Drag,
+        Spin,
+        FakeShot
     }
 
     public enum Touch
@@ -85,6 +110,14 @@ namespace FootballSim
         public bool Sprint, Jockey;
         public float Power;
         public Assist Assist;
+        public Style Style;
+        public Trick Trick;
+        // Right stick: side of a skill move, or the direction in which to look for the next player to control.
+        public V Look;
+        // Held in defence: contain the carrier, send a second man to press, and call the keeper out.
+        public bool Contain, Press, Rush;
+        // A pass and move: the passer runs on for the return ball.
+        public bool GiveGo;
     }
 
     public static class MathGame
@@ -134,6 +167,9 @@ namespace FootballSim
         }
 
         // Wind-up length in ticks (120 Hz) from the start of the backswing to boot-ball contact.
+        public static int WindUp(Kick kind, float power, Style style) =>
+            WindUp(kind, power) + (style == Style.Power && kind == Kick.Shot ? 24 : 0);
+
         public static int WindUp(Kick kind, float power) => kind switch
         {
             Kick.Pass => 19 + (int)(5 * power),
@@ -256,6 +292,17 @@ namespace FootballSim
         public bool KickHuman, KickGiveGo;
         public Assist KickAssist;
         public Act KickAct;
+        public Style KickStyle;
+        // Skill move: its start, the way in, the way out and the speed carried into it.
+        public Trick Trick;
+        public int TrickTick = -1000;
+        public V TrickFrom, TrickExit;
+        public float TrickSpeed;
+        // Sent the wrong way by a skill move until this tick.
+        public int FooledUntil = -1;
+        public V FooledMove;
+        // Low, sideways-on defending stance (read by presentation).
+        public bool Jockeying;
         // Dribble touches: tick and foot of the latest touch, and its kind (0 close, 1 running, 2 knock-on, 3 first touch).
         public int TouchTick = -1000, TouchFoot, TouchKind;
         // Goalkeeper hand contact: tick, ball centre at contact (x, y, height), catch or parry, hands used (1 L, 2 R, 3 both).
@@ -284,7 +331,8 @@ namespace FootballSim
         public int DiveFor = -1000;
         // The backswing begins at most one full wind-up before contact; before that a first-time striker is still
         // running onto the ball (the presentation plays approach strides, then the swing).
-        public int SwingStart => Math.Max(KickStart, KickStrike - MathGame.WindUp(KickKind, KickPower));
+        public int SwingStart => Math.Max(KickStart, KickStrike - MathGame.WindUp(KickKind, KickPower, KickStyle));
+        public bool Tricking(int tick) => Trick != Trick.None && tick - TrickTick < Match.TrickTicks(Trick);
         public bool Kicking(int tick) => KickKind != Kick.None && tick <= KickStrike;
 
         public void Move(Command input, V ball, bool carrying = false)

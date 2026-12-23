@@ -19,7 +19,7 @@ namespace FootballSim
             float d = Dist(p.P, Ball.P);
             p.TackleTick = Tick;
             Teams[p.Team].Tackles++;
-            if (order.Sprint && Len(p.Velocity) > 4f && d > 1.3f && d < 6.5f && V.Dot(p.Face, Unit(Ball.P - p.P)) > .35f)
+            if (order.Action == Act.Slide || order.Sprint && Len(p.Velocity) > 4f && d > 1.3f && d < 6.5f && V.Dot(p.Face, Unit(Ball.P - p.P)) > .35f)
             {
                 // Assisted slide: steer toward where the ball will be when the boot arrives, within 25 degrees.
                 float speed = Max(Len(p.Velocity) * 1.1f, 7f);

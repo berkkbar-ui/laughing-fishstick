@@ -3,128 +3,60 @@ using FootballSim;
 using System;
 using System.Collections.Generic;
 
-// One skinned footballer: its joints, bones, kit and markers. AthleteFrame.cs samples a player from the simulation
-// and AthletePose.cs poses the rig from that sample.
+// One footballer on the pitch: body, face, kit and the markers under his feet. AthleteFrame.cs samples a player from the
+// simulation, AthletePose.cs turns that sample into a pose, and Rig.cs puts the pose on the skeleton.
 internal sealed partial class Athlete
 {
-    private const float Thigh = .43f, Shin = .42f, HipY = -.04f, HipX = .095f, Ankle = .07f;
-    private static readonly Color[] Skin = [new("f1c9a5"), new("d9a47c"), new("a86f4c"), new("6f4430")];
-    private static readonly Color[] Hair = [new("1c1612"), new("4a3220"), new("a8794a"), new("d9c08a")];
-    private static readonly Dictionary<(string, Color), StandardMaterial3D> Materials = new();
-    private readonly Skeleton3D skeleton;
-    private readonly List<(int index, Node3D joint, Basis rest)> boneList = new();
-    private (int index, Node3D joint, Basis rest)[] bones = [];
-    private string[][] slots = [];
-    private readonly Node3D body, hips, spine, neck, head;
-    private readonly Node3D[] shoulder = new Node3D[2], elbow = new Node3D[2];
-    private readonly Node3D[] hip = new Node3D[2], knee = new Node3D[2], ankle = new Node3D[2];
-    private readonly List<MeshInstance3D> parts = new();
+    // Outfield bodies, then goalkeepers' bodies with gloves. See FACES in tools/blender/footballer.py.
+    private static readonly int[] Outfield = [0, 1, 2, 3, 5, 6, 7, 8], Keepers = [4, 9];
+    // Skin tones each face can have, and its hair and eyebrow styles.
+    private static readonly int[][] Tones = [[0, 1, 2], [4, 5], [0, 1], [0, 1], [0, 1], [3, 4], [1, 2], [3, 4, 5], [0, 1], [4, 5]];
+    private static readonly string[] HairStyle = ["short02", "", "short04", "short01", "short04", "afro01", "", "short01", "short04", ""];
+    private static readonly int[] Brow = [1, 5, 2, 3, 6, 4, 7, 8, 9, 10];
+    private static readonly Color[] HairColors = [new("17110d"), new("2a1b11"), new("4b2f1a"), new("7a5630"), new("b08a52")];
+    private readonly Node3D body;
+    private readonly Rig rig;
+    private readonly MeshInstance3D mesh;
+    private readonly string[] slots;
+    private readonly float[] reaching = new float[2];
+    private readonly Dictionary<(MotionClip, bool), Vector3> strikes = new();
+    private float sink;
     private readonly MeshInstance3D ring, nextRing, chevron;
-    private readonly Label3D number;
-    private readonly int id;
-    private readonly Node3D[,] fingers = new Node3D[2, 5];
-    private readonly Node3D[] wrist = new Node3D[2], toe = new Node3D[2];
-    private readonly Node3D ribs, ribcage, jaw;
-    private readonly Node3D[] clav = new Node3D[2], biceps = new Node3D[2], twist = new Node3D[2], quad = new Node3D[2], calf = new Node3D[2];
+    private readonly int id, face;
 
     public Athlete(Node3D parent, int team, int id)
     {
         this.id = id;
-
+        int squad = id % 11;
+        face = squad == 0 ? Keepers[team] : Outfield[(squad * 3 + team * 5) % Outfield.Length];
         body = new Node3D();
         parent.AddChild(body);
-        hips = Pivot(body, 0, .95f, 0);
-        spine = Pivot(hips, 0, 0, 0);
-        ribs = Pivot(spine, 0, .19f, 0);
-        ribcage = Pivot(ribs, 0, .13f, 0);
-        neck = Pivot(ribcage, 0, .16f, 0);
-        head = Pivot(neck, 0, .10f, 0);
-        jaw = Pivot(head, 0, .05f, .02f);
-        var style = id % 11 == 0 ? 4 : (id * 3 + id / 4) % 4;
-        var model = GD.Load<PackedScene>("res://models/Footballer" + (style == 0 ? "" : style.ToString()) + ".glb").Instantiate<Node3D>();
+        var model = GD.Load<PackedScene>("res://models/Footballer" + (face == 0 ? "" : face.ToString()) + ".glb").Instantiate<Node3D>();
         body.AddChild(model);
-        skeleton = (Skeleton3D)model.FindChildren("*", "Skeleton3D", true, false)[0];
-        foreach (MeshInstance3D part in model.FindChildren("*", "MeshInstance3D", true, false)) parts.Add(part);
-        number = new Label3D
+        mesh = (MeshInstance3D)model.FindChildren("*", "MeshInstance3D", true, false)[0];
+        // Dives and jumps leave the box of the rest pose.
+        mesh.CustomAabb = new Aabb(new(-1.6f, -.2f, -1.6f), new(3.2f, 3, 3.2f));
+        rig = new Rig(model);
+        slots = new string[mesh.Mesh.GetSurfaceCount()];
+        for (int s = 0; s < slots.Length; s++)
         {
-            Text = (id % 11 + 1).ToString(),
-            FontSize = 96,
-            PixelSize = .0026f,
-            OutlineSize = 10,
-            Shaded = false,
-            Position = new(0, .21f, .118f),
-            AlphaCut = Label3D.AlphaCutMode.Discard,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-        };
-        spine.AddChild(number);
-        for (int i = 0; i < 2; i++)
-        {
-            int side = i == 0 ? -1 : 1;
-            clav[i] = Pivot(ribcage, side * .075f, .09f, 0);
-            shoulder[i] = Pivot(clav[i], side * .133f, -.005f, 0);
-            biceps[i] = Pivot(shoulder[i], side * .016f, -.175f, 0);
-            elbow[i] = Pivot(shoulder[i], 0, -.30f, 0);
-            twist[i] = Pivot(elbow[i], side * .022f, -.155f, 0);
-            hip[i] = Pivot(hips, side * HipX, HipY, 0);
-            quad[i] = Pivot(hip[i], 0, -.19f, 0);
-            knee[i] = Pivot(hip[i], 0, -Thigh, 0);
-            calf[i] = Pivot(knee[i], 0, -.20f, 0);
-            ankle[i] = Pivot(knee[i], 0, -Shin, 0);
+            string name = mesh.Mesh.SurfaceGetMaterial(s).ResourceName;
+            int dot = name.IndexOf('.');
+            slots[s] = dot < 0 ? name : name[..dot];
         }
-        void Bind(string name, Node3D joint)
-        {
-            int index = skeleton.FindBone(name);
-            if (index < 0) throw new InvalidOperationException(name);
-            boneList.Add((index, joint, skeleton.GetBoneGlobalRest(index).Basis.Orthonormalized()));
-        }
-        Bind("Hips", hips); Bind("Spine", spine); Bind("Ribs", ribs); Bind("Chest", ribcage);
-        Bind("Neck", neck); Bind("Head", head); Bind("Jaw", jaw);
-        for (int j = 0; j < 2; j++)
-        {
-            wrist[j] = Pivot(elbow[j], (2 * j - 1) * .027f, -.272f, -.018f);
-            toe[j] = Pivot(ankle[j], 0, -.034f, -.116f);
-            for (int f = 0; f < 5; f++)
-            {
-                fingers[j, f] = Pivot(wrist[j], 0, 0, 0);
-                Bind("Finger" + j + f, fingers[j, f]);
-            }
-            Bind("Hand" + j, wrist[j]); Bind("Toe" + j, toe[j]);
-            Bind("Clav" + j, clav[j]); Bind("Arm" + j, shoulder[j]); Bind("Biceps" + j, biceps[j]);
-            Bind("Fore" + j, elbow[j]); Bind("Twist" + j, twist[j]);
-            Bind("Thigh" + j, hip[j]); Bind("Quad" + j, quad[j]); Bind("Leg" + j, knee[j]); Bind("Calf" + j, calf[j]); Bind("Foot" + j, ankle[j]);
-        }
-        spine.AddChild(new Label3D { Text = KickOff.Names[id].ToUpperInvariant(), Position = new(0, .337f, .12f), FontSize = 48, PixelSize = .00093f, OutlineSize = 8, AlphaCut = Label3D.AlphaCutMode.Discard });
-        string color = team == 0 ? "dcff46" : "ff68c4";
-        ring = Ring(parent, color, .54f);
-        nextRing = Ring(parent, color, .5f, .035f);
+        // Height varies a little within each build. The rig measures itself, so contacts stay exact.
+        body.Scale = Vector3.One * (.985f + id * 13 % 9 * .0045f);
+        string color = team == 0 ? "e9ff6a" : "ff8fd0";
+        ring = Ring(parent, color, .46f, .05f);
+        nextRing = Ring(parent, color, .42f, .022f);
         chevron = new MeshInstance3D
         {
-            Mesh = new CylinderMesh { TopRadius = .22f, BottomRadius = 0, Height = .38f, RadialSegments = 4, Rings = 1 },
+            Mesh = new CylinderMesh { TopRadius = .13f, BottomRadius = 0, Height = .17f, RadialSegments = 3, Rings = 1 },
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(color), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = false
         };
         parent.AddChild(chevron);
-        bones = boneList.ToArray();
-        slots = new string[parts.Count][];
-        for (int p = 0; p < parts.Count; p++)
-        {
-            var mesh = parts[p].Mesh;
-            slots[p] = new string[mesh.GetSurfaceCount()];
-            for (int s = 0; s < slots[p].Length; s++)
-            {
-                string name = mesh.SurfaceGetMaterial(s).ResourceName;
-                int dot = name.IndexOf('.');
-                slots[p][s] = dot < 0 ? name : name[..dot];
-            }
-        }
-    }
-
-    private static Node3D Pivot(Node3D parent, float x, float y, float z)
-    {
-        var node = new Node3D { Position = new(x, y, z) };
-        parent.AddChild(node);
-        return node;
     }
 
     public static MeshInstance3D Ring(Node3D parent, string color, float radius, float width = .085f)
@@ -132,6 +64,7 @@ internal sealed partial class Athlete
         var result = new MeshInstance3D
         {
             Mesh = new TorusMesh { OuterRadius = radius, InnerRadius = radius - width, Rings = 48, RingSegments = 6 },
+            Scale = new Vector3(1, .25f, 1),
             MaterialOverride = new StandardMaterial3D
             {
                 AlbedoColor = new Color(color),
@@ -144,92 +77,109 @@ internal sealed partial class Athlete
         return result;
     }
 
-    private static readonly Shader ClothShader = GD.Load<Shader>("res://shaders/cloth.gdshader");
-    private static readonly Dictionary<(Color, Color, int), ShaderMaterial> Cloths = new();
+    private static readonly Dictionary<string, Shader> Shaders = new();
+    private static readonly Dictionary<string, Texture2D> Textures = new();
 
-    private static ShaderMaterial Cloth(Color baseColor, Color accent, int pattern)
+    private static ShaderMaterial Shaded(string shader)
     {
-        if (!Cloths.TryGetValue((baseColor, accent, pattern), out var m))
-        {
-            m = new ShaderMaterial { Shader = ClothShader };
-            m.SetShaderParameter("base_color", baseColor);
-            m.SetShaderParameter("accent_color", accent);
-            m.SetShaderParameter("pattern", pattern);
-            Cloths[(baseColor, accent, pattern)] = m;
-        }
-        return m;
+        if (!Shaders.TryGetValue(shader, out var s)) Shaders[shader] = s = GD.Load<Shader>($"res://shaders/{shader}.gdshader");
+        return new ShaderMaterial { Shader = s };
     }
 
-    private static StandardMaterial3D Material(string slot, Color color)
+    private static Texture2D Picture(string name)
     {
-        if (!Materials.TryGetValue((slot, color), out var m))
-            Materials[(slot, color)] = m = new StandardMaterial3D
-            {
-                AlbedoColor = color,
-                Roughness = slot is "Boots" ? .28f : slot == "Glove" ? .36f : slot == "Skin" ? .48f : slot == "Hair" ? .52f : .74f,
-                SubsurfScatterEnabled = slot == "Skin",
-                SubsurfScatterStrength = .42f,
-                RimEnabled = slot is "Skin" or "Hair",
-                Rim = .32f,
-                RimTint = .68f,
-                Metallic = slot is "Boots" ? .12f : 0,
-                ClearcoatEnabled = slot == "Boots",
-                Clearcoat = .35f,
-                ClearcoatRoughness = .22f
-            };
-        return m;
+        if (!Textures.TryGetValue(name, out var t)) Textures[name] = t = GD.Load<Texture2D>("res://textures/" + name);
+        return t;
     }
 
-    public void Kit(Color shirt, Color shorts, bool keeper, int pattern = 0)
+    // Dress the player. club chooses the shirt's design; -1 is the goalkeepers' design.
+    public void Kit(Color shirt, Color shorts, bool keeper, int club = 0)
     {
         ResetAction();
         ResetPose();
-        var skin = Skin[(id * 7 + 3) % Skin.Length];
-        var hairColor = Hair[(id * 3 + id / 5) % Hair.Length];
-        // Reusable body presets: height and build vary per player.
-        float tall = .96f + (id * 13 % 9) * .0125f, build = .94f + (id * 7 % 8) * .02f;
-        body.Scale = new Vector3(build, tall, build);
-        var sock = keeper ? shorts : shirt.Darkened(.12f);
-        bool lightShirt = shirt.Luminance > .5f;
-        number.Modulate = lightShirt ? new Color("0b1220") : Colors.White;
-        number.OutlineModulate = lightShirt ? Colors.White : new Color("0b1220");
-        for (int p = 0; p < parts.Count; p++)
-            for (int s = 0; s < slots[p].Length; s++)
-            {
-                string slot = slots[p][s];
-                parts[p].SetSurfaceOverrideMaterial(s, slot switch
-                {
-                    "Shirt" => keeper ? Cloth(shirt, shirt.Darkened(.2f), 0) : Cloth(shirt, shirt.Luminance > .6f ? shirt.Darkened(.14f) : shirt.Lightened(.12f), pattern),
-                    "Shorts" => Material(slot, shorts),
-                    "Socks" => Material(slot, sock),
-                    "Glove" => Material(slot, new Color("edf0dd")),
-                    "Gold" => Material(slot, new Color("ffba45")),
-                    "Lip" => Material(slot, skin.Lerp(new Color("762d2d"), .55f)),
-                    "Hair" => Material(slot, hairColor),
-                    "Collar" => Material(slot, shorts),
-                    "White" => Material(slot, Colors.White),
-                    "Eye" => Material(slot, new Color("120c0a")),
-                    "Boots" => Material(slot, new Color(keeper ? "e8f23c" : "15181d")),
-                    "Hand" => keeper ? Material("Glove", Colors.White.Darkened(.05f)) : Material("Skin", skin),
-                    _ => Material("Skin", skin)
-                });
-            }
-    }
+        int tone = Tones[face][(id * 7 + id / 11) % Tones[face].Length];
+        // Fair hair only grows on fair skin.
+        var hair = HairColors[tone >= 3 ? id % 2 : (id * 3 + id / 5) % (tone == 0 ? 5 : 4)];
+        bool light = shirt.Luminance > .42f;
+        var second = club switch
+        {
+            0 => shirt.Lightened(.16f),
+            1 => new Color("f4efe6"),
+            2 => new Color("14171d"),
+            3 => new Color("f1ecf7"),
+            _ => shirt.Lerp(Colors.Black, .55f)
+        };
+        var trim = club switch { 0 => new Color("0d2149"), 1 => new Color("7c0f18"), 2 => new Color("14171d"), 3 => new Color("2b1147"), _ => shirt.Darkened(.45f) };
+        var print = light ? new Color("10141c") : new Color("fbfbf6");
+        for (int s = 0; s < slots.Length; s++) mesh.SetSurfaceOverrideMaterial(s, Dress(slots[s]));
 
-    // Positions used by the smoke test: world ankle heights and boot travel in the body's frame.
-    public Vector3 Position => body.Position;
-    // Joint readings for the gameplay scenarios.
-    public float HipsY => hips.Position.Y;
-    public float HipsPitch => hips.Rotation.X;
-    public float HipsRoll => hips.Rotation.Z;
-    public float ThighAngle(int leg) => hip[leg].Rotation.X;
-    public Vector3 ToeAt(int leg) => ankle[leg].ToGlobal(new Vector3(0, .023f, -.196f));
-    public Vector3 AnkleAt(int leg) => ankle[leg].GlobalPosition;
-    public float GloveGap(Vector3 target) => Mathf.Min(
-        elbow[0].ToGlobal(Vector3.Down * .355f).DistanceTo(target),
-        elbow[1].ToGlobal(Vector3.Down * .355f).DistanceTo(target));
-    public float HandHeight() => Mathf.Max(elbow[0].ToGlobal(new Vector3(0, -.38f, 0)).Y, elbow[1].ToGlobal(new Vector3(0, -.38f, 0)).Y);
-    public Vector3 Forward => -body.GlobalTransform.Basis.Z;
-    public float LowestAnkle() => Mathf.Min(ankle[0].GlobalPosition.Y, ankle[1].GlobalPosition.Y);
-    public Vector3 BodyLocal(int leg) => body.ToLocal(ankle[leg].GlobalPosition);
+        Material Dress(string slot)
+        {
+            switch (slot)
+            {
+                case "Shirt" or "Shorts" or "Socks":
+                {
+                    var m = Shaded("cloth");
+                    int part = slot == "Shirt" ? 0 : slot == "Shorts" ? 1 : 2;
+                    m.SetShaderParameter("part", part);
+                    m.SetShaderParameter("primary", part == 1 ? shorts : part == 2 && !keeper ? shirt.Darkened(.06f) : part == 2 ? shorts : shirt);
+                    m.SetShaderParameter("secondary", second);
+                    m.SetShaderParameter("trim", part == 1 ? shirt : trim);
+                    m.SetShaderParameter("print", part == 1 ? shorts.Luminance > .42f ? new Color("10141c") : new Color("fbfbf6") : print);
+                    m.SetShaderParameter("folds", Picture("folds.png"));
+                    m.SetShaderParameter("sheet", Picture($"kit{(keeper || club < 0 ? 4 : club)}.png"));
+                    m.SetShaderParameter("letters", KickOff.Letters);
+                    m.SetShaderParameter("cell", new Vector2(id % 6 / 6f, id / 6 / 4f));
+                    m.SetShaderParameter("seed", id * .37f);
+                    return m;
+                }
+                case "Hair":
+                {
+                    var m = Shaded("hair");
+                    if (HairStyle[face] != "") m.SetShaderParameter("strands", Picture($"hair_{HairStyle[face]}.png"));
+                    m.SetShaderParameter("tint", hair);
+                    return m;
+                }
+                case "Brow":
+                {
+                    var m = Shaded("brow");
+                    int style = Brow[face] - 1;
+                    m.SetShaderParameter("sheet", Picture("brows.png"));
+                    m.SetShaderParameter("cell", new Vector4(style % 5 * 205 / 1024f, style / 5 * .5f, 204 / 1024f, 204 / 512f));
+                    m.SetShaderParameter("tint", hair.Darkened(.25f));
+                    return m;
+                }
+                case "Eye":
+                {
+                    var m = Shaded("eye");
+                    m.SetShaderParameter("iris", Picture("eyes.jpg"));
+                    m.SetShaderParameter("shift", tone >= 2 ? 0 : (id * 5 + 1) % 4 * .25f);
+                    return m;
+                }
+                case "Boots":
+                {
+                    var m = Shaded("boots");
+                    Color[] uppers = [new("16181d"), new("f2f2ee"), new("ff5a1f"), new("d7f23a"), new("1fb7e8"), new("e8296b")];
+                    int style = (id * 5 + 2) % uppers.Length;
+                    m.SetShaderParameter("marks", Picture("boots.png"));
+                    m.SetShaderParameter("upper", uppers[style]);
+                    m.SetShaderParameter("accent", style is 0 or 5 ? new Color("f2f2ee") : new Color("16181d"));
+                    m.SetShaderParameter("sole", style is 0 ? new Color("ff5a1f") : new Color("23262c"));
+                    return m;
+                }
+                case "Glove":
+                    return new StandardMaterial3D { AlbedoColor = new Color("eef3f0"), Roughness = .72f };
+                default:
+                {
+                    var m = Shaded("skin");
+                    m.SetShaderParameter("tone", Picture($"skin{tone}.jpg"));
+                    m.SetShaderParameter("masks", Picture("skin_masks.png"));
+                    m.SetShaderParameter("hair", hair);
+                    m.SetShaderParameter("crop", HairStyle[face] == "" ? id % 3 == 0 ? .25f : .86f : .8f);
+                    m.SetShaderParameter("beard", (id * 5 + 3) % 7 switch { 0 or 1 => .72f, 2 or 3 => .3f, 4 => .16f, _ => 0 });
+                    return m;
+                }
+            }
+        }
+    }
 }

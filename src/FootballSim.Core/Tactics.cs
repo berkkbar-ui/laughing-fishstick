@@ -258,6 +258,11 @@ namespace FootballSim
             p.Rushing = !attack && dist < 16 && Abs(b.Y) < 10 && shooter < 0 && (speed < 15 || p.Rushing) && first > 5 && Ball.H < 1.5f;
             V angle = Unit(Unit(b - goal - new V(0, Post)) + Unit(b - goal + new V(0, Post)));
             p.Target = goal + angle * Math.Clamp(dist * (.16f + .012f * Level[team]), 1, 6);
+            if (!attack && Tick <= calledOut[team] && dist < 34)
+            {
+                p.Rushing = true;
+                p.Target = lead;
+            }
             if (p.Rushing && speed < 13 || attack && Last == p.Id && speed < 9 && dist < 15)
                 p.Target = lead;
             // Claim a cross dropping into the six-yard area.

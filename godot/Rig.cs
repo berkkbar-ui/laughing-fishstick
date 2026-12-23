@@ -1,0 +1,237 @@
+using Godot;
+using System;
+
+// Forward and inverse kinematics of one footballer's skeleton in the body's frame, in metres.
+internal sealed class Rig
+{
+    private readonly Skeleton3D skeleton;
+    // Per motion bone: joint offset from its parent in the T-pose.
+    private readonly Vector3[] offset = new Vector3[Bone.Count];
+    // Per skeleton bone: its global T-pose rotation and the inverse of its parent's.
+    private readonly Quaternion[] tpose, inverseParent;
+    private readonly int[] parent, driver;
+    // S swing of an upper limb, T forearm twist, C calf twist, F finger, J jaw, R turns with its motion bone.
+    private readonly char[] kinds;
+    private readonly string[] names;
+    private readonly Quaternion[] world;
+    private readonly int hipsBone;
+    public readonly Quaternion[] G = new Quaternion[Bone.Count];
+    public readonly Vector3[] At = new Vector3[Bone.Count];
+    public readonly float Thigh, Shin, Upper, Lower, AnkleHeight;
+    // Scale of the hips' path from the body on which the clips were made to this one.
+    public readonly float Fit;
+    // Boot tip ahead of the toe joint, and palm beyond the wrist.
+    private static readonly Vector3 ToeTip = new(0, -.004f, -.075f);
+    private const float Palm = .095f;
+
+    public Rig(Node model)
+    {
+        skeleton = (Skeleton3D)model.FindChildren("*", "Skeleton3D", true, false)[0];
+        int n = skeleton.GetBoneCount();
+        tpose = new Quaternion[n];
+        inverseParent = new Quaternion[n];
+        parent = new int[n];
+        driver = new int[n];
+        kinds = new char[n];
+        names = new string[n];
+        world = new Quaternion[n];
+        var place = new Vector3[n];
+        var player = (AnimationPlayer)model.FindChildren("*", "AnimationPlayer", true, false)[0];
+        var clip = player.GetAnimation("TPose");
+        var local = new Quaternion[n];
+        for (int b = 0; b < n; b++) local[b] = skeleton.GetBoneRest(b).Basis.GetRotationQuaternion();
+        for (int t = 0; t < clip.GetTrackCount(); t++)
+            if (clip.TrackGetType(t) == Animation.TrackType.Rotation3D)
+                local[skeleton.FindBone(clip.TrackGetPath(t).GetConcatenatedSubNames())] = (Quaternion)clip.TrackGetKeyValue(t, 0);
+        player.QueueFree();
+        for (int b = 0; b < n; b++)
+        {
+            int up = parent[b] = skeleton.GetBoneParent(b);
+            if (up >= b) throw new InvalidOperationException("Bones must follow their parents");
+            var before = up < 0 ? Quaternion.Identity : tpose[up];
+            tpose[b] = (before * local[b]).Normalized();
+            place[b] = (up < 0 ? Vector3.Zero : place[up]) + before * skeleton.GetBoneRest(b).Origin;
+            inverseParent[b] = before.Inverse();
+            string name = names[b] = skeleton.GetBoneName(b);
+            driver[b] = Driver(name);
+            kinds[b] = name[..^1] is "Arm" or "Thigh" ? 'S' : name.StartsWith("Twist") ? 'T' : name.StartsWith("Calf") ? 'C'
+                : name.StartsWith("Finger") ? 'F' : name == "Jaw" ? 'J' : 'R';
+        }
+        var index = new int[Bone.Count];
+        for (int i = 0; i < Bone.Count; i++)
+        {
+            index[i] = skeleton.FindBone(Bone.Names[i]);
+            if (index[i] < 0) throw new InvalidOperationException(Bone.Names[i]);
+        }
+        for (int i = 1; i < Bone.Count; i++) offset[i] = place[index[i]] - place[index[Bone.Parent[i]]];
+        Thigh = offset[Bone.Leg(0)].Length();
+        Shin = offset[Bone.Foot(0)].Length();
+        Upper = offset[Bone.Fore(0)].Length();
+        Lower = offset[Bone.Hand(0)].Length();
+        hipsBone = index[Bone.Hips];
+        AnkleHeight = skeleton.GetBoneGlobalRest(index[Bone.Foot(0)]).Origin.Y;
+        Fit = (Thigh + Shin) / Motions.LegLength;
+    }
+
+    // Which motion bone turns a skeleton bone. The twist bones between them are solved in Write.
+    private static int Driver(string name)
+    {
+        int side = name[^1] == '1' ? 1 : 0;
+        if (name.StartsWith("Finger")) return Bone.Hand(name[6] - '0');
+        return name[..^1] switch
+        {
+            "Biceps" => Bone.Arm(side),
+            "Twist" => Bone.Fore(side),
+            "Quad" => Bone.Thigh(side),
+            "Calf" => Bone.Leg(side),
+            _ => name == "Jaw" ? Bone.Head : Array.IndexOf(Bone.Names, name)
+        };
+    }
+
+    // Global rotations and joint positions from a pose. The hips' height follows this body's legs.
+    public void Solve(Pose pose)
+    {
+        G[0] = pose.Q[0];
+        At[0] = new Vector3(pose.Hips.X, AnkleHeight + (pose.Hips.Y - Motions.Ankle) * Fit, pose.Hips.Z);
+        for (int i = 1; i < Bone.Count; i++)
+        {
+            int up = Bone.Parent[i];
+            G[i] = (G[up] * pose.Q[i]).Normalized();
+            At[i] = At[up] + G[up] * offset[i];
+        }
+    }
+
+    public void Move(Vector3 by)
+    {
+        for (int i = 0; i < Bone.Count; i++) At[i] += by;
+    }
+
+    // Turn a bone and everything that hangs from it.
+    public void Turn(int bone, Quaternion by)
+    {
+        for (int i = bone; i < Bone.Count; i++)
+        {
+            if (!Below(i, bone)) continue;
+            G[i] = (by * G[i]).Normalized();
+            if (i != bone) At[i] = At[Bone.Parent[i]] + G[Bone.Parent[i]] * offset[i];
+        }
+    }
+
+    private static bool Below(int bone, int root)
+    {
+        while (bone > root) bone = Bone.Parent[bone];
+        return bone == root;
+    }
+
+    private static Quaternion Between(Vector3 from, Vector3 to)
+    {
+        from = from.Normalized();
+        to = to.Normalized();
+        return from.Dot(to) < -.9999f ? new Quaternion(Vector3.Up, Mathf.Pi) : new Quaternion(from, to);
+    }
+
+    // Two-bone solve that keeps the limb's present bending plane. The end bone keeps its own global rotation.
+    private void Reach(int upper, int lower, int end, Vector3 target, float a, float b, Vector3 fallback)
+    {
+        var root = At[upper];
+        var d = target - root;
+        float r = Mathf.Clamp(d.Length(), Mathf.Abs(a - b) + .002f, (a + b) * .9995f);
+        if (d.IsZeroApprox()) return;
+        d = d.Normalized();
+        var pole = At[lower] - root;
+        pole -= d * d.Dot(pole);
+        if (pole.LengthSquared() < .0004f) pole += fallback - d * d.Dot(fallback);
+        pole = pole.Normalized();
+        float x = (a * a - b * b + r * r) / (2 * r);
+        var middle = root + d * x + pole * Mathf.Sqrt(Mathf.Max(0, a * a - x * x));
+        var tip = root + d * r;
+        G[upper] = (Between(At[lower] - root, middle - root) * G[upper]).Normalized();
+        G[lower] = (Between(At[end] - At[lower], tip - middle) * G[lower]).Normalized();
+        At[lower] = middle;
+        At[end] = tip;
+    }
+
+    public void ReachFoot(int side, Vector3 ankle)
+    {
+        int foot = Bone.Foot(side);
+        Reach(Bone.Thigh(side), Bone.Leg(side), foot, ankle, Thigh, Shin, Vector3.Forward);
+        At[foot + 1] = At[foot] + G[foot] * offset[foot + 1];
+    }
+
+    public void ReachHand(int side, Vector3 wrist) =>
+        Reach(Bone.Arm(side), Bone.Fore(side), Bone.Hand(side), wrist, Upper, Lower, new Vector3(side == 0 ? -.5f : .5f, -1, .4f));
+
+    public Vector3 Toe(int side) => At[Bone.Toe(side)] + G[Bone.Toe(side)] * ToeTip;
+    public Vector3 Ball(int side) => At[Bone.Toe(side)];
+    public Vector3 PalmAt(int side) => At[Bone.Hand(side)] + G[Bone.Hand(side)] * new Vector3(side == 0 ? -Palm : Palm, -.02f, 0);
+    public Vector3 Forward(int bone) => G[bone] * Vector3.Forward;
+
+    // Lowest point of a boot: heel or tip.
+    public float Sole(int side)
+    {
+        int foot = Bone.Foot(side);
+        float heel = (At[foot] + G[foot] * new Vector3(0, -AnkleHeight, .045f)).Y;
+        float tip = (At[foot + 1] + G[foot + 1] * new Vector3(0, -(AnkleHeight + offset[foot + 1].Y), -.075f)).Y;
+        return Mathf.Min(heel, tip);
+    }
+
+    private static Quaternion Twist(Quaternion q, Vector3 axis)
+    {
+        float d = q.X * axis.X + q.Y * axis.Y + q.Z * axis.Z;
+        var t = new Quaternion(axis.X * d, axis.Y * d, axis.Z * d, q.W);
+        return t.LengthSquared() < 1e-6f ? Quaternion.Identity : t.Normalized();
+    }
+
+    // The opposite rotation. Unlike Inverse, it accepts the rounding error of a chain of products.
+    private static Quaternion Back(Quaternion q) => new(-q.X, -q.Y, -q.Z, q.W);
+
+    // Copy the solved pose to the skeleton. Limb twist is spread over the twist bones so that skin does not wring.
+    public void Write(float curl, float spread, float jaw)
+    {
+        for (int b = 0; b < tpose.Length; b++)
+        {
+            string name = names[b];
+            int bone = driver[b];
+            var turn = G[bone];
+            int side = name[^1] - '0';
+            switch (kinds[b])
+            {
+                case 'S':  // swing of the upper arm or thigh without its twist
+                {
+                    var before = G[Bone.Parent[bone]];
+                    var local = Back(before) * turn;
+                    var axis = bone == Bone.Thigh(side) ? Vector3.Down : side == 0 ? Vector3.Left : Vector3.Right;
+                    turn = before * (local * Back(Twist(local, axis)));
+                    break;
+                }
+                case 'T':  // forearm: half of the hand's pronation
+                {
+                    var hand = Back(turn) * G[Bone.Hand(side)];
+                    turn *= Pose.Mix(Quaternion.Identity, Twist(hand, side == 0 ? Vector3.Left : Vector3.Right), .5f);
+                    break;
+                }
+                case 'C':  // calf: a third of the foot's yaw
+                {
+                    var foot = Back(turn) * G[Bone.Foot(side)];
+                    turn *= Pose.Mix(Quaternion.Identity, Twist(foot, Vector3.Down), .33f);
+                    break;
+                }
+                case 'F':
+                {
+                    int finger = name[^1] - '0', hand = name[6] - '0';
+                    float sign = hand == 0 ? 1 : -1;
+                    turn *= finger == 0 ? new Quaternion(Vector3.Up, sign * (.25f - spread * .5f)) * new Quaternion(Vector3.Back, sign * curl * .4f)
+                        : new Quaternion(Vector3.Back, sign * curl * (.8f + .12f * finger)) * new Quaternion(Vector3.Up, sign * (2.5f - finger) * spread * .22f);
+                    break;
+                }
+                case 'J':
+                    turn *= new Quaternion(Vector3.Right, -jaw);
+                    break;
+            }
+            world[b] = turn * tpose[b];
+            var up = parent[b] < 0 ? Quaternion.Identity : Back(world[parent[b]]);
+            skeleton.SetBonePoseRotation(b, (up * world[b]).Normalized());
+        }
+        skeleton.SetBonePosePosition(hipsBone, At[0]);
+    }
+}

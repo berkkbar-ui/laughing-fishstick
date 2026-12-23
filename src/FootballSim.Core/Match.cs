@@ -244,12 +244,13 @@ namespace FootballSim
         {
             if (input?.Action != Act.Switch) return;
             // In possession the switch button calls a team-mate's run instead of changing player.
+            V look = input.Value.Look;
             if (Carrier >= 0 && Carrier == Selected[team] && Players[Carrier].Team == team)
             {
                 CallRun(team);
                 return;
             }
-            Selected[team] = NextSwitch(team);
+            Selected[team] = look == default ? NextSwitch(team) : SwitchTowards(team, look);
             if (team == 0) manualHome = Tick + 240; else manualAway = Tick + 240;
         }
 
@@ -260,6 +261,9 @@ namespace FootballSim
             if (input.HasValue && Receiver == p.Id && order.Move == default && order.Action == Act.None)
                 order.Move = Bot(p).Move;
             if (order.Action == Act.Switch) order.Action = Act.None;
+            if (human) order = Defend(p, order);
+            else if (p.Id == pressing[p.Team] && Tick <= pressUntil[p.Team]) order = Close(p, order);
+            if (!human && p.FooledUntil > Tick) order = new Command { Move = p.FooledMove };
             // A pass pressed before the ball arrives stays pending for a one-touch strike.
             if (human && order.Action == Act.None && p.IntentUntil >= Tick)
             {
@@ -280,13 +284,15 @@ namespace FootballSim
             if (p.Slide > 0) { SlideStep(p); return; }
             if (p.Kicking(Tick)) { KickMotion(p, order); return; }
             if (p.KickKind != Kick.None && Tick > p.KickStrike) p.KickKind = Kick.None;
+            if (p.Tricking(Tick)) { TrickMotion(p); return; }
+            if (order.Trick != Trick.None && StartTrick(p, order)) return;
             if (p.Holding && p.Id == Carrier) { HoldStep(p, order, human); return; }
             if (p.Keeper && p.Cooldown <= 0) KeeperReact(p);
             if (p.Slide > 0) { SlideStep(p); return; }
 
             if (order.Action is >= Act.Pass and <= Act.Shoot)
                 RequestKick(p, order, human);
-            else if (order.Action == Act.Tackle && !p.Keeper && Carrier != p.Id)
+            else if (order.Action is Act.Tackle or Act.Slide && !p.Keeper && Carrier != p.Id)
                 StartTackle(p, order);
             if (p.Slide > 0 || p.Kicking(Tick)) return;
 
@@ -336,6 +342,7 @@ namespace FootballSim
             var c = Players[Carrier];
             if (c.Holding) HoldBall(c);
             else if (c.Kicking(Tick)) GuideBall(c);
+            else if (c.Tricking(Tick)) TrickBall(c);
             else if (setPiece) { Ball.Velocity = default; Ball.Lift = 0; Ball.H = R; }
             else Dribble(c, orders[c.Id]);
         }

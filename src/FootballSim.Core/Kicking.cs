@@ -60,12 +60,13 @@ namespace FootballSim
                 p.Intent = cmd; p.IntentUntil = Tick + 40;
                 return;
             }
-            Kick kind = KindFor(cmd.Action);
+            // A chipped through ball flies like a loft and lands in the runner's path.
+            Kick kind = cmd.Action == Act.Through && cmd.Style == Style.Chip ? Kick.Loft : KindFor(cmd.Action);
             if (p.Holding) kind = kind is Kick.Shot or Kick.Loft or Kick.Cross ? (p.Keeper ? Kick.Punt : Kick.Throw) : Kick.Throw;
             if (own)
             {
                 float power = human ? cmd.Power : p.PlanPower;
-                StartKick(p, kind, cmd, human, Tick + WindUp(kind, power));
+                StartKick(p, kind, cmd, human, Tick + WindUp(kind, power, cmd.Style));
                 return;
             }
             // One-touch: meet a ball that is on its way, if it can be reached with a full wind-up.
@@ -121,7 +122,8 @@ namespace FootballSim
             p.KickHuman = human;
             p.KickAim = cmd.Move;
             p.KickAssist = cmd.Assist;
-            p.KickGiveGo = human && cmd.Jockey && kind is Kick.Pass or Kick.Through;
+            p.KickGiveGo = human && (cmd.Jockey || cmd.GiveGo) && kind is Kick.Pass or Kick.Through;
+            p.KickStyle = cmd.Style;
             p.KickDir = KickDirection(p, kind, cmd, human);
             if (p.KickDir == default) p.KickDir = p.Face;
             V rel = Ball.P - p.P;
@@ -134,6 +136,7 @@ namespace FootballSim
         {
             int k = Math.Max(0, p.KickStrike - Tick);
             bool own = Carrier == p.Id;
+            if (p.KickHuman && Restyle(p, order, k, own)) return;
             if (!own && Carrier >= 0)
             {
                 // Someone else took the ball: abandon the strike.
@@ -283,6 +286,7 @@ namespace FootballSim
             Ball.Lift = kind == Kick.Header ? (Ball.H > 1.9f ? -2.5f : 0) + (Rand() - .5f) * 2
                 : Max(.2f, distance * .13f + (human ? Max(0, power - .82f) * 22 : 0) + (Rand() - .5f) * 2.2f + (kind == Kick.Volley ? 1.5f : 0));
             Ball.Spin = (Rand() - .5f) * 8 + aim * .6f;
+            if (p.KickStyle != Style.Normal && kind == Kick.Shot) StyleShot(p, distance, aim, error, power, composure);
             if (OnTarget(dir)) stats.ShotsOnTarget++;
         }
 
@@ -344,6 +348,7 @@ namespace FootballSim
             V delta = new V(Math.Clamp(dest.X, -End + .5f, End - .5f), Math.Clamp(dest.Y, -Side + .5f, Side - .5f)) - Ball.P;
             float d = Len(delta);
             float residual = kind == Kick.Through ? 5.5f + 3 * (human ? p.KickPower : .5f) : 5 + (human ? 3 * p.KickPower : 2);
+            if (p.KickStyle == Style.Driven && !air) residual += kind == Kick.Through ? 2.5f : 5;
             float launch = kind switch
             {
                 Kick.Throw => Max(7, Sqrt(d * Gravity * .9f)),
@@ -358,6 +363,7 @@ namespace FootballSim
                 if (Abs(off) > 1.3f) { delta = Rotate(p.Face, Sign(off) * 1.3f) * Len(delta); composure *= .8f; }
             }
             float err = (Rand() - .5f) * (.04f + .17f * (1 - composure)) * (human ? .45f : 1);
+            if (p.KickStyle == Style.Driven) err *= 1.35f;
             Ball.Velocity = Rotate(Unit(delta), err) * Min(30, launch);
             if (kind == Kick.Throw)
             {
@@ -369,7 +375,7 @@ namespace FootballSim
             Ball.Spin = air ? 8 * Sign(Cross2(p.Face, delta)) : 0;
 
             if (origin is not (Phase.Throw or Phase.Corner or Phase.GoalKick)) FlagOffside(p);
-            through = kind == Kick.Through;
+            through = kind == Kick.Through || human && p.KickAct == Act.Through;
             if (id >= 0) Receiver = Selected[t] = id;
             passer = p.Id;
             var stats = Teams[t];
@@ -405,7 +411,7 @@ namespace FootballSim
             {
                 var q = Players[id];
                 if (kind == Kick.Cross) return new V(dir * 44, Math.Clamp(q.P.Y, -6, 6));
-                return kind == Kick.Through ? ThroughSpace(p, q, human ? p.KickPower : .5f) : q.P + q.Velocity * .4f;
+                return kind == Kick.Through || human && p.KickAct == Act.Through ? ThroughSpace(p, q, human ? p.KickPower : .5f) : q.P + q.Velocity * .4f;
             }
             if (kind == Kick.Cross) return new V(dir * 44, Ball.P.Y * .2f);
             // Pass into space along the stick: the hold sets the distance.

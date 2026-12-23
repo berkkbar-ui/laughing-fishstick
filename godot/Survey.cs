@@ -1,40 +1,77 @@
 using Godot;
 using FootballSim;
+
+// Stills for judging the picture (godot --path godot -- --survey=VIEW:TICK[,VIEW:TICK...] [--seed=N]). Each view is saved to
+// the user data folder as survey-VIEW-TICK.png. The match is CPU play of the seed, stepped without waiting for real time.
 public partial class KickOff
 {
-    int frames;
-    ulong begin;
-    // CPU play for the benchmark, then a scripted shot in front of the rig camera.
-    private Command? SurveyInput() => frames < 312 ? null : match.Tick == 250 ? new Command { Action = Act.Shoot, Power = 1, Move = System.Numerics.Vector2.UnitX } : new Command();
+    private readonly System.Collections.Generic.List<(string View, int Tick)> stills = [];
+    private int still, settle;
+
+    private static string? SurveyArg()
+    {
+        foreach (var arg in OS.GetCmdlineUserArgs())
+            if (arg.StartsWith("--survey=")) return arg[9..];
+        return null;
+    }
+
+    private void BeginSurvey(string views)
+    {
+        foreach (var part in views.Split(','))
+        {
+            var pair = part.Split(':');
+            stills.Add((pair[0], pair.Length > 1 ? int.Parse(pair[1]) : 0));
+        }
+        audio.Stop();
+    }
 
     private void Survey()
     {
-        if (++frames == 1) { StartGame(); GD.Print("SURVEY START"); }
-        if (frames % 50 == 0) GD.Print("frame ", frames); if (frames == 30) begin = Time.GetTicksUsec();
-        if (frames == 120 || frames == 300)
+        if (settle > 0)
         {
-            GD.Print("CAPTURE ", frames, " tick ", match.Tick, " GPU ", RenderingServer.GetVideoAdapterName(), " fps ", (frames - 30) * 1000000.0 / (Time.GetTicksUsec() - begin));
-            GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(OS.GetUserDataDir(), "benchmark-" + frames + ".png"));
+            Aim(stills[still].View);
+            if (--settle > 0) return;
+            var (view, tick) = stills[still];
+            string path = System.IO.Path.Combine(OS.GetUserDataDir(), $"survey-{view}-{tick}.png");
+            GetViewport().GetTexture().GetImage().SavePng(path);
+            GD.Print($"{path}  tick {match.Tick}  {RenderingServer.GetVideoAdapterName()}");
+            still++;
         }
-        if (frames == 301) { Pause(); Preferences(Key.F1); }
-        if (frames == 306) { SaveProof("settings"); Preferences(Key.Escape); Preview(); }
-        if (frames == 312) { SaveProof("menu"); StartGame(); }
-        if (frames == 325) { SaveProof("rig"); audio.Stop(); }
-        if (frames == 346) SaveProof("keeper");
-        if (frames > 420 && (frames % 4 == 0 || match.Tick is >= 286 and <= 294) && match.Tick is >= 250 and <= 328) SaveProof("swing-" + match.Tick);
-        if (frames == 490) GetTree().Quit();
+        if (still >= stills.Count) { GetTree().Quit(); return; }
+        var next = stills[still];
+        if (next.View == "menu") { screen = Screen.Setup; settle = 6; return; }
+        if (next.View == "settings") { screen = Screen.Pause; options = true; settle = 4; return; }
+        options = false;
+        screen = Screen.Live;
+        while (match.Tick < next.Tick && match.State != Phase.Finished)
+        {
+            match.Step();
+            Capture();
+            replayTicks = 0;
+            if (match.Tick > next.Tick - 40) DrawGame(1 / 120f);
+        }
+        settle = 5;
     }
-    private void SaveProof(string name)
+
+    // wide: the match camera. cam: the same with the overlay hidden. Others stand close to the player on the ball or a keeper.
+    private void Aim(string view)
     {
-        GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(OS.GetUserDataDir(), "benchmark-" + name + ".png"));
-    }
-    private void RigView()
-    {
-        var player = players[frames is >= 334 and <= 355 ? 11 : 9];
-        camera.Position = player.Position + player.Forward.Normalized() * 3.65f + new Vector3(.24f, 1.1f, 0);
-        if (frames > 380) camera.Position = player.Position + new Vector3(.9f, 1.02f, 3.4f);
-        camera.LookAt(player.Position + Vector3.Up * .95f);
-        camera.Fov = frames > 380 ? 38 : 34;
-        overlay.Visible = false;
+        overlay.Visible = view is "wide" or "menu" or "settings";
+        overlay.QueueRedraw();
+        if (screen != Screen.Live) return;
+        DrawGame(0);
+        if (view is "wide" or "cam") return;
+        var who = players[view.StartsWith("keeper") ? 0 : match.Last];
+        var side = who.Forward.Cross(Vector3.Up);
+        (Vector3 at, float height, float fov) = view switch
+        {
+            "face" => (who.Forward * 1.15f + side * .25f, 1.68f, 26),
+            "back" => (who.Forward * -3 + side * .9f, 1.7f, 36),
+            "side" => (side * 3.6f, 1.05f, 38),
+            _ => (who.Forward * 3.2f + side * 1.1f, 1.25f, 36)
+        };
+        camera.Position = who.Position + at + Vector3.Up * height;
+        camera.LookAt(who.Position + Vector3.Up * (view == "face" ? 1.62f : .95f));
+        camera.Fov = fov;
     }
 }

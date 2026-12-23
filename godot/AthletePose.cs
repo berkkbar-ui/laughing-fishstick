@@ -2,39 +2,45 @@ using Godot;
 using FootballSim;
 using System;
 
-// Blender action sampler and contact solver for the skinned Blender rig.
-// Axes: forward is -Z, right is +X. A positive X rotation swings a hanging limb forward.
-// Render() is the only writer of every joint. It builds a Pose from the run cycle, layers the current action on top,
-// writes the joints, plants the feet and hands with IK, then copies the joints to the skeleton.
+// Composes one footballer's pose from the motion library, then puts feet, hands and head where the match needs them.
+// The order is: gait, standing stance, action clips, inertial smoothing of cuts, contacts, foot locks, gaze.
 internal sealed partial class Athlete
 {
-    // Joint angles in radians before IK. Index 0 is the left limb and 1 the right.
-    private sealed class Pose
-    {
-        public readonly float[] Thigh = new float[2], Shin = new float[2], Foot = new float[2];
-        public readonly float[] Arm = new float[2], ArmOut = new float[2], Fore = new float[2];
-        public float HipsPitch, HipsRoll, HipsYaw, SpinePitch, SpineYaw, Lift;
-        // Set by actions that take the pelvis off its running height.
-        public float? Pelvis;
-    }
+    private static readonly MotionClip Stand = Motions.Get("Stand"), Ready = Motions.Get("Ready"), Hold = Motions.Get("Hold"),
+        Walk = Motions.Get("Walk"), Jog = Motions.Get("Jog"), Run = Motions.Get("Run"), Fast = Motions.Get("Fast"), Sprint = Motions.Get("Sprint"),
+        WalkBack = Motions.Get("WalkBack"), JogBack = Motions.Get("JogBack"), StepRight = Motions.Get("StepRight"), Shuffle = Motions.Get("Shuffle"),
+        Shot = Motions.Get("Shot"), Drive = Motions.Get("Drive"), Lob = Motions.Get("Lob"), Pass = Motions.Get("Pass"), Volley = Motions.Get("Volley"),
+        Header = Motions.Get("Header"), Nod = Motions.Get("Nod"), Chest = Motions.Get("Chest"), Trap = Motions.Get("Trap"),
+        Stab = Motions.Get("Stab"), Slide = Motions.Get("Slide"), Fall = Motions.Get("Fall"), Stumble = Motions.Get("Stumble"),
+        DiveLow = Motions.Get("DiveLow"), DiveMid = Motions.Get("DiveMid"), DiveHigh = Motions.Get("DiveHigh"),
+        Catch = Motions.Get("Catch"), Gather = Motions.Get("Gather"), Roll = Motions.Get("Roll"), Throw = Motions.Get("Throw"),
+        Stepover = Motions.Get("Stepover"), Feint = Motions.Get("Feint"), Drag = Motions.Get("Drag"), Spin = Motions.Get("Spin"),
+        Joy = Motions.Get("Joy"), Wings = Motions.Get("Wings"), Knees = Motions.Get("Knees"), Despair = Motions.Get("Despair"), Clap = Motions.Get("Clap");
+    // Ticks from a keeper's push to full stretch, from Keeper.DiveStep.
+    private const float Stretch = 24 / 120f;
+    // A foot stays where it lands while its ankle is this close to standing height.
+    private const float LockHeight = .055f, LockSpeed = 1.6f, LockReach = .24f;
 
-    // How strongly each action shows in this frame, from 0 to 1.
-    private struct Weights
-    {
-        public float Kick, Progress, Stab, Slide, Jump, Chest, Save, Cheer, Dive, Side;
-        // A foot stays planted only while the body is upright and running or standing.
-        public readonly bool Grounded(float fall) => Slide + Save + Jump + Stab + fall + Cheer < .015f;
-    }
-
-    private readonly Pose pose = new();
-    private readonly Vector3[] support = new Vector3[2];
-    private readonly bool[] planting = new bool[2];
+    private readonly Pose pose = new(), layer = new(), other = new(), last = new();
+    private readonly Quaternion[] cut = new Quaternion[Bone.Count];
+    private Vector3 cutHips;
+    private float cutAge = 1;
+    private int signature;
+    private readonly Vector3[] foothold = new Vector3[2], drift = new Vector3[2], ballWas = new Vector3[2];
+    private readonly bool[] locked = new bool[2];
     private float heading, lastTime = -1;
+    private Vector3 lastPlace;
+    private int footless;     // ticks for which the feet may not lock: airborne, sliding or lying
+    private float busy;       // weight of whole-body actions, which carry their own head movement
+    private Vector3 shift;    // displacement of the whole body towards a contact point
 
     private void ResetPose()
     {
         lastTime = -1;
-        Array.Clear(planting);
+        Array.Clear(locked);
+        Array.Clear(drift);
+        cutAge = 1;
+        signature = 0;
     }
 
     private static float Ease(float start, float end, float t)
@@ -43,383 +49,459 @@ internal sealed partial class Athlete
         return x * x * (3 - 2 * x);
     }
 
-    private static float Envelope(float age, float peak, float end) =>
-        age < 0 ? 0 : Ease(0, peak, age) * (1 - Ease(peak, end, age));
-
-    // Blender tracks are sampled in degrees, with the active side mirrored at playback.
-    private static float Key(float[] clip, float phase, int channel)
-    {
-        int end = clip.Length / 7 - 1;
-        float t = Mathf.Clamp(phase, 0, 1) * end;
-        int i = Math.Min(end - 1, (int)t);
-        float u = t - i; u = u * u * (3 - 2 * u);
-        return Mathf.DegToRad(Mathf.Lerp(clip[i * 7 + channel], clip[i * 7 + channel + 7], u));
-    }
-
-    // Solve in parent space to remove the player's non-uniform height and width scaling.
-    private static void ReachIK(Node3D upper, Node3D lower, Vector3 target, float a, float b, Vector3 pole, float weight)
-    {
-        var v = upper.GetParent<Node3D>().ToLocal(target) - upper.Position;
-        float d = Mathf.Clamp(v.Length(), Mathf.Abs(a - b) + .001f, a + b - .0001f);
-        var dir = v.Normalized();
-        var plane = (pole - dir * dir.Dot(pole)).Normalized();
-        if (dir.IsZeroApprox() || plane.IsZeroApprox()) return;
-        float x = (a * a - b * b + d * d) / (2 * d);
-        var bend = dir * x + plane * Mathf.Sqrt(Mathf.Max(0, a * a - x * x));
-        var q = new Quaternion(Vector3.Down, bend.Normalized());
-        upper.Quaternion = upper.Quaternion.Slerp(q, weight);
-        lower.Quaternion = lower.Quaternion.Slerp(q.Inverse() * new Quaternion(Vector3.Down, (dir * d - bend).Normalized()), weight);
-    }
-
-    private static int SideOf(int limb) => limb == 0 ? -1 : 1;
+    // 0 to 1 between a and b, then back to 0 between c and d.
+    private static float Window(float a, float b, float c, float d, float t) => Ease(a, b, t) * (1 - Ease(c, d, t));
 
     // mark: 0 none, 1 controlled player (ring and chevron), 2 next player a switch would select.
     public void Render(BodyFrame p, float time, int mark)
     {
         float dt = time - lastTime;
+        bool jump = dt < 0 || dt > .1f || p.Position.DistanceSquaredTo(lastPlace) > 1;
         lastTime = time;
-        PlaceBody(p, time, dt, mark);
-        float run = Mathf.Clamp(p.Speed / 7.5f, 0, 1), breathe = Mathf.Sin(2.6f * time + id * 1.7f);
-        var w = Weigh(p);
-        Locomotion(p, run, breathe);
-        if (w.Kick > 0) PoseKick(p, w);
-        if (w.Stab > 0) PoseStab(p, w.Stab);
-        if (w.Jump > 0) PoseHeader(p, w.Jump);
-        if (w.Chest > 0) PoseChest(w.Chest);
-        if (w.Slide > 0) PoseSlide(p, w.Slide);
-        if (w.Dive > 0) PoseDive(p, w);
-        if (w.Cheer > 0) PoseCheer(p, w.Cheer);
-        if (p.Sad) PoseSlump();
-        WriteJoints(p, w, run, breathe);
-        if (p.Grip > 0) LeanToSave(p);
-        for (int i = 0; i < 2; i++)
-        {
-            float phase = PlantFoot(i, p, w, dt);
-            PoseExtremities(i, p, run, phase);
-        }
-        WriteSkeleton();
+        lastPlace = p.Position;
+        PlaceBody(p, time, jump ? 0 : dt, jump, mark);
+        busy = 0;
+        shift = Vector3.Zero;
+        footless = 0;
+        int now = 1;
+        Gait(p, time);
+        now = Emotion(p, time, now);
+        now = Actions(p, now);
+        Smooth(now, dt, jump);
+        rig.Solve(pose);
+        LeanBody(p);
+        rig.Move(shift);
+        ReachBall(p);
+        Plant(p, dt, jump);
+        Look(p);
+        bool gloves = p.Keeper && p.Grip > 0;
+        rig.Write(gloves ? .18f + .35f * p.Grip * (p.Holding ? 1 : 0) : Mathf.Lerp(.42f, .75f, Ease(3, 8, p.Speed)), gloves ? 1 : .15f,
+            p.Cheer >= 0 ? .22f : p.Contact == Touch.Header ? .1f * Window(-.1f, 0, .1f, .3f, p.Age) : .02f + .05f * Ease(5, 8, p.Speed));
     }
 
-    private void PlaceBody(BodyFrame p, float time, float dt, int mark)
+    private void PlaceBody(BodyFrame p, float time, float dt, bool jump, int mark)
     {
         body.Position = p.Position;
-        // The simulation pivots its facing almost instantly; the rig turns at an athletic 10 rad/s.
-        heading = dt <= 0 || dt > .1f ? p.Heading
-            : heading + Mathf.Clamp(Mathf.AngleDifference(heading, p.Heading), -10 * dt, 10 * dt);
+        // The simulation pivots its facing almost instantly; the body turns at an athletic 10 rad/s.
+        heading = jump ? p.Heading : heading + Mathf.Clamp(Mathf.AngleDifference(heading, p.Heading), -10 * dt, 10 * dt);
         body.Rotation = new(0, heading, 0);
         ring.Visible = chevron.Visible = mark == 1;
         nextRing.Visible = mark == 2;
-        ring.Position = nextRing.Position = body.Position + Vector3.Up * .058f;
-        chevron.Position = body.Position + Vector3.Up * (2.45f + .08f * Mathf.Sin(time * 5));
+        ring.Position = nextRing.Position = body.Position + Vector3.Up * .03f;
+        chevron.Position = body.Position + Vector3.Up * (2.25f + .04f * Mathf.Sin(time * 5));
     }
 
-    private static Weights Weigh(BodyFrame p)
+    // Forward gaits are recorded at these speeds; between them the two neighbours are blended.
+    private static readonly MotionClip[] Gaits = [Walk, Jog, Run, Fast, Sprint];
+
+    private void SampleForward(float speed, float phase, Pose into)
     {
-        // The visible lead-in (negative Age) is back-filled from the simulation's event a few ticks ahead.
-        float age = p.Age, pre = age < 0 ? Ease(-.045f, 0, age) : 1;
-        float progress = age < 0 ? .6f * (1 + age / Mathf.Max(.008f, p.Duration)) : .6f + .4f * age / .29f;
-        bool lunge = p.Contact is Touch.Tackle or Touch.Block && !p.Slide;
-        float save = p.Contact == Touch.Save ? pre * (1 - Ease(.4f, .95f, age)) : 0;
-        return new Weights
+        int i = 0;
+        while (i < Gaits.Length - 2 && speed > Gaits[i + 1].Speed) i++;
+        Gaits[i].Sample(phase, into);
+        float w = Mathf.Clamp((speed - Gaits[i].Speed) / (Gaits[i + 1].Speed - Gaits[i].Speed), 0, 1);
+        if (w <= 0) return;
+        Gaits[i + 1].Sample(phase, other);
+        into.Blend(other, w);
+    }
+
+    // Legs follow the direction of travel: forward, backward and sideways cycles share the simulation's stride phase.
+    private void Gait(BodyFrame p, float time)
+    {
+        bool set = p.Alert && !p.Holding;
+        float beat = time + id * 1.37f;
+        (set ? Ready : Stand).Sample(beat / (set ? Ready : Stand).Duration, pose, id % 2 == 0);
+        float moving = Ease(.12f, .95f, p.Speed);
+        if (moving <= 0) return;
+        float phase = p.Stride / Mathf.Tau, angle = Mathf.AngleDifference(heading, p.Course);
+        float along = Mathf.Cos(angle), across = Mathf.Sin(angle);
+        float side = across * across * (1 - Ease(3.6f, 5.2f, p.Speed));
+        if (along >= 0) SampleForward(p.Speed, phase, layer);
+        else
         {
-            Progress = progress,
-            Kick = p.Contact is Touch.Instep or Touch.Laces ? Ease(0, .17f, progress) * (1 - Ease(.81f, 1, progress)) : 0,
-            Stab = lunge ? pre * (1 - Ease(.2f, .42f, age)) : 0,
-            Slide = p.Slide && p.Contact == Touch.Tackle ? pre * (1 - Ease(.25f, .46f, age)) : 0,
-            Jump = p.Contact == Touch.Header ? pre * (age < 0 ? .3f : (.3f + .7f * Ease(0, .12f, age)) * (1 - Ease(.12f, .45f, age))) : 0,
-            Chest = p.Contact == Touch.Chest ? pre * (1 - Ease(.1f, .4f, age)) : 0,
-            Save = save,
-            Cheer = p.Cheer >= 0 ? Ease(0, .25f, p.Cheer) : 0,
-            Side = save > 0 ? p.Dive * save + p.Reach * (1 - save) : p.Reach,
-            Dive = Mathf.Max(save, Mathf.Abs(p.Reach) * .85f)
+            WalkBack.Sample(phase, layer);
+            JogBack.Sample(phase, other);
+            layer.Blend(other, Ease(1.3f, 2.9f, p.Speed));
+        }
+        // Around exactly sideways the forward and backward legs would cancel out, so sideways steps take over completely.
+        if (side > .02f)
+        {
+            StepRight.Sample(phase, other, across > 0);
+            layer.Blend(other, Ease(.08f, .8f, side) * (1 - Ease(1.3f, 2.6f, p.Speed)));
+            Shuffle.Sample(phase, other, across > 0);
+            layer.Blend(other, Ease(.08f, .8f, side) * Ease(1.3f, 2.6f, p.Speed));
+        }
+        // A set defender or keeper keeps the low stance of the trunk and arms while the legs move.
+        if (set) layer.BlendUpper(pose, .6f * (1 - Ease(2.5f, 5, p.Speed)));
+        pose.Blend(layer, moving);
+    }
+
+    private int Emotion(BodyFrame p, float time, int now)
+    {
+        if (p.Cheer >= 0)
+        {
+            float w = Ease(0, .3f, p.Cheer);
+            if (p.Speed > 1.5f)
+            {
+                Wings.Sample(p.Cheer / Wings.Duration + id * .31f, layer);
+                pose.BlendUpper(layer, w * .9f);
+                return 2;
+            }
+            if (p.Carry || id % 3 == 0 && p.Cheer < 2.4f)
+            {
+                Knees.Sample(p.Cheer - .1f, layer);
+                pose.Blend(layer, w);
+                footless = 1;
+                return 3;
+            }
+            var clip = id % 5 == 1 ? Clap : Joy;
+            clip.Sample(p.Cheer / clip.Duration + id * .23f, layer);
+            pose.Blend(layer, w);
+            footless = 1;
+            return 4;
+        }
+        if (p.Sad)
+        {
+            float w = Ease(0, .5f, p.Gloom);
+            Despair.Sample(p.Gloom - id * .11f, layer, id % 2 == 0);
+            pose.BlendUpper(layer, w * (1 - Ease(1, 3, p.Speed) * .7f));
+            return 5;
+        }
+        return now;
+    }
+
+    // Whole-body clip on top of the gait. Returns the clip's signature, so that a change of clip is smoothed.
+    private int Play(MotionClip clip, float t, bool mirror, float weight, int now, float hold = 1)
+    {
+        if (weight <= 0) return now;
+        clip.Sample(t, layer, mirror);
+        pose.Blend(layer, weight);
+        busy = Mathf.Max(busy, weight * hold);
+        return Math.Abs(HashCode.Combine(clip.Name.Length, clip.Frames, clip.Start, mirror)) | 8;
+    }
+
+    private int Actions(BodyFrame p, int now)
+    {
+        float t = p.Age;
+        bool left = p.Foot == 0;
+        if (p.Shield > .05f)
+        {
+            // Hold the opponent off with a low, wide base and a raised arm.
+            Ready.Sample(0, layer);
+            pose.BlendUpper(layer, .75f * p.Shield);
+        }
+        if (p.Holding)
+        {
+            Hold.Sample(0, layer);
+            pose.BlendUpper(layer, Ease(.05f, .3f, p.Grip), true);
+        }
+        if (p.Skill != Trick.None) now = PlaySkill(p, now);
+        else if (p.TouchKind == 3 && p.Tap is > -.05f and < .4f && p.Contact != Touch.Chest && p.Dribble.Y < .7f)
+            now = Play(Trap, p.Tap, p.TouchFoot == 0, Window(-.05f, .0f, .16f, .38f, p.Tap) * (1 - Ease(2, 4.5f, p.Speed)), now, .3f);
+        switch (p.Contact)
+        {
+            case Touch.Instep or Touch.Laces when p.Kick is not (Kick.Throw or Kick.Header):
+                now = PlayKick(p, now);
+                break;
+            case Touch.Header:
+                now = PlayHeader(p, now);
+                break;
+            case var _ when p.Kick == Kick.Throw && t < .7f:
+                now = Play(p.Keeper ? Roll : Throw, t, false, Window(-.42f, -.25f, .4f, .6f, t), now);
+                break;
+            case Touch.Chest:
+                now = Play(Chest, t, id % 2 == 0, Window(-.05f, .02f, .25f, .5f, t), now);
+                break;
+            case Touch.Tackle or Touch.Block when !p.Slide:
+                now = Play(Stab, t - .075f, left, Window(-.05f, .01f, .28f, .5f, t), now, .5f);
+                break;
+            case Touch.Tackle:
+                now = Play(Slide, t, left, Window(-.05f, .03f, .92f, 1.12f, t), now);
+                if (t is > 0 and < .62f) footless = 1;
+                break;
+            case Touch.Save:
+                now = PlaySave(p, now);
+                break;
+        }
+        if (p.Stumble is >= 0 and < .5f)
+            now = Play(Stumble, p.Stumble, id % 2 == 0, .85f * Window(-.01f, .06f, .3f, .5f, p.Stumble), now, .5f);
+        if (p.Fall is >= -.04f and < 1.95f)
+        {
+            now = Play(Fall, p.Fall, id % 2 == 0, Window(-.04f, .06f, 1.72f, 1.92f, p.Fall), now);
+            if (p.Fall < 1.4f) footless = 1;
+        }
+        return now;
+    }
+
+    private int PlaySkill(BodyFrame p, int now)
+    {
+        bool left = p.Foot == 0;
+        float t = p.SkillAge;
+        return p.Skill switch
+        {
+            Trick.Stepover => Play(Stepover, t - .24f, left, Window(0, .06f, .56f, .72f, t), now, .4f),
+            Trick.Feint => Play(Feint, t - .22f, left, Window(0, .06f, .46f, .62f, t), now, .4f),
+            Trick.Drag or Trick.Roll => Play(Drag, t - .2f, left, Window(0, .06f, .42f, .6f, t), now, .4f),
+            Trick.Spin => Play(Spin, t - .42f, left, Window(0, .1f, .72f, .95f, t), now),
+            Trick.FakeShot => Play(Shot, Mathf.Min(t - .34f, -.10f - .3f * Mathf.Max(0, t - .24f)), left, Window(0, .1f, .24f, .42f, t), now),
+            _ => now
         };
     }
 
-    // One channel of the walk, jog and sprint clips blended by speed, at a point u of the stride.
-    private static float Cycle(BodyFrame p, float u, int channel)
+    // The clip whose ball contact looks like this strike.
+    private static MotionClip KickClip(BodyFrame p) => p.Kick switch
     {
-        float jog = Key(p.Carry ? Moves.Carry : Moves.Jog, u, channel);
-        float walk = Mathf.Lerp(Key(Moves.Walk, u, channel), jog, Ease(1, 4, p.Speed));
-        return Mathf.Lerp(walk, Key(Moves.Sprint, u, channel), Ease(4.5f, 8, p.Speed));
+        Kick.Volley or Kick.Punt => p.Target.Y > .45f ? Volley : Shot,
+        Kick.Shot => p.Finesse ? Drive : Shot,
+        Kick.Clear => Shot,
+        Kick.Cross => Drive,
+        Kick.Loft => Lob,
+        _ => p.Power > .72f ? Drive : Pass
+    };
+
+    private int PlayKick(BodyFrame p, int now)
+    {
+        var clip = KickClip(p);
+        float t = p.Age, lead = Mathf.Clamp(p.Duration, .12f, .42f);
+        // Running players flow back into their stride sooner.
+        float finish = Mathf.Lerp(clip.End, .30f, Ease(2.5f, 6, p.Speed));
+        float weight = Window(-lead - .02f, -lead * .45f, finish - .2f, finish, t);
+        if (weight <= 0) return now;
+        bool left = p.Foot == 0;
+        shift += Towards(p, StrikeOf(clip, left), .42f) * Window(-lead, -lead * .3f, .06f, .36f, t);
+        return Play(clip, t, left, weight, now);
     }
 
-    // Left leg at phase, right leg opposite; arms counter-swing their opposite leg.
-    private void Locomotion(BodyFrame p, float run, float breathe)
+    // The horizontal move that brings a clip's contact point to the ball.
+    private Vector3 Towards(BodyFrame p, Vector3 point, float limit)
     {
-        float speed = p.Speed, lean = Mathf.Clamp(p.Lean, -.5f, .5f), forward = Mathf.Clamp(p.Pitch, -.5f, .5f);
-        float stance = .06f + .04f * run + .1f * p.Shield + (p.Keeper ? .3f : 0);
-        float baseKnee = .12f + (p.Keeper ? .4f : 0) + .12f * p.Shield;
-        float gait = Ease(.1f, 1.4f, speed), braking = Ease(.08f, .45f, -forward);
+        var d = body.ToLocal(p.Target) - point;
+        d.Y = 0;
+        return d.LimitLength(limit);
+    }
+
+    // Where the ball sits in the body's frame when the clip strikes it.
+    private Vector3 StrikeOf(MotionClip clip, bool mirror)
+    {
+        if (!strikes.TryGetValue((clip, mirror), out var at))
+        {
+            clip.Sample(0, other, mirror);
+            rig.Solve(other);
+            at = clip == Header || clip == Nod ? rig.At[Bone.Head] + rig.G[Bone.Head] * new Vector3(0, .12f, -.20f)
+                : rig.Toe(mirror ? 0 : 1) + Vector3.Forward * MathGame.R;
+            strikes[(clip, mirror)] = at;
+        }
+        return at;
+    }
+
+    private int PlayHeader(BodyFrame p, int now)
+    {
+        float t = p.Age;
+        // Standing reach: a ball below this is nodded with both feet on the ground.
+        var clip = p.Target.Y / body.Scale.Y > StrikeOf(Nod, false).Y + .06f ? Header : Nod;
+        float weight = Window(-.45f, -.28f, .42f, .62f, t);
+        if (weight <= 0) return now;
+        var strike = StrikeOf(clip, false);
+        shift += Towards(p, strike, .3f) * Window(-.35f, -.05f, .05f, .4f, t);
+        if (clip == Header)
+        {
+            // Free flight: the extra or missing height of the jump follows the same parabola as the clip's.
+            float air = Mathf.Max(0, 1 - t * t / (.27f * .27f));
+            shift.Y += Mathf.Clamp(p.Target.Y / body.Scale.Y - strike.Y, -.24f, .22f) * air;
+            if (Mathf.Abs(t) < .27f) footless = 1;
+        }
+        return Play(clip, t, false, weight, now);
+    }
+
+    private int PlaySave(BodyFrame p, int now)
+    {
+        float t = p.Age;
+        if (p.Dive == 0)
+        {
+            var clip = p.Target.Y > .75f ? Catch : Gather;
+            return Play(clip, t, false, Window(-.045f, .01f, clip.End - .25f, clip.End, t) * (1 - Ease(2, 4, p.Speed)), now);
+        }
+        // The rise is a little faster than the keyed clip.
+        float at = t - Stretch;
+        if (at > .3f) at = .3f + (at - .3f) * 1.2f;
+        float weight = Window(-.045f, .02f, 1.16f, 1.34f, at);
+        if (weight <= 0) return now;
+        bool left = p.Dive < 0;
+        bool high = p.Altitude > .5f;
+        now = Play(DiveMid, at, left, weight, now);
+        (high ? DiveHigh : DiveLow).Sample(at, other, left);
+        pose.Blend(other, weight * Mathf.Abs(p.Altitude - .5f) * 2);
+        if (at is > -.1f and < .62f) footless = 1;
+        return now | (left ? 16 : 32);
+    }
+
+    // When the clip changes, keep the old pose's offset from the new one and let it decay: motion has no cuts.
+    private void Smooth(int now, float dt, bool jump)
+    {
+        const float settle = .2f;
+        if (jump) cutAge = settle;
+        else if (now != signature)
+        {
+            for (int i = 0; i < Bone.Count; i++) cut[i] = (last.Q[i] * pose.Q[i].Normalized().Inverse()).Normalized();
+            cutHips = last.Hips - pose.Hips;
+            cutAge = 0;
+        }
+        signature = now;
+        if (cutAge < settle)
+        {
+            float w = 1 - Ease(0, settle, cutAge);
+            for (int i = 0; i < Bone.Count; i++) pose.Q[i] = (Pose.Mix(Quaternion.Identity, cut[i], w) * pose.Q[i]).Normalized();
+            pose.Hips += cutHips * w;
+            cutAge += dt;
+        }
+        last.Copy(pose);
+    }
+
+    // Lean into turns, out of the feet: the angle whose tangent is the sideways acceleration over gravity, softened.
+    private void LeanBody(BodyFrame p)
+    {
+        float free = 1 - busy;
+        float roll = Mathf.Clamp(p.Lean, -.42f, .42f) * free, pitch = Mathf.Clamp(p.Pitch, -.30f, .22f) * free;
+        if (Mathf.Abs(roll) + Mathf.Abs(pitch) < .002f) return;
+        var tilt = new Quaternion(Vector3.Back, -roll) * new Quaternion(Vector3.Right, -pitch);
+        rig.Move(tilt * rig.At[0] - rig.At[0]);
+        rig.Turn(Bone.Hips, tilt);
+        // The trunk returns half of the way upright and the head stays level.
+        rig.Turn(Bone.Chest, new Quaternion(Vector3.Back, roll * .35f));
+        rig.Turn(Bone.Neck, new Quaternion(Vector3.Back, roll * .5f));
+    }
+
+    private void ReachBall(BodyFrame p)
+    {
+        // Dribbling touches and first touches: the boot meets the ball where the simulation played it.
+        if (p.Tap is > -.05f and < .14f && p.TouchKind != 9 && p.Dribble.Y < .8f && busy < .6f)
+            Boot(p.TouchFoot, body.ToLocal(p.Dribble), Window(-.05f, -.004f, .012f, .13f, p.Tap));
+        bool kicked = p.Contact is Touch.Instep or Touch.Laces && p.Kick is not (Kick.Throw or Kick.Header);
+        if (kicked && p.Age is > -.08f and < .1f)
+            Boot(p.Foot, body.ToLocal(p.Target), Window(-.08f, -.002f, .004f, .09f, p.Age));
+        if (p.Contact is Touch.Tackle or Touch.Block && !p.Slide && p.Age is > 0 and < .3f)
+        {
+            var to = body.ToLocal(p.Target);
+            if (to.Z < -.2f && to.LengthSquared() < 1.4f) Boot(p.Foot, to, Window(.02f, .07f, .1f, .26f, p.Age));
+        }
+        if (p.Grip <= 0 || p.Hands == 0) return;
+        var ball = body.ToLocal(p.Target);
+        int near = p.Hands == 1 ? 0 : p.Hands == 2 ? 1 : ball.X < rig.At[0].X ? 0 : 1;
+        if (!p.Holding || p.Contact == Touch.Save && p.Age < .5f)
+        {
+            // Carry the body the part of the way that the arms cannot stretch.
+            var d = ball - rig.At[Bone.Arm(near)];
+            float beyond = d.Length() - (rig.Upper + rig.Lower + .04f);
+            if (beyond > 0) rig.Move(d.Normalized() * Mathf.Min(beyond, .7f) * p.Grip);
+        }
+        // Palms sit on the ball's surface, one at each side.
+        for (int j = 0; j < 2; j++)
+        {
+            if ((p.Hands & (1 << j)) == 0) continue;
+            var palm = rig.PalmAt(j);
+            var from = (palm - ball).Normalized();
+            var side = rig.G[Bone.Chest] * (j == 0 ? Vector3.Left : Vector3.Right);
+            var surface = ball + (from * .5f + side + rig.G[Bone.Chest] * Vector3.Back * .4f).Normalized() * (MathGame.R + .015f);
+            rig.ReachHand(j, rig.At[Bone.Hand(j)] + (surface - palm) * p.Grip);
+        }
+    }
+
+    // Bring a boot's tip to the near side of the ball.
+    private void Boot(int side, Vector3 ball, float weight)
+    {
+        if (weight <= 0) return;
+        var toe = rig.Toe(side);
+        var from = toe - ball;
+        if (from.Z < .02f) from.Z = .06f;
+        from.Y = Mathf.Clamp(from.Y, -.03f, .05f);
+        var surface = ball + from.Normalized() * MathGame.R / body.Scale.Y;
+        rig.ReachFoot(side, rig.At[Bone.Foot(side)] + (surface - toe) * weight);
+        locked[side] = false;
+        reaching[side] = weight;
+    }
+
+    // Hold each standing foot at the spot where it landed. The lock sits at the ball of the foot, so the heel can lift.
+    private void Plant(BodyFrame p, float dt, bool jump)
+    {
+        Span<Vector3> target = stackalloc Vector3[2];
+        float drop = 0;
         for (int i = 0; i < 2; i++)
         {
-            float u = Mathf.PosMod((p.Stride + (i == 0 ? 0 : Mathf.Pi)) / Mathf.Tau, 1);
-            pose.Thigh[i] = Mathf.Lerp(stance + baseKnee * .45f, Cycle(p, u, 0), gait);
-            pose.Shin[i] = Mathf.Lerp(baseKnee, Cycle(p, u, 1), gait);
-            pose.Foot[i] = Cycle(p, u, 2) * gait;
-            pose.Arm[i] = Mathf.Lerp(-.1f, Cycle(p, u, 3), gait);
-            pose.ArmOut[i] = SideOf(i) * (.1f + .12f * run + .5f * p.Shield + (p.Rushing ? .2f : 0) + (p.Keeper ? .55f : 0) + .03f * breathe);
-            pose.Fore[i] = Mathf.Lerp(.34f, Cycle(p, u, 4), gait) + (p.Keeper ? .48f : 0);
-            pose.Shin[i] = Mathf.Lerp(pose.Shin[i], Key(Moves.Brake, .48f, 1), braking * .55f);
-            if (i == p.TouchFoot && p.Tap < .22f)
+            var ankle = rig.At[Bone.Foot(i)];
+            var ground = body.ToGlobal(rig.Ball(i));
+            float pace = jump || dt <= 0 ? 9 : new Vector2(ground.X - ballWas[i].X, ground.Z - ballWas[i].Z).Length() / dt;
+            ballWas[i] = ground;
+            bool low = ankle.Y < rig.AnkleHeight + LockHeight && rig.Sole(i) < .03f;
+            bool still = pace < LockSpeed + (locked[i] ? 1.2f : 0) + p.Speed * .12f;
+            if (jump || footless > 0 || reaching[i] > 0) { locked[i] = false; if (jump) drift[i] = Vector3.Zero; }
+            else if (!locked[i] && low && still)
             {
-                float tap = Ease(-.042f, 0, p.Tap) * (1 - Ease(.045f, .22f, p.Tap));
-                pose.Thigh[i] = Mathf.Lerp(pose.Thigh[i], Key(Moves.Receive, .42f + p.Tap * 2, 0), tap * (p.TouchKind == 3 ? .9f : .58f));
+                locked[i] = true;
+                foothold[i] = ground + drift[i];
+            }
+            else if (locked[i] && !(low && still)) locked[i] = false;
+            if (locked[i])
+            {
+                drift[i] = foothold[i] - ground;
+                drift[i].Y = 0;
+                if (drift[i].Length() > LockReach) locked[i] = false;
+            }
+            else if (dt > 0) drift[i] *= Mathf.Exp(-dt * 13);
+            target[i] = ankle + body.GlobalTransform.Basis.Inverse() * drift[i] * (1 - reaching[i]);
+            // Boots never cut into the pitch.
+            float sole = rig.Sole(i);
+            if (sole < 0) target[i].Y -= sole;
+            reaching[i] = 0;
+            if (footless == 0)
+            {
+                // Sink the hips when a planted foot would be out of reach.
+                var hip = rig.At[Bone.Thigh(i)];
+                float flat = new Vector2(target[i].X - hip.X, target[i].Z - hip.Z).Length(), leg = (rig.Thigh + rig.Shin) * .998f;
+                if (locked[i] && flat < leg) drop = Mathf.Max(drop, hip.Y - target[i].Y - Mathf.Sqrt(leg * leg - flat * flat));
             }
         }
-        float amp = Mathf.Clamp(.3f + speed * .1f, 0, .82f) * Ease(.25f, 1.3f, speed);
-        float swing = .87f * amp * (p.Carry ? .85f : 1);
-        pose.SpinePitch = -(.06f + .2f * run + (p.Carry ? .1f : 0) + (p.Keeper ? .25f : 0)) - forward * .5f;
-        pose.SpineYaw = .12f * swing * Mathf.Sin(p.Stride);
-        pose.HipsPitch = 0;
-        pose.HipsRoll = -lean * .6f;
-        pose.HipsYaw = -pose.SpineYaw * .8f;
-        pose.Lift = 0;
-        pose.Pelvis = null;
+        sink = jump ? 0 : Mathf.Lerp(sink, Mathf.Clamp(drop, 0, .09f), 1 - Mathf.Exp(-Mathf.Max(dt, 0) * 25));
+        if (sink > .0005f) rig.Move(Vector3.Down * sink);
+        for (int i = 0; i < 2; i++) rig.ReachFoot(i, target[i]);
     }
 
-    private static float[] KickClip(BodyFrame p) => p.Contact == Touch.Laces ? Moves.Drive : Moves.Pass;
-
-    private static void Blend(float[] limb, int i, float target, float weight) => limb[i] = Mathf.Lerp(limb[i], target, weight);
-
-    private void PoseKick(BodyFrame p, in Weights w)
+    // Eyes on the ball: turn the head from where the clip points it, as far as a neck goes.
+    private void Look(BodyFrame p)
     {
-        int lead = p.Foot, other = 1 - lead, sign = SideOf(lead);
-        var clip = KickClip(p);
-        float kick = w.Kick, at = w.Progress;
-        Blend(pose.Thigh, lead, Key(clip, at, 0), kick);
-        Blend(pose.Shin, lead, Key(clip, at, 1), kick);
-        Blend(pose.Foot, lead, Key(clip, at, 2), kick);
-        Blend(pose.Arm, lead, Key(clip, at, 3), kick);
-        Blend(pose.Fore, lead, Key(clip, at, 4), kick);
-        Blend(pose.ArmOut, other, -sign * .86f, kick);
-        Blend(pose.Arm, other, .73f, kick);
-        pose.HipsRoll += sign * kick * Key(clip, at, 6);
-        pose.HipsYaw += sign * kick * Mathf.Lerp(-.23f, .34f, Ease(.24f, .78f, at));
-        pose.SpineYaw -= pose.HipsYaw * .82f;
-        pose.SpinePitch = Mathf.Lerp(pose.SpinePitch, Key(clip, at, 5), kick);
-    }
-
-    // Standing tackle or block.
-    private void PoseStab(BodyFrame p, float stab)
-    {
-        int lead = p.Foot, other = 1 - lead;
-        float t = .18f + p.Age * 1.9f;
-        Blend(pose.Thigh, lead, Key(Moves.Tackle, t, 0), stab);
-        Blend(pose.Shin, lead, Key(Moves.Tackle, t, 1), stab);
-        pose.SpinePitch -= stab * .36f;
-        pose.ArmOut[other] -= SideOf(lead) * stab * .62f;
-    }
-
-    private void PoseHeader(BodyFrame p, float jump)
-    {
-        pose.Lift += .38f * jump;
-        pose.SpinePitch += Mathf.Lerp(.3f, -.4f, Ease(0, .15f, p.Age)) * jump;
-        for (int i = 0; i < 2; i++)
+        float free = (1 - busy * .85f) * (p.Cheer >= 0 || p.Sad ? 0 : 1);
+        if (free <= .01f) return;
+        var forward = rig.Forward(Bone.Head);
+        float yaw = Mathf.Atan2(-forward.X, -forward.Z), pitch = Mathf.Asin(Mathf.Clamp(forward.Y, -1, 1));
+        float turn = Mathf.Clamp(Mathf.AngleDifference(yaw, p.Gaze), -1, 1), nod = Mathf.Clamp(p.Nod - pitch, -.6f, .7f);
+        for (int k = 0; k < 2; k++)
         {
-            Blend(pose.Thigh, i, .5f, jump);
-            Blend(pose.Shin, i, .9f, jump);
-            Blend(pose.Arm, i, 1.2f, jump);
-            pose.ArmOut[i] += SideOf(i) * .5f * jump;
+            float share = (k == 0 ? .4f : .6f) * free;
+            var axis = rig.G[Bone.Neck + k] * Vector3.Right;
+            rig.Turn(Bone.Neck + k, new Quaternion(Vector3.Up, turn * share) * new Quaternion(axis.Normalized(), nod * share));
         }
     }
 
-    private void PoseChest(float chest)
+    // Readings for the gameplay scenarios and the smoke test.
+    public Vector3 Position => body.Position;
+    public Vector3 Forward => -body.GlobalTransform.Basis.Z;
+    private Vector3 HipsUp => rig.G[Bone.Hips] * Vector3.Up;
+    public float HipsY => rig.At[Bone.Hips].Y * body.Scale.Y;
+    // Leaning back is positive; rolling to the player's left is positive.
+    public float HipsPitch => Mathf.Atan2(HipsUp.Z, HipsUp.Y);
+    public float HipsRoll => Mathf.Atan2(-HipsUp.X, new Vector2(HipsUp.Y, HipsUp.Z).Length() * Mathf.Sign(HipsUp.Y + .35f));
+    public float ThighAngle(int leg)
     {
-        pose.SpinePitch += .3f * chest;
-        for (int i = 0; i < 2; i++) pose.ArmOut[i] += SideOf(i) * .55f * chest;
+        var d = rig.At[Bone.Leg(leg)] - rig.At[Bone.Thigh(leg)];
+        return Mathf.Atan2(-d.Z, -d.Y);
     }
-
-    private void PoseSlide(BodyFrame p, float slide)
-    {
-        int lead = p.Foot, other = 1 - lead;
-        pose.HipsPitch = 1.3f * slide;
-        pose.Pelvis = Mathf.Lerp(.93f, .34f, slide);
-        Blend(pose.Thigh, lead, Key(Moves.Slide, p.Age * 2, 0), slide);
-        Blend(pose.Shin, lead, .05f, slide);
-        Blend(pose.Thigh, other, .5f, slide);
-        Blend(pose.Shin, other, 1.5f, slide);
-        pose.SpinePitch += -.85f * slide;
-        Blend(pose.Arm, 0, -.3f, slide);
-        Blend(pose.ArmOut, 0, -1.1f, slide);
-        Blend(pose.Arm, 1, 2.2f, slide);
-        Blend(pose.ArmOut, 1, .3f, slide);
-    }
-
-    // Directional dive: lateral roll toward the ball, arms fully extended overhead, legs trailing.
-    private void PoseDive(BodyFrame p, in Weights w)
-    {
-        float dive = w.Dive;
-        float roll = -Mathf.Sign(w.Side) * (1.4f - .55f * p.Altitude) * dive * Mathf.Min(1, .35f + Mathf.Abs(w.Side));
-        pose.HipsRoll += roll;
-        if (w.Save > 0) pose.Pelvis = Mathf.Lerp(.93f, .5f + .35f * p.Altitude, w.Save);
-        pose.Lift += .25f * p.Altitude * w.Save;
-        for (int i = 0; i < 2; i++)
-        {
-            Blend(pose.Arm, i, Key(Moves.Dive, .26f + p.Age * .74f, 3) + .15f * p.Altitude, dive);
-            Blend(pose.Fore, i, .12f, dive);
-            Blend(pose.ArmOut, i, SideOf(i) * .12f, dive);
-            Blend(pose.Thigh, i, -.25f - .2f * i, dive);
-            Blend(pose.Shin, i, .5f + .5f * i, dive);
-        }
-        pose.SpinePitch = Mathf.Lerp(pose.SpinePitch, -.1f, dive);
-    }
-
-    private void PoseCheer(BodyFrame p, float cheer)
-    {
-        float hop = Mathf.Abs(Mathf.Sin(p.Cheer * 9));
-        pose.Lift += .13f * hop * cheer;
-        pose.SpinePitch += .15f * cheer;
-        for (int i = 0; i < 2; i++)
-        {
-            Blend(pose.Arm, i, Key(Moves.Celebrate, .4f + .32f * hop, 3), cheer);
-            Blend(pose.ArmOut, i, SideOf(i) * .45f, cheer);
-            Blend(pose.Fore, i, .35f, cheer);
-        }
-    }
-
-    // Head down, hands toward the hips after conceding.
-    private void PoseSlump()
-    {
-        pose.SpinePitch -= .2f;
-        for (int i = 0; i < 2; i++)
-        {
-            pose.Arm[i] = .1f;
-            pose.Fore[i] = 1.2f;
-            pose.ArmOut[i] += SideOf(i) * .35f;
-        }
-    }
-
-    private void WriteJoints(BodyFrame p, in Weights w, float run, float breathe)
-    {
-        float y = .945f - .096f * Ease(.15f, 3, p.Speed) + .014f * run * Mathf.Cos(2 * p.Stride + 1.4f)
-            - (p.Keeper ? .056f : 0) + .019f * w.Kick;
-        y = (pose.Pelvis ?? y) + pose.Lift + .005f * breathe;
-        hips.Position = new(-SideOf(p.Foot) * .05f * w.Kick, Mathf.Lerp(y, .26f, p.Fall), 0);
-        hips.Rotation = new(Mathf.Lerp(pose.HipsPitch, -1.22f, p.Fall), pose.HipsYaw, pose.HipsRoll);
-        float pitch = pose.SpinePitch, yaw = pose.SpineYaw;
-        spine.Rotation = new(pitch, yaw, .02f * breathe);
-        ribs.Rotation = new(pitch * .18f + .012f * breathe, yaw * .35f, 0);
-        ribcage.Rotation = new(pitch * .12f + .02f * breathe, yaw * .2f, 0);
-        neck.Rotation = new(-pitch * .4f, p.Gaze * .35f, 0);
-        head.Rotation = new(-pitch * .35f - (p.Sad ? .3f : 0), p.Gaze * .65f, 0);
-        jaw.Rotation = new(.08f * w.Cheer + .12f * w.Jump + .04f * Mathf.Max(0, breathe), 0, 0);
-        for (int i = 0; i < 2; i++)
-        {
-            int side = SideOf(i);
-            float thigh = pose.Thigh[i], shin = pose.Shin[i], arm = pose.Arm[i], fore = pose.Fore[i];
-            clav[i].Rotation = new(arm * .08f, 0, side * (.05f + .1f * run) + pose.HipsRoll * .15f);
-            shoulder[i].Rotation = new(Mathf.Lerp(arm, Key(Moves.Fall, .5f, 3), p.Fall), 0, pose.ArmOut[i]);
-            biceps[i].Rotation = new(shoulder[i].Rotation.X * .18f, 0, 0);
-            elbow[i].Rotation = new(fore, 0, 0);
-            twist[i].Rotation = new(0, side * fore * .22f, 0);
-            hip[i].Rotation = new(thigh, 0, side * .05f);
-            quad[i].Rotation = new(thigh * .12f, 0, 0);
-            knee[i].Rotation = new(-shin, 0, 0);
-            calf[i].Rotation = new(-shin * .16f, 0, 0);
-            ankle[i].Rotation = new(pose.Foot[i], 0, 0);
-        }
-    }
-
-    // Lean from the pelvis when a low or wide save lies beyond shoulder reach.
-    private void LeanToSave(BodyFrame p)
-    {
-        int near = p.Hands == 1 ? 0 : p.Hands == 2 ? 1
-            : shoulder[0].GlobalPosition.DistanceSquaredTo(p.Target) < shoulder[1].GlobalPosition.DistanceSquaredTo(p.Target) ? 0 : 1;
-        Vector3 d = p.Target - shoulder[near].GlobalPosition;
-        if (d.Length() > .63f) hips.GlobalPosition += d.Normalized() * Mathf.Min(.62f, d.Length() - .63f) * p.Grip;
-    }
-
-    // Moves one ankle with IK: planted while it bears weight, clear of the turf in recovery, and through the ball
-    // on a kick or dribble touch. Returns the foot's stride phase relative to its landing.
-    private float PlantFoot(int i, BodyFrame p, in Weights w, float dt)
-    {
-        float step = MathGame.StepLength(p.Speed), stance = Mathf.Min(.47f, .278f / step);
-        float u = Mathf.PosMod(p.Stride / Mathf.Tau + .5f * i, 1), phase = u > .88f ? u - 1 : u;
-        float kick = w.Kick;
-        bool lead = i == p.Foot, brace = kick > .01f && !lead, mobile = w.Grounded(p.Fall), walking = p.Speed > .15f;
-        float load = walking ? Ease(-.105f, 0, phase) * (1 - Ease(stance, stance + .11f, phase)) : 1;
-        if (brace) load = Mathf.Max(load, kick);
-        if (!mobile) load = 0;
-        if (lead) load *= 1 - kick;
-        Vector3 desired = body.ToGlobal(new Vector3(SideOf(i) * HipX, Ankle, brace ? -.13f : walking ? step * (2 * phase - stance) : 0));
-        if (load > 0)
-        {
-            if (!planting[i] || dt < 0 || dt > .1f || desired.DistanceTo(support[i]) > .32f) support[i] = desired;
-            desired = support[i];
-        }
-        planting[i] = load > 0;
-        if (mobile && walking && kick == 0)
-        {
-            // Interpolate the end effector, with toe-off clearance before recovery.
-            var swing = ankle[i].GlobalPosition;
-            swing.Y = Mathf.Max(.133f, swing.Y);
-            desired = swing.Lerp(desired, load);
-            float edge = Mathf.Max(-phase, phase - stance);
-            desired.Y = Mathf.Max(desired.Y, Ankle * body.Scale.Y + .058f * Ease(0, .053f, edge));
-            load = 1;
-        }
-        float hit = kick * (1 - Ease(0, p.Age < 0 ? .07f : .055f, Mathf.Abs(p.Age)));
-        if (lead && hit > 0)
-        {
-            // Continue the swing through contact. The ball accelerates away independently.
-            float arc = Mathf.Clamp(p.Age, -.045f, .055f);
-            var boot = p.Target + Forward.Normalized() * (arc * (KickClip(p) == Moves.Drive ? 6.6f : 4.8f) - .11f - .196f * body.Scale.Z);
-            boot.Y += Mathf.Max(0, arc) * 1.65f - .025f;
-            desired = desired.Lerp(boot, hit);
-            load = Mathf.Max(load, hit);
-        }
-        else if (i == p.TouchFoot && mobile && kick == 0 && p.Tap < .105f)
-        {
-            float tap = Ease(-.042f, 0, p.Tap) * (1 - Ease(.005f, .105f, p.Tap));
-            var point = p.Dribble - Forward.Normalized() * .293f - Vector3.Up * .024f;
-            point.Y = Mathf.Max(point.Y, .098f);
-            desired = desired.Lerp(point, tap);
-            load = Mathf.Max(load, tap);
-        }
-        if (mobile && ankle[i].GlobalPosition.Y < Ankle && load < 1)
-        {
-            var raised = ankle[i].GlobalPosition;
-            raised.Y = Ankle;
-            desired = raised.Lerp(desired, load);
-            load = 1;
-        }
-        if (load > 0)
-        {
-            ReachIK(hip[i], knee[i], desired, Thigh, Shin, Vector3.Forward, load);
-            ankle[i].Quaternion = ankle[i].Quaternion.Slerp(FlatFoot(i).GetRotationQuaternion(), load);
-        }
-        if (mobile && ankle[i].GlobalPosition.Y < Ankle - .001f)
-        {
-            var ground = ankle[i].GlobalPosition;
-            ground.Y = Ankle;
-            ReachIK(hip[i], knee[i], ground, Thigh, Shin, Vector3.Forward, 1);
-            ankle[i].Basis = FlatFoot(i);
-        }
-        return phase - stance;
-    }
-
-    // The ankle rotation that keeps the sole level under the posed leg.
-    private Basis FlatFoot(int i) => (hips.Basis * hip[i].Basis * knee[i].Basis).Inverse();
-
-    private void PoseExtremities(int i, BodyFrame p, float run, float pushOff)
-    {
-        int side = SideOf(i);
-        toe[i].Rotation = new(.24f * run * Envelope(pushOff, .055f, .15f), 0, 0);
-        for (int f = 0; f < 5; f++)
-            fingers[i, f].Rotation = new(0, 0, -side * (f == 4 ? .19f : p.Keeper ? .12f + p.Grip * .44f : .38f + .095f * f + .2f * run));
-        wrist[i].Rotation = new(.17f * (1 - p.Grip), side * .35f, -side * .13f);
-        if ((p.Hands & (1 << i)) != 0 && p.Grip > 0)
-            ReachIK(shoulder[i], elbow[i], p.Target + body.Basis.X * side * .08f, .30f, .355f, new Vector3(side, -1, .35f), p.Grip);
-    }
-
-    private void WriteSkeleton()
-    {
-        for (int b = 0; b < bones.Length; b++)
-        {
-            var (index, joint, rest) = bones[b];
-            Basis local = skeleton.GetBoneRest(index).Basis.Orthonormalized() * rest.Inverse() * joint.Basis * rest;
-            skeleton.SetBonePoseRotation(index, local.GetRotationQuaternion());
-        }
-        skeleton.SetBonePosePosition(bones[0].index, hips.Position);
-    }
+    public Vector3 ToeAt(int leg) => body.ToGlobal(rig.Toe(leg));
+    public Vector3 AnkleAt(int leg) => body.ToGlobal(rig.At[Bone.Foot(leg)]);
+    public Vector3 SoleAt(int leg) => body.ToGlobal(rig.Ball(leg));
+    public float SoleHeight(int leg) => rig.Sole(leg) * body.Scale.Y;
+    public bool Planted(int leg) => locked[leg];
+    public float AnkleHeight => rig.AnkleHeight * body.Scale.Y;
+    public float GloveGap(Vector3 target) => Mathf.Min(body.ToGlobal(rig.PalmAt(0)).DistanceTo(target), body.ToGlobal(rig.PalmAt(1)).DistanceTo(target));
+    public float HandHeight() => Mathf.Max(body.ToGlobal(rig.PalmAt(0)).Y, body.ToGlobal(rig.PalmAt(1)).Y);
+    public float LowestAnkle() => Mathf.Min(AnkleAt(0).Y, AnkleAt(1).Y);
+    public Vector3 BodyLocal(int leg) => rig.At[Bone.Foot(leg)] * body.Scale.Y;
 }

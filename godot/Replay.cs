@@ -56,11 +56,10 @@ public partial class KickOff
         for (int i = 0; i < 22; i++)
         {
             var p = match.Players[i];
-            var pad = p.Team == 0 ? home : away;
-            float prep = match.Selected[p.Team] == p.Id && (p.Team == 0 || local) ? pad.Windup : 0;
             bool scorer = goal && p.Team == scoring;
             float cheer = scorer && goalTick >= 0 ? (match.Tick - goalTick) / 120f : -1;
-            frame.Bodies[i] = players[i].Capture(p, match, prep, cheer, goal && !scorer, hit?.Player == i ? hit : null);
+            float gloom = goal && !scorer && goalTick >= 0 ? (match.Tick - goalTick) / 120f : 0;
+            frame.Bodies[i] = players[i].Capture(p, match, cheer, goal && !scorer, gloom, hit?.Player == i ? hit : null);
         }
         for (int i = 0; i < 22; i++) BackFill(match.Players[i], frame.Bodies[i], hit?.Player == i);
         write = (write + 1) % History;
@@ -111,7 +110,7 @@ public partial class KickOff
         {
             ref var before = ref Earlier(j, p.Id);
             if (before.Age > 0 && before.Age < .15f) break;
-            before = before with { Contact = now.Contact, Age = -j / 120f, Slide = now.Slide, Dive = now.Dive, Altitude = now.Altitude };
+            before = before with { Contact = now.Contact, Kick = now.Kick, Age = -j / 120f, Slide = now.Slide, Dive = now.Dive, Altitude = now.Altitude };
         }
     }
 
@@ -131,7 +130,14 @@ public partial class KickOff
             Stride = Mathf.PosMod(a.Stride + d * t, Mathf.Tau),
             Lean = Mathf.Lerp(a.Lean, b.Lean, t),
             Pitch = Mathf.Lerp(a.Pitch, b.Pitch, t),
+            Course = Mathf.LerpAngle(a.Course, b.Course, t),
             Gaze = Mathf.Lerp(a.Gaze, b.Gaze, t),
+            Nod = Mathf.Lerp(a.Nod, b.Nod, t),
+            Cheer = a.Cheer < 0 ? a.Cheer : a.Cheer + t / 120f,
+            Gloom = a.Sad ? a.Gloom + t / 120f : 0,
+            Fall = a.Fall + t / 120f,
+            Stumble = a.Stumble + t / 120f,
+            SkillAge = a.SkillAge + t / 120f,
             Age = a.Age + t / 120f,
             Tap = a.Tap + t / 120f,
             Grip = Mathf.Lerp(a.Grip, b.Grip, t)
@@ -155,7 +161,7 @@ public partial class KickOff
             var body = Blend(frame.Bodies[i], nextFrame.Bodies[i], alpha);
             int team = i / 11;
             int mark = !live || !(local || team == 0) ? 0 : match.Selected[team] == i ? 1 : (team == 0 ? nextHome : nextAway) == i ? 2 : 0;
-            players[i].Render(body, screen == Screen.Setup ? (float)Time.GetTicksMsec() / 1000 : frame.Tick / 120f + alpha / 120f, survey && frames > 313 ? 0 : mark);
+            players[i].Render(body, screen == Screen.Setup ? (float)Time.GetTicksMsec() / 1000 : frame.Tick / 120f + alpha / 120f, survey && !overlay.Visible ? 0 : mark);
             shadows[i] = body.Position;
         }
         var b = frame.Ball;
