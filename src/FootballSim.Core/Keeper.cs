@@ -98,6 +98,7 @@ namespace FootballSim
             {
                 stats.Catches++;
                 k.Holding = true;
+                k.HoldTick = Tick;
                 Carrier = k.Id;
                 k.Decision = Tick + 160 + (int)(Rand() * 100);
                 HoldBall(k);

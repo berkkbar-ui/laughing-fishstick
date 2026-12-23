@@ -259,6 +259,8 @@ namespace FootballSim
         public int SaveTick = -1000, SaveHands;
         public float SaveX, SaveY, SaveH;
         public bool SaveCatch, Holding;
+        // Tick at which a keeper took the ball into his hands (see Match.HoldLimit).
+        public int HoldTick = -1000;
         // Standing tackle lunge and its foot.
         public int LungeTick = -1000, LungeFoot = 1;
         // A collision stagger (presentation) and the tick a run was requested until.

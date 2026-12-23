@@ -163,8 +163,15 @@ namespace FootballSim
             Ball.Spin = 0;
         }
 
+        // Ticks a keeper may hold the ball (six seconds).
+        public const int HoldLimit = 720;
+
         void HoldStep(Player p, Command order, bool human)
         {
+            // A human who has not released the ball has it punted upfield, started early enough to leave in time.
+            // Every other release has a shorter wind-up, so a late press still beats the limit.
+            if (human && p.Keeper && Tick - p.HoldTick >= HoldLimit - WindUp(Kick.Punt, 1))
+                order = new Command { Action = Act.Shoot, Power = 1, Move = new V(Direction(p.Team), 0) };
             if (order.Action is >= Act.Pass and <= Act.Shoot)
             {
                 RequestKick(p, order, human);
