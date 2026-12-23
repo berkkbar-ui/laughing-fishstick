@@ -2,13 +2,52 @@ using Godot;
 using FootballSim;
 using System;
 
+// What an official signals.
+internal enum Gesture { None, Point, YellowCard, RedCard, Flag }
+
 // Everything the rig needs to show one player at one tick. Ages are seconds since an event; negative ages lead up to it.
 internal readonly record struct BodyFrame(Vector3 Position, float Heading, float Speed, float Course,
     float Stride, float Lean, float Pitch, float Shield, bool Carry, bool Alert,
     Touch Contact, Kick Kick, float Age, float Duration, float Power, bool Finesse, int Foot, Vector3 Target,
     bool Keeper, bool Slide, float Dive, float Altitude, int Hands, float Grip, bool Holding,
-    float Gaze, float Nod, float Cheer, bool Sad, float Gloom, float Fall, float Stumble,
-    int TouchFoot, float Tap, int TouchKind, Vector3 Dribble, Trick Skill, float SkillAge);
+    float Gaze, float Nod, float Cheer, float Gloom, float Fall, float Stumble,
+    int TouchFoot, float Tap, int TouchKind, Vector3 Dribble, Trick Skill, float SkillAge,
+    Gesture Gesture, bool Hidden)
+{
+    // Someone who only stands or walks.
+    public static BodyFrame Standing(Vector3 position, float heading) => new(position, heading, 0, heading, 0, 0, 0, 0, false, false,
+        Touch.None, Kick.None, 99, 1, 0, false, 1, default, false, false, 0, 0, 0, 0, false, 0, 0, -1, -1, 99, 99, 0, 99, 0, default, Trick.None, 99,
+        Gesture.None, false);
+
+    // The body between two recorded ticks.
+    public static BodyFrame Blend(BodyFrame a, BodyFrame b, float t)
+    {
+        if (t <= 0 || a.Position.DistanceSquaredTo(b.Position) > 9) return a;
+        float d = b.Stride - a.Stride, dt = t / 120f;
+        if (d < -Mathf.Pi) d += Mathf.Tau;
+        if (d > Mathf.Pi) d -= Mathf.Tau;
+        return a with
+        {
+            Position = a.Position.Lerp(b.Position, t),
+            Heading = Mathf.LerpAngle(a.Heading, b.Heading, t),
+            Speed = Mathf.Lerp(a.Speed, b.Speed, t),
+            Stride = Mathf.PosMod(a.Stride + d * t, Mathf.Tau),
+            Lean = Mathf.Lerp(a.Lean, b.Lean, t),
+            Pitch = Mathf.Lerp(a.Pitch, b.Pitch, t),
+            Course = Mathf.LerpAngle(a.Course, b.Course, t),
+            Gaze = Mathf.Lerp(a.Gaze, b.Gaze, t),
+            Nod = Mathf.Lerp(a.Nod, b.Nod, t),
+            Cheer = a.Cheer < 0 ? a.Cheer : a.Cheer + dt,
+            Gloom = a.Gloom < 0 ? a.Gloom : a.Gloom + dt,
+            Fall = a.Fall + dt,
+            Stumble = a.Stumble + dt,
+            SkillAge = a.SkillAge + dt,
+            Age = a.Age + dt,
+            Tap = a.Tap + dt,
+            Grip = Mathf.Lerp(a.Grip, b.Grip, t)
+        };
+    }
+}
 
 internal sealed partial class Athlete
 {
@@ -33,7 +72,7 @@ internal sealed partial class Athlete
     private static Vector3 World(System.Numerics.Vector2 p, float h) => new(p.X, h, -p.Y);
 
     // Sample a player after a simulation tick. Called once per tick, in order: it remembers the action under way.
-    public BodyFrame Capture(Player p, Match match, float cheer, bool sad, float gloom, ContactEvent? hit)
+    public BodyFrame Capture(Player p, Match match, float cheer, float gloom, ContactEvent? hit)
     {
         TrackAction(p, match);
         if (p.TouchTick == match.Tick) touchPoint = World(match.Ball.P, match.Ball.H);
@@ -76,8 +115,9 @@ internal sealed partial class Athlete
             p.Stride, Mathf.Atan(across) * .66f, Mathf.Atan(along) * .4f, p.Shield, p.Id == match.Carrier, alert,
             action, kick, (match.Tick - actionTick) / 120f, duration, power, finesse, foot, target,
             p.Keeper, sliding, dive, altitude, hands, grip, p.Holding,
-            gaze, nod, cheer, sad, gloom, (match.Tick - p.FallTick) / 120f, (match.Tick - p.StumbleTick) / 120f,
-            p.TouchFoot, (match.Tick - p.TouchTick) / 120f, p.TouchKind, touchPoint, match.Tick - p.TrickTick < 130 ? p.Trick : Trick.None, (match.Tick - p.TrickTick) / 120f);
+            gaze, nod, cheer, gloom, (match.Tick - p.FallTick) / 120f, (match.Tick - p.StumbleTick) / 120f,
+            p.TouchFoot, (match.Tick - p.TouchTick) / 120f, p.TouchKind, touchPoint, match.Tick - p.TrickTick < 130 ? p.Trick : Trick.None, (match.Tick - p.TrickTick) / 120f,
+            Gesture.None, p.SentOff && match.State != Phase.Stopped);
     }
 
     // The latest strike, tackle, dive or touch, which the pose plays out over the following ticks.

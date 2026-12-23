@@ -282,13 +282,44 @@ namespace FootballSim
             float error = Math.Clamp((Rand() + Rand() + Rand() - 1.5f) * 2 * spread, -Post * 2.2f, Post * 2.2f);
             error *= Min(1.3f, distance / Max(1, Abs(toGoal.X)));
             float power = human ? p.KickPower : Math.Clamp(.45f + .3f * composure + Max(0, distance - 14) * .02f, 0, 1);
-            float speed = kind == Kick.Header ? 12 + 6 * power : 16 + power * 10 + composure * 3 + (kind == Kick.Volley ? 2 : 0);
-            Ball.Velocity = Unit(toGoal + new V(0, aim + error)) * speed + p.Velocity * .15f;
-            Ball.Lift = kind == Kick.Header ? (Ball.H > 1.9f ? -2.5f : 0) + (Rand() - .5f) * 2
-                : Max(.2f, distance * .13f + (human ? Max(0, power - .82f) * 22 : 0) + (Rand() - .5f) * 2.2f + (kind == Kick.Volley ? 1.5f : 0));
-            Ball.Spin = (Rand() - .5f) * 8 + aim * .6f;
-            if (p.KickStyle != Style.Normal && kind == Kick.Shot) StyleShot(p, distance, aim, error, power, composure);
+            var shot = Technique(p, kind, distance, power, composure);
+            // A human who holds the button too long leans back and sends it over.
+            float height = shot.Height + (Rand() + Rand() - 1) * spread * shot.Error * .55f
+                + (human && p.KickStyle != Style.Low ? Max(0, power - .82f) * 11 * Min(1.4f, distance / 16) : 0);
+            Ball.Spin = shot.Spin;
+            Ball.Top = shot.Top;
+            Ball.Launch(new V(dir * End, Ball.P.Y + toGoal.Y + aim + error * shot.Error), Max(R, height), shot.Speed);
+            Ball.Velocity += p.Velocity * .1f;
             if (OnTarget(dir)) stats.ShotsOnTarget++;
+        }
+
+        readonly struct ShotShape
+        {
+            public readonly float Speed, Height, Spin, Top, Error;
+            public ShotShape(float speed, float height, float spin, float top, float error)
+            {
+                Speed = speed; Height = height; Spin = spin; Top = top; Error = error;
+            }
+        }
+
+        // How each way of striking the ball leaves the boot: horizontal speed, height at the goal line, spin, and its share
+        // of the usual error.
+        ShotShape Technique(Player p, Kick kind, float distance, float power, float composure)
+        {
+            // The inside of the right foot bends the ball to the left, that of the left foot to the right.
+            float inside = p.KickFoot == 1 ? 1 : -1;
+            float corner = .35f + 1.45f * Rand();
+            if (kind == Kick.Header) return new ShotShape(12 + 6 * power, .3f + 1.5f * Rand(), 0, 0, 1);
+            if (kind == Kick.Volley) return new ShotShape(18 + 10 * power + 3 * composure, corner, 6 * inside, 12, 1.1f);
+            return p.KickStyle switch
+            {
+                Style.Finesse => new ShotShape(15.5f + 7 * power + 3 * composure, .5f + 1.4f * power, 50 * inside, 8, .68f),
+                Style.Low => new ShotShape(19 + 9 * power + 2 * composure, .18f, 4 * inside, 25, .9f),
+                Style.Power => new ShotShape(24 + 9 * power + 2 * composure, .5f + 1.2f * power, 0, 0, 1.35f),
+                // Over the keeper and down under the bar.
+                Style.Chip => new ShotShape(Math.Clamp(4.8f + distance * .40f + 2 * (power - .6f), 6, 13), .8f, 0, -30, .8f),
+                _ => new ShotShape(16 + power * 10 + composure * 3, p.KickHuman ? .3f + 1.3f * power : corner, 9 * inside, 10, 1)
+            };
         }
 
         // Lateral aim on the goal line: the stick picks a side, otherwise the side the keeper leaves open.
@@ -365,15 +396,24 @@ namespace FootballSim
             }
             float err = (Rand() - .5f) * (.04f + .17f * (1 - composure)) * (human ? .45f : 1);
             if (p.KickStyle == Style.Driven) err *= 1.35f;
-            Ball.Velocity = Rotate(Unit(delta), err) * Min(30, launch);
-            if (kind == Kick.Throw)
+            V aimed = Rotate(delta, err);
+            float reach = Len(aimed);
+            Ball.Spin = Ball.Top = 0;
+            if (kind == Kick.Throw || kind == Kick.Punt || air)
             {
-                Ball.H = p.Keeper ? 1.5f : 2.0f;
-                Ball.Lift = d * 4.2f / Max(7, launch) - (p.Keeper ? 1.5f : 0);
+                if (kind == Kick.Throw) Ball.H = p.Keeper ? 1.6f : 2.0f;
+                if (kind == Kick.Punt) Ball.H = .5f;
+                // Backspin holds a lob up; a cross bends with the foot that struck it.
+                if (air) Ball.Top = -22;
+                if (kind == Kick.Cross) { Ball.Spin = p.KickFoot == 1 ? 26 : -26; Ball.Top = 0; }
+                float height = kind switch { Kick.Cross => 1.7f, Kick.Throw => .7f, Kick.Loft => .8f, _ => R };
+                Ball.Launch(Ball.P + aimed, height, Min(30, launch * (1 + reach * .003f)));
             }
-            else if (kind == Kick.Punt) { Ball.H = .5f; Ball.Lift = d * 4.9f / launch; }
-            else Ball.Lift = air ? d * 5.3f / launch : kind == Kick.Header ? 1.5f : 0;
-            Ball.Spin = air ? 8 * Sign(Cross2(p.Face, delta)) : 0;
+            else
+            {
+                Ball.Velocity = Unit(aimed) * Min(30, launch);
+                Ball.Lift = kind == Kick.Header ? 1.5f : 0;
+            }
 
             if (origin is not (Phase.Throw or Phase.Corner or Phase.GoalKick)) FlagOffside(p);
             through = kind == Kick.Through || human && p.KickAct == Act.Through;

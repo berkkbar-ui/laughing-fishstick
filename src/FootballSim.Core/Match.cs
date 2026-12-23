@@ -69,6 +69,16 @@ namespace FootballSim
         int Duration => Period < 2 ? half : half / 3;
         public float Minute => (Period < 2 ? 45 * Period : 90 + 15 * (Period - 2)) + Clock * 45f / half;
 
+        // The side ahead on goals, then on penalties, or -1.
+        public int Winner
+        {
+            get
+            {
+                int lead = Teams[0].Goals - Teams[1].Goals;
+                if (lead == 0) lead = Teams[0].Penalties - Teams[1].Penalties;
+                return lead > 0 ? 0 : lead < 0 ? 1 : -1;
+            }
+        }
         public int ScoringTeam => 1 - conceding;
         public bool Advantage => advantageEnd > Tick;
         public bool OwnGoal => State == Phase.Goal && Last / 11 == conceding;
@@ -283,7 +293,7 @@ namespace FootballSim
             if (c.Holding) HoldBall(c);
             else if (c.Kicking(Tick)) GuideBall(c);
             else if (c.Tricking(Tick)) TrickBall(c);
-            else if (setPiece) { Ball.Velocity = default; Ball.Lift = 0; Ball.H = R; }
+            else if (setPiece) { Ball.Top = 0; Ball.Velocity = default; Ball.Lift = 0; Ball.H = R; }
             else Dribble(c, orders[c.Id]);
         }
 

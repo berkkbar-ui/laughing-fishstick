@@ -124,45 +124,6 @@ namespace FootballSim
             return StartTrick(p, order);
         }
 
-        // Replace the flight of a normal shot by a finesse, low, power or chipped one with the same aim and error.
-        void StyleShot(Player p, float distance, float aim, float error, float power, float composure)
-        {
-            V goal = new V(Direction(p.Team) * End, 0) - Ball.P;
-            V carried = p.Velocity * .15f;
-            switch (p.KickStyle)
-            {
-                case Style.Finesse:
-                {
-                    // The inside of the foot bends the ball: it starts outside the post and curls in.
-                    float speed = 15 + 7 * power + 3 * composure, time = distance / (speed * .88f);
-                    Ball.Spin = p.KickFoot == 1 ? 34 : -34;
-                    float bend = .5f * .007f * Ball.Spin * speed * time * time * Direction(p.Team);
-                    Ball.Velocity = Unit(goal + new V(0, Math.Clamp(aim, -3.2f, 3.2f) + error * .62f - bend)) * speed + carried;
-                    Ball.Lift = .8f + distance * .15f + Max(0, power - .85f) * 14;
-                    break;
-                }
-                case Style.Low:
-                    Ball.Velocity = Unit(goal + new V(0, aim + error * .9f)) * (19 + 9 * power + 2 * composure) + carried;
-                    Ball.Lift = .5f + .02f * distance;
-                    Ball.Spin *= .4f;
-                    break;
-                case Style.Power:
-                    Ball.Velocity = Unit(goal + new V(0, aim * .9f + error * 1.25f)) * (24 + 9 * power + 2 * composure) + carried;
-                    Ball.Lift = Max(.6f, distance * .1f) + Max(0, power - .9f) * 16;
-                    Ball.Spin *= .25f;
-                    break;
-                case Style.Chip:
-                {
-                    // High enough over the keeper to come down under the bar.
-                    float speed = Math.Clamp(5.5f + distance * .55f + 3 * (power - .6f), 7, 17), time = distance / (speed * .94f);
-                    Ball.Velocity = Unit(goal + new V(0, aim * .75f + error * .8f)) * speed;
-                    Ball.Lift = (1.1f + .5f * Gravity * time * time) / time;
-                    Ball.Spin = 0;
-                    break;
-                }
-            }
-        }
-
         // The orders of a defending human: contain, second-man press, calling the keeper out, and the jockeying stance.
         Command Defend(Player p, Command order)
         {

@@ -35,15 +35,22 @@ float lines(vec2 p, float px) {
 	return ink;
 }
 
+// Blades at a shift that changes from patch to patch, so that no repeat can be seen.
+vec3 untiled(sampler2D sheet, vec2 uv, float patch) {
+	float k = patch * 7.;
+	vec2 a = sin(vec2(3., 7.) * floor(k)), b = sin(vec2(3., 7.) * (floor(k) + 1.)), dx = dFdx(uv), dy = dFdy(uv);
+	return mix(textureGrad(sheet, uv + a, dx, dy), textureGrad(sheet, uv + b, dx, dy), smoothstep(.35, .65, fract(k))).rgb;
+}
+
 void fragment() {
 	vec2 p = world.xz;
 	float px = max(length(fwidth(p)) * .72, .002);
 	vec3 broad = texture(noise, p * .013).rgb, patchy = texture(noise, p * .071 + .3).rgb;
-	// Two scales of the same blades, turned against each other, hide the repeat.
-	mat2 turn = mat2(vec2(.8, .6), vec2(-.6, .8));
-	vec3 fine = texture(blades, p * .92).rgb, wide = texture(blades, turn * p * .31).rgb;
-	float mean = dot(textureLod(blades, vec2(.5), 9.).rgb, vec3(.33));
-	vec3 grass = fine * mix(1., dot(wide, vec3(.33)) / mean, .22);
+	float patch = texture(noise, p * .043 + .7).g;
+	vec3 plain = textureLod(blades, vec2(.5), 9.).rgb, fine = untiled(blades, p * .92, patch);
+	float mean = dot(plain, vec3(.33));
+	// From far away only the colour is left of the blades.
+	vec3 grass = mix(fine, plain, smoothstep(.02, .07, px) * .8);
 
 	// Mowing bands lie towards or away from the viewer: 5.25 m along the pitch, with a fainter cut across it.
 	float edge = (patchy.b - .5) * .10;
@@ -52,7 +59,7 @@ void fragment() {
 	float band = clamp(along / (w + .02), -1., 1.) * step(abs(p.x), HALF.x + 3.), cross_band = clamp(across / (w + .02), -1., 1.);
 	grass *= 1. + .135 * band + .035 * cross_band;
 	// A cool, watered green; the band lying away from the viewer is darker and bluer.
-	grass *= vec3(.60, .74, .74) * vec3(1. + .05 * band, 1., 1. - .05 * band);
+	grass *= vec3(.47, .72, .60) * vec3(1. + .05 * band, 1., 1. - .05 * band);
 	grass *= .86 + .28 * broad.r;
 	grass = mix(grass, grass * vec3(1.16, 1.02, .86), smoothstep(.55, .85, patchy.r) * .35);
 
@@ -67,7 +74,7 @@ void fragment() {
 	// Paint sits on the blades, so it is broken up by them from close by.
 	float ink = lines(p, px) * mix(.93, .72 + .42 * smoothstep(.3, 1.2, dot(fine, vec3(.33)) / mean), clamp(1. - px * 40., 0., 1.));
 	ALBEDO = mix(grass, vec3(.80, .82, .78) * (.88 + .12 * patchy.g), clamp(ink, 0., 1.));
-	vec3 n = texture(bumps, p * .92).rgb;
+	vec3 n = untiled(bumps, p * .92, patch);
 	NORMAL_MAP = n;
 	NORMAL_MAP_DEPTH = .55;
 	ROUGHNESS = .82;

@@ -201,34 +201,70 @@ namespace FootballSim
         };
     }
 
+    // The ball in flight, bouncing and rolling. A size 5 ball: 0.43 kg, 11 cm radius, in air of 1.2 kg/m³, so a force
+    // coefficient C gives C · Air · v² of acceleration.
     public struct Ball
     {
+        const float Air = .053f;
         public V P, Velocity;
-        public float H, Lift, Spin;
+        public float H, Lift;
+        // Rotation in rad/s: about the vertical (positive bends the path to its left) and topspin (negative is backspin).
+        public float Spin, Top;
+
+        // The drag crisis: the airflow round a football turns turbulent between about 9 and 16 m/s and drag drops to a third.
+        // Wind-tunnel studies put the critical Reynolds number at 2.2-3.3 · 10^5.
+        static float DragCoefficient(float v)
+        {
+            float x = Math.Clamp((v - 9) / 7, 0, 1);
+            return .45f - .27f * x * x * (3 - 2 * x);
+        }
+
+        // Lift per unit of speed from a spin: the lift coefficient grows with the spin parameter Rω/v and saturates.
+        static float Magnus(float spin, float v) => Math.Clamp(Air * R * spin, -Air * .33f * v, Air * .33f * v);
+
+        // One tick of free flight, without the ground.
+        void Fly()
+        {
+            float s = Len(Velocity), v = Sqrt(s * s + Lift * Lift);
+            float drag = Air * DragCoefficient(v) * v, side = Magnus(Spin, v), dip = Magnus(Top, v);
+            V along = s > .01f ? Velocity / s : default;
+            Velocity += Dt * (new V(-Velocity.Y, Velocity.X) * side - drag * Velocity + along * (dip * Lift));
+            Lift -= Dt * (Gravity + drag * Lift + dip * s);
+            H += Lift * Dt;
+            P += Velocity * Dt;
+            Spin *= .998f;
+            Top *= .998f;
+        }
+
+        // Friction acts on the slipping contact patch: it brakes the ball, or drives it on when topspin outruns it,
+        // until the ball rolls. A thin shell keeps 3/5 of a pure slide.
+        void Bounce()
+        {
+            float s = Len(Velocity), impact = -Lift, grip = .5f * 1.6f * impact;
+            float change = Math.Clamp(.4f * (s - Top * R), -grip, grip);
+            if (s > .01f) Velocity *= Max(0, s - change) / s;
+            Top += 1.5f * change / R;
+            Spin *= .7f;
+            H = R;
+            // Turf returns about 0.6 of a gentle landing and less of a hard one.
+            Lift = impact > .9f ? impact * Max(.45f, .64f - .012f * impact) : 0;
+        }
+
         public void Step()
         {
-            float s = Len(Velocity);
             if (H <= R && Lift <= 0)
             {
+                float s = Len(Velocity);
                 float next = Max(0, s - (RollDecel + Drag * s * s) * Dt);
                 P += Velocity * (Dt * .5f * (1 + next / Max(.00001f, s)));
                 Velocity *= next / Max(.00001f, s);
+                Top = next / R;
                 Spin *= .98f;
             }
             else
             {
-                float drag = Drag * Sqrt(s * s + Lift * Lift);
-                Velocity += Dt * (new V(-Velocity.Y, Velocity.X) * (.007f * Spin) - drag * Velocity);
-                Lift -= Dt * (Gravity + drag * Lift);
-                H += Lift * Dt;
-                P += Velocity * Dt;
-                Spin *= .998f;
-                if (H <= R)
-                {
-                    H = R;
-                    Lift = Lift < -.8f ? -Lift * .5f : 0;
-                    Velocity *= .86f;
-                }
+                Fly();
+                if (H <= R) Bounce();
             }
 
             // Collide with the post and bar tubes, not the inner mouth edges.
@@ -253,6 +289,37 @@ namespace FootballSim
                         Lift -= z * impulse;
                 }
             }
+        }
+
+        // Launch at a horizontal speed so that the flight, with the spin already set, passes through a point. Returns the
+        // flight time. Each round flies the ball and corrects the direction and the lift by what it missed.
+        public float Launch(V target, float height, float speed)
+        {
+            V to = target - P;
+            float d = Max(.5f, Len(to)), time = d / (speed * .92f), turn = 0;
+            float lift = (height - H + .5f * Gravity * time * time) / time;
+            V axis = to / d;
+            for (int round = 0; round < 4; round++)
+            {
+                var b = this;
+                b.Velocity = Rotate(axis, turn) * speed;
+                b.Lift = lift;
+                int ticks = 0;
+                float along = 0, before = 0;
+                while (along < d && ticks < 480)
+                {
+                    before = along;
+                    b.Fly();
+                    ticks++;
+                    along = V.Dot(b.P - P, axis);
+                }
+                time = Max(.05f, (ticks - Math.Clamp((along - d) / Max(.001f, along - before), 0, 1)) * Dt);
+                turn -= Cross2(axis, b.P - P) / Max(d, along);
+                lift += (height - b.H) / time;
+            }
+            Velocity = Rotate(axis, turn) * speed;
+            Lift = lift;
+            return time;
         }
 
         // Inside the goal frame, wherever the ball is along the pitch.

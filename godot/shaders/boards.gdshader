@@ -23,7 +23,8 @@ void fragment() {
 		float wipe = smoothstep(.93, 1., fract(turn));
 		c = mix(advert(mod(page * 3., 8.), at, dx, dy), advert(mod(page * 3. + 3., 8.), at, dx, dy), step(fract(at.x), wipe));
 	} else {
-		float x = at.x + TIME * .035;
+		// The ribbon hangs facing the pitch, so it is laid out from right to left.
+		float x = TIME * .035 - at.x;
 		c = mix(wash * .8, advert(mod(floor(x), 8.), vec2(fract(x), at.y), dx, dy), .65);
 	}
 	vec2 lamp = fract(vec2(UV.x, UV.y * height) * 62.) - .5;

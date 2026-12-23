@@ -11,8 +11,8 @@ internal sealed class StadiumAudio
     private static float Gain(float linear) => linear <= 0 ? -80 : Mathf.LinearToDb(linear);
     private const int Rate = 24000;
     private readonly Random noise = new(33);
-    private double cheer;
-    private int tapFoot;
+    private Match match = null!;
+    private double cheer, sigh;
 
     public StadiumAudio(Node parent)
     {
@@ -66,33 +66,66 @@ internal sealed class StadiumAudio
         return voice;
     }
 
+    // Follow a new match.
+    public void Load(Match match)
+    {
+        cheer = sigh = 0;
+        lastVelocity = default;
+        match.Contacted += Strike;
+        match.Happened += Hear;
+        this.match = match;
+    }
+
+    private void Hear(Incident e)
+    {
+        switch (e.Kind)
+        {
+            case Moment.Goal:
+                cheer = 7;
+                net.Play();
+                terrace.Play(112);
+                break;
+            case Moment.Miss or Moment.Save:
+                sigh = 1.6;
+                break;
+            case Moment.Foul or Moment.Offside or Moment.Penalty or Moment.KickOff or Moment.HalfTime or Moment.FullTime:
+                whistle.Play();
+                break;
+        }
+    }
+
+    private void Strike(ContactEvent e)
+    {
+        if (e.Save || e.Kind == Kick.Header)
+        {
+            clap.Play();
+            return;
+        }
+        if (e.Kind == Kick.Throw) return;
+        float speed = match.Ball.Velocity.Length();
+        boot.PitchScale = 1.25f - .018f * Math.Min(26, speed);
+        boot.VolumeDb = Gain(Effects) - 16 + .4f * Math.Min(26, speed);
+        boot.Play();
+    }
+
     public void Tick(Match match, Phase last)
     {
         var b = match.Ball;
-        pressure = Math.Clamp((Math.Abs(b.P.X) - 29) / 20, 0, 1);
-        if (last == Phase.Play && Math.Abs(b.P.X) > 52.2f && Math.Abs(b.P.Y) < 4.2f &&
-            System.Numerics.Vector2.Distance(lastVelocity, b.Velocity) > 11 && match.State == Phase.Play) metal.Play();
+        pressure = match.State == Phase.Play ? Math.Clamp((Math.Abs(b.P.X) - 25) / 22, 0, 1) : pressure * .995f;
+        // Post or bar: the ball changes course sharply at the frame of the goal.
+        if (last == Phase.Play && Math.Abs(b.P.X) > 52.2f && Math.Abs(b.P.Y) < 4.2f && match.State == Phase.Play &&
+            System.Numerics.Vector2.Distance(lastVelocity, b.Velocity) > 11) metal.Play();
         lastVelocity = b.Velocity;
-        if (match.State == Phase.Goal && last != Phase.Goal) { net.Play(); terrace.Play(112); }
-        if (match.State != last)
+        foreach (var p in match.Players)
         {
-            if (match.State == Phase.Goal) cheer = 3;
-            if (match.State is Phase.Play or Phase.Interval or Phase.Finished or Phase.Shootout or Phase.FreeKick or Phase.Penalty) whistle.Play();
+            if (p.TouchTick == match.Tick)
+            {
+                boot.PitchScale = 1.3f;
+                boot.VolumeDb = Gain(Effects) - 22;
+                boot.Play();
+            }
+            if (p.LastAction == match.Tick && p.Contact == Touch.Tackle) tackle.Play();
         }
-        var p = match.Players[match.Last];
-        if (match.Carrier == p.Id)
-        {
-            int foot = Math.Sign(Mathf.Cos(p.Stride));
-            bool tapped = tapFoot != foot && p.Velocity.LengthSquared() > 1;
-            tapFoot = foot;
-            if (!tapped) return;
-        }
-        else if (p.LastAction != match.Tick) return;
-        if (p.Contact == Touch.Tackle) { tackle.Play(); return; }
-        if (p.Contact is Touch.Save or Touch.Header or Touch.Block) { clap.Play(); return; }
-        boot.PitchScale = p.Contact == Touch.Laces ? .8f : 1.18f;
-        boot.VolumeDb = (p.Contact == Touch.Control ? -22 : -7) + Gain(Effects);
-        boot.Play();
     }
 
     public void Stop()
@@ -105,7 +138,8 @@ internal sealed class StadiumAudio
     public void Update(double dt)
     {
         cheer = Math.Max(0, cheer - dt);
-        float excitement = (float)Math.Min(1, cheer);
+        sigh = Math.Max(0, sigh - dt);
+        float excitement = (float)Math.Max(Math.Min(1, cheer * .5), .55 * Math.Min(1, sigh));
         crowd.VolumeDb = Gain(Crowd) - 12 + 6 * pressure + 5 * excitement;
         terrace.VolumeDb = Gain(Crowd) - 28 + 9 * pressure + 19 * excitement;
         whistle.VolumeDb = Gain(Referee) - 12;

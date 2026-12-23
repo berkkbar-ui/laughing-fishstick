@@ -22,13 +22,16 @@ internal sealed partial class Athlete
     private readonly Dictionary<(MotionClip, bool), Vector3> strikes = new();
     private float sink;
     private readonly MeshInstance3D ring, nextRing, chevron;
+    private readonly MeshInstance3D? prop;
     private readonly int id, face;
 
-    public Athlete(Node3D parent, int team, int id)
+    // id: 0 to 21 are the players, then the referee and his assistants.
+    public Athlete(Node3D parent, int id)
     {
         this.id = id;
-        int squad = id % 11;
-        face = squad == 0 ? Keepers[team] : Outfield[(squad * 3 + team * 5) % Outfield.Length];
+        bool official = id >= 22;
+        int team = id / 11, squad = id % 11;
+        face = squad == 0 && !official ? Keepers[team] : Outfield[(squad * 3 + team * 5) % Outfield.Length];
         body = new Node3D();
         parent.AddChild(body);
         var model = GD.Load<PackedScene>("res://models/Footballer" + (face == 0 ? "" : face.ToString()) + ".glb").Instantiate<Node3D>();
@@ -57,6 +60,22 @@ internal sealed partial class Athlete
             Visible = false
         };
         parent.AddChild(chevron);
+        if (!official) return;
+        // A card for the referee, a flag for the assistants.
+        prop = new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = id == 22 ? new(.075f, .105f, .002f) : new(.30f, .26f, .004f) },
+            MaterialOverride = new StandardMaterial3D { Roughness = .5f, AlbedoColor = new Color("f4631e") },
+            Visible = id > 22
+        };
+        body.AddChild(prop);
+        if (id == 22) return;
+        prop.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = .008f, BottomRadius = .009f, Height = .52f, RadialSegments = 8, Rings = 1 },
+            MaterialOverride = new StandardMaterial3D { Roughness = .5f, AlbedoColor = new Color("23262c") },
+            Position = new(-.15f, -.13f, 0)
+        });
     }
 
     public static MeshInstance3D Ring(Node3D parent, string color, float radius, float width = .085f)
@@ -77,25 +96,28 @@ internal sealed partial class Athlete
         return result;
     }
 
-    // Dress the player. club chooses the shirt's design; -1 is the goalkeepers' design.
-    public void Kit(Color shirt, Color shorts, bool keeper, int club = 0)
+    public void Visible(bool on)
+    {
+        body.Visible = on;
+        if (!on) ring.Visible = nextRing.Visible = chevron.Visible = false;
+    }
+
+    // Dress a player of a club, or an official when there is no club.
+    public void Kit(Club? club, Texture2D letters)
     {
         ResetAction();
         ResetPose();
+        bool keeper = id % 11 == 0 && id < 22;
         int tone = Tones[face][(id * 7 + id / 11) % Tones[face].Length];
         // Fair hair only grows on fair skin.
         var hair = HairColors[tone >= 3 ? id % 2 : (id * 3 + id / 5) % (tone == 0 ? 5 : 4)];
-        bool light = shirt.Luminance > .42f;
-        var second = club switch
-        {
-            0 => shirt.Lightened(.16f),
-            1 => new Color("f4efe6"),
-            2 => new Color("14171d"),
-            3 => new Color("f1ecf7"),
-            _ => shirt.Lerp(Colors.Black, .55f)
-        };
-        var trim = club switch { 0 => new Color("0d2149"), 1 => new Color("7c0f18"), 2 => new Color("14171d"), 3 => new Color("2b1147"), _ => shirt.Darkened(.45f) };
-        var print = light ? new Color("10141c") : new Color("fbfbf6");
+        var shirt = club == null ? new Color("1c1f25") : keeper ? Club.KeeperShirt(id / 11) : club.Shirt;
+        bool plain = keeper || club == null;
+        var shorts = club == null ? new Color("15171b") : keeper ? shirt.Darkened(.55f) : club.Shorts;
+        var second = plain ? shirt.Lerp(Colors.Black, .45f) : club!.Second;
+        var trim = plain ? shirt.Darkened(.45f) : club!.Trim;
+        var print = plain ? new Color("fbfbf6") : club!.Print;
+        int sheet = plain ? Club.KeeperSheet : System.Array.IndexOf(Club.All, club), cell = club == null ? Shirts.Blank : id;
         for (int s = 0; s < slots.Length; s++) mesh.SetSurfaceOverrideMaterial(s, Dress(slots[s]));
 
         Material Dress(string slot)
@@ -107,14 +129,14 @@ internal sealed partial class Athlete
                     var m = Shaders.Material("cloth");
                     int part = slot == "Shirt" ? 0 : slot == "Shorts" ? 1 : 2;
                     m.SetShaderParameter("part", part);
-                    m.SetShaderParameter("primary", part == 1 ? shorts : part == 2 && !keeper ? shirt.Darkened(.06f) : part == 2 ? shorts : shirt);
+                    m.SetShaderParameter("primary", part == 1 ? shorts : part == 2 ? plain ? shorts : shirt.Darkened(.06f) : shirt);
                     m.SetShaderParameter("secondary", second);
                     m.SetShaderParameter("trim", part == 1 ? shirt : trim);
                     m.SetShaderParameter("print", part == 1 ? shorts.Luminance > .42f ? new Color("10141c") : new Color("fbfbf6") : print);
                     m.SetShaderParameter("folds", Shaders.Picture("folds.png"));
-                    m.SetShaderParameter("sheet", Shaders.Picture($"kit{(keeper || club < 0 ? 4 : club)}.png"));
-                    m.SetShaderParameter("letters", KickOff.Letters);
-                    m.SetShaderParameter("cell", new Vector2(id % 6 / 6f, id / 6 / 4f));
+                    m.SetShaderParameter("sheet", Shaders.Picture($"kit{sheet}.png"));
+                    m.SetShaderParameter("letters", letters);
+                    m.SetShaderParameter("cell", new Vector2(cell % Shirts.Columns / (float)Shirts.Columns, cell / Shirts.Columns / (float)Shirts.Rows));
                     m.SetShaderParameter("seed", id * .37f);
                     return m;
                 }

@@ -1,0 +1,56 @@
+using Godot;
+using FootballSim;
+using System;
+
+// Everyone and everything that moves on the pitch: 22 players, three officials and the ball.
+internal sealed class Cast
+{
+    public readonly Athlete[] People = new Athlete[Tape.People];
+    private readonly Node3D ball;
+    private readonly Shirts shirts;
+    private readonly MeshInstance3D target;
+
+    public Cast(Node3D parent)
+    {
+        shirts = new Shirts(parent);
+        for (int i = 0; i < People.Length; i++) People[i] = new Athlete(parent, i);
+        ball = GD.Load<PackedScene>("res://models/Ball.glb").Instantiate<Node3D>();
+        ((MeshInstance3D)ball.FindChildren("*", "MeshInstance3D", true, false)[0]).MaterialOverride = Shaders.Material("ball");
+        parent.AddChild(ball);
+        // The team-mate a pass would go to.
+        target = Athlete.Ring(parent, "e0ffec", .39f);
+        target.Scale = new Vector3(.8f, .42f, .8f);
+    }
+
+    public Vector3 Ball => ball.Position;
+
+    public void Dress(Fixture fixture)
+    {
+        shirts.Print(fixture);
+        for (int i = 0; i < People.Length; i++) People[i].Kit(i < 22 ? fixture.Club(i / 11) : null, shirts.Texture);
+    }
+
+    // The recorded match between two pictures. marks: the marker under each player, see Athlete.Render.
+    public void Show(Picture a, Picture b, float t, double clock, float dt, float rate, ReadOnlySpan<int> marks, int receiver)
+    {
+        for (int i = 0; i < People.Length; i++)
+            People[i].Render(BodyFrame.Blend(a.Bodies[i], b.Bodies[i], t), (float)(clock / 120), i < 22 ? marks[i] : 0);
+        Vector3 from = new(a.Ball.P.X, a.Ball.H, -a.Ball.P.Y), to = new(b.Ball.P.X, b.Ball.H, -b.Ball.P.Y);
+        ball.Position = from.DistanceSquaredTo(to) < 25 ? from.Lerp(to, t) : to;
+        var velocity = new Vector3(a.Ball.Velocity.X, 0, -a.Ball.Velocity.Y);
+        // Rolling without slipping on the ground; in flight the ball keeps the spin it was struck with.
+        var spin = a.Ball.H <= MathGame.R + .01f ? Vector3.Up.Cross(velocity) / MathGame.R
+            : Vector3.Up.Cross(velocity.Normalized()) * a.Ball.Top + Vector3.Up * a.Ball.Spin;
+        if (dt > 0 && spin.LengthSquared() > .001f) ball.Rotate(spin.Normalized(), spin.Length() * dt * rate);
+        target.Visible = receiver >= 0;
+        if (receiver >= 0) target.Position = People[receiver].Position + Vector3.Up * .05f;
+    }
+
+    // A staged scene before the match.
+    public void Stage(Func<int, BodyFrame> pose, Vector3 ballAt, float time)
+    {
+        for (int i = 0; i < People.Length; i++) People[i].Render(pose(i), time, 0);
+        ball.Position = ballAt;
+        target.Visible = false;
+    }
+}

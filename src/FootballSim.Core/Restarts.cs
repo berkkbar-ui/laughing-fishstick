@@ -12,11 +12,13 @@ namespace FootballSim
     {
         // A goal: the celebration, then the time for its replays.
         public const int Celebration = 420, GoalBreak = Celebration + 1260;
-        const int IntervalBreak = 1080, SkippedBreak = 24;
+        const int IntervalBreak = 1080, SkippedBreak = 32;
         // Ticks left of the current stoppage.
         public int Break => State is Phase.Play or Phase.Finished ? 0 : Math.Max(0, pause);
         // The ball is dead, or placed and not yet struck.
         bool Dead => State != Phase.Play || setPiece;
+        // Play may start: the taker stands over the ball.
+        public bool Placed => State == Phase.Play && setPiece;
         // Who has asked to cut the present stoppage short.
         bool skipHome, skipAway;
         // Where the taker stands and which way he faces before the kick.

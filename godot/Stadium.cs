@@ -9,6 +9,7 @@ internal sealed class Stadium
     private readonly Node3D root;
     private readonly ShaderMaterial net, crowd, boards, ribbon;
     private readonly Godot.Environment environment;
+    private readonly DirectionalLight3D sun;
     private readonly Label score;
     private readonly SubViewport screen;
     private float mood;
@@ -24,12 +25,21 @@ internal sealed class Stadium
         boards = Led(adverts, .92f, 16, 9);
         ribbon = Led(adverts, 1, 22, 0);
         (screen, score) = Screen();
-        environment = Light();
+        (sun, environment) = Light();
         foreach (string name in new[] { "Pitch", "Goals", "Stadium" }) Build(name);
         Seat();
     }
 
-    public bool Occlusion { set => environment.SsaoEnabled = value; }
+    // 0 low to 2 high.
+    public int Detail
+    {
+        set
+        {
+            environment.SsaoEnabled = value > 0;
+            environment.GlowEnabled = value > 0;
+            sun.DirectionalShadowMaxDistance = value == 0 ? 110 : 170;
+        }
+    }
 
     // Club colours for the supporters, the light ribbon and the screens.
     public void Dress(Color home, Color away)
@@ -57,11 +67,11 @@ internal sealed class Stadium
     }
 
     // Late afternoon sun over the main stand: its roof shades the near side of the pitch.
-    private Godot.Environment Light()
+    private (DirectionalLight3D, Godot.Environment) Light()
     {
         var sun = new DirectionalLight3D
         {
-            RotationDegrees = new(-47, -34, 0),
+            RotationDegrees = new(-58, -34, 0),
             LightColor = new Color("fff4e4"),
             LightEnergy = 2.05f,
             LightAngularDistance = .5f,
@@ -103,7 +113,7 @@ internal sealed class Stadium
             AdjustmentSaturation = 1.06f
         };
         root.AddChild(new WorldEnvironment { Environment = result });
-        return result;
+        return (sun, result);
     }
 
     private void Build(string name)

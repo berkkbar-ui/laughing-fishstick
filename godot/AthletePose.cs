@@ -55,6 +55,8 @@ internal sealed partial class Athlete
     // mark: 0 none, 1 controlled player (ring and chevron), 2 next player a switch would select.
     public void Render(BodyFrame p, float time, int mark)
     {
+        Visible(!p.Hidden);
+        if (p.Hidden) return;
         float dt = time - lastTime;
         bool jump = dt < 0 || dt > .1f || p.Position.DistanceSquaredTo(lastPlace) > 1;
         lastTime = time;
@@ -72,6 +74,7 @@ internal sealed partial class Athlete
         LeanBody(p);
         rig.Move(shift);
         ReachBall(p);
+        Signal(p, dt, jump);
         Plant(p, dt, jump);
         Look(p);
         bool gloves = p.Keeper && p.Grip > 0;
@@ -160,7 +163,7 @@ internal sealed partial class Athlete
             footless = 1;
             return 4;
         }
-        if (p.Sad)
+        if (p.Gloom >= 0)
         {
             float w = Ease(0, .5f, p.Gloom);
             Despair.Sample(p.Gloom - id * .11f, layer, id % 2 == 0);
@@ -406,6 +409,31 @@ internal sealed partial class Athlete
         }
     }
 
+    // An official's arm: out towards the goal, or up with a card or the flag.
+    private float signal;
+    private void Signal(BodyFrame p, float dt, bool jump)
+    {
+        if (prop == null) return;
+        signal = jump ? 0 : Mathf.MoveToward(signal, p.Gesture == Gesture.None ? 0 : 1, dt * 4);
+        bool card = p.Gesture is Gesture.YellowCard or Gesture.RedCard;
+        if (signal > 0)
+        {
+            var shoulder = rig.At[Bone.Arm(1)];
+            var to = p.Gesture == Gesture.Point ? new Vector3(.34f, .06f, -.42f) : new Vector3(.10f, .52f, -.10f);
+            rig.ReachHand(1, rig.At[Bone.Hand(1)].Lerp(shoulder + to, Ease(0, 1, signal)));
+        }
+        if (id == 22)
+        {
+            prop.Visible = card && signal > .5f;
+            if (card) ((StandardMaterial3D)prop.MaterialOverride).AlbedoColor = p.Gesture == Gesture.RedCard ? new Color("d81e2c") : new Color("f6d21c");
+        }
+        // The card stands above the fist, the flag at the end of its short stick.
+        var up = rig.G[Bone.Hand(1)] * Vector3.Right;
+        var turn = id == 22 ? Basis.Identity : new Basis(new Quaternion(Vector3.Up, up.Normalized()));
+        prop.Basis = turn;
+        prop.Position = rig.PalmAt(1) + (id == 22 ? up * .06f : turn * new Vector3(.15f, .27f, 0));
+    }
+
     // Bring a boot's tip to the near side of the ball.
     private void Boot(int side, Vector3 ball, float weight)
     {
@@ -468,7 +496,7 @@ internal sealed partial class Athlete
     // Eyes on the ball: turn the head from where the clip points it, as far as a neck goes.
     private void Look(BodyFrame p)
     {
-        float free = (1 - busy * .85f) * (p.Cheer >= 0 || p.Sad ? 0 : 1);
+        float free = (1 - busy * .85f) * (p.Cheer >= 0 || p.Gloom >= 0 ? 0 : 1);
         if (free <= .01f) return;
         var forward = rig.Forward(Bone.Head);
         float yaw = Mathf.Atan2(-forward.X, -forward.Z), pitch = Mathf.Asin(Mathf.Clamp(forward.Y, -1, 1));
