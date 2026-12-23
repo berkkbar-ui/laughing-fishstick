@@ -451,11 +451,12 @@ namespace FootballSim
                     victim.Velocity *= .3f;
                     continue;
                 }
-                return Award(p, victim);
+                if (Award(p, victim)) return true;
             }
             return false;
         }
 
+        // Returns whether play stopped. When advantage is played the victim runs on and the tick continues.
         bool Award(Player p, Player victim)
         {
             Teams[p.Team].Fouls++;
@@ -463,20 +464,23 @@ namespace FootballSim
             p.Slide = 0;
             p.Cooldown = 60;
             p.Down = 40;
-            victim.FallTick = Tick;
-            victim.Velocity *= .2f;
             if (V.Dot(p.Face, victim.Face) > .35f || Len(p.Velocity) > 7)
             {
                 p.Bookings++;
                 if (p.SentOff) { p.P = new V(0, 45); Selected[p.Team] = NextSwitch(p.Team); }
             }
-            if (InBox(victim.P, Direction(victim.Team)))
-            {
-                State = Phase.Penalty; penaltyTeam = victim.Team; Carrier = -1; SetPenalty();
-            }
-            else if (victim.Velocity.X * Direction(victim.Team) > 3 && Space(victim.Team, victim.P + victim.Face * 4) > 3)
+            bool box = InBox(victim.P, Direction(victim.Team));
+            if (!box && victim.Velocity.X * Direction(victim.Team) > 3 && Space(victim.Team, victim.P + victim.Face * 4) > 3)
             {
                 advantageEnd = Tick + 100; advantageTeam = victim.Team; foulSpot = victim.P;
+                return false;
+            }
+            victim.FallTick = Tick;
+            victim.Velocity *= .2f;
+            if (box)
+            {
+                advantageEnd = 0;
+                State = Phase.Penalty; penaltyTeam = victim.Team; Carrier = -1; SetPenalty();
             }
             else Restart(Phase.FreeKick, victim.Team, victim.P);
             return true;

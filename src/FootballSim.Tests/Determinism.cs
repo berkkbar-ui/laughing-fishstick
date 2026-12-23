@@ -6,7 +6,7 @@ public class Determinism
 {
     [Theory]
     [InlineData(7u, 0xecda23308dbf79f2ul)]
-    [InlineData(99u, 0x2854230af067a7eeul)]
+    [InlineData(99u, 0x6d52a8db9446d0a5ul)]
     [InlineData(2024u, 0x9800470f22b2ab41ul)]
     public void GoldenHash(uint seed, ulong expected)
     {
