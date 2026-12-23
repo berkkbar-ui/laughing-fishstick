@@ -137,23 +137,29 @@ namespace FootballSim
 
             bool save = KeepPenalty(keeper, dive.HasValue);
             if (!save && dir * Ball.P.X < End + R && --flight > 0) return;
+            if (live)
+            {
+                FinishPenalty(save, dir);
+                return;
+            }
             keeper.Holding = false;
-            if (Carrier == keeper.Id) Carrier = -1;
-            if (live) FinishPenalty(keeper, save, dir);
-            else FinishShootoutKick(save);
+            Carrier = -1;
+            FinishShootoutKick(save);
         }
 
         void StrikePenalty(Player taker, int dir)
         {
             float aim = taker.KickHuman ? taker.KickAim.Y * 3.2f : (Rand() > .5f ? 1 : -1) * 2.8f;
             Ball.P = ContactPoint(taker.P, taker.Face, taker.KickFoot, Kick.Shot);
-            Ball.Velocity = new V(dir * 25, (aim + (Rand() - .5f) * 2.4f) * 25 / 11);
-            Ball.Lift = 3 + Rand() * 4;
+            Ball.Spin = Ball.Top = 0;
+            Ball.Launch(new V(dir * End, aim + (Rand() - .5f) * 2.4f), .25f + 1.7f * Rand(), 24 + 3 * Rand());
             taker.LastAction = Tick;
             taker.Contact = Touch.Laces;
             taker.KickKind = Kick.None;
             Carrier = -1;
             shooter = Last = taker.Id;
+            keeperPace = 0;
+            keeperGap = 11;
         }
 
         // The keeper picks a side at the strike. A human's stick starts the dive at once.
@@ -166,9 +172,9 @@ namespace FootballSim
             keeper.Target = new V(dir * 52, side * 3);
             if (!dive.HasValue || Abs(side) <= .15f) return;
             keeper.Slide = DiveTicks;
-            keeper.DiveSide = Sign(side);
+            keeper.DiveDir = new V(0, Sign(side));
             keeper.DiveH = 1.15f;
-            keeper.Velocity = new V(0, keeper.DiveSide * 2.4f);
+            keeper.Velocity = keeper.DiveDir * 2.4f;
             keeper.DiveTick = Tick;
             keeper.DiveFor = Tick;
             Teams[keeper.Team].Dives++;
@@ -182,32 +188,25 @@ namespace FootballSim
             else keeper.Move(new Command { Move = Limit(keeper.Target - keeper.P, 1), Sprint = true }, Ball.P);
             Ball.Step();
             if (keeper.SaveTick == Tick) return true;
-            if (keeper.Slide != 0 || Ball.H >= DiveHandHeight(18, Ball.H) + .2f || Dist(keeper.P, Ball.P) >= 1.05f) return false;
-            RecordSave(keeper, Len(Ball.Velocity) < 18, keeper.P + Limit(Ball.P - keeper.P, .95f), Math.Clamp(Ball.H, .2f, 2.3f));
+            if (keeper.Slide != 0 || Ball.H >= 2.2f || Dist(keeper.P, Ball.P) >= 1.05f) return false;
+            Gather(keeper, Len(Ball.Velocity));
             return true;
         }
 
-        void FinishPenalty(Player keeper, bool save, int dir)
+        void FinishPenalty(bool save, int dir)
         {
             State = Phase.Play;
             offside = 0;
+            if (save) return;
             shooter = passer = Receiver = -1;
-            bool over = dir * Ball.P.X >= End + R;
-            if (save)
+            if (dir * Ball.P.X < End + R) return;
+            if (Ball.InMouth)
             {
-                if (keeper.Slide == 0) Teams[keeper.Team].Saves++;
-                Last = keeper.Id;
-                keeper.LastAction = Tick;
-                keeper.Contact = Touch.Save;
-                keeper.Cooldown = 24;
-                Ball.Velocity = new V(-dir * 6, 3);
+                Score(penaltyTeam);
+                return;
             }
-            else if (over && Ball.InMouth) Score(penaltyTeam);
-            else if (over)
-            {
-                Tell(Moment.Miss, penaltyTeam * 11 + 9);
-                Restart(Phase.GoalKick, 1 - penaltyTeam, new V(dir * 47, 0));
-            }
+            Tell(Moment.Miss, penaltyTeam * 11 + 9);
+            Restart(Phase.GoalKick, 1 - penaltyTeam, new V(dir * 47, 0));
         }
 
         void FinishShootoutKick(bool save)

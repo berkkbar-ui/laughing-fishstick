@@ -200,14 +200,19 @@ internal sealed class Menu
         if (best >= 0) Cursor = best;
     }
 
+    public void Hover(int row)
+    {
+        if (Cursor != row) paint.Board.QueueRedraw();
+        Cursor = row;
+    }
+
     private void Click(InputEvent e)
     {
         if (Listening || e is not InputEventMouse mouse) return;
         for (int i = 0; i < rows.Count; i++)
         {
             if (!rows[i].Area.HasPoint(mouse.Position)) continue;
-            if (Cursor != i) paint.Board.QueueRedraw();
-            Cursor = i;
+            Hover(i);
             if (e is not InputEventMouseButton { Pressed: true } button) return;
             bool left = button.ButtonIndex == MouseButton.Right || rows[i].Value != null && button.Position.X < rows[i].Area.GetCenter().X;
             if (button.ButtonIndex is MouseButton.Left or MouseButton.Right) rows[i].Act(left ? -1 : 1);

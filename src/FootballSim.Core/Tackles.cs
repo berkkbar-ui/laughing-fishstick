@@ -49,9 +49,7 @@ namespace FootballSim
             V foot = p.P + p.Face * .72f + Left(p.Face) * (p.LungeFoot == 0 ? .14f : -.14f);
             Player? c = Carrier >= 0 ? Players[Carrier] : null;
             if (c != null && c.Team == p.Team) return;
-            float reach = .6f;
-            if (c != null && V.Dot(p.P - c.P, c.Face) < 0) reach *= 1 - c.Shield * .5f;
-            if (Ball.H < .6f && Dist(foot, Ball.P) < reach && !(c != null && c.Holding))
+            if (Ball.H < .6f && Dist(foot, Ball.P) < .6f && (c == null || !c.Holding && Rand() < Duel(p, c)))
             {
                 Teams[p.Team].StandingWon++;
                 WinBall(p, c);
@@ -78,6 +76,14 @@ namespace FootballSim
             // Clipping the carrier's standing leg from behind is a foul; from the front it is a fair miss.
             if (c != null && Dist(foot, c.P) < .4f && V.Dot(c.Face, p.Face) > .5f && Rand() < .4f)
                 Award(p, c);
+        }
+
+        // The chance that a boot which reaches the ball also takes it: better the further the ball is from its carrier and
+        // the more squarely he is met, worse against a body in the way, a stronger man or better feet.
+        float Duel(Player p, Player c)
+        {
+            float exposed = Dist(Ball.P, c.P), front = V.Dot(Unit(p.P - c.P), c.Face);
+            return Math.Clamp(.4f + .8f * (exposed - .55f) + .12f * front - .4f * c.Shield + .5f * (p.Strength - c.Strength) + .9f * (p.Skill - c.Skill), .08f, .92f);
         }
 
         void SlideStep(Player p)
@@ -126,7 +132,11 @@ namespace FootballSim
             p.Contact = Touch.Tackle;
         }
 
-        // Bodies cannot overlap. A hard collision with the carrier staggers the lighter mover and may knock the ball loose.
+        // How much of a push a player withstands: his strength, more so while he shields the ball with his feet set.
+        float Might(Player p) => p.Strength * (1 + .7f * p.Shield) * (Tick - p.StumbleTick < 60 || p.Grounded(Tick) ? .5f : 1);
+
+        // Bodies cannot overlap: whoever has more might gives less ground. Opponents who meet lean on each other, and a hard
+        // knock staggers the one who takes more of it and may shake the ball loose.
         void Separate()
         {
             for (int i = 0; i < 21; i++)
@@ -136,29 +146,34 @@ namespace FootballSim
                     var b = Players[j];
                     if (a.SentOff || b.SentOff) continue;
                     V diff = a.P - b.P;
-                    if (diff.LengthSquared() >= .36f)
-                        continue;
-                    V n = diff == default ? new V(1, 0) : Unit(diff);
+                    if (diff.LengthSquared() >= .36f) continue;
+                    float gap = Len(diff), ma = Might(a), mb = Might(b), share = mb / (ma + mb);
+                    V n = gap < .001f ? new V(1, 0) : diff / gap;
+                    a.P += n * ((.6f - gap) * share);
+                    b.P -= n * ((.6f - gap) * (1 - share));
+                    if (a.Team == b.Team || a.Slide > 0 || b.Slide > 0) continue;
+                    a.Brace = b.Brace = 1;
+                    a.BraceSide = Cross2(a.Face, -n);
+                    b.BraceSide = Cross2(b.Face, n);
                     float closing = V.Dot(b.Velocity - a.Velocity, n);
-                    V push = n * .3f - diff * .5f;
-                    a.P += push;
-                    b.P -= push;
-                    if (closing > 3.2f && a.Team != b.Team && a.Slide == 0 && b.Slide == 0)
-                    {
-                        // Both bodies absorb the impact; whoever was hit harder from behind or the side stumbles.
-                        var hit = V.Dot(a.Velocity, -n) > V.Dot(b.Velocity, n) ? b : a;
-                        var other = hit == a ? b : a;
-                        hit.StumbleTick = Tick;
-                        hit.StumbleDir = hit == a ? n : -n;
-                        hit.Velocity = hit.Velocity * .55f + hit.StumbleDir * closing * .25f;
-                        other.Velocity *= .8f;
-                        if (hit.Id == Carrier && Rand() < .35f)
-                        {
-                            Carrier = -1;
-                            Ball.Velocity += hit.StumbleDir * 1.5f + other.Velocity * .3f;
-                        }
-                    }
+                    if (closing <= 0) continue;
+                    // The momentum into each other is spent, each taking the share his opponent's might deals him.
+                    a.Velocity += n * (closing * .8f * share);
+                    b.Velocity -= n * (closing * .8f * (1 - share));
+                    Knock(a, b, n, closing * share);
+                    Knock(b, a, -n, closing * (1 - share));
                 }
+        }
+
+        void Knock(Player p, Player by, V push, float impact)
+        {
+            if (impact < 1.7f || Tick - p.StumbleTick < 60) return;
+            p.StumbleTick = Tick;
+            p.StumbleDir = push;
+            p.Velocity *= .7f;
+            if (p.Id != Carrier || p.Holding || Rand() >= .35f) return;
+            Carrier = -1;
+            Ball.Velocity += push * 1.5f + by.Velocity * .3f;
         }
     }
 }

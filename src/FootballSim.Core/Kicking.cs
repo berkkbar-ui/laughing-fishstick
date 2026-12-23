@@ -93,7 +93,7 @@ namespace FootballSim
                 b.Step();
                 if (k < minWind) continue;
                 Kick at = b.H > 1.3f ? Kick.Header : b.H > .36f ? Kick.Volley : kind;
-                if (at == Kick.Header && b.H > 2.75f) continue;
+                if (at == Kick.Header && b.H > 2.45f) continue;
                 // Don't commit to a ball that would require reversing momentum faster
                 // than the 22 m/s² acceleration used by KickMotion.
                 // The body turns toward the strike direction at the wind-up turn rate (see KickMotion).
@@ -194,7 +194,7 @@ namespace FootballSim
             float miss = Dist(Ball.P, contact);
             bool height = kind switch
             {
-                Kick.Header => Ball.H is > 1.15f and < 2.8f,
+                Kick.Header => Ball.H is > 1.15f and < 2.55f,
                 Kick.Volley => Ball.H is > .2f and < 1.55f,
                 Kick.Throw or Kick.Punt => p.Holding,
                 _ => Ball.H < .5f
@@ -275,6 +275,8 @@ namespace FootballSim
             if (kind == Kick.Volley) stats.Volleys++;
             shooter = p.Id;
             shotTick = Tick;
+            keeperPace = Len(Players[(1 - t) * 11].Velocity);
+            keeperGap = Dist(Players[(1 - t) * 11].P, Ball.P);
 
             float aim = ShotAim(p, kind, toGoal, distance);
             float spread = (2.0f + distance * .2f) * (1.65f - composure)
@@ -481,12 +483,11 @@ namespace FootballSim
             int dir = Direction(p.Team);
             p.RunUntil = Tick + 200;
             p.RunTarget = new V(Math.Clamp(p.P.X + dir * 16, -End + 3, End - 6), p.P.Y * .7f);
-            giveGoFrom[p.Team] = p.Id;
-            giveGoUntil[p.Team] = Tick + 240;
+            sides[p.Team].GiveGoFrom = p.Id;
+            sides[p.Team].GiveGoUntil = Tick + 240;
             Teams[p.Team].GiveAndGo++;
         }
         int giveGo = -1;
-        int[] giveGoFrom = { -1, -1 }, giveGoUntil = { 0, 0 };
 
     }
 }

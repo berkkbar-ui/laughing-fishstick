@@ -22,7 +22,7 @@ namespace FootballSim
                 bool hands = Hands(p);
                 // Standing hands: generous for slow balls, tight for a struck shot the keeper has to react to.
                 float reach = hands ? (p.Rushing ? 1.3f : Len(Ball.Velocity) > 16 ? .45f : 1.0f) : p.Id == Receiver ? .85f : .68f;
-                float top = hands ? 2.6f : 1.95f;
+                float top = hands ? 2.15f : 1.95f;
                 if (Ball.H > top || d > reach * reach || d >= best) continue;
                 best = d;
                 hit = p.Id;
@@ -44,53 +44,40 @@ namespace FootballSim
             var stats = Teams[t];
             float speed = Len(Ball.Velocity);
             bool hands = Hands(p) && Last / 11 != t;
-            bool fresh = Last != p.Id, wasShot = shooter >= 0;
+            offside = 0;
+            restartKind = Phase.Play;
+            Selected[t] = p.Id;
+            if (hands)
+            {
+                if (passer >= 0) stats.Interceptions++;
+                Gather(p, speed);
+                return;
+            }
+            bool fresh = Last != p.Id, shot = shooter >= 0;
             if (passer >= 0 && passer != p.Id && passer / 11 == t) stats.Completed++;
             else if (passer >= 0 && passer / 11 != t) stats.Interceptions++;
             Last = p.Id;
             Receiver = passer = shooter = -1;
-            offside = 0;
-            restartKind = Phase.Play;
-            Selected[t] = p.Id;
             p.LastAction = Tick;
-            if (hands)
-            {
-                if (wasShot) stats.Saves++;
-                Gather(p, speed);
-                return;
-            }
             // Time on the ball: a receiver in space settles and looks up before choosing; a pressed one acts quickly.
             if (fresh) p.Decision = Tick + (human ? 0 : (int)((14 + 10 * (3 - Level[t])) + Rand() * 22 + Math.Min(Space(t, p.P), 8) * 7 + (Quick ? 0 : 60 + Rand() * 90)));
-            if (speed > 18 && fresh) Block(p);
+            if (speed > 18 && fresh) Block(p, shot);
             else if (Ball.H > 1.55f) NodOn(p, speed);
             else Cushion(p, cmd, human, speed);
         }
 
-        // A standing keeper gathers the ball into his hands, or pushes a hard shot away.
-        void Gather(Player p, float speed)
-        {
-            bool hold = speed < 22 || Rand() < .4f;
-            // The hands go to the ball within arm's reach of the body.
-            RecordSave(p, hold, p.P + Limit(Ball.P - p.P, .95f), Math.Clamp(Ball.H, .2f, 2.3f));
-            p.Contact = Touch.Save;
-            p.Cooldown = hold ? 0 : 18;
-            if (hold)
-            {
-                Catch(p, 140, 120);
-                return;
-            }
-            Teams[p.Team].Parries++;
-            float side = Ball.P.Y - p.P.Y >= 0 ? 1 : -1;
-            Ball.Velocity = Unit(new V(Direction(p.Team), side * 1.6f)) * Math.Clamp(speed * .3f, 5, 9);
-            Ball.Lift = 2.5f;
-        }
-
-        // A fast ball into a body is a block, not a controlled touch.
-        void Block(Player p)
+        // A fast ball into a body is a block, not a controlled touch. A shot is often only deflected and runs on.
+        void Block(Player p, bool shot)
         {
             p.Contact = Touch.Block;
             p.Cooldown = 22;
             Teams[p.Team].Blocks++;
+            if (shot && Rand() < .6f)
+            {
+                Ball.Velocity = Rotate(Ball.Velocity, (Rand() < .5f ? -1 : 1) * (.65f + .8f * Rand())) * (.4f + .25f * Rand());
+                Ball.Lift = 1 + Rand() * 4;
+                return;
+            }
             Ball.Velocity = Reflect(Ball.Velocity, Unit(Ball.P - p.P)) * .38f + p.Velocity * .25f;
             Ball.Lift = Rand() * 3;
         }

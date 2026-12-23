@@ -43,6 +43,16 @@ namespace FootballSim
             if (id >= 0) { Players[id].TouchTick = Tick; Selected[id / 11] = id; }
         }
 
+        // Sets the ball loose as if Last had just played it, for staged situations. The keeper takes a shot for what it is.
+        public void Release(Ball ball, bool shot = false)
+        {
+            Carrier = Receiver = passer = -1;
+            setPiece = false;
+            shooter = shot ? Last : -1;
+            shotTick = Tick;
+            Ball = ball;
+        }
+
         // Individual dribble touches. The ball rolls freely between touches; each touch is made by the foot that is
         // swinging forward at that moment and sends the ball to where the player will be at the next touch.
         void Dribble(Player p, Command order)
@@ -78,7 +88,7 @@ namespace FootballSim
                 var o = Players[i];
                 if (o.SentOff || o.Team == p.Team || o.Cooldown > 0 || o.Slide != 0 || o.Kicking(Tick)) continue;
                 float gap = V.DistanceSquared(o.P, Ball.P);
-                if (gap < .36f && gap < dist * dist) return o;
+                if (gap < .2f && gap < dist * dist) return o;
             }
             return null;
         }
@@ -172,8 +182,7 @@ namespace FootballSim
             Ball.P = p.P + p.Face * (p.Keeper ? .28f : .25f);
             Ball.H = p.Keeper ? 1.05f : 2.0f;
             Ball.Velocity = p.Velocity;
-            Ball.Lift = 0;
-            Ball.Spin = 0;
+            Ball.Lift = Ball.Spin = Ball.Top = 0;
         }
 
         // Take the ball into the hands. A CPU keeper then looks up for the settle time plus a random part (ticks).

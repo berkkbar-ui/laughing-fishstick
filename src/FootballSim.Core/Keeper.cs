@@ -5,127 +5,271 @@ using static FootballSim.MathGame;
 
 namespace FootballSim
 {
-    // Goalkeeping: read the shot after a reaction delay, choose to set, step across or dive, and meet the ball with
-    // the hands. Every save records where the hands met the ball so the presentation can place them there.
+    // Goalkeeping. Between shots he narrows the angle, sweeps behind his defence, comes for crosses and closes down a lone
+    // attacker. When one is struck he reads it after a reaction time, then stands, jumps or dives to meet it with his hands.
+    // Every save records where the hands met the ball, so that the picture can put them there.
     public sealed partial class Match
     {
-        // Reaction ticks from the strike to the keeper's first movement, by difficulty (World Class reacts fastest).
-        int ReactionTicks(int team) => Level[team] switch { 0 => 32, 1 => 26, 2 => 21, _ => 17 };
         public const int DiveTicks = 42;
+        // Hands stay inside these heights: rolling on the turf, and fingertips over the bar.
+        const float LowHands = .15f, HighHands = 2.5f, JumpHands = 2.75f;
 
-        // Lateral reach of the hands from the keeper's root during a dive, by dive age in ticks.
+        // Ticks from the strike to the first movement: 0.14 to 0.27 s by level, longer if he was still moving when it came.
+        // Face to face with the striker he does not wait to read it but spreads himself as the foot comes through.
+        int ReactionTicks(int team) => Level[team] switch { 0 => 32, 1 => 26, 2 => 21, _ => 17 } / (keeperGap < 5 ? 2 : 1) + (int)(Min(4, keeperPace) * 2);
+        // The keeper's speed and his distance from the ball at the latest strike at his goal.
+        float keeperPace, keeperGap;
+
+        // Reach of the hands along the dive from the keeper's root, by dive age in ticks.
         public static float DiveReach(int age) => .5f + 1.18f * Math.Clamp(age / 24f, 0, 1) * (2 - Math.Clamp(age / 24f, 0, 1));
-        public static float DiveHandHeight(int age, float target) =>
-            1.25f + (Math.Clamp(target, .15f, 2.35f) - 1.25f) * Math.Clamp(age / 18f, 0, 1);
+        public static float DiveHandHeight(Player k, int age) =>
+            1.25f + (Math.Clamp(k.DiveH, LowHands, k.DiveDir == default ? JumpHands : HighHands) - 1.25f) * Math.Clamp(age / 18f, 0, 1);
+        public static V DiveHands(Player k, int age) => k.P + (k.DiveDir == default ? k.Face * .2f : k.DiveDir * (DiveReach(age) * .72f));
 
-        void KeeperReact(Player k)
+        // Where to stand, thought over with the rest of the team every tenth tick.
+        void Guard(Player k, V goal, bool attack, V lead)
         {
-            if (shooter < 0 || Players[shooter].Team == k.Team || Last != shooter || k.DiveFor == shotTick) return;
-            if (Tick - shotTick < ReactionTicks(k.Team)) return;
-            int g = -Direction(k.Team);
-            // Find where the ball crosses the keeper's plane.
-            var b = Ball;
-            int t = 0;
-            while (t < 150 && (b.P.X - k.P.X) * g < 0) { b.Step(); t++; }
-            if (t >= 150) { k.DiveFor = shotTick; return; }
-            float dy = b.P.Y - k.P.Y;
-            // Off target by a distance: watch it go.
-            var e = b;
-            int u = 0;
-            while (u < 60 && Abs(e.P.X) < End) { e.Step(); u++; }
-            bool target = Abs(e.P.Y) < Post + .35f && e.H < Bar + .3f;
-            if (!target && Abs(dy) > .9f) { k.DiveFor = shotTick; return; }
-            // Too early to leave the ground: hold the set position, then dive so the hands
-            // reach full stretch as the ball arrives (a dive lasts DiveTicks and is fully extended after about 24).
-            if (t > 30 && Abs(dy) >= .45f)
+            int team = k.Team, dir = Direction(team);
+            V b = Ball.P;
+            float dist = Dist(goal, b), depth = End + b.X * dir;
+            k.Rushing = false;
+            var foe = Carrier >= 0 && Carrier / 11 != team ? Players[Carrier] : null;
+            if (!attack && shooter >= 0 && Tick - shotTick < 240)
+            {
+                // Hold until the shot has been read. After that KeeperReact has the say.
+                if (Tick - shotTick < ReactionTicks(team)) k.Target = k.P;
+                return;
+            }
+            // Set the feet for a strike that is coming.
+            if (!attack && foe != null && foe.Kicking(Tick) && foe.KickKind is Kick.Shot or Kick.Volley or Kick.Header && dist < 32)
             {
                 k.Target = k.P;
                 return;
             }
-            k.DiveFor = shotTick;
-            if (Abs(dy) < .45f && b.H < 1.95f)
+            // On the line that halves the angle to the posts, further out the further the ball is.
+            V angle = Unit(Unit(b - goal - new V(0, Post)) + Unit(b - goal + new V(0, Post)));
+            float off = dist > 38 ? Min(6 + (dist - 38) * .26f, 15) : Math.Clamp(dist * (.13f + .012f * Level[team]), .9f, 6);
+            k.Target = goal + angle * off;
+            // The near post is his when the ball is beside the goal.
+            if (depth < 7 && Abs(b.Y) > 6) k.Target = new V(-dir * (End - .8f), Sign(b.Y) * (Post - .8f));
+            if (Dead) return;
+            if (attack)
             {
-                // Set and gather: shuffle into line, the save is made by the body and hands at the ball.
+                if (Receiver == k.Id) k.Target = ReceivePoint(k, Len(Ball.Velocity));
+                else if (Carrier < 0 && Last / 11 == team && dist < 15) k.Target = lead;
+                return;
+            }
+            if (Tick <= sides[team].CalledOut && dist < 34)
+            {
+                k.Rushing = true;
+                k.Target = lead;
+            }
+            else if (Carrier < 0 && shooter < 0 && Claimable(k, goal, out V meet))
+            {
+                k.Rushing = true;
+                k.Target = meet;
+            }
+            else if (foe != null && dist < 17 && Alone(foe, goal))
+            {
+                // Close him down, then stand tall two strides away and make him decide.
+                k.Rushing = Dist(k.P, b) > 3.4f;
+                k.Target = k.Rushing ? b + Unit(goal - b) * 2.4f : k.P;
+            }
+        }
+
+        // The first point on the ball's way at which he gets his hands to it before any opponent plays it.
+        bool Claimable(Player k, V goal, out V meet)
+        {
+            int team = k.Team;
+            var b = Ball;
+            meet = default;
+            for (int tick = 0; tick <= 200; tick += 8)
+            {
+                if (tick > 0) for (int j = 0; j < 8; j++) b.Step();
+                if (Abs(b.P.X) > End) return false;
+                float range = b.H > 1 ? 6 + 1.5f * Level[team] : 17;
+                if (b.H > JumpHands || Dist(b.P, goal) > range || Abs(b.P.Y) > 19) continue;
+                float mine = Arrive(k, b.P, .8f, .05f), when = tick * Dt;
+                if (mine > when) continue;
+                for (int i = (1 - team) * 11 + 1; i < (1 - team) * 11 + 11; i++)
+                {
+                    var o = Players[i];
+                    if (!o.SentOff && b.H < 2.3f && Arrive(o, b.P, .6f, .1f) < Max(when, mine) + .12f) return false;
+                }
+                meet = b.P;
+                return true;
+            }
+            return false;
+        }
+
+        // Clean through: no defender is in the way or about to be.
+        bool Alone(Player foe, V goal)
+        {
+            V way = goal - foe.P;
+            float far = Len(way);
+            way /= Max(.1f, far);
+            for (int i = (1 - foe.Team) * 11 + 1; i < (1 - foe.Team) * 11 + 11; i++)
+            {
+                var d = Players[i];
+                V gap = d.P + d.Velocity * .3f - foe.P;
+                float along = V.Dot(gap, way);
+                if (!d.SentOff && along > -.5f && along < far && Abs(Cross2(way, gap)) < 1.2f + along * .3f) return false;
+            }
+            return true;
+        }
+
+        // Every tick on his feet: go down at an attacker's boots, or answer a shot.
+        void KeeperReact(Player k)
+        {
+            int g = -Direction(k.Team);
+            if (shooter < 0)
+            {
+                Smother(k);
+                return;
+            }
+            if (Players[shooter].Team == k.Team || Last != shooter || k.DiveFor == shotTick || Tick - shotTick < ReactionTicks(k.Team)) return;
+            // Where the ball passes him.
+            var b = Ball;
+            int t = 0;
+            while (t < 150 && (b.P.X - k.P.X) * g < 0) { b.Step(); t++; }
+            if (t >= 150) { k.DiveFor = shotTick; return; }
+            float across = b.P.Y - k.P.Y;
+            // Clearly wide or high: watch it go.
+            var e = b;
+            for (int u = 0; u < 90 && Abs(e.P.X) < End; u++) e.Step();
+            if ((Abs(e.P.Y) > Post + .35f || e.H > Bar + .3f) && Abs(across) > .9f) { k.DiveFor = shotTick; return; }
+            bool central = Abs(across) < .45f, high = b.H > 1.95f;
+            // Too early to leave the ground: the hands should be at full stretch as the ball arrives.
+            if (t > (central ? 24 : 30) && (!central || high))
+            {
+                // Meanwhile he moves across to where it will come, and back under one that is dropping behind him.
+                k.Target = new V(b.H > 2.4f ? g * (End - .6f) : k.P.X, Math.Clamp(b.P.Y, -Post, Post));
+                return;
+            }
+            k.DiveFor = shotTick;
+            if (central && !high)
+            {
+                // Step behind it: the hands and body do the rest (see Loose).
                 k.Target = new V(k.P.X, b.P.Y);
                 return;
             }
-            float side = Sign(dy);
-            float need = Max(0, Abs(dy) - DiveReach(Math.Min(t, 30)) * .55f);
-            float push = Math.Clamp(need / Max(t * Dt, .12f) + .4f, 1.6f, 2.7f) * (.85f + .15f * k.Skill);
             k.Face = new V(-g, 0);
-            k.Velocity = new V(k.Velocity.X * .3f, side * push);
-            k.Slide = DiveTicks;
+            if (central)
+            {
+                k.Velocity *= .3f;
+                GoDown(k, default, b.H, 30);
+                return;
+            }
+            float need = Max(0, Abs(across) - DiveReach(Math.Min(t, 30)) * .55f);
+            float push = Math.Clamp(need / Max(t * Dt, .12f) + .4f, 1.6f, 2.7f) * (.85f + .15f * k.Skill);
+            k.Velocity = new V(k.Velocity.X * .3f, Sign(across) * push);
+            GoDown(k, new V(0, Sign(across)), b.H, DiveTicks);
+        }
+
+        // Spread himself at the feet of an attacker whose ball has run a little too far.
+        void Smother(Player k)
+        {
+            if (Last / 11 == k.Team || Ball.H > .6f || !Hands(k)) return;
+            V to = Ball.P + Ball.Velocity * .1f - k.P;
+            float far = Len(to);
+            if (far is < .7f or > 1.9f) return;
+            bool loose = Carrier < 0;
+            float exposed = loose ? 9 : Dist(Ball.P, Players[Carrier].P);
+            if (loose ? Space(k.Team, Ball.P) > 2.5f : exposed < .55f || Rand() > .05f + .05f * Level[k.Team]) return;
+            V way = to / far;
+            // On his side, chest towards the attacker.
+            V chest = Left(way);
+            k.Face = chest.X * Direction(k.Team) >= 0 ? chest : -chest;
+            k.Velocity = way * 3;
+            GoDown(k, way, .15f, DiveTicks);
+        }
+
+        void GoDown(Player k, V way, float height, int ticks)
+        {
+            k.Slide = ticks;
             k.DiveTick = Tick;
-            k.DiveSide = side;
-            k.DiveH = b.H;
+            k.DiveDir = way;
+            k.DiveH = height;
             k.TackleTick = -1000;
             Teams[k.Team].Dives++;
         }
 
-        // Hands during a dive: extended laterally toward the dive side at the height of the ball.
-        public static V DiveHands(Player k, int age) => k.P + new V(0, k.DiveSide * DiveReach(age) * .72f);
-
         void DiveStep(Player k)
         {
             k.Slide--;
-            int age = DiveTicks - k.Slide;
+            int age = Tick - k.DiveTick;
+            bool jump = k.DiveDir == default;
             k.Velocity *= 1 - 2.4f * Dt;
             k.P += k.Velocity * Dt;
             k.P.X = Math.Clamp(k.P.X, -End - 1, End + 1);
             k.P.Y = Math.Clamp(k.P.Y, -Side, Side);
-            if (k.Slide == 0) { k.Cooldown = 30; k.Down = 40; return; }
-            if (State is not (Phase.Play or Phase.Penalty or Phase.Shootout) || Last / 11 == k.Team || Carrier >= 0) return;
+            if (k.Slide == 0) { k.Cooldown = jump ? 6 : 30; k.Down = jump ? 0 : 40; return; }
+            if (State is not (Phase.Play or Phase.Penalty or Phase.Shootout) || Last / 11 == k.Team || Carrier >= 0 && Carrier / 11 == k.Team || Carrier >= 0 && Players[Carrier].Holding) return;
             V hands = DiveHands(k, age);
-            float handH = DiveHandHeight(age, k.DiveH);
-            float dh = Ball.H - handH;
-            bool reached = V.DistanceSquared(hands, Ball.P) < .3f * .3f && Abs(dh) < .45f;
-            // The trailing body (forearms, chest) also stops balls between the root and the hands.
+            float height = DiveHandHeight(k, age);
+            bool reached = V.DistanceSquared(hands, Ball.P) < .32f * .32f && Abs(Ball.H - height) < .45f;
+            // Forearms and chest stop what comes between the hands and the root.
             V mid = (hands + k.P) * .5f;
-            bool body = V.DistanceSquared(mid, Ball.P) < .28f * .28f && Ball.H < Max(handH, .6f) + .25f;
-            if (!reached && !body) return;
-            float speed = Len(Ball.Velocity);
-            float stretch = Math.Clamp(Abs(Ball.P.Y - k.P.Y) / 1.8f, 0, 1);
+            if (!reached && (V.DistanceSquared(mid, Ball.P) >= .28f * .28f || Ball.H >= Max(height, .6f) + .25f)) return;
+            float speed = Len(Ball.Velocity), stretch = jump ? .2f : Math.Clamp(Dist(Ball.P, k.P) / 1.8f, 0, 1);
             bool hold = speed < 15 + 6 * k.Skill && stretch < .65f && Rand() < .55f + .3f * k.Skill;
-            var stats = Teams[k.Team];
-            if (shooter >= 0) stats.Saves++;
-            RecordSave(k, hold, reached ? hands : mid, reached ? handH : Max(handH, .6f));
-            Last = k.Id;
-            shooter = passer = Receiver = -1;
-            k.LastAction = Tick;
-            k.Contact = Touch.Save;
-            int g = -Direction(k.Team);
-            if (hold)
-            {
-                Catch(k, 160, 100);
-                return;
-            }
-            stats.Parries++;
-            if (Ball.H > 1.95f && Rand() < .7f)
-            {
-                // Fingertips over the bar.
-                Ball.Velocity = new V(g * 2.5f, Ball.Velocity.Y * .3f);
-                Ball.Lift = 4.2f;
-                Ball.H = Max(Ball.H, 2.25f);
-            }
-            else
-            {
-                // Palmed away from goal toward the side of the dive.
-                Ball.Velocity = new V(-g * speed * (.18f + .12f * Rand()), k.DiveSide * speed * (.25f + .15f * Rand()));
-                Ball.Lift = 1.5f + 2 * Rand();
-            }
+            Save(k, hold, reached ? hands : mid, reached ? height : Max(height, .6f));
         }
 
-        void RecordSave(Player k, bool hold, V hands, float handH)
+        // A standing keeper takes the ball in both hands, unless it is struck too hard or there is a crowd around him.
+        void Gather(Player k, float speed)
         {
-            Contacted?.Invoke(new ContactEvent(Tick, k.Id, Kick.None, true, hands, handH, Ball.P, Ball.H, k.Face, Unit(Ball.Velocity), -1));
-            if (shooter >= 0) Tell(Moment.Save, k.Id, shooter);
-            k.SaveTick = Tick;
+            int crowd = 0;
+            for (int i = (1 - k.Team) * 11 + 1; i < (1 - k.Team) * 11 + 11; i++)
+                if (!Players[i].SentOff && V.DistanceSquared(Players[i].P, k.P) < 2.6f) crowd++;
+            bool hold = (speed < 22 || Rand() < .4f) && (Ball.H < 1.3f || crowd < 2);
+            Save(k, hold, k.P + Limit(Ball.P - k.P, .95f), Math.Clamp(Ball.H, .2f, 2.3f));
+        }
+
+        // The hands are on the ball: caught, or pushed away from goal towards the nearer side.
+        void Save(Player k, bool hold, V hands, float height)
+        {
+            var stats = Teams[k.Team];
+            float speed = Len(Ball.Velocity);
+            Contacted?.Invoke(new ContactEvent(Tick, k.Id, Kick.None, true, hands, height, Ball.P, Ball.H, k.Face, Unit(Ball.Velocity), -1));
+            if (shooter >= 0)
+            {
+                stats.Saves++;
+                Tell(Moment.Save, k.Id, shooter);
+            }
+            k.SaveTick = k.LastAction = Tick;
+            k.Contact = Touch.Save;
             k.SaveX = Ball.P.X;
             k.SaveY = Ball.P.Y;
             k.SaveH = Ball.H;
             k.SaveCatch = hold;
             float lateral = Cross2(k.Face, Ball.P - k.P);
             k.SaveHands = hold || Abs(lateral) < 1.1f ? 3 : lateral > 0 ? 1 : 2;
+            Last = k.Id;
+            Carrier = shooter = passer = Receiver = -1;
+            if (hold)
+            {
+                k.Cooldown = 0;
+                Catch(k, 150, 110);
+                return;
+            }
+            stats.Parries++;
+            int g = -Direction(k.Team);
+            k.Cooldown = Math.Max(k.Cooldown, 18);
+            Ball.Spin = Ball.Top = 0;
+            if (Ball.H > 1.95f && (k.P.X * g > End - 2.5f) && Rand() < .7f)
+            {
+                // Fingertips over the bar.
+                Ball.Velocity = new V(g * 2.5f, Ball.Velocity.Y * .3f);
+                Ball.Lift = 4.2f;
+                Ball.H = Max(Ball.H, 2.25f);
+                return;
+            }
+            float side = Abs(Ball.P.Y - k.P.Y) > .1f ? Sign(Ball.P.Y - k.P.Y) : Rand() < .5f ? -1 : 1;
+            // Turned round the post when he is near his line, otherwise out to the side.
+            float ahead = k.P.X * g > End - 3.5f && Abs(Ball.P.Y) > 1.2f && Rand() < .6f ? -.7f : .3f + .6f * Rand();
+            Ball.Velocity = Unit(new V(-g * ahead, side)) * Math.Clamp(speed * .42f, 6, 12);
+            Ball.Lift = Ball.H > 1.4f ? 3.5f + Rand() : 1.5f + 2 * Rand();
         }
     }
 }

@@ -30,7 +30,7 @@ internal sealed class Controls(bool away)
     private Act charging = Act.None;
     private Style style;
     private float released;
-    private bool go, combined;
+    private bool go, combined, turning;
     private V look;
     public Assist Assist = Assist.Assisted;
     public float Power => charge / (float)FullCharge;
@@ -175,11 +175,13 @@ internal sealed class Controls(bool away)
             }
         }
         else if (buffer.Remaining == 0) charge = 0;
-        if (match.Carrier != self.Id || !Flicked(right, out V way, out bool lasting)) return;
+        // LB held at any time during the flick makes it a turn.
+        if (right.Length() > .55f) turning = lb || turning && looking != 0;
+        combined |= turning && lb;
+        if (!Flicked(right, out V way, out bool lasting) || match.Carrier != self.Id) return;
         float along = V.Dot(way, self.Face), across = MathGame.Cross2(self.Face, way);
-        if (lb) combined = true;
         order.Look = way;
-        order.Trick = lb ? Trick.Spin : Math.Abs(across) > Math.Abs(along) ? lasting ? Trick.Roll : Trick.Feint : along > 0 ? Trick.Stepover : Trick.Drag;
+        order.Trick = turning ? Trick.Spin : Math.Abs(across) > Math.Abs(along) ? lasting ? Trick.Roll : Trick.Feint : along > 0 ? Trick.Stepover : Trick.Drag;
     }
 
     // Wide in the last third the lob button crosses.

@@ -19,6 +19,21 @@ namespace FootballSim
         public int Slides, SlidesWon, StandingTackles, StandingWon, Catches, Parries, SlideFouls, TripFouls;
     }
 
+    // What one team is up to, besides its score.
+    sealed class TeamState
+    {
+        public TeamState Copy() => (TeamState)MemberwiseClone();
+        // Someone is at the controls of this team this tick and steers its selected player. Skipping: has asked to cut the stoppage short.
+        public bool Manned, Skipping;
+        // The players pressing and covering, and until when the player keeps a selection he made himself.
+        public int Chaser, Cover, ManualUntil;
+        // Ticks before which no new run or overlap is planned.
+        public int NextRun, NextOverlap;
+        public int GiveGoFrom = -1, GiveGoUntil;
+        // The team-mate called to press, until when, and until when the keeper is called out.
+        public int Pressing = -1, PressUntil = -1, CalledOut = -1;
+    }
+
     public sealed partial class Match
     {
         public Player[] Players = new Player[22];
@@ -50,10 +65,9 @@ namespace FootballSim
             }
             return best >= 0 ? best : Selected[team];
         }
+        TeamState[] sides = { new TeamState(), new TeamState() };
         Command[] orders = new Command[22];
-        // Whether each team has a human at the controls this tick, who then steers the selected player.
-        bool[] manned = new bool[2];
-        bool Human(Player p) => manned[p.Team] && p.Id == Selected[p.Team];
+        bool Human(Player p) => sides[p.Team].Manned && p.Id == Selected[p.Team];
         readonly int half;
         readonly bool knockout;
         // CPU difficulty per team: 0 Beginner, 1 Amateur, 2 Professional (baseline), 3 World Class.
@@ -83,13 +97,18 @@ namespace FootballSim
         public bool Advantage => advantageEnd > Tick;
         public bool OwnGoal => State == Phase.Goal && Last / 11 == conceding;
         public string IntervalTitle => Period switch { 1 => "EXTRA TIME", 2 => "EXTRA TIME BREAK", _ => "HALF TIME" };
-        int manualHome, manualAway, advantageEnd, advantageTeam;
+        int advantageEnd, advantageTeam;
         V foulSpot;
         Phase restartKind;
         int conceding;
         bool through, setPiece;
         int pause, passer = -1, shooter = -1, offside = 0, penaltyTeam, flight;
         public int PenaltyTeam => penaltyTeam;
+        // The team that had the ball last, and since when.
+        int holders, turnover = -10000;
+        // For a few seconds after winning the ball a team breaks forward, and after losing it high up a team hunts to win it back.
+        bool Breaking(int team) => holders == team && Tick - turnover < 600 && Ball.P.X * Direction(team) < 25;
+        bool Hunting(int team) => holders != team && Level[team] > 0 && Tick - turnover < 420 + 60 * Level[team] && Ball.P.X * Direction(team) > -5;
         // The tick of the latest shot strike and the team that took it (for keepers and statistics).
         int shotTick = -1000;
 
@@ -122,7 +141,8 @@ namespace FootballSim
                 {
                     Id = i,
                     Pace = 7.2f + Rand(),
-                    Skill = .79f + .19f * Rand()
+                    Skill = .79f + .19f * Rand(),
+                    Strength = .85f + .3f * Rand()
                 };
                 float foot = Rand();
                 Players[i].Foot = foot < .24f ? 0 : 1;
@@ -152,8 +172,8 @@ namespace FootballSim
         {
             if (State == Phase.Finished) return;
             Tick++;
-            manned[0] = home.HasValue;
-            manned[1] = away.HasValue;
+            sides[0].Manned = home.HasValue;
+            sides[1].Manned = away.HasValue;
             HearSkips(home, away);
             if (State is Phase.Shootout or Phase.Penalty) { Penalty(home, away); return; }
             // The clock stops for the interval and while a goal is celebrated and replayed.
@@ -166,6 +186,7 @@ namespace FootballSim
             // A restart is over once its taker no longer has the ball.
             if (setPiece && Carrier < 0) setPiece = false;
             Teams[Last / 11].Possession++;
+            if (Carrier >= 0 && Carrier / 11 != holders) (holders, turnover) = (Carrier / 11, Tick);
             if (Tick % 10 == 0 || pause == 0)
             {
                 Think(0);
@@ -200,7 +221,7 @@ namespace FootballSim
                 return;
             }
             Selected[team] = look == default ? NextSwitch(team) : SwitchTowards(team, look);
-            if (team == 0) manualHome = Tick + 240; else manualAway = Tick + 240;
+            sides[team].ManualUntil = Tick + 240;
         }
 
         // The order a player follows this tick: the controller's for the selected player, otherwise the CPU's.
@@ -211,7 +232,7 @@ namespace FootballSim
                 order.Move = Bot(p).Move;
             if (order.Action == Act.Switch) order.Action = Act.None;
             if (human) order = Defend(p, order);
-            else if (p.Id == pressing[p.Team] && Tick <= pressUntil[p.Team]) order = Close(p, order);
+            else if (p.Id == sides[p.Team].Pressing && Tick <= sides[p.Team].PressUntil) order = Close(p, order);
             if (!human && p.FooledUntil > Tick) order = new Command { Move = p.FooledMove };
             // A pass pressed before the ball arrives stays pending for a one-touch strike.
             if (human && order.Action == Act.None && p.IntentUntil >= Tick)

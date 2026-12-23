@@ -11,16 +11,11 @@ namespace FootballSim
             m.Players = Array.ConvertAll(Players, p => p.Copy());
             m.Teams = Array.ConvertAll(Teams, t => t.Copy());
             m.Selected = (int[])Selected.Clone();
-            m.chaser = (int[])chaser.Clone();
-            m.cover = (int[])cover.Clone();
+            m.sides = Array.ConvertAll(sides, s => s.Copy());
             m.orders = (Command[])orders.Clone();
-            m.manned = (bool[])manned.Clone();
             m.Level = (int[])Level.Clone();
-            m.nextRun = (int[])nextRun.Clone();
-            m.nextOverlap = (int[])nextOverlap.Clone();
-            m.giveGoFrom = (int[])giveGoFrom.Clone();
-            m.giveGoUntil = (int[])giveGoUntil.Clone();
             m.Contacted = null;
+            m.Happened = null;
             m.Log = null;
             return m;
         }

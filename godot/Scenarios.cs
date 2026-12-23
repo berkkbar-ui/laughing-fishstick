@@ -1,1 +1,414 @@
-internal sealed class Scenarios(Game game) : Checks(game);
+using Godot;
+using FootballSim;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using V = System.Numerics.Vector2;
+
+// --scenarios: staged situations played through the real match, controls, menus and rig, then measured.
+internal sealed class Scenarios(Game game) : Checks(game)
+{
+    private readonly List<string> failures = [];
+    private Match m = null!;
+    private Tape tape = null!;
+
+    public override bool Stepping => false;
+    public override bool Drawing => false;
+    private Athlete[] People => Game.cast.People;
+
+    public override void Frame()
+    {
+        Game.audio.Stop();
+        Levels();
+        Menus();
+        Buttons();
+        Run("sprint", 260, 120, t => new Command { Move = V.UnitX, Sprint = true }, 6.5f, .02f);
+        Run("dribble", 360, 60, t => new Command { Move = t < 180 ? V.UnitX : new V(.7f, .7f) }, 4, .4f, true);
+        Strikes();
+        Skills();
+        Tackles();
+        Header();
+        Saves();
+        GD.Print(failures.Count == 0 ? "SCENARIOS PASSED" : $"SCENARIOS FAILED ({failures.Count})");
+        foreach (string f in failures) GD.Print("  " + f);
+        Finish(failures.Count == 0);
+    }
+
+    private void Check(bool ok, string what)
+    {
+        GD.Print((ok ? "  ok   " : "  FAIL ") + what);
+        if (!ok) failures.Add(what);
+    }
+
+    // The level is the opponent's. Against the computer the player's own team-mates stay at the baseline.
+    private void Levels()
+    {
+        GD.Print("Difficulty");
+        for (int level = 0; level < Fixture.Levels.Length; level++)
+            foreach (bool two in new[] { false, true })
+            {
+                var match = new Fixture { Level = level, TwoPlayers = two }.Kickoff(1);
+                Check(match.Level[1] == level && match.Level[0] == (two ? level : 2), $"{Fixture.Levels[level]}, {(two ? "two players: both sides" : "computer: the opponent only")}");
+            }
+    }
+
+    // Menus driven by real input, saving to a file of their own.
+    private void Menus()
+    {
+        GD.Print("Menus");
+        const string path = "user://scenario.cfg";
+        void Forget() { if (FileAccess.FileExists(path)) DirAccess.RemoveAbsolute(path); }
+        bool Saved() => FileAccess.FileExists(path);
+        var (home, away) = (new Controls(false), new Controls(true));
+        var settings = new Settings(home, away) { Path = path };
+        var layer = new CanvasLayer();
+        Game.AddChild(layer);
+        bool started = false, resumed = false;
+        var menu = new Menu(layer, new Fixture(), settings) { Start = () => started = true, Resume = () => resumed = true };
+        void Pad(JoyButton b) => menu.Input(Key.None, b);
+        void Press(Key k) => menu.Input(k, JoyButton.Invalid);
+        Forget();
+        menu.Open(Menu.Page.Setup);
+        Pad(JoyButton.A);
+        Check(started, "kick off is the first choice");
+        menu.Open(Menu.Page.Pause);
+        Pad(JoyButton.DpadDown);
+        Pad(JoyButton.A);
+        Check(menu.Now == Menu.Page.Settings, "settings open from pause");
+        Pad(JoyButton.B);
+        Check(menu.Now == Menu.Page.Pause && !resumed, "B goes back one page");
+        Pad(JoyButton.B);
+        Check(resumed && !Saved(), "B resumes from pause, and looking around saves nothing");
+
+        menu.Open(Menu.Page.Settings);
+        Pad(JoyButton.DpadDown); Pad(JoyButton.DpadDown);
+        settings.Crowd = 1;
+        Pad(JoyButton.DpadRight);
+        Check(menu.RowName == "Crowd" && !Saved(), "a level at its limit saves nothing");
+        Pad(JoyButton.DpadLeft);
+        Check(Mathf.IsEqualApprox(settings.Crowd, .9f) && Saved(), "a changed level is saved");
+        Forget();
+        menu.Hover(7);
+        Pad(JoyButton.A);
+        Press(Key.K);
+        Check(menu.Listening && menu.Notice.Contains("player 1, pass") && !Saved(), $"a key in use is refused: {menu.Notice}");
+        Press(Key.Kp6);
+        Check(menu.Listening && menu.Notice.Contains("player 2, shoot"), $"also one of the other side: {menu.Notice}");
+        Press(Key.Escape);
+        Check(!menu.Listening && menu.Now == Menu.Page.Settings, "Escape only cancels the rebinding");
+        Pad(JoyButton.A);
+        Press(Key.V);
+        Check(home.Bindings[(int)Button.Shoot] == Key.V && Saved(), "a free key is bound and saved");
+        var (freshHome, freshAway) = (new Controls(false), new Controls(true));
+        new Settings(freshHome, freshAway) { Path = path }.Load();
+        Check(freshHome.Bindings.SequenceEqual(home.Bindings) && freshAway.Bindings.SequenceEqual(away.Bindings), "keys load again");
+        Forget();
+        layer.QueueFree();
+    }
+
+    // Button sequences and the orders they must give.
+    private void Buttons()
+    {
+        GD.Print("Buttons");
+        var pad = new Controls(false);
+        Command Play(int hold, params Button[] held) => Sequence((hold, held));
+        Command Sequence(params (int Ticks, Button[] Held)[] steps)
+        {
+            Arena();
+            pad.Clear();
+            var given = new Command();
+            var before = Array.Empty<Button>();
+            void Keep(Command c)
+            {
+                if (c.Action != Act.None && given.Action == Act.None || c.Trick != Trick.None) given = c;
+                m.Step(new Command());
+            }
+            pad.Read(false, m);
+            foreach (var (ticks, held) in steps.Append((8, [])))
+            {
+                foreach (var b in before.Except(held)) Input.ParseInputEvent(new InputEventKey { Keycode = pad.Bindings[(int)b], Pressed = false });
+                foreach (var b in held.Except(before)) Input.ParseInputEvent(new InputEventKey { Keycode = pad.Bindings[(int)b], Pressed = true });
+                Input.FlushBufferedEvents();
+                before = held;
+                for (int i = 0; i < ticks; i++) Keep(pad.Read(false, m));
+            }
+            return given;
+        }
+        void Gives(string what, Command c, Act act, Style style = Style.Normal, Trick trick = Trick.None) =>
+            Check(c.Action == act && c.Style == style && c.Trick == trick, $"{what}: {c.Action} {c.Style} {c.Trick}");
+        Gives("pass", Play(6, Button.Pass), Act.Pass);
+        Gives("RB + pass", Play(6, Button.Press, Button.Pass), Act.Pass, Style.Driven);
+        Check(Play(6, Button.Switch, Button.Pass).GiveGo, "LB + pass runs on for the return");
+        Gives("through", Play(6, Button.Through), Act.Through);
+        Gives("RB + through", Play(6, Button.Press, Button.Through), Act.Through, Style.Driven);
+        Gives("LB + through", Play(6, Button.Switch, Button.Through), Act.Through, Style.Chip);
+        Gives("lob", Play(6, Button.Cross), Act.Loft);
+        var soft = Play(6, Button.Shoot);
+        var hard = Play(Controls.FullCharge, Button.Shoot);
+        Gives("shot", soft, Act.Shoot);
+        Check(hard.Power > .98f && soft.Power < .5f, $"holding longer shoots harder ({soft.Power:F2}, {hard.Power:F2})");
+        Gives("RB + shot", Play(6, Button.Press, Button.Shoot), Act.Shoot, Style.Finesse);
+        Gives("LB + shot", Play(6, Button.Switch, Button.Shoot), Act.Shoot, Style.Chip);
+        Gives("LB + RB + shot", Play(6, Button.Switch, Button.Press, Button.Shoot), Act.Shoot, Style.Power);
+        Gives("shot, shot", Sequence((6, [Button.Shoot]), (1, []), (3, [Button.Shoot])), Act.Shoot);
+        Gives("shot then pass", Sequence((6, [Button.Shoot]), (4, [Button.Shoot, Button.Pass])), Act.None, trick: Trick.FakeShot);
+        Gives("LB alone", Play(6, Button.Switch), Act.Switch);
+        Gives("stick flicked sideways", Play(6, Button.LookUp), Act.None, trick: Trick.Feint);
+        Gives("stick held sideways", Play(40, Button.LookUp), Act.None, trick: Trick.Roll);
+        Gives("stick forward", Play(6, Button.LookRight), Act.None, trick: Trick.Stepover);
+        Gives("stick back", Play(6, Button.LookLeft), Act.None, trick: Trick.Drag);
+        Gives("LB + stick", Play(6, Button.Switch, Button.LookUp), Act.None, trick: Trick.Spin);
+        // The same buttons in defence.
+        Command Defend(params Button[] held)
+        {
+            Arena();
+            m.GiveBall(20);
+            pad.Clear();
+            pad.Read(false, m);
+            foreach (var b in held) Input.ParseInputEvent(new InputEventKey { Keycode = pad.Bindings[(int)b], Pressed = true });
+            Input.FlushBufferedEvents();
+            pad.Read(false, m);
+            var c = pad.Read(false, m);
+            foreach (var b in held) Input.ParseInputEvent(new InputEventKey { Keycode = pad.Bindings[(int)b], Pressed = false });
+            Input.FlushBufferedEvents();
+            return c;
+        }
+        Check(Defend(Button.Pass).Contain && Defend(Button.Press).Press && Defend(Button.Through).Rush && Defend(Button.Shield).Jockey, "A contains, RB presses, Y calls the keeper, LT jockeys");
+    }
+
+    private static V Park(int id) => new(id * 2 - 22, id < 11 ? 31 : -31);
+
+    // A match in open play with player 9 on the ball facing the away goal.
+    private void Arena(uint seed = 7)
+    {
+        m = new Match(seed);
+        tape = new Tape();
+        Game.cast.Dress(Game.fixture);
+        while (m.State != Phase.Play) m.Step(default(Command));
+        tape.Load(m, People);
+        m.GiveBall(9);
+    }
+
+    // One tick in which only the active players are free to move. Returns what the picture shows of one player.
+    private BodyFrame Tick(int[] active, Command home = default, Command? away = null, int watch = 9)
+    {
+        foreach (var p in m.Players)
+            if (!active.Contains(p.Id)) (p.P, p.Velocity) = (Park(p.Id), default);
+        m.Step(home, away);
+        tape.Record();
+        var picture = tape.Read(tape.Now - Tape.Lag).A;
+        for (int i = 0; i < 22; i++) People[i].Render(picture.Bodies[i], tape.Now / 120f, 0);
+        if (!m.Players.All(p => float.IsFinite(p.P.X + p.P.Y) && p.Stamina is >= 0 and <= 1) || !float.IsFinite(m.Ball.P.X + m.Ball.P.Y + m.Ball.H))
+            throw new InvalidOperationException($"The match broke at tick {m.Tick}");
+        return picture.Bodies[watch];
+    }
+
+    private bool Upright(int id) => Mathf.Abs(People[id].HipsPitch) < .45f && Mathf.Abs(People[id].HipsRoll) < .2f && People[id].HipsY > .72f;
+
+    // Boots on the ground, steps that hold their place and a body that faces its way.
+    private void Run(string name, int ticks, int from, Func<int, Command> drive, float pace, float facing, bool carries = false)
+    {
+        GD.Print(name);
+        Arena();
+        var runner = People[9];
+        var last = new Vector3[2];
+        float deepest = 9, highest = 0, slip = 0, turn = 0, off = 0, heading = 0;
+        int planted = 0, samples = 0;
+        bool carried = true;
+        for (int t = 0; t < ticks; t++)
+        {
+            Tick([9], drive(t));
+            carried &= m.Carrier == 9 || t < 3;
+            float yaw = Mathf.Atan2(-runner.Forward.X, -runner.Forward.Z);
+            for (int i = 0; i < 2 && t > from; i++)
+            {
+                deepest = Mathf.Min(deepest, runner.SoleHeight(i));
+                highest = Mathf.Max(highest, runner.SoleHeight(i));
+                if (!runner.Planted(i)) continue;
+                planted++;
+                slip += new Vector2(runner.SoleAt(i).X - last[i].X, runner.SoleAt(i).Z - last[i].Z).Length() * 120;
+            }
+            if (t > from)
+            {
+                samples++;
+                turn = Mathf.Max(turn, Mathf.Abs(Mathf.AngleDifference(heading, yaw)));
+                var v = m.Players[9].Velocity;
+                if (v.Length() > 3) off = Mathf.Max(off, 1 - runner.Forward.Dot(new Vector3(v.X, 0, -v.Y).Normalized()));
+            }
+            for (int i = 0; i < 2; i++) last[i] = runner.SoleAt(i);
+            heading = yaw;
+        }
+        float speed = m.Players[9].Velocity.Length();
+        GD.Print($"  speed {speed:F2} m/s, soles {deepest:F3} to {highest:F3} m, a foot planted {planted * 100 / samples} % of the time sliding {slip / Math.Max(1, planted):F2} m/s, turn {turn:F3} rad per tick, facing error {off:F3}");
+        Check(deepest > -.012f, $"{name}: boots do not cut into the pitch");
+        Check(planted > samples * .15f && slip / Math.Max(1, planted) < .35f, $"{name}: standing feet hold their place");
+        Check(turn < .12f && off < facing, $"{name}: turns smoothly and faces its way");
+        Check(speed > pace && (!carries || carried), $"{name}: keeps its pace{(carries ? " and the ball" : "")}");
+    }
+
+    // Press a button until the simulation reports the touch.
+    private Touch Strike(int[] active, Command press, int actor = 9)
+    {
+        for (int t = 0; t < 90; t++)
+        {
+            Tick(active, press);
+            var p = m.Players[actor];
+            if (p.LastAction == m.Tick && p.Contact != Touch.Control) return p.Contact;
+        }
+        return Touch.None;
+    }
+
+    private void Strikes()
+    {
+        GD.Print("Kicks");
+        foreach (var (name, order, touch, speed, swing) in new[]
+        {
+            ("pass", new Command { Action = Act.Pass, Move = V.UnitY }, Touch.Instep, 6f, .5f),
+            ("lob", new Command { Action = Act.Loft, Move = V.UnitX, Power = .6f }, Touch.Instep, 8f, .5f),
+            ("shot", new Command { Action = Act.Shoot, Power = .9f }, Touch.Laces, 20f, .9f),
+            ("finesse shot", new Command { Action = Act.Shoot, Power = .7f, Style = Style.Finesse }, Touch.Laces, 16f, .7f),
+            ("low shot", new Command { Action = Act.Shoot, Power = .6f, Style = Style.Low }, Touch.Laces, 18f, .7f),
+            ("chip", new Command { Action = Act.Shoot, Power = .6f, Style = Style.Chip }, Touch.Laces, 6f, .5f)
+        })
+        {
+            Arena();
+            var p = m.Players[9];
+            (p.P, p.Face) = (new V(36, 2), V.UnitX);
+            m.Ball = new Ball { P = new V(36.5f, 2), H = MathGame.R };
+            for (int t = 0; t < 40; t++) Tick([9, 8]);
+            m.Players[8].P = p.P + new V(-.3f, 7);
+            var got = Strike([9, 8], order);
+            float left = m.Ball.Velocity.Length(), gap = 9, leg = 0;
+            for (int t = 0; t < 200; t++)
+            {
+                var seen = Tick([9, 8]);
+                if (Mathf.Abs(seen.Age) < .001f) gap = People[9].ToeAt(seen.Foot).DistanceTo(seen.Target) - MathGame.R;
+                if (t < 50) leg = Mathf.Max(leg, People[9].ThighAngle(p.KickFoot));
+            }
+            GD.Print($"  {name}: {left:F1} m/s, boot to ball {gap * 100:F1} cm, thigh {leg:F2} rad");
+            Check(got == touch && left > speed, $"{name}: struck with the {touch.ToString().ToLowerInvariant()}");
+            Check(Mathf.Abs(gap) < .05f, $"{name}: the boot meets the ball");
+            Check(leg > swing, $"{name}: the leg follows through");
+            Check(Upright(9), $"{name}: recovers its balance (pitch {People[9].HipsPitch:F2}, roll {People[9].HipsRoll:F2}, hips {People[9].HipsY:F2} m)");
+        }
+    }
+
+    private void Skills()
+    {
+        GD.Print("Skill moves");
+        foreach (var trick in new[] { Trick.Feint, Trick.Roll, Trick.Stepover, Trick.Drag, Trick.Spin, Trick.FakeShot })
+        {
+            Arena();
+            for (int t = 0; t < 60; t++) Tick([9], new Command { Move = V.UnitX });
+            Tick([9], new Command { Move = V.UnitX, Trick = trick, Look = V.UnitY });
+            bool began = m.Players[9].Trick == trick, kept = true;
+            float jump = 0;
+            Vector3 hips = People[9].Position;
+            for (int t = 0; t < 150; t++)
+            {
+                Tick([9], new Command { Move = V.UnitX });
+                kept &= m.Carrier == 9;
+                jump = Mathf.Max(jump, People[9].Position.DistanceTo(hips));
+                hips = People[9].Position;
+            }
+            Check(began && kept && jump < .09f && Upright(9), $"{trick}: starts, keeps the ball and flows (largest step {jump * 100:F1} cm per tick)");
+        }
+    }
+
+    // Away player 12 stands on the ball and home player 9 meets him from the front, from close by or at pace.
+    private void Tackles()
+    {
+        foreach (bool slide in new[] { false, true })
+        {
+            string name = slide ? "sliding tackle" : "standing tackle";
+            GD.Print(name);
+            Arena();
+            Player a = m.Players[9], o = m.Players[12];
+            (o.P, o.Face, o.Velocity) = (default, V.UnitX, default);
+            (a.P, a.Face, a.Velocity) = (new V(slide ? 8 : 1.35f, 0), -V.UnitX, new V(slide ? -7 : 0, 0));
+            m.GiveBall(12);
+            m.Ball = new Ball { P = new V(.45f, 0), H = MathGame.R };
+            for (int t = 0; t < (slide ? 0 : 20); t++) Tick([9, 12], new Command(), new Command());
+            float lowest = 9, thigh = 0;
+            bool touched = false, lost = false, slid = false;
+            for (int t = 0; t < 300; t++)
+            {
+                bool go = !touched && t < 90 && (!slide || V.Distance(a.P, m.Ball.P) < 3.1f);
+                var seen = Tick([9, 12], new Command { Move = slide ? -V.UnitX : default, Sprint = slide, Action = go ? slide ? Act.Slide : Act.Tackle : Act.None }, new Command { Move = V.UnitX * .001f });
+                slid |= seen.Slide;
+                lowest = Mathf.Min(lowest, People[9].HipsY);
+                thigh = Mathf.Max(thigh, Mathf.Max(People[9].ThighAngle(0), People[9].ThighAngle(1)));
+                if (a.LastAction == m.Tick && a.Contact == Touch.Tackle && !touched) (touched, lost) = (true, m.Carrier != 12);
+            }
+            GD.Print($"  hips down to {lowest:F2} m, thigh {thigh:F2} rad");
+            Check(touched && lost, $"{name}: wins the ball");
+            Check(slid == slide && (slide ? lowest < .5f : lowest > .6f && thigh > .5f), $"{name}: {(slide ? "goes to ground" : "lunges on its feet")}");
+            Check(Upright(9), $"{name}: gets up again");
+        }
+    }
+
+    private void Header()
+    {
+        GD.Print("Header");
+        Arena();
+        var p = m.Players[9];
+        (p.P, p.Face, p.Velocity, p.Cooldown) = (new V(10, 0), V.UnitX, default, 0);
+        m.Last = 8;
+        m.Release(new Ball { P = new V(17, 0), H = 1.6f, Lift = 5.4f, Velocity = new V(-8, 0) });
+        float rest = 0, peak = 0;
+        var touch = Touch.None;
+        for (int t = 0; t < 260; t++)
+        {
+            Tick([9], new Command { Action = t == 60 ? Act.Shoot : Act.None });
+            if (t == 5) rest = People[9].HipsY;
+            if (p.LastAction == m.Tick && p.Contact == Touch.Header) touch = Touch.Header;
+            peak = Mathf.Max(peak, People[9].HipsY);
+        }
+        GD.Print($"  hips from {rest:F2} to {peak:F2} m");
+        Check(touch == Touch.Header, "a high ball is headed");
+        Check(peak > rest + .12f && Upright(9), "the player jumps for it and lands on his feet");
+    }
+
+    // Shots at the away keeper from many places, played by the real simulation.
+    private void Saves()
+    {
+        GD.Print("Saves");
+        int saves = 0, right = 0, left = 0, wrong = 0, down = 0;
+        float worst = 0, low = 9, high = 0;
+        foreach (float y in new[] { -9f, -3f, 3f, 9f })
+            foreach (float at in new[] { -2.4f, -1.2f, 1.2f, 2.4f })
+                foreach (float height in new[] { .2f, 1.7f })
+                {
+                    Arena(11);
+                    var k = m.Players[11];
+                    for (int t = 0; t < 40; t++) Tick([11], watch: 11);
+                    m.Last = 9;
+                    var ball = new Ball { P = new V(32, y), H = MathGame.R };
+                    ball.Launch(new V(MathGame.End, at), height, 21);
+                    m.Release(ball, true);
+                    float roll = 0, reach = 0, side = 0;
+                    int saved = -1;
+                    for (int t = 0; t < 420 && (saved < 0 || t < saved + 230); t++)
+                    {
+                        var seen = Tick([11], watch: 11);
+                        if (saved < 0 && k.SaveTick == m.Tick) (saved, side) = (t, (k.SaveX - k.P.X) * k.Face.Y - (k.SaveY - k.P.Y) * k.Face.X);
+                        if (m.Tick == k.SaveTick + Tape.Lag) worst = Mathf.Max(worst, People[11].GloveGap(seen.Target));
+                        if (saved < 0) continue;
+                        reach = Mathf.Max(reach, People[11].HandHeight());
+                        if (Mathf.Abs(People[11].HipsRoll) > Mathf.Abs(roll)) roll = People[11].HipsRoll;
+                    }
+                    if (saved < 0) continue;
+                    saves++;
+                    if (roll < -.3f) right++; else if (roll > .3f) left++;
+                    if (height > 1) high = Mathf.Max(high, reach); else low = Mathf.Min(low, reach);
+                    if (Mathf.Abs(side) > .6f && Mathf.Abs(roll) > .3f && Mathf.Sign(roll) == Mathf.Sign(side)) wrong++;
+                    if (!Upright(11)) down++;
+                }
+        GD.Print($"  {saves} of 32 saved, dives {right} right and {left} left, {wrong} the wrong way, {down} not back on their feet, palm to ball centre at worst {worst:F2} m, hands {low:F2} to {high:F2} m");
+        Check(saves is >= 12 and <= 28, "the keeper stops many of these shots, not all");
+        Check(right > 2 && left > 2 && wrong == 0, "he dives to both sides, always towards the ball");
+        Check(worst < .24f, "his gloves meet the ball");
+        Check(high > low + .3f, "high shots are reached higher than low ones");
+        Check(down == 0, "he gets up after every save");
+    }
+}

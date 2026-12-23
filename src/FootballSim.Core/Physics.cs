@@ -347,7 +347,8 @@ namespace FootballSim
         public bool Keeper => Id % 11 == 0;
 
         public V P, Velocity, Face, Lean, Target;
-        public float Pace, Skill, Balance = 1;
+        // Strength decides shoulder contests. Brace is 1 while leaning on an opponent and fades, BraceSide is where he is (+1 left).
+        public float Pace, Skill, Strength = 1, Balance = 1, Brace, BraceSide;
         public Touch Contact;
         public bool Rushing;
         public float Stride, Shield, Stamina = 1;
@@ -397,8 +398,9 @@ namespace FootballSim
         public V PlanDest;
         public Act PlanAct;
         public float PlanPower;
-        // Goalkeeper dive: side (+1 keeper's left in world Y terms), target height and lateral goal.
-        public float DiveSide, DiveH;
+        // Goalkeeper dive: its direction (none for a jump on the spot) and the height the hands go to.
+        public V DiveDir;
+        public float DiveH;
         public int DiveFor = -1000;
         // The backswing begins at most one full wind-up before contact; before that a first-time striker is still
         // running onto the ball (the presentation plays approach strides, then the swing).
@@ -436,6 +438,7 @@ namespace FootballSim
             if (!carrying) Shield = 0;
             Travel();
             Cooldown--;
+            Brace = Max(0, Brace - 3 * Dt);
         }
 
         // Cover the ground of one tick without leaving the pitch surround.

@@ -255,7 +255,7 @@ internal sealed partial class Athlete
     private static MotionClip KickClip(BodyFrame p) => p.Kick switch
     {
         Kick.Volley or Kick.Punt => p.Target.Y > .45f ? Volley : Shot,
-        Kick.Shot => p.Finesse ? Drive : Shot,
+        Kick.Shot => p.Style switch { Style.Finesse => Drive, Style.Chip => Lob, _ => Shot },
         Kick.Clear => Shot,
         Kick.Cross => Drive,
         Kick.Loft => Lob,
@@ -319,6 +319,14 @@ internal sealed partial class Athlete
     private int PlaySave(BodyFrame p, int now)
     {
         float t = p.Age;
+        if (p.Dive == 0 && p.Slide)
+        {
+            // Up with both hands and down again on both feet: free flight around the moment of the catch.
+            float up = t - Stretch, air = Mathf.Max(0, 1 - up * up / (.28f * .28f));
+            shift.Y += Mathf.Clamp(p.Target.Y - 2.1f, 0, .6f) * air;
+            if (air > 0) footless = 1;
+            return Play(Catch, up, false, Window(-.2f, -.08f, .55f, .8f, up), now);
+        }
         if (p.Dive == 0)
         {
             var clip = p.Target.Y > .75f ? Catch : Gather;
@@ -387,25 +395,28 @@ internal sealed partial class Athlete
             var to = body.ToLocal(p.Target);
             if (to.Z < -.2f && to.LengthSquared() < 1.4f) Boot(p.Foot, to, Window(.02f, .07f, .1f, .26f, p.Age));
         }
-        if (p.Grip <= 0 || p.Hands == 0) return;
+        // In a jump the hands go up before the ball is in them.
+        float grip = p.Contact == Touch.Save && p.Dive == 0 && p.Slide ? Mathf.Max(p.Grip, Window(-.17f, -.03f, .06f, .3f, p.Age - Stretch)) : p.Grip;
+        int hands = grip > p.Grip ? 3 : p.Hands;
+        if (grip <= 0 || hands == 0) return;
         var ball = body.ToLocal(p.Target);
-        int near = p.Hands == 1 ? 0 : p.Hands == 2 ? 1 : ball.X < rig.At[0].X ? 0 : 1;
+        int near = hands == 1 ? 0 : hands == 2 ? 1 : ball.X < rig.At[0].X ? 0 : 1;
         if (!p.Holding || p.Contact == Touch.Save && p.Age < .5f)
         {
             // Carry the body the part of the way that the arms cannot stretch.
             var d = ball - rig.At[Bone.Arm(near)];
             float beyond = d.Length() - (rig.Upper + rig.Lower + .04f);
-            if (beyond > 0) rig.Move(d.Normalized() * Mathf.Min(beyond, .7f) * p.Grip);
+            if (beyond > 0) rig.Move(d.Normalized() * Mathf.Min(beyond, .7f) * grip);
         }
         // Palms sit on the ball's surface, one at each side.
         for (int j = 0; j < 2; j++)
         {
-            if ((p.Hands & (1 << j)) == 0) continue;
+            if ((hands & (1 << j)) == 0) continue;
             var palm = rig.PalmAt(j);
             var from = (palm - ball).Normalized();
             var side = rig.G[Bone.Chest] * (j == 0 ? Vector3.Left : Vector3.Right);
             var surface = ball + (from * .5f + side + rig.G[Bone.Chest] * Vector3.Back * .4f).Normalized() * (MathGame.R + .015f);
-            rig.ReachHand(j, rig.At[Bone.Hand(j)] + (surface - palm) * p.Grip);
+            rig.ReachHand(j, rig.At[Bone.Hand(j)] + (surface - palm) * grip);
         }
     }
 
@@ -443,7 +454,11 @@ internal sealed partial class Athlete
         if (from.Z < .02f) from.Z = .06f;
         from.Y = Mathf.Clamp(from.Y, -.03f, .05f);
         var surface = ball + from.Normalized() * MathGame.R / body.Scale.Y;
-        rig.ReachFoot(side, rig.At[Bone.Foot(side)] + (surface - toe) * weight);
+        // Carry the hips the part of the way that the leg cannot stretch.
+        Vector3 hip = rig.At[Bone.Thigh(side)], reach = rig.At[Bone.Foot(side)] + (surface - toe) * weight - hip;
+        float beyond = reach.Length() - (rig.Thigh + rig.Shin) * .995f;
+        if (beyond > 0) rig.Move(reach.Normalized() * Mathf.Min(beyond, .14f));
+        rig.ReachFoot(side, rig.At[Bone.Foot(side)] + surface - rig.Toe(side) + (toe - surface) * (1 - weight));
         locked[side] = false;
         reaching[side] = weight;
     }

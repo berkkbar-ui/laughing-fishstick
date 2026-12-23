@@ -8,7 +8,7 @@ internal enum Gesture { None, Point, YellowCard, RedCard, Flag }
 // Everything the rig needs to show one player at one tick. Ages are seconds since an event; negative ages lead up to it.
 internal readonly record struct BodyFrame(Vector3 Position, float Heading, float Speed, float Course,
     float Stride, float Lean, float Pitch, float Shield, bool Carry, bool Alert,
-    Touch Contact, Kick Kick, float Age, float Duration, float Power, bool Finesse, int Foot, Vector3 Target,
+    Touch Contact, Kick Kick, float Age, float Duration, float Power, Style Style, int Foot, Vector3 Target,
     bool Keeper, bool Slide, float Dive, float Altitude, int Hands, float Grip, bool Holding,
     float Gaze, float Nod, float Cheer, float Gloom, float Fall, float Stumble,
     int TouchFoot, float Tap, int TouchKind, Vector3 Dribble, Trick Skill, float SkillAge,
@@ -16,7 +16,7 @@ internal readonly record struct BodyFrame(Vector3 Position, float Heading, float
 {
     // Someone who only stands or walks.
     public static BodyFrame Standing(Vector3 position, float heading) => new(position, heading, 0, heading, 0, 0, 0, 0, false, false,
-        Touch.None, Kick.None, 99, 1, 0, false, 1, default, false, false, 0, 0, 0, 0, false, 0, 0, -1, -1, 99, 99, 0, 99, 0, default, Trick.None, 99,
+        Touch.None, Kick.None, 99, 1, 0, Style.Normal, 1, default, false, false, 0, 0, 0, 0, false, 0, 0, -1, -1, 99, 99, 0, 99, 0, default, Trick.None, 99,
         Gesture.None, false);
 
     // The body between two recorded ticks.
@@ -55,7 +55,7 @@ internal sealed partial class Athlete
     private Kick kick;
     private int foot = 1;
     private float duration, power;
-    private bool finesse;
+    private Style style;
     private Vector3 contact, touchPoint;
     private int actionTick = -1000;
     private bool sliding;
@@ -113,7 +113,7 @@ internal sealed partial class Athlete
         bool alert = p.Keeper ? far < 34 && match.Carrier != p.Id : p.Jockeying || p.Rushing && far < 3.5f;
         return new BodyFrame(World(p.P, 0), Mathf.Atan2(-face.X, face.Y), speed, speed > .05f ? Mathf.Atan2(-p.Velocity.X, p.Velocity.Y) : Mathf.Atan2(-face.X, face.Y),
             p.Stride, Mathf.Atan(across) * .66f, Mathf.Atan(along) * .4f, p.Shield, p.Id == match.Carrier, alert,
-            action, kick, (match.Tick - actionTick) / 120f, duration, power, finesse, foot, target,
+            action, kick, (match.Tick - actionTick) / 120f, duration, power, style, foot, target,
             p.Keeper, sliding, dive, altitude, hands, grip, p.Holding,
             gaze, nod, cheer, gloom, (match.Tick - p.FallTick) / 120f, (match.Tick - p.StumbleTick) / 120f,
             p.TouchFoot, (match.Tick - p.TouchTick) / 120f, p.TouchKind, touchPoint, match.Tick - p.TrickTick < 130 ? p.Trick : Trick.None, (match.Tick - p.TrickTick) / 120f,
@@ -137,7 +137,7 @@ internal sealed partial class Athlete
             actionTick = p.KickStrike;
             duration = Math.Max(1, actionTick - p.SwingStart) / 120f;
             power = p.KickPower;
-            finesse = p.KickStyle == Style.Finesse;
+            style = p.KickStyle;
             foot = p.KickFoot;
             sliding = false;
             var point = MathGame.ContactPoint(p.P, p.Face, foot, p.KickKind);
@@ -156,8 +156,11 @@ internal sealed partial class Athlete
         if (p.Keeper && p.DiveTick == match.Tick)
         {
             Begin(Touch.Save, match.Tick);
-            dive = Side(p, p.P + p.Velocity) < 0 ? -1 : 1;
+            // No direction means a jump on the spot, for a ball above his head.
+            sliding = p.DiveDir == default;
+            dive = sliding ? 0 : Side(p, p.P + p.DiveDir) < 0 ? -1 : 1;
             altitude = Mathf.Clamp((p.DiveH - .15f) / 1.8f, 0, 1);
+            contact = World(p.P + p.Face * .2f, Mathf.Clamp(p.DiveH, 1.9f, 2.75f));
         }
         if (p.LastAction == match.Tick && p.Contact is not Touch.Control)
         {
@@ -168,6 +171,7 @@ internal sealed partial class Athlete
                 Begin(p.Contact, match.Tick);
                 if (action == Touch.Save)
                 {
+                    sliding = false;
                     float side = Side(p, match.Ball.P);
                     dive = Mathf.Abs(side) < .55f ? 0 : side < 0 ? -1 : 1;
                     altitude = Mathf.Clamp((match.Ball.H - .15f) / 1.8f, 0, 1);

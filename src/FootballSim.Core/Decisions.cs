@@ -8,13 +8,13 @@ namespace FootballSim
     // What each CPU player does with and around the ball.
     public sealed partial class Match
     {
-        // Receives one line per CPU decision and missed kick, for debugging (see tools/Stats).
+        // Receives one line per CPU decision and missed kick, for debugging (see tools/Lab).
         public Action<string>? Log;
 
         Command Bot(Player p)
         {
             V delta = p.Target - p.P;
-            bool attack = PossessionTeam == p.Team, chasing = p.Id == chaser[p.Team];
+            bool attack = PossessionTeam == p.Team, chasing = p.Id == sides[p.Team].Chaser;
             var c = new Command
             {
                 Move = Limit(delta * 1.5f, 1),
@@ -66,7 +66,7 @@ namespace FootballSim
         {
             const float soon = Lunge * Dt;
             float toBall = Dist(p.P, Ball.P);
-            bool chasing = p.Id == chaser[p.Team];
+            bool chasing = p.Id == sides[p.Team].Chaser;
             if (chasing && Dist(p.P, carrier.P) < 3.2f && Len(carrier.Velocity) < 6.5f)
             {
                 c.Jockey = true;
@@ -74,8 +74,9 @@ namespace FootballSim
             }
             V bp = Ball.P + Ball.Velocity * soon;
             float exposed = Dist(bp, carrier.P + carrier.Velocity * soon);
-            float rate = .0025f + .0015f * Level[p.Team];
-            if ((chasing || p.Id == cover[p.Team]) && Dist(p.P + p.Velocity * soon, bp) < 1.2f
+            // Over a full match he waits for his moment instead of diving in.
+            float rate = (.0025f + .0015f * Level[p.Team]) * (Quick ? 1 : .5f);
+            if ((chasing || p.Id == sides[p.Team].Cover) && Dist(p.P + p.Velocity * soon, bp) < 1.2f
                 && (exposed > .6f || carrier.Shield < .2f && V.Dot(p.P - carrier.P, carrier.Face) > .3f)
                 && Rand() < rate * (exposed > .8f ? 6 : 1))
             {
@@ -97,7 +98,7 @@ namespace FootballSim
         {
             if (Len(p.Velocity) <= 5 || Ball.H >= .4f || Len(Ball.Velocity) <= 2) return c;
             float toBall = Dist(p.P, Ball.P);
-            var rival = Players[chaser[1 - p.Team]];
+            var rival = Players[sides[1 - p.Team].Chaser];
             if (toBall is > 2.5f and < 6f && Dist(rival.P, Ball.P) > toBall + 1 && Slide(p, out V aim) && Rand() < .04f)
                 return Lunging(p, c, aim);
             return c;
@@ -221,12 +222,68 @@ namespace FootballSim
                 c.Move = Limit(plan.Point - p.P, 1);
                 c.Sprint = room > 5;
                 c.Jockey = pressure > .6f && room < 2;
+                TakeOn(p, ref c, plan.Point);
                 return c;
             }
+            if (plan.Action == Act.Shoot && !p.Holding) c.Style = ShotStyle(p, pressure);
             c.Action = p.Holding && plan.Action is Act.Loft or Act.Cross ? Act.Shoot : plan.Action;
             c.Power = plan.Power;
             c.Move = Unit(plan.Point - p.P);
             return c;
+        }
+
+        // A defender in the way: beat him with a move, more often the better the level and the footwork.
+        void TakeOn(Player p, ref Command c, V way)
+        {
+            if (Level[p.Team] == 0 || Tick - p.TrickTick < 240) return;
+            Player? foe = null;
+            float near = 2.7f;
+            for (int i = (1 - p.Team) * 11 + 1; i < (1 - p.Team) * 11 + 11; i++)
+            {
+                var o = Players[i];
+                float d = Dist(o.P, p.P);
+                if (o.SentOff || o.Grounded(Tick) || d >= near) continue;
+                near = d;
+                foe = o;
+            }
+            if (foe == null || Rand() > (.12f + .07f * Level[p.Team] + 1.2f * (p.Skill - .88f)) * (Quick ? 1 : .3f)) return;
+            V gap = Unit(foe.P - p.P), forward = new V(Direction(p.Team), 0);
+            float ahead = V.Dot(gap, p.Face);
+            if (ahead > .55f && near > 1.1f)
+            {
+                // Go past him on the side with more room, after pretending to go the other way.
+                float left = Space(p.Team, p.P + Rotate(p.Face, .9f) * 4), right = Space(p.Team, p.P + Rotate(p.Face, -.9f) * 4);
+                float side = left >= right ? 1 : -1;
+                bool goalward = V.Dot(p.Face, forward) > -.2f;
+                c.Move = Rotate(p.Face, side * .85f);
+                c.Look = Rotate(p.Face, -side * 1.5f);
+                float pick = Rand();
+                c.Trick = !goalward ? Trick.Drag : InBox(Ball.P, Direction(p.Team)) && pick < .4f ? Trick.FakeShot : pick < .35f ? Trick.Stepover : pick < .75f ? Trick.Feint : Trick.Roll;
+                if (c.Trick == Trick.Roll) c.Look = Rotate(p.Face, side * 1.5f);
+            }
+            else if (ahead < .2f && near < 1.5f && V.Dot(p.Face, forward) < .3f)
+            {
+                // Back to goal with a man on him: roll him.
+                c.Move = way == default ? forward : Unit(way - p.P);
+                c.Look = Left(p.Face) * (Cross2(p.Face, gap) > 0 ? -1 : 1);
+                c.Trick = Trick.Spin;
+            }
+        }
+
+        // How to strike: over a keeper who has come out, curled into the far corner, driven low from close by, or with full power.
+        Style ShotStyle(Player p, float pressure)
+        {
+            int dir = Direction(p.Team);
+            V goal = new V(dir * End, 0);
+            var keeper = Players[(1 - p.Team) * 11];
+            float distance = Dist(Ball.P, goal), off = Dist(keeper.P, goal), room = Dist(keeper.P, Ball.P);
+            if (Level[p.Team] == 0 || Ball.H > .4f) return Style.Normal;
+            if (off > 4.5f && room is > 3 and < 11 && distance > 9 && Rand() < .55f) return Style.Chip;
+            // The foot whose inside bends the ball in from this side.
+            bool opens = Abs(Ball.P.Y) > 3 && Ball.P.Y * dir > 0 == (p.Foot == 1);
+            if (distance is > 13 and < 25 && opens && pressure < .5f && Rand() < .6f) return Style.Finesse;
+            if (distance > 21 && pressure < .4f && Rand() < .45f) return Style.Power;
+            return distance < 14 && Rand() < .4f ? Style.Low : Style.Normal;
         }
 
         Plan Decide(Player p, float pressure)
@@ -268,10 +325,13 @@ namespace FootballSim
                 if (wide && !p.Holding) ConsiderCross(ref plan, p, q);
             }
 
-            if (!p.Holding && !setPiece) ConsiderDribble(ref plan, p);
-            if (setPiece && plan.Action == Act.None)
+            // Pressed in his own half, he can always go back to the keeper if the way is clear.
+            var back = Players[p.Team * 11];
+            if (!p.Keeper && !setPiece && pressure > .35f && Ball.P.X * dir < 0 && Space(p.Team, back.P) > 12 && Dist(back.P, Ball.P) < 28) ConsiderPass(ref plan, p, back);
+            if (!p.Holding && !setPiece && !p.Keeper) ConsiderDribble(ref plan, p);
+            if ((setPiece || p.Keeper && !p.Holding) && plan.Action == Act.None)
             {
-                // A restart must be taken: play the safest pass.
+                // A restart must be taken, and a keeper does not dribble: play the safest pass.
                 plan.Action = Act.Pass;
                 plan.Target = Choose(p, forward, false);
                 if (plan.Target >= 0) plan.Point = Players[plan.Target].P;
@@ -308,7 +368,7 @@ namespace FootballSim
             bool air = d > 32 || p.Holding;
             float safe = PassSafety(p, feet, air ? Max(11, Sqrt(d * 12)) : Launch(d, 6), air, q.Id);
             float value = PassValue(p.Team, feet, safe, .35f) * Jitter(p.Team);
-            if (giveGoFrom[p.Team] == q.Id && Tick < giveGoUntil[p.Team]) value += .02f;
+            if (sides[p.Team].GiveGoFrom == q.Id && Tick < sides[p.Team].GiveGoUntil) value += .02f;
             plan.Offer(ref plan.Pass, value, air && !p.Holding ? Act.Loft : Act.Pass, feet, q.Id, Math.Clamp(d / 35, .2f, 1));
         }
 

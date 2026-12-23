@@ -9,8 +9,6 @@ namespace FootballSim
     // directional switching. CPU players do not use these, so a match without a human is unaffected.
     public sealed partial class Match
     {
-        int[] pressing = { -1, -1 }, pressUntil = { -1, -1 }, calledOut = { -1, -1 };
-
         public static int TrickTicks(Trick trick) => trick switch
         {
             Trick.Stepover => 54,
@@ -130,11 +128,11 @@ namespace FootballSim
             int team = p.Team;
             p.Jockeying = order.Jockey && Carrier != p.Id && Dist(p.P, Ball.P) < 14;
             if (Carrier < 0 || Players[Carrier].Team == team) return order;
-            if (order.Rush) calledOut[team] = Tick + 10;
+            if (order.Rush) sides[team].CalledOut = Tick + 10;
             if (order.Press)
             {
-                if (pressUntil[team] < Tick || pressing[team] == p.Id) pressing[team] = NearestMate(p, Players[Carrier].P);
-                pressUntil[team] = Tick + 10;
+                if (sides[team].PressUntil < Tick || sides[team].Pressing == p.Id) sides[team].Pressing = NearestMate(p, Players[Carrier].P);
+                sides[team].PressUntil = Tick + 10;
             }
             return order.Contain && !p.Keeper ? Shadow(p, order) : order;
         }

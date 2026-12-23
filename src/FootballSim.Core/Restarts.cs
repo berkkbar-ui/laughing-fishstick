@@ -19,8 +19,6 @@ namespace FootballSim
         bool Dead => State != Phase.Play || setPiece;
         // Play may start: the taker stands over the ball.
         public bool Placed => State == Phase.Play && setPiece;
-        // Who has asked to cut the present stoppage short.
-        bool skipHome, skipAway;
         // Where the taker stands and which way he faces before the kick.
         V takeSpot, takeFace;
         // What follows a stopped foul.
@@ -30,11 +28,12 @@ namespace FootballSim
 
         void HearSkips(Command? home, Command? away)
         {
-            if (State == Phase.Play) { skipHome = skipAway = false; return; }
-            skipHome |= home?.Skip ?? true;
-            skipAway |= away?.Skip ?? true;
-            if (!manned[0] && !manned[1] || !skipHome || !skipAway) return;
-            skipHome = skipAway = false;
+            TeamState a = sides[0], b = sides[1];
+            if (State == Phase.Play) { a.Skipping = b.Skipping = false; return; }
+            a.Skipping |= home?.Skip ?? true;
+            b.Skipping |= away?.Skip ?? true;
+            if (!a.Manned && !b.Manned || !a.Skipping || !b.Skipping) return;
+            a.Skipping = b.Skipping = false;
             if (State is Phase.Goal or Phase.Interval or Phase.Stopped or Phase.KickOff) pause = Math.Min(pause, SkippedBreak);
         }
 
