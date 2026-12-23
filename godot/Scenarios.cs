@@ -48,9 +48,24 @@ public partial class KickOff
 
     private bool RunScenarios()
     {
-        Sprint(); Dribble(); Pass(); Shot(); Tackles(); HeaderScenario(); Saves(); AimedSaves();
+        Difficulty(); Sprint(); Dribble(); Pass(); Shot(); Tackles(); HeaderScenario(); Saves(); AimedSaves();
         GD.Print(failures.Count == 0 ? "SCENARIOS PASSED" : $"SCENARIOS FAILED ({failures.Count})");
         return failures.Count == 0;
+    }
+
+    // The difficulty row sets the CPU opponent. The human's own team-mates stay at the Professional baseline.
+    private void Difficulty()
+    {
+        GD.Print("Difficulty");
+        for (int i = 0; i < Levels.Length; i++)
+        {
+            difficulty = i;
+            local = false; Preview();
+            Check(match.Level[0] == 2 && match.Level[1] == i, $"{Levels[i]} against the CPU changes only the opponent");
+            local = true; Preview();
+            Check(match.Level[0] == i && match.Level[1] == i, $"{Levels[i]} with two players applies to both teams");
+        }
+        difficulty = 2; local = false; Preview();
     }
 
     // Planted-foot slip and ground contact over a locomotion run.

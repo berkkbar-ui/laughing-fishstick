@@ -79,7 +79,9 @@ public partial class KickOff : Node3D
         match = new Match(MatchSeed(), (Shape)shapes[0], (Shape)shapes[1], regulation ? 2700 : 180,
             true, teams[0], teams[1]);
         Observe(match);
-        match.Level[0] = match.Level[1] = difficulty;
+        // Difficulty is the opponent's. Against the CPU the human's own team-mates stay at the baseline.
+        match.Level[0] = local ? difficulty : 2;
+        match.Level[1] = difficulty;
         for (int i = 0; i < 22; i++)
         {
             var p = match.Players[i];
