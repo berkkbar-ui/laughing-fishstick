@@ -1,5 +1,25 @@
 # Football Kick Off changelog
 
+## 0.3.2
+
+### Match play
+- Seeded matches give the same result on every processor. Two vector functions used to differ in the last digit on CPUs with FMA.
+- Advantage is judged from the speed before the foul and play carries on while it lasts. A foul in the box always gives a penalty.
+- A standing foul is booked only when the tackler arrives faster than 3 m/s. Before, every one was a yellow card.
+- A keeper under human control punts the ball after six seconds.
+- A free kick stays untouched until it is taken. Before, a foul by the last player on the team sheet let the rest of the tick run on.
+- A human's first touch follows the stick when a dribbler loses the ball, as it already did for any other loose ball.
+- Difficulty sets the opponent in one-player games. Your own team-mates stay at Professional.
+- Hidden differences between the four clubs are gone. They never appeared on screen.
+
+### Settings
+- Movement, sprint and jockey can be rebound. A key that either player already uses is refused with a message.
+- The settings panel works from a gamepad.
+
+### Engineering
+- The simulation is split by subject and its longest methods are broken up. The rig, camera and smoke test have their own files. Both changes were checked to be bit-identical in play and on screen.
+- The release tool publishes only the Windows ZIP that CI built and tested from the released commit, after running every test again.
+
 ## 0.3.1
 
 ### Match play
