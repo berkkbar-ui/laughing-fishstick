@@ -130,7 +130,7 @@ public partial class KickOff : Node3D
         if (!e.IsPressed()) return;
         var key = e is InputEventKey k ? k.Keycode : Key.None;
         var pad = e is InputEventJoypadButton b ? b.ButtonIndex : JoyButton.Invalid;
-        if(Preferences(key))return;
+        if(Preferences(key,pad))return;
         if(screen==Screen.Result && key==Key.R){Preview();StartGame();return;}
         if(screen==Screen.Live && Replaying && (key==Key.Enter || pad==JoyButton.A)){replayTicks=0;return;}
         if (key == Key.Escape && screen == Screen.Setup) return;

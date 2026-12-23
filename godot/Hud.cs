@@ -180,7 +180,7 @@ public partial class KickOff
         }
         Txt(ProjectSettings.GetSetting("application/config/version").AsString(),480,96,21,Lime,190);
         Txt("KICK OFF",166,101,61,Ice,0,title);
-        Txt("F1   •   SETTINGS",1232,88,20,Ice,294);
+        Txt("F1 / BACK   •   SETTINGS",1232,88,20,Ice,294);
         Line(new(76,134),new(1524,134),Stroke);
         Pills(76,161,0,"OPPONENT","CPU","PLAYER 2",local);
         Pills(976,161,5,"HALF LENGTH","3 MIN","45 MIN",regulation);
@@ -188,7 +188,7 @@ public partial class KickOff
         TeamPanel(1,890);
         Dot(new(800,462),47,new Color("0b1529ee"));
         Txt("VS",750,475,34,Lime,100,title);
-        Txt($"KEYS   WASD move  ·  Shift sprint  ·  {home.Bindings[0]} pass  ·  {home.Bindings[3]} shoot  ·  {home.Bindings[1]} through  ·  {home.Bindings[2]} loft  ·  {home.Bindings[4]} tackle  ·  {home.Bindings[5]} switch",0,730,15,Muted,1600);
+        Txt($"KEYS   {home.Bindings[Controls.Up]}/{home.Bindings[Controls.Left]}/{home.Bindings[Controls.Down]}/{home.Bindings[Controls.Right]} move  ·  {home.Bindings[Controls.Sprint]} sprint  ·  {home.Bindings[0]} pass  ·  {home.Bindings[3]} shoot  ·  {home.Bindings[1]} through  ·  {home.Bindings[2]} loft  ·  {home.Bindings[4]} tackle  ·  {home.Bindings[5]} switch",0,730,15,Muted,1600);
         Txt("PAD   L-stick move  ·  RT sprint  ·  A pass  ·  B shoot  ·  Y through  ·  X loft  ·  RB tackle  ·  LB switch",0,748,15,Muted,1600);
         Prompt(80,809,"↑ ↓","Navigate");
         Prompt(297,809,"← →","Change");
@@ -284,7 +284,7 @@ public partial class KickOff
         else
         {
             Txt($"{home.Bindings[0]} / A   Pass      {home.Bindings[3]} / B   Shoot      {home.Bindings[1]} / Y   Through      {home.Bindings[2]} / X   Loft",435,493,18,Muted,730);
-            Txt($"{home.Bindings[4]} / RB   Tackle      {home.Bindings[5]} / LB   Switch     F1   Settings",435,525,18,Muted,730);
+            Txt($"{home.Bindings[4]} / RB   Tackle      {home.Bindings[5]} / LB   Switch     F1 / Back   Settings",435,525,18,Muted,730);
             ActionBox(524,552,552,70,0,"RESUME");
         }
         ActionBox(524,639,552,70,done?0:1,"MATCH SETUP");

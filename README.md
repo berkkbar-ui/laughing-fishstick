@@ -4,7 +4,9 @@ Extract the entire Windows ZIP to a writable folder. Launch FootballKickOff.exe 
 
 ## Play
 
-Arrows select and change setup rows. Enter confirms. Escape pauses. F1 opens settings in setup or pause. Use the arrows to change graphics and mix levels. Tab switches the player whose action keys you want to edit. Press Enter and then a key. Settings persist locally. Press R on the results screen for a rematch. Enter or gamepad A skips replays.
+Arrows select and change setup rows. Enter confirms. Escape pauses. F1 or gamepad Back opens settings in setup or pause. Use the arrows or D-pad to change graphics and mix levels. Tab or LB switches the player whose keys you want to edit. Press Enter or A and then a key to rebind an action, movement, sprint or jockey. A key that either player already uses is refused. Escape or B returns. Settings persist locally. Press R on the results screen for a rematch. Enter or gamepad A skips replays.
+
+The default controls are:
 
 | Action | Home | Away | Gamepad |
 |---|---|---|---|

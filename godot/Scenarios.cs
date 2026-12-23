@@ -48,7 +48,7 @@ public partial class KickOff
 
     private bool RunScenarios()
     {
-        Difficulty(); Sprint(); Dribble(); Pass(); Shot(); Tackles(); HeaderScenario(); Saves(); AimedSaves();
+        Difficulty(); SettingsMenu(); Sprint(); Dribble(); Pass(); Shot(); Tackles(); HeaderScenario(); Saves(); AimedSaves();
         GD.Print(failures.Count == 0 ? "SCENARIOS PASSED" : $"SCENARIOS FAILED ({failures.Count})");
         return failures.Count == 0;
     }
@@ -66,6 +66,85 @@ public partial class KickOff
             Check(match.Level[0] == i && match.Level[1] == i, $"{Levels[i]} with two players applies to both teams");
         }
         difficulty = 2; local = false; Preview();
+    }
+
+    // Settings driven by real input events, saving to a file of its own so that the player's settings stay untouched.
+    private void SettingsMenu()
+    {
+        GD.Print("Settings");
+        const string path = "user://scenario.cfg";
+        string saved = settingsPath;
+        Key[] homeKeys = [.. home.Bindings], awayKeys = [.. away.Bindings];
+        var (assist, level, crowd) = (home.Assist, quality, audio.Crowd);
+        new Controls(false).Bindings.CopyTo(home.Bindings, 0);
+        new Controls(true).Bindings.CopyTo(away.Bindings, 0);
+        settingsPath = path;
+        void Pad(JoyButton b) => _Input(new InputEventJoypadButton { ButtonIndex = b, Pressed = true });
+        void Press(Key k) => _Input(new InputEventKey { Keycode = k, Pressed = true });
+        void Select(int row) { while (opt != row) Pad(JoyButton.DpadDown); }
+        void Forget() { if (FileAccess.FileExists(path)) DirAccess.RemoveAbsolute(path); }
+        Forget();
+
+        screen = Screen.Setup; second = false; opt = 0;
+        Pad(JoyButton.Back);
+        Check(options, "gamepad Back opens settings");
+        Pad(JoyButton.DpadDown); Pad(JoyButton.DpadDown); Pad(JoyButton.DpadUp);
+        Check(opt == 1, "gamepad D-pad moves through the rows");
+        Pad(JoyButton.LeftShoulder); Check(second, "gamepad LB changes side"); Pad(JoyButton.RightShoulder);
+        Pad(JoyButton.B);
+        Check(!options && screen == Screen.Setup, "gamepad B closes settings");
+        screen = Screen.Pause;
+        Pad(JoyButton.Back); Pad(JoyButton.Start);
+        Check(options && screen == Screen.Pause, "settings open from pause and Start does not leave them");
+        Pad(JoyButton.Back);
+        Check(!options && screen == Screen.Pause, "gamepad Back closes settings and stays paused");
+        screen = Screen.Setup;
+        Check(!FileAccess.FileExists(path), "opening, moving and closing saves nothing");
+
+        Pad(JoyButton.Back); Select(1); audio.Crowd = 1;
+        Pad(JoyButton.DpadRight);
+        Check(!FileAccess.FileExists(path), "a level already at its limit saves nothing");
+        Pad(JoyButton.DpadLeft);
+        Check(Mathf.IsEqualApprox(audio.Crowd, .9f) && FileAccess.FileExists(path), "gamepad changes a value and saves it");
+        Forget();
+
+        foreach (var (key, owner) in new[] { (Key.J, "P1 Pass"), (Key.Shift, "P1 Sprint"), (Key.Up, "P2 Move up"), (Key.Kp5, "P2 Tackle") })
+        {
+            Select(Keys + Controls.Left); Pad(JoyButton.A); Press(key);
+            Check(home.Bindings[Controls.Left] == Key.A && notice.Contains(owner), $"{key} is refused: {notice}");
+            Press(Key.Escape);
+            Check(options && !listening && notice == "", "Escape cancels the rebinding only");
+        }
+        Pad(JoyButton.A); Press(Key.A);
+        Check(!listening && !FileAccess.FileExists(path), "choosing the same key again saves nothing");
+        foreach (var (side, slot, key) in new[] { (0, Controls.Left, Key.F), (0, Controls.Sprint, Key.Space), (1, Controls.Jockey, Key.End) })
+        {
+            if (second != (side == 1)) Press(Key.Tab);
+            Select(Keys + slot); Press(Key.Enter); Press(key);
+            Check((side == 0 ? home : away).Bindings[slot] == key && FileAccess.FileExists(path), $"P{side + 1} {Rows[Keys + slot]} rebinds to {key}");
+            Forget();
+        }
+        SavePrefs();
+        new Controls(false).Bindings.CopyTo(home.Bindings, 0);
+        LoadPrefs();
+        Check(home.Bindings[Controls.Left] == Key.F && away.Bindings[Controls.Jockey] == Key.End, "rebound keys load again");
+        Press(Key.Escape);
+        Check(!options, "Escape closes settings");
+
+        void Hold(Key k, bool down) { Input.ParseInputEvent(new InputEventKey { Keycode = k, Pressed = down }); Input.FlushBufferedEvents(); }
+        Hold(Key.F, true); Hold(Key.Space, true);
+        var c = home.Read(false, match);
+        Check(c.Move == -V.UnitX && c.Sprint && !c.Jockey, "rebound movement and sprint keys drive the player");
+        Hold(Key.F, false); Hold(Key.Space, false); Hold(Key.A, true);
+        Check(home.Read(false, match).Move == default, "the old movement key no longer does");
+        Hold(Key.A, false);
+
+        Forget();
+        settingsPath = saved;
+        homeKeys.CopyTo(home.Bindings, 0); awayKeys.CopyTo(away.Bindings, 0);
+        home.Assist = away.Assist = assist; quality = level; audio.Crowd = crowd; second = false; opt = 0;
+        ApplyQuality();
+        Preview();
     }
 
     // Planted-foot slip and ground contact over a locomotion run.

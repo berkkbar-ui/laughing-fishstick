@@ -22,9 +22,11 @@ internal sealed class Controls(bool away)
     public float Windup => Charging ? .35f + .6f * Power :
         buffer.Pending is Act.Pass or Act.Loft or Act.Through or Act.Cross or Act.Shoot ?
             .55f * System.Math.Min(1, (ActionBuffer.Lifetime - buffer.Remaining) / 6f) : 0;
+    // The six actions in the order of Actions, then the held keys at the indices below.
+    public const int Up = 6, Left = 7, Down = 8, Right = 9, Sprint = 10, Jockey = 11;
     public readonly Key[] Bindings = away
-        ? [Key.Kp1, Key.Kp3, Key.Kp4, Key.Kp2, Key.Kp5, Key.Kp6]
-        : [Key.J, Key.L, Key.U, Key.K, Key.I, Key.O];
+        ? [Key.Kp1, Key.Kp3, Key.Kp4, Key.Kp2, Key.Kp5, Key.Kp6, Key.Up, Key.Left, Key.Down, Key.Right, Key.Kp0, Key.KpPeriod]
+        : [Key.J, Key.L, Key.U, Key.K, Key.I, Key.O, Key.W, Key.A, Key.S, Key.D, Key.Shift, Key.Ctrl];
     private static readonly JoyButton[] Buttons =
         [JoyButton.A, JoyButton.Y, JoyButton.X, JoyButton.B, JoyButton.RightShoulder, JoyButton.LeftShoulder];
     private static readonly Act[] Actions = [Act.Pass, Act.Through, Act.Loft, Act.Shoot, Act.Tackle, Act.Switch];
@@ -47,7 +49,7 @@ internal sealed class Controls(bool away)
             InputEventJoypadButton button when button.Device == Pad(local) => System.Array.IndexOf(Buttons, button.ButtonIndex),
             _ => -1
         };
-        if (i < 0) return;
+        if (i < 0 || i >= Actions.Length) return;
         var act = Actions[i];
         if (!e.IsPressed())
         {
@@ -83,15 +85,15 @@ internal sealed class Controls(bool away)
         if (Charging && ++charge >= FullCharge) Release();
         if (!Charging && buffer.Remaining == 0) charge = 0;
         int pad = Pad(local);
-        float KeyAxis(Key home, Key second) => Input.IsKeyPressed(away ? second : home) ? 1 : 0;
+        float Held(int binding) => Input.IsKeyPressed(Bindings[binding]) ? 1 : 0;
         float Axis(JoyAxis axis) => pad < 0 ? 0 : Input.GetJoyAxis(pad, axis);
         var stick = new V(Axis(JoyAxis.LeftX), -Axis(JoyAxis.LeftY));
         if (stick.Length() < .18f) stick = default;
         var move = MathGame.Limit(stick + new V(
-            KeyAxis(Key.D, Key.Right) - KeyAxis(Key.A, Key.Left),
-            KeyAxis(Key.W, Key.Up) - KeyAxis(Key.S, Key.Down)), 1);
-        bool sprint = KeyAxis(Key.Shift, Key.Kp0) > 0 || Axis(JoyAxis.TriggerRight) > .4f;
-        bool modifier = KeyAxis(Key.Ctrl, Key.KpPeriod) > 0 || Axis(JoyAxis.TriggerLeft) > .4f;
+            Held(Right) - Held(Left),
+            Held(Up) - Held(Down)), 1);
+        bool sprint = Held(Sprint) > 0 || Axis(JoyAxis.TriggerRight) > .4f;
+        bool modifier = Held(Jockey) > 0 || Axis(JoyAxis.TriggerLeft) > .4f;
         Aim = move;
         if (sprint && buffer.Pending == Act.Loft && buffer.Remaining == ActionBuffer.Lifetime)
             buffer.Queue(Act.Cross);
