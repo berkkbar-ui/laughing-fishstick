@@ -27,7 +27,7 @@ public static class Trace
     public static void Run(uint seed, int ticks, int every)
     {
         var m = new Match(seed, halfSeconds: 180);
-        if (Environment.GetEnvironmentVariable("DECISIONS") == "1") Match.Log = s => Console.WriteLine(s);
+        if (Environment.GetEnvironmentVariable("DECISIONS") == "1") m.Log = s => Console.WriteLine(s);
         int lastAttempts = 0, lastShots = 0;
         var phases = new Dictionary<string, int>();
         var path = Environment.GetEnvironmentVariable("DUMP");

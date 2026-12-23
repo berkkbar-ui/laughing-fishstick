@@ -215,6 +215,9 @@ namespace FootballSim
             }
         }
 
+        // Inside the goal frame, wherever the ball is along the pitch.
+        public bool InMouth => Abs(P.Y) < Post - R && H < Bar - R;
+
         // Ballistic prediction without mutating the ball.
         public Ball After(int ticks)
         {
@@ -310,10 +313,16 @@ namespace FootballSim
             Advance(Dt);
             Stamina = Math.Clamp(Stamina + Dt * (speed > 6 ? -.022f : speed < 3 ? .014f : .002f), 0, 1);
             if (!carrying) Shield = 0;
+            Travel();
+            Cooldown--;
+        }
+
+        // Cover the ground of one tick without leaving the pitch surround.
+        public void Travel()
+        {
             P += Velocity * Dt;
             P.X = Math.Clamp(P.X, -End - 1.5f, End + 1.5f);
             P.Y = Math.Clamp(P.Y, -Side - 1.5f, Side + 1.5f);
-            Cooldown--;
         }
 
         // Advance the gait phase from ground speed so footfalls match the distance covered (two steps per cycle).

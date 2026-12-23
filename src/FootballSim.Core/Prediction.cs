@@ -21,6 +21,7 @@ namespace FootballSim
             m.giveGoFrom = (int[])giveGoFrom.Clone();
             m.giveGoUntil = (int[])giveGoUntil.Clone();
             m.Contacted = null;
+            m.Log = null;
             return m;
         }
     }

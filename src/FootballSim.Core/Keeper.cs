@@ -96,12 +96,7 @@ namespace FootballSim
             int g = -Direction(k.Team);
             if (hold)
             {
-                stats.Catches++;
-                k.Holding = true;
-                k.HoldTick = Tick;
-                Carrier = k.Id;
-                k.Decision = Tick + 160 + (int)(Rand() * 100);
-                HoldBall(k);
+                Catch(k, 160, 100);
                 return;
             }
             stats.Parries++;
