@@ -7,7 +7,7 @@ internal sealed class Shirts
     public const int Columns = 6, Rows = 4, Badge = 22;
     private const int Cell = 320;
     private readonly SubViewport page;
-    private readonly Label[] names = new Label[22];
+    private readonly Label[] names = new Label[22], numbers = new Label[22];
     private readonly Painter badges;
     private Fixture? fixture;
 
@@ -20,7 +20,7 @@ internal sealed class Shirts
         {
             var corner = Corner(i);
             names[i] = Print("", corner, .22f * Cell, 60, 5);
-            Print($"{i % 11 + 1}", corner + new Vector2(0, .24f * Cell), .76f * Cell, 236, 14);
+            numbers[i] = Print("", corner + new Vector2(0, .24f * Cell), .76f * Cell, 236, 14);
         }
         badges = new Painter(page, DrawBadges);
         badges.Board.Size = page.Size;
@@ -58,7 +58,7 @@ internal sealed class Shirts
     public void Print(Fixture fixture)
     {
         this.fixture = fixture;
-        for (int i = 0; i < names.Length; i++) names[i].Text = fixture.Player(i).ToUpperInvariant();
+        for (int i = 0; i < names.Length; i++) (names[i].Text, numbers[i].Text) = (fixture.Player(i).ToUpperInvariant(), $"{fixture.Number(i)}");
         badges.Board.QueueRedraw();
         page.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
     }

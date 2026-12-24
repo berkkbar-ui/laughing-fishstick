@@ -38,7 +38,7 @@ internal sealed class Hud
         newsAt = -10000;
         clockSeconds = -1;
         Array.Clear(reds);
-        Array.Fill(told, (0, Call.None, "", -10000));
+        for (int side = 0; side < 2; side++) told[side] = (0, m.Strategy(side), "", -10000);
         m.Happened += Hear;
     }
 
@@ -225,7 +225,7 @@ internal sealed class Hud
         if (open < .9f) return;
         paint.Crest(club, x + 62, y + 31, .46f);
         paint.Text(fixture.Player(news.Player).ToUpperInvariant(), x + 104, y + 45, 40, Painter.Ice, 0, Painter.Bold);
-        paint.Text(goal ? scoreline : Painter.Number(news.Player % 11 + 1), x + w - 24, y + 45, 40, goal ? Painter.Accent : Painter.Muted, -1, Painter.Bold);
+        paint.Text(goal ? scoreline : Painter.Number(fixture.Number(news.Player)), x + w - 24, y + 45, 40, goal ? Painter.Accent : Painter.Muted, -1, Painter.Bold);
         if (news.Kind is FootballSim.Moment.Yellow or FootballSim.Moment.Red)
             paint.Box(x + w - 100, y + 13, 26, 36, news.Kind == FootballSim.Moment.Red ? Painter.Red : Painter.Yellow, 3);
         paint.Text(headline, x + 30, y + 86, 25, Painter.Ink, 0, Painter.Bold);
@@ -257,7 +257,7 @@ internal sealed class Hud
         const float y = 806, w = 320;
         paint.Slant(x, y, w, 50, Painter.Panel);
         paint.Slant(x, y, 8, 50, club.Shirt);
-        paint.Text(Painter.Number(id % 11 + 1), x + 16, y + 36, 30, Painter.Accent, 44, Painter.Bold);
+        paint.Text(Painter.Number(fixture.Number(id)), x + 16, y + 36, 30, Painter.Accent, 44, Painter.Bold);
         paint.Text(fixture.Player(id), x + 66, y + 35, 28, Painter.Ice, 0, Painter.Semi);
         if (player.Bookings > 0) paint.Box(x + w - 24, y + 14, 14, 20, Painter.Yellow, 2);
         // Stamina.
@@ -429,8 +429,6 @@ internal sealed class Hud
         LineUp(team, Ease(t * 2 - .3) * Ease((Parade.Line - t) * 3));
     }
 
-    private static readonly int[][] Lines = [[1, 4, 3, 3], [1, 4, 4, 2], [1, 3, 5, 2]];
-
     private void LineUp(int team, float open)
     {
         if (open <= 0) return;
@@ -442,25 +440,17 @@ internal sealed class Hud
         if (open < .94f) return;
         paint.Crest(club, x + 84, y + 84, .95f);
         paint.Text(club.Name.ToUpperInvariant(), x + 150, y + 78, 56, Painter.Ice, 0, Painter.Bold);
-        paint.Text(Fixture.Shapes[fixture.Shape[team]], x + 152, y + 112, 27, Painter.Accent, 0, Painter.Bold);
+        var side = fixture.Teams[team];
+        paint.Text($"{Fixture.Shapes[(int)side.Shape]}     rated {side.Rating}", x + 152, y + 112, 27, Painter.Accent, 0, Painter.Bold);
         for (int i = 0; i < 11; i++)
         {
-            float left = x + 40 + i % 4 * 196, top = y + 172 + i / 4 * 42;
-            paint.Text(Painter.Number(i + 1), left, top, 28, Painter.Accent, 32, Painter.Bold);
-            paint.Text(club.Squad[i], left + 42, top, 28, Painter.Ice);
+            float left = x + 40 + i / 4 * 264, top = y + 162 + i % 4 * 36;
+            paint.Text(Painter.Number(side.Players[i].Number), left, top, 28, Painter.Accent, 32, Painter.Bold);
+            paint.Text(fixture.Player(team * 11 + i), left + 42, top, 28, Painter.Ice);
+            paint.Text(side.Position(i).ToString(), left + 158, top, 22, Painter.Muted);
+            paint.Text(Painter.Number(side.Overall(i)), left + 206, top, 28, Painter.Ice, 0, Painter.Bold);
         }
         // The formation, attacking to the right.
-        float px = x + w - 400, py = y + 34, pw = 366, ph = 236;
-        paint.Pitch(px, py, pw, ph, new Color("f4f7ff40"));
-        var lines = Lines[fixture.Shape[team]];
-        int id = 0;
-        for (int line = 0; line < lines.Length; line++)
-            for (int slot = 0; slot < lines[line]; slot++, id++)
-            {
-                float dx = px + pw * (.06f + line * .27f), dy = py + ph * (slot + .5f) / lines[line];
-                paint.Dot(dx, dy, 14, Painter.Ice);
-                paint.Dot(dx, dy, 12, line == 0 ? Club.KeeperShirt(team) : club.Shirt);
-                paint.Text(Painter.Number(id + 1), dx - 14, dy + 7, 19, line == 0 ? Painter.Ink : club.Print, 28, Painter.Bold);
-            }
+        paint.Formation(club, side, team, x + w - 400, y + 34, 366, 236);
     }
 }

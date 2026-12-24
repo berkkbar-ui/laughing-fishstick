@@ -1,20 +1,24 @@
 using Godot;
+using FootballSim;
 using System;
 using System.Collections.Generic;
 
 // All menus: a list of rows per page, each with a value to change or an action to run. Drawn by hand over the 3D picture.
 internal sealed class Menu
 {
-    public enum Page { None, Setup, Settings, Pause, Result }
+    public enum Page { None, Setup, Squad, Settings, Pause, Result }
 
-    private sealed record Row(Rect2 Area, string Name, Func<string>? Value, Action<int> Act, bool Main = false);
+    private sealed record Row(Rect2 Area, string Name, Func<string>? Value, Action<int> Act, bool Main = false, Action<int>? Turn = null);
 
     private readonly Painter paint;
     private readonly Fixture fixture;
     private readonly Settings settings;
     private readonly List<Row> rows = [];
     private readonly Stack<Page> back = new();
+    // Whose keys or squad is on the page.
     private int side;
+    // The player waiting to change places with another, or -1.
+    private int moving = -1;
     private Func<string> score = () => "";
 
     public Page Now { get; private set; } = Page.None;
@@ -51,6 +55,7 @@ internal sealed class Menu
         Now = page;
         Listening = false;
         Notice = "";
+        moving = -1;
         Build();
         Cursor = page == Page.Setup ? rows.Count - 1 : 0;
         paint.Board.Visible = page != Page.None;
@@ -68,15 +73,24 @@ internal sealed class Menu
                     int team = t;
                     float x = t == 0 ? 70 : 1130;
                     Add(x, 470, 400, 56, t == 0 ? "Home club" : "Away club", () => fixture.Club(team).Name, d => { ChangeClub(team, d); Changed(); });
-                    Add(x, 534, 400, 56, t == 0 ? "Home formation" : "Away formation", () => Fixture.Shapes[fixture.Shape[team]],
-                        d => { fixture.Shape[team] = Turn(fixture.Shape[team], d, Fixture.Shapes.Length); Changed(); });
+                    Add(x, 534, 400, 56, t == 0 ? "Home formation" : "Away formation", () => Fixture.Shapes[(int)fixture.Teams[team].Shape],
+                        d => { fixture.Teams[team] = Lineup.Of(fixture.Teams[team].Club, (Shape)Turn((int)fixture.Teams[team].Shape, d, Fixture.Shapes.Length)); Changed(); });
+                    Add(x, 598, 400, 56, t == 0 ? "Home squad" : "Away squad", null, _ => { side = team; Enter(Page.Squad); });
                 }
-                Add(70, 640, 400, 56, "Opponent", () => fixture.TwoPlayers ? "Player 2" : "Computer", _ => { fixture.TwoPlayers = !fixture.TwoPlayers; Changed(); });
-                Add(70, 704, 400, 56, "Difficulty", () => Fixture.Levels[fixture.Level], d => { fixture.Level = Turn(fixture.Level, d, Fixture.Levels.Length); Changed(); });
-                Add(1130, 640, 400, 56, "Half length", () => $"{Fixture.HalfMinutes[fixture.Half]} min", d => { fixture.Half = Turn(fixture.Half, d, Fixture.HalfMinutes.Length); Changed(); });
-                Add(1130, 704, 400, 56, "Kick-off time", () => Stadium.HourNames[fixture.Hour], d => { fixture.Hour = Turn(fixture.Hour, d, Stadium.HourNames.Length); Changed(); });
+                Add(70, 698, 400, 56, "Opponent", () => fixture.TwoPlayers ? "Player 2" : "Computer", _ => { fixture.TwoPlayers = !fixture.TwoPlayers; Changed(); });
+                Add(70, 762, 400, 56, "Difficulty", () => Fixture.Levels[fixture.Level], d => { fixture.Level = Turn(fixture.Level, d, Fixture.Levels.Length); Changed(); });
+                Add(1130, 698, 400, 56, "Half length", () => $"{Fixture.HalfMinutes[fixture.Half]} min", d => { fixture.Half = Turn(fixture.Half, d, Fixture.HalfMinutes.Length); Changed(); });
+                Add(1130, 762, 400, 56, "Kick-off time", () => Stadium.HourNames[fixture.Hour], d => { fixture.Hour = Turn(fixture.Hour, d, Stadium.HourNames.Length); Changed(); });
                 Add(620, 792, 360, 50, "Settings", null, _ => Enter(Page.Settings));
                 Add(620, 706, 360, 72, "Kick off", null, _ => Start(), true);
+                break;
+            case Page.Squad:
+                for (int i = 0; i < 11; i++)
+                {
+                    int place = i;
+                    Add(70, 150 + i * 53, 560, 48, "", null, _ => Pick(place), turn: d => Reassign(place, d));
+                }
+                Add(70, 760, 560, 56, "Back", null, _ => Leave(), true);
                 break;
             case Page.Settings:
                 Add(70, 160, 480, 50, "Picture quality", () => Settings.Qualities[settings.Quality], d => Set(() => settings.Quality = Turn(settings.Quality, d, 3)));
@@ -107,8 +121,8 @@ internal sealed class Menu
                 break;
         }
 
-        void Add(float x, float y, float w, float h, string name, Func<string>? value, Action<int> act, bool main = false) =>
-            rows.Add(new(new(x, y, w, h), name, value, act, main));
+        void Add(float x, float y, float w, float h, string name, Func<string>? value, Action<int> act, bool main = false, Action<int>? turn = null) =>
+            rows.Add(new(new(x, y, w, h), name, value, act, main, turn));
     }
 
     private static int Turn(int value, int by, int count) => (value + by + count) % count;
@@ -119,8 +133,31 @@ internal sealed class Menu
 
     private void ChangeClub(int team, int by)
     {
-        do fixture.Clubs[team] = Turn(fixture.Clubs[team], by, Club.All.Length);
-        while (fixture.Clubs[team] == fixture.Clubs[1 - team]);
+        int club = fixture.Teams[team].Club;
+        do club = Turn(club, by, Club.All.Length);
+        while (club == fixture.Teams[1 - team].Club);
+        fixture.Teams[team] = Lineup.Of(club);
+    }
+
+    // The first player picked waits for the second, and the two change places. The goalkeeper stays where he is.
+    private void Pick(int place)
+    {
+        if (place == 0 || moving == place) moving = -1;
+        else if (moving < 0) moving = place;
+        else
+        {
+            fixture.Teams[side] = fixture.Teams[side].Swap(moving, place);
+            moving = -1;
+            Changed();
+        }
+    }
+
+    private void Reassign(int place, int by)
+    {
+        var team = fixture.Teams[side];
+        var roles = Roles.Of(Positions.Line(team.Position(place)));
+        fixture.Teams[side] = team.With(place, roles[Turn(roles.IndexOf(team.Roles[place]), by, roles.Length)]);
+        Changed();
     }
 
     // Change a setting, save it if it moved, and put it to work.
@@ -162,7 +199,8 @@ internal sealed class Menu
         else if (key == Key.Enter || pad == JoyButton.A) rows[Cursor].Act(1);
         else if (key == Key.Escape || pad == JoyButton.B)
         {
-            if (Now == Page.Pause) Resume();
+            if (moving >= 0) moving = -1;
+            else if (Now == Page.Pause) Resume();
             else if (Now == Page.Result) Quit();
             else Leave();
         }
@@ -187,7 +225,8 @@ internal sealed class Menu
     // A row with a value turns it. Otherwise the cursor moves across.
     private void Sideways(int by)
     {
-        if (rows[Cursor].Value != null && !(Now == Page.Settings && Cursor >= keys)) rows[Cursor].Act(by);
+        if (rows[Cursor].Turn is Action<int> turn) turn(by);
+        else if (rows[Cursor].Value != null && !(Now == Page.Settings && Cursor >= keys)) rows[Cursor].Act(by);
         else Move(by, 0);
     }
 
@@ -221,6 +260,12 @@ internal sealed class Menu
             if (!rows[i].Area.HasPoint(mouse.Position)) continue;
             Hover(i);
             if (e is not InputEventMouseButton { Pressed: true } button) return;
+            if (button.ButtonIndex == MouseButton.Right && rows[i].Turn is Action<int> turn)
+            {
+                turn(1);
+                paint.Board.QueueRedraw();
+                return;
+            }
             bool left = button.ButtonIndex == MouseButton.Right || rows[i].Value != null && button.Position.X < rows[i].Area.GetCenter().X;
             if (button.ButtonIndex is MouseButton.Left or MouseButton.Right) rows[i].Act(left ? -1 : 1);
             paint.Board.QueueRedraw();
@@ -240,15 +285,20 @@ internal sealed class Menu
                 {
                     float x = t == 0 ? 70 : 1130;
                     var club = fixture.Club(t);
-                    paint.Box(x, 170, 400, 436, Painter.Panel, 10);
+                    paint.Box(x, 170, 400, 494, Painter.Panel, 10);
                     paint.Box(x, 170, 400, 7, club.Shirt, 3);
                     paint.Crest(club, x + 200, 296, 1.75f);
                     paint.Text(club.Name.ToUpperInvariant(), x, 448, 58, Painter.Ice, 400, Painter.Bold);
                     paint.Text(t == 0 ? "HOME" : "AWAY", x + 18, 206, 22, Painter.Muted);
                     paint.Text(t == 0 ? "PLAYER 1" : fixture.TwoPlayers ? "PLAYER 2" : "COMPUTER", x + 382, 206, 22, Painter.Accent, -1);
-                    paint.Box(x, 622, 400, 154, Painter.Panel, 10);
+                    paint.Box(x, 680, 400, 154, Painter.Panel, 10);
+                    paint.Text($"RATED {fixture.Teams[t].Rating}", x, 206, 22, Painter.Ice, 400, Painter.Bold);
                 }
                 paint.Box(620, 792, 360, 50, Painter.Panel, 10);
+                Keys(868);
+                break;
+            case Page.Squad:
+                Squad();
                 Keys(868);
                 break;
             case Page.Settings:
@@ -269,7 +319,102 @@ internal sealed class Menu
                 break;
         }
         for (int i = 0; i < rows.Count; i++) Draw(rows[i], i == Cursor);
+        if (Now == Page.Squad) for (int i = 0; i < 11; i++) Man(i);
     }
+
+    // The team's formation, and everything about the player under the cursor.
+    private void Squad()
+    {
+        var team = fixture.Teams[side];
+        var club = fixture.Club(side);
+        paint.Box(0, 0, 1600, 900, new Color("070c1ce0"));
+        paint.Crest(club, 104, 84, .75f);
+        paint.Text($"{club.Name.ToUpperInvariant()} SQUAD", 160, 104, 56, Painter.Ice, 0, Painter.Bold);
+        paint.Text($"rated {team.Rating}", 630, 102, 30, Painter.Accent, -1, Painter.Bold);
+        paint.Text(moving >= 0 ? $"Choose who changes places with {fixture.Player(side * 11 + moving)}" : "A or Enter changes places, left and right the role", 660, 844, 24, moving >= 0 ? Painter.Accent : Painter.Muted);
+        int place = Math.Min(Cursor, 10);
+        paint.Formation(club, team, side, 1196, 150, 334, 215, place);
+        var man = team.Players[place];
+        paint.Box(660, 150, 516, 215, Painter.Panel, 10);
+        paint.Text(Painter.Number(man.Number), 680, 212, 52, Painter.Accent, 0, Painter.Bold);
+        paint.Text(fixture.Player(side * 11 + place).ToUpperInvariant(), 744, 212, 52, Painter.Ice, 0, Painter.Bold);
+        // His overall in each of his positions, and in the place he has now when that is none of them.
+        var at = team.Position(place);
+        string known = $"{man.Main} {man.Overall()}";
+        if (man.Second != man.Main) known += $"     {man.Second} {man.Overall(man.Second)}";
+        if (man.Third != man.Main) known += $"     {man.Third} {man.Overall(man.Third)}";
+        paint.Text(known, 680, 254, 28, Painter.Ice, 0, Painter.Bold);
+        if (!man.Plays(at)) paint.Text($"out of position as {at}: {man.Overall(at)}", 1156, 254, 24, Painter.Warning, -1);
+        paint.Text($"{(man.Foot == 0 ? "Left" : "Right")}-footed, other foot {man.Weak} of 5", 680, 294, 24, Painter.Muted);
+        string gifts = man.First == Talent.None ? "No special strength" : man.Other == Talent.None ? $"{man.First}: {Meaning(man.First)}" : $"{man.First}: {Meaning(man.First)}.  {man.Other}: {Meaning(man.Other)}";
+        paint.Text(gifts, 680, 334, 22, Painter.Ice);
+        // The six main stats, each over the ones it is made of.
+        int first = man.Keeper ? (int)Main.Diving : 0;
+        for (int k = 0; k < 6; k++)
+        {
+            var main = (Main)(first + k);
+            float x = 660 + k % 3 * 294, y = 383 + k / 3 * 216;
+            paint.Box(x, y, 282, 204, Painter.Panel, 8);
+            paint.Text(main.ToString().ToUpperInvariant(), x + 14, y + 30, 25, Painter.Ice, 0, Painter.Bold);
+            paint.Text(Painter.Number(man.Of(main)), x + 268, y + 31, 29, Painter.Accent, -1, Painter.Bold);
+            float line = y + 58;
+            for (int s = 0; s < Profile.All; s++)
+            {
+                if (Squads.Mains[(int)main][s] == 0) continue;
+                int value = man[(Stat)s];
+                paint.Text(Spaced(((Stat)s).ToString()), x + 14, line, 21, Painter.Muted);
+                paint.Box(x + 160, line - 9, 70, 5, new Color("26345e"));
+                paint.Box(x + 160, line - 9, 70 * value / 99f, 5, value >= 80 ? Painter.Accent : value >= 60 ? Painter.Yellow : Painter.Warning);
+                paint.Text(Painter.Number(value), x + 268, line, 22, Painter.Ice, -1, Painter.Bold);
+                line += 27;
+            }
+        }
+    }
+
+    // A player's row: his place, number, name, role and what he is worth there.
+    private void Man(int place)
+    {
+        var team = fixture.Teams[side];
+        bool on = place == Cursor;
+        float y = 150 + place * 53 + 33;
+        var ink = on ? Painter.Ink : Painter.Ice;
+        if (place == moving) paint.Box(62, y - 33, 5, 48, Painter.Accent);
+        paint.Text(team.Position(place).ToString(), 88, y, 24, on ? Painter.Ink : Painter.Muted, 0, Painter.Bold);
+        paint.Text(Painter.Number(team.Players[place].Number), 146, y, 26, on ? Painter.Ink : Painter.Accent, 32, Painter.Bold);
+        paint.Text(fixture.Player(side * 11 + place), 194, y, 28, ink);
+        string role = Spaced(team.Roles[place].ToString());
+        paint.Text(on ? $"‹  {role}  ›" : role, 560, y, 24, on ? Painter.Ink : Painter.Muted, -1);
+        paint.Text(Painter.Number(team.Overall(place)), 616, y, 30, team.Players[place].Plays(team.Position(place)) ? ink : on ? Painter.Red : Painter.Warning, -1, Painter.Bold);
+    }
+
+    // "HugsTheLine" as "Hugs the line".
+    private static string Spaced(string name)
+    {
+        var text = new System.Text.StringBuilder();
+        foreach (char c in name)
+            if (char.IsUpper(c) && text.Length > 0) text.Append(' ').Append(char.ToLowerInvariant(c));
+            else text.Append(c);
+        return text.ToString();
+    }
+
+    private static string Meaning(Talent talent) => talent switch
+    {
+        Talent.Curler => "bends his shots",
+        Talent.Hammer => "accurate power shots",
+        Talent.Switcher => "straight long passes",
+        Talent.Server => "exact crosses",
+        Talent.Specialist => "free kicks, penalties",
+        Talent.Showman => "skill moves",
+        Talent.Starter => "quick first steps",
+        Talent.Engine => "tires slowly",
+        Talent.Sweeper => "long slide tackles",
+        Talent.Reader => "cuts out passes",
+        Talent.Tower => "wins headers",
+        Talent.Oak => "shields the ball",
+        Talent.Mindreader => "reads penalties",
+        Talent.Cat => "quick to low shots",
+        _ => ""
+    };
 
     private void Draw(Row row, bool on)
     {

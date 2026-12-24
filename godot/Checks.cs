@@ -83,7 +83,7 @@ internal sealed class Smoke : Checks
 // --stills=VIEW:TICK[,VIEW:TICK...]: pictures of a CPU match, saved to the user data folder as still-VIEW-TICK.png.
 // The views model, head and rear show one person alone, chosen by the tick: 0 to 24. --clubs=2,3 picks the clubs.
 // --hour=0, 1 or 2 plays it in the afternoon, evening or at night.
-//   menu, settings, pause: the menus     intro: TICK is hundredths of a second into the opening scenes
+//   menu, settings, pause: the menus     squad: the home squad with player TICK chosen     intro: TICK is hundredths of a second into the opening scenes
 //   live: the television picture         cam: the same without graphics
 //   goal, card, corner, freekick, half:  the first such incident of the match, plus TICK ticks
 //   wall, cross, spot, shootout:         a staged free kick at goal, wide free kick, penalty or shootout, plus TICK ticks
@@ -102,7 +102,7 @@ internal sealed class Stills : Checks
             views.Add((pair[0], pair.Length > 1 ? int.Parse(pair[1]) : 0));
         }
         if (int.TryParse(Game.Option("--hour"), out int hour)) game.fixture.Hour = hour;
-        if (Game.Option("--clubs") is string clubs) (game.fixture.Clubs[0], game.fixture.Clubs[1]) = (clubs[0] - '0', clubs[2] - '0');
+        if (Game.Option("--clubs") is string clubs) (game.fixture.Teams[0], game.fixture.Teams[1]) = (Lineup.Of(clubs[0] - '0'), Lineup.Of(clubs[2] - '0'));
         game.Prepare();
         game.audio.Stop();
     }
@@ -141,10 +141,15 @@ internal sealed class Stills : Checks
             Game.Enter(Game.Stage.Live);
             return;
         }
-        if (view is "menu" or "settings")
+        if (view is "menu" or "settings" or "squad")
         {
             Game.Enter(Game.Stage.Menu);
             if (view == "settings") Game.menu.Open(Menu.Page.Settings);
+            if (view == "squad")
+            {
+                Game.menu.Open(Menu.Page.Squad);
+                Game.menu.Hover(tick);
+            }
             return;
         }
         Game.Enter(view == "intro" ? Game.Stage.Intro : Game.Stage.Live);
@@ -194,7 +199,7 @@ internal sealed class Stills : Checks
             return;
         }
         if (view == "intro") Game.StageTime = tick / 100.0;
-        if (view is not "pause") Game.Picture(view is "menu" or "intro" ? 0 : 1e-5f, 0);
+        if (view is not "pause") Game.Picture(view is "menu" or "squad" or "intro" ? 0 : 1e-5f, 0);
         if (view is not ("body" or "face" or "back" or "side" or "keeper"))
         {
             if (view == "cam") Game.hud.Shown = false;

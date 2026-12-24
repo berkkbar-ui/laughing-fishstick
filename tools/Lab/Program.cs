@@ -1,5 +1,8 @@
 // Measures CPU-versus-CPU matches in normal time, several at once.
 //   dotnet run -c Release --project tools/Lab -- play [GAMES] [HALF SECONDS] [HOME LEVEL] [AWAY LEVEL] [FIRST SEED]
+//   dotnet run -c Release --project tools/Lab -- clubs [GAMES] [HALF SECONDS]     every pairing of clubs, and how each club plays
+//   dotnet run -c Release --project tools/Lab -- rated HIGHER LOWER [GAMES] [HALF SECONDS]     the same clubs with everyone rated so
+//   dotnet run -c Release --project tools/Lab -- players          every player's main stats and overalls
 //   dotnet run -c Release --project tools/Lab -- trace SEED TICKS     every CPU decision, missed kick and incident
 //   dotnet run -c Release --project tools/Lab -- speed                cost of a tick and of a snapshot
 using System.Diagnostics;
@@ -14,12 +17,87 @@ switch (args.Length > 0 ? args[0] : "play")
         traced.Happened += e => Console.WriteLine($"t{e.Tick} == {e.Kind} by {e.Player} {(e.Other >= 0 ? "on " + e.Other : "")}");
         for (int i = 0; i < Arg(2, 4000) && traced.State != Phase.Finished; i++) traced.Step();
         break;
+    case "clubs":
+        Clubs(Arg(1, 400), Arg(2, 240));
+        break;
+    case "rated":
+        Rated(Arg(1, 85), Arg(2, 75), Arg(3, 400), Arg(4, 240));
+        break;
+    case "players":
+        Players();
+        break;
     case "speed":
         Speed();
         break;
     default:
         Play(Arg(1, 60), Arg(2, 180), Arg(3, 2), Arg(4, 2), Arg(5, 1));
         break;
+}
+
+static Match Finish(Match m)
+{
+    while (m.State != Phase.Finished) m.Step();
+    return m;
+}
+
+static void Clubs(int games, int half)
+{
+    var clubs = Squads.Clubs;
+    var styles = new Dictionary<string, double>[clubs.Length];
+    for (int i = 0; i < styles.Length; i++) styles[i] = new();
+    for (int a = 0; a < clubs.Length; a++)
+        for (int b = a + 1; b < clubs.Length; b++)
+        {
+            int home = a, away = b;
+            var played = Enumerable.Range(0, games).AsParallel().AsOrdered().Select(i =>
+                Finish(new Match((uint)(i * 97 + 11), Lineup.Of(i % 2 == 0 ? home : away), Lineup.Of(i % 2 == 0 ? away : home), half, false))).ToArray();
+            double[] goals = new double[2], xg = new double[2];
+            for (int i = 0; i < games; i++)
+                for (int t = 0; t < 2; t++)
+                {
+                    int side = (i + t) % 2, club = side == 0 ? a : b;
+                    var s = played[i].Teams[t];
+                    goals[side] += s.Goals;
+                    xg[side] += s.Xg;
+                    void Count(string what, double by) => styles[club][what] = styles[club].GetValueOrDefault(what) + by / (games * 3);
+                    Count("goals", s.Goals); Count("shots", s.Shots); Count("passes", s.Attempts); Count("completed", s.Completed); Count("ball %", 100.0 * s.Possession / (played[i].Teams[0].Possession + played[i].Teams[1].Possession));
+                    Count("crosses", s.Crosses); Count("headers", s.Headers); Count("through", s.Throughs); Count("runs", s.Runs); Count("long shots", s.LongShots); Count("moves", s.Dribbles);
+                    Count("tackles", s.StandingTackles + s.Slides); Count("intercepted", s.Interceptions); Count("fouls", s.Fouls);
+                }
+            Console.WriteLine($"{clubs[a].Name} - {clubs[b].Name}: {goals[0]} - {goals[1]} goals, {goals[0] / (goals[0] + goals[1]):P1} for {clubs[a].Name}; xG {xg[0] / (xg[0] + xg[1]):P1}");
+        }
+    for (int c = 0; c < clubs.Length; c++)
+        Console.WriteLine($"{clubs[c].Name,-8} {Lineup.Of(c).Rating}  " + string.Join("  ", styles[c].Select(s => $"{s.Key} {s.Value:0.##}")));
+}
+
+static void Rated(int higher, int lower, int games, int half)
+{
+    int clubs = Squads.Clubs.Length;
+    double high = 0, low = 0;
+    foreach (var m in Enumerable.Range(0, games).AsParallel().Select(i =>
+    {
+        // Every pairing of clubs, itself included, and every club as often on either side.
+        int a = i / 2 % clubs, b = i / 2 / clubs % clubs;
+        Lineup strong = Lineup.Of(a).Rated(higher), weak = Lineup.Of(b).Rated(lower);
+        var m = Finish(new Match((uint)(i * 97 + 11), i % 2 == 0 ? strong : weak, i % 2 == 0 ? weak : strong, half, false));
+        return (m.Teams[i % 2].Goals, m.Teams[1 - i % 2].Goals);
+    })) (high, low) = (high + m.Item1, low + m.Item2);
+    Console.WriteLine($"{games} games of 2 x {half} s: {higher} against {lower}: {high} - {low} goals, {high / (high + low):P1} for the better team");
+}
+
+static void Players()
+{
+    foreach (var club in Squads.Clubs)
+    {
+        var team = Lineup.Of(club.Index);
+        Console.WriteLine($"{club.Name}, {club.Shape}, rated {team.Rating}");
+        for (int i = 0; i < 11; i++)
+        {
+            var p = team.Players[i];
+            var mains = Enumerable.Range(p.Keeper ? 6 : 0, 6).Select(k => $"{((Main)k).ToString()[..3]} {p.Of((Main)k)}");
+            Console.WriteLine($"  {p.Number,2} {club.Names[p.Number - 1],-10} {p.Overall(),2} {p.Main,-3} {(p.Second == p.Main ? "" : $"{p.Second} {p.Overall(p.Second)}"),-7} {(p.Third == p.Main ? "" : $"{p.Third} {p.Overall(p.Third)}"),-7} plays {team.Position(i),-3} {team.Overall(i)}  {team.Roles[i],-12} {string.Join("  ", mains)}");
+        }
+    }
 }
 
 static void Speed()
@@ -59,7 +137,7 @@ sealed class Tally
 
     public void Game(uint seed, int half, int home, int away)
     {
-        var m = new Match(seed, (Shape)(seed % 3), (Shape)(seed / 3 % 3), half) { Level = { [0] = home, [1] = away } };
+        var m = new Match(seed, Lineup.Of((int)(seed % 4)), Lineup.Of((int)(seed / 4 % 4)), half) { Level = { [0] = home, [1] = away } };
         m.Contacted += e =>
         {
             if (m.Period > 1) return;

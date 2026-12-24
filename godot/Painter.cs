@@ -1,4 +1,5 @@
 using Godot;
+using FootballSim;
 using System;
 using System.Collections.Generic;
 
@@ -87,6 +88,20 @@ internal sealed class Painter
             float deep = w * .157f, wide = h * .593f, small = w * .052f, narrow = h * .269f;
             Board.DrawRect(new(side == 0 ? x : x + w - deep, mid.Y - wide * .5f, deep, wide), color, false, line);
             Board.DrawRect(new(side == 0 ? x : x + w - small, mid.Y - narrow * .5f, small, narrow), color, false, line);
+        }
+    }
+
+    // Eleven numbered shirts in their places on a pitch, attacking to the right.
+    public void Formation(Club club, Lineup side, int team, float x, float y, float w, float h, int chosen = -1)
+    {
+        Pitch(x, y, w, h, new Color("f4f7ff40"));
+        var places = Positions.Of(side.Shape);
+        for (int i = 0; i < 11; i++)
+        {
+            float dx = x + w * (i == 0 ? .06f : .56f + places[i].X * .0215f), dy = y + h * (.5f - places[i].Y / 54);
+            Dot(dx, dy, i == chosen ? 17 : 14, i == chosen ? Accent : Ice);
+            Dot(dx, dy, 12, i == 0 ? Club.KeeperShirt(team) : club.Shirt);
+            Text(Number(side.Players[i].Number), dx - 14, dy + 7, 19, i == 0 ? Ink : club.Print, 28, Bold);
         }
     }
 

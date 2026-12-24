@@ -26,9 +26,7 @@ namespace FootballSim
             flight = 0;
             duel = Duel11.Waiting;
             int k = penaltyTeam, dir = PenaltyEnd;
-            int candidate = 10 - Teams[k].Kicks % 11;
-            while (Players[11 * k + candidate].SentOff) candidate = (candidate + 10) % 11;
-            Last = Selected[k] = 11 * k + candidate;
+            Last = Selected[k] = PenaltyTaker(k, Teams[k].Kicks);
             Selected[1 - k] = 11 * (1 - k);
             Carrier = Receiver = passer = shooter = -1;
             Ball = new Ball { P = new V(dir * (End - 11), 0), H = R };
@@ -51,6 +49,24 @@ namespace FootballSim
             var keeper = Players[Selected[1 - k]];
             keeper.P = new V(dir * (End - .1f), 0);
             keeper.Face = new V(-dir, 0);
+        }
+
+        // The best at it goes first. The keeper is the last.
+        int PenaltyTaker(int team, int kicks)
+        {
+            int able = 0;
+            for (int i = team * 11; i < team * 11 + 11; i++) if (!Players[i].SentOff) able++;
+            int turn = kicks % able;
+            for (int i = team * 11; i < team * 11 + 11; i++)
+            {
+                if (Players[i].SentOff) continue;
+                int before = 0;
+                for (int j = team * 11; j < team * 11 + 11; j++)
+                    if (!Players[j].SentOff && (Nerve(j) > Nerve(i) || Nerve(j) == Nerve(i) && j > i)) before++;
+                if (before == turn) return i;
+            }
+            return team * 11 + 10;
+            int Nerve(int id) => Players[id].Keeper ? 0 : Players[id].Who[Stat.Penalties];
         }
 
         // Outside the box and its arc, the two sides mixed, ready for a rebound. The other keeper stays at home.
@@ -156,7 +172,7 @@ namespace FootballSim
         {
             duel = Duel11.RunUp;
             float side = Rand() < .5f ? -1 : 1, nerve = Rand();
-            routine.Mark.Y = nerve > .93f ? 0 : side * (1.7f + 1.45f * Rand());
+            routine.Mark.Y = nerve > .93f ? 0 : side * (3.15f - (1.45f - .4f * taker.Is(Stat.Penalties)) * Rand());
             routine.Order = new Command
             {
                 Action = Act.Shoot,
@@ -197,9 +213,9 @@ namespace FootballSim
             int dir = PenaltyEnd;
             var order = routine.Order;
             float held = Math.Clamp((order.Power - .34f) / .66f, 0, 1), run = Len(taker.Velocity) - 4;
-            float inside = taker.KickFoot == 1 ? 1 : -1, wild = .3f + 1.6f * (1 - taker.Skill) + .08f * Max(0, run);
+            float inside = taker.KickFoot == 1 ? 1 : -1, wild = (.48f - .28f * taker.Is(Stat.Penalties)) * (taker.Has(Talent.Specialist) ? .75f : 1) + .08f * Max(0, run);
             // A longer and faster run-up puts more on the ball, and makes it harder to place.
-            float speed = 20 + 6.5f * held + .9f * run + .7f * (routine.Back - 3), height = .2f + 2.75f * held;
+            float speed = 20 + 1.5f * taker.Is(Stat.Penalties) + 6.5f * held + .9f * run + .7f * (routine.Back - 3), height = .2f + 2.75f * held;
             Ball.Spin = Ball.Top = 0;
             if (order.Style is Style.Finesse or Style.LowFinesse) { speed -= 3; wild *= .65f; Ball.Spin = 30 * inside; }
             // The chip down the middle.
@@ -249,7 +265,7 @@ namespace FootballSim
             keeper.Face = new V(-PenaltyEnd, 0);
             keeper.DiveFor = Tick;
             if (Abs(side) < .25f) { GoDown(keeper, default, 2, 30); return; }
-            keeper.Velocity = new V(0, Sign(side) * 3.8f);
+            keeper.Velocity = new V(0, Sign(side) * 3.8f * (1 + .14f * keeper.Is(Stat.Spring)));
             GoDown(keeper, new V(0, Sign(side)), Math.Clamp(height, .2f, 2.2f), DiveTicks);
         }
 
@@ -258,7 +274,7 @@ namespace FootballSim
         {
             keeper.DiveFor = shotTick;
             float side = Rand();
-            side = side < .08f ? 0 : side < .3f + .06f * Level[keeper.Team] ? routine.Mark.Y : Rand() < .5f ? -1 : 1;
+            side = side < .08f ? 0 : side < .3f + .06f * Level[keeper.Team] + (keeper.Has(Talent.Mindreader) ? .2f : 0) ? routine.Mark.Y : Rand() < .5f ? -1 : 1;
             Dive(keeper, Abs(side) < .3f ? 0 : Sign(side), .3f + 1.1f * Rand());
         }
 

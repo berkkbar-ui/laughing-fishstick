@@ -1,0 +1,97 @@
+# The clubs and their players. Everything here is permanent: the game reads this file and changes none of it.
+# Whoever edits it raises Netplay.Protocol, because both sides of an online match must have the same file.
+#
+# Stats go from 1 to 99. 75 is an ordinary professional. Positions, roles and strengths are explained in Ratings.cs.
+
+# What a main stat is made of, in per cent.
+main Pace Acceleration 45 SprintSpeed 55
+main Shooting Finishing 40 LongShots 20 ShotPower 20 Movement 10 Volleys 5 Penalties 5
+main Passing ShortPassing 35 LongPassing 15 Vision 20 Crossing 20 Curve 5 FreeKicks 5
+main Dribbling Dribbling 45 BallControl 30 Agility 10 Balance 5 Reactions 5 Composure 5
+main Defending Marking 30 StandingTackle 30 SlidingTackle 10 Interceptions 20 Heading 10
+main Physical Strength 45 Stamina 25 Aggression 20 Jumping 10
+main Diving Reach 55 Spring 45
+main Handling Catching 65 Parrying 35
+main Kicking KickLength 50 Distribution 50
+main Reflexes Reading 70 Recovery 30
+main Speed Rush 45 Stride 55
+main Positioning Angles 60 Command 40
+
+# What a position asks for, in per cent. This gives a player's overall there.
+position GK  Reach 17 Spring 12 Catching 14 Parrying 9 KickLength 2 Distribution 4 Reading 18 Recovery 8 Rush 2 Stride 2 Angles 8 Command 4
+position CB  Marking 16 StandingTackle 17 SlidingTackle 9 Interceptions 13 Heading 10 Strength 11 Aggression 6 Jumping 4 Reactions 5 ShortPassing 4 BallControl 2 SprintSpeed 3
+position LB  Marking 10 StandingTackle 12 SlidingTackle 11 Interceptions 12 Reactions 8 BallControl 7 Crossing 9 ShortPassing 7 Stamina 8 SprintSpeed 8 Acceleration 6 Heading 2
+position RB  Marking 10 StandingTackle 12 SlidingTackle 11 Interceptions 12 Reactions 8 BallControl 7 Crossing 9 ShortPassing 7 Stamina 8 SprintSpeed 8 Acceleration 6 Heading 2
+position LWB Marking 7 StandingTackle 9 SlidingTackle 8 Interceptions 10 Reactions 8 BallControl 9 Crossing 12 ShortPassing 9 Dribbling 5 Stamina 10 SprintSpeed 7 Acceleration 6
+position RWB Marking 7 StandingTackle 9 SlidingTackle 8 Interceptions 10 Reactions 8 BallControl 9 Crossing 12 ShortPassing 9 Dribbling 5 Stamina 10 SprintSpeed 7 Acceleration 6
+position CDM Marking 9 StandingTackle 13 SlidingTackle 5 Interceptions 14 Reactions 8 Strength 6 Aggression 6 Stamina 7 ShortPassing 14 LongPassing 8 Vision 4 BallControl 6
+position CM  ShortPassing 16 LongPassing 11 Vision 12 BallControl 13 Dribbling 7 Reactions 8 Interceptions 5 StandingTackle 5 Stamina 7 LongShots 5 Finishing 3 Movement 5 Composure 3
+position CAM ShortPassing 15 Vision 14 BallControl 14 Dribbling 13 Reactions 7 Movement 9 Finishing 7 LongShots 6 LongPassing 4 Agility 5 Acceleration 4 Composure 2
+position LM  Crossing 11 Dribbling 14 BallControl 12 ShortPassing 11 Vision 7 Movement 7 Reactions 7 Acceleration 7 SprintSpeed 7 Stamina 6 Finishing 6 LongPassing 5
+position RM  Crossing 11 Dribbling 14 BallControl 12 ShortPassing 11 Vision 7 Movement 7 Reactions 7 Acceleration 7 SprintSpeed 7 Stamina 6 Finishing 6 LongPassing 5
+position LW  Dribbling 16 BallControl 13 Crossing 9 ShortPassing 8 Vision 6 Movement 9 Finishing 9 LongShots 4 Reactions 7 Acceleration 8 SprintSpeed 7 Agility 4
+position RW  Dribbling 16 BallControl 13 Crossing 9 ShortPassing 8 Vision 6 Movement 9 Finishing 9 LongShots 4 Reactions 7 Acceleration 8 SprintSpeed 7 Agility 4
+position ST  Finishing 18 Movement 14 BallControl 10 Heading 9 ShotPower 9 Reactions 8 Dribbling 7 LongShots 4 Volleys 3 Strength 6 SprintSpeed 5 Acceleration 4 ShortPassing 3
+
+# A club: its name, its formation and its plan. Then its players: shirt number, name, stronger foot, how good the other one is
+# (1 to 5), positions with the main one first, role, strengths, and the detailed stats in the order of the headings.
+
+club Harbour 4-3-3 Possession
+#  name       foot  positions    role         strengths          acc spr | fin lon pow mov vol pen | sho lng vis cro cur fre | dri con agi bal rct com | mar sta sli int hea | str end agg jum
+#                                                                  rea spr | cat par | len dis | rdg rec | rus str | ang com
+ 1 Reed       R 3 GK           OffHisLine   Cat                 79  78 |  80  80 |  79  84 |  78  80 |  64  69 |  79  82
+ 2 Okafor     R 3 RB/RWB/CB    Overlaps     Engine              81  77 |  49  51  63  59  46  53 |  74  69  66  79  66  51 |  74  74  78  75  77  78 |  75  74  73  80  64 |  64  86  67  74
+ 3 Costa      R 3 CB           StaysBack    Reader              60  65 |  43  40  63  43  42  44 |  77  74  60  46  45  40 |  58  71  62  62  79  80 |  80  86  76  82  80 |  77  70  80  80
+ 4 Ishikawa   L 4 CB/CDM       StepsUp      Switcher            62  67 |  43  39  56  41  37  45 |  81  78  59  49  43  40 |  53  70  58  60  77  75 |  81  81  74  77  74 |  80  69  73  79
+ 5 Bennett    L 2 LB/LWB       TucksIn      -                   77  74 |  52  56  65  57  49  45 |  81  70  66  72  66  55 |  71  79  75  76  79  73 |  78  78  76  73  61 |  62  77  70  73
+ 6 Silva      R 4 CM/CAM       Attacks      Curler              75  76 |  70  82  80  79  73  71 |  83  79  81  79  86  72 |  83  88  87  78  84  85 |  72  79  68  80  63 |  73  83  77  71
+ 7 Navarro    R 3 CDM/CM/CB    Holds        Reader/Switcher     66  69 |  59  67  73  61  61  61 |  87  87  79  66  64  62 |  73  77  76  73  74  78 |  80  78  78  84  64 |  81  78  81  75
+ 8 Arslan     L 3 CM/CAM/CDM   BoxToBox     Specialist          73  71 |  71  79  77  77  70  74 |  82  78  86  76  82  94 |  74  79  76  78  81  78 |  68  71  68  74  66 |  69  82  70  68
+ 9 Doyle      L 3 RW/RM/CAM    CutsInside   Curler              82  85 |  85  74  74  77  74  72 |  78  68  79  80  84  79 |  80  77  90  79  79  81 |  44  45  42  48  56 |  59  76  57  63
+10 Vega       R 4 ST/CAM       Link         Showman             83  79 |  88  77  84  81  84  83 |  80  64  73  65  78  68 |  80  84  80  76  85  87 |  42  39  37  40  70 |  81  78  75  84
+11 Bako       R 3 LW/LM/ST     HugsTheLine  Starter             91  76 |  71  72  72  78  73  73 |  74  74  80  79  76  70 |  81  76  86  83  74  74 |  39  41  36  48  53 |  57  74  51  65
+
+club Atlas 4-4-2 LongBall
+#  name       foot  positions    role         strengths          acc spr | fin lon pow mov vol pen | sho lng vis cro cur fre | dri con agi bal rct com | mar sta sli int hea | str end agg jum
+#                                                                  rea spr | cat par | len dis | rdg rec | rus str | ang com
+ 1 Novak      R 2 GK           OnHisLine    Mindreader          81  77 |  83  79 |  87  70 |  81  79 |  68  69 |  78  81
+ 2 Santos     R 2 RB/RWB/CB    StaysHome    Sweeper             74  82 |  47  53  67  65  51  50 |  69  71  71  82  71  52 |  66  73  75  77  79  75 |  72  79  80  77  74 |  70  80  82  72
+ 3 Kane       R 3 CB           StepsOut     Tower               68  66 |  44  47  67  47  42  45 |  69  75  56  51  44  43 |  54  68  58  68  77  80 |  80  85  80  79  94 |  87  71  82  91
+ 4 Idris      L 3 CB/CDM       StaysBack    Oak                 59  67 |  41  43  62  41  36  41 |  67  72  56  46  46  36 |  49  66  55  65  74  75 |  80  79  78  74  81 |  89  66  85  81
+ 5 Paz        L 3 LB/LWB/CB    Overlaps     Server              74  79 |  52  58  70  58  49  46 |  72  71  65  87  68  52 |  66  77  73  78  78  75 |  72  81  75  75  71 |  72  81  82  80
+ 6 Andersen   R 3 RM/RW        HugsTheLine  Server              80  87 |  74  78  83  80  72  73 |  75  76  77  89  84  78 |  81  81  81  85  77  76 |  60  60  51  64  61 |  67  82  72  72
+ 7 Keller     R 4 CM/CDM       Holds        Switcher            71  74 |  65  73  84  76  66  71 |  83  90  87  81  73  69 |  77  76  77  83  76  76 |  70  76  67  77  68 |  79  84  77  71
+ 8 Torres     R 3 CM/CAM/CDM   BoxToBox     Hammer              68  71 |  69  81  84  77  64  70 |  80  87  78  74  74  75 |  77  79  74  77  78  76 |  70  73  66  72  67 |  73  79  76  72
+ 9 Aydin      L 2 LM/LW/LWB    TracksBack   Engine              79  78 |  70  73  72  71  72  65 |  72  76  74  79  74  69 |  76  75  78  77  79  71 |  56  58  50  62  64 |  66  82  75  72
+10 Park       R 4 ST           Target       Tower/Oak           72  70 |  84  75  80  85  74  78 |  67  69  70  62  71  71 |  74  81  68  71  77  79 |  40  38  37  45  92 |  89  73  76  89
+11 Sato       L 4 ST/LW        Runner       Hammer              84  86 |  84  73  84  78  79  79 |  64  66  68  63  68  72 |  74  74  68  78  79  78 |  36  40  33  38  76 |  75  70  71  83
+
+club Union 3-5-2 Pressure
+#  name       foot  positions    role         strengths          acc spr | fin lon pow mov vol pen | sho lng vis cro cur fre | dri con agi bal rct com | mar sta sli int hea | str end agg jum
+#                                                                  rea spr | cat par | len dis | rdg rec | rus str | ang com
+ 1 Lindqvist  L 3 GK           OffHisLine   Cat                 76  79 |  82  81 |  77  77 |  78  80 |  71  74 |  80  86
+ 2 Mensah     R 3 CB/RB        StepsOut     Sweeper             64  74 |  33  33  54  34  40  44 |  64  70  53  44  38  34 |  56  60  54  62  78  70 |  81  83  82  82  74 |  82  75  79  76
+ 3 Duarte     R 2 CB           StaysBack    Tower               61  69 |  38  39  57  40  43  46 |  67  72  52  50  40  41 |  54  66  61  67  79  77 |  83  83  78  80  85 |  79  73  83  77
+ 4 Wolff      L 2 CB/LB        StepsOut     Reader              62  66 |  34  40  63  41  40  43 |  67  72  50  47  37  37 |  55  60  60  63  74  75 |  82  81  77  77  77 |  81  70  85  75
+ 5 Petrov     R 3 RWB/RB/RM    Overlaps     Engine              75  83 |  53  51  62  66  51  50 |  80  74  63  77  64  55 |  72  72  78  74  75  70 |  80  77  75  84  72 |  73  94  82  78
+ 6 Achebe     R 3 CM/CDM       BoxToBox     Engine/Oak          78  76 |  72  78  79  79  67  75 |  80  83  80  73  71  73 |  84  81  77  83  80  85 |  72  82  68  75  67 |  86  89  84  76
+ 7 Romano     R 4 CAM/CM/ST    Attacks      Specialist          83  79 |  77  74  81  79  70  86 |  81  81  83  80  76  96 |  82  79  83  79  77  80 |  54  53  51  62  57 |  68  81  66  68
+ 8 Haddad     L 3 CM/CDM/CB    Holds        Reader              71  71 |  67  72  76  76  63  69 |  83  76  75  73  74  73 |  74  83  74  76  82  74 |  72  79  69  82  62 |  73  89  82  67
+ 9 Quinn      L 2 LWB/LB/LM    Overlaps     Server              80  84 |  50  49  61  56  44  49 |  74  71  67  77  59  49 |  68  76  71  75  77  71 |  73  80  73  77  67 |  65  82  73  73
+10 Moreau     R 3 ST/RW        Runner       Starter             83  79 |  78  79  84  82  76  76 |  74  66  67  65  74  70 |  80  76  74  81  79  85 |  40  45  33  46  83 |  84  84  75  78
+11 Tanaka     R 5 ST/CAM/LW    Link         -                   73  80 |  79  71  78  81  79  75 |  80  62  63  58  67  72 |  72  75  78  72  83  81 |  37  41  35  45  71 |  83  86  73  75
+
+club Rovers 4-3-3 Counter
+#  name       foot  positions    role         strengths          acc spr | fin lon pow mov vol pen | sho lng vis cro cur fre | dri con agi bal rct com | mar sta sli int hea | str end agg jum
+#                                                                  rea spr | cat par | len dis | rdg rec | rus str | ang com
+ 1 Walsh      R 3 GK           OnHisLine    Cat                 81  82 |  75  79 |  76  74 |  85  80 |  65  61 |  80  75
+ 2 Diallo     R 3 RB/RWB/RM    Overlaps     Starter             89  86 |  49  58  63  65  50  54 |  71  72  69  80  73  54 |  74  79  78  76  79  74 |  68  75  76  77  71 |  68  83  76  76
+ 3 Ferrer     L 3 CB/LB        StaysBack    Sweeper             74  77 |  42  40  59  42  37  44 |  67  66  57  49  45  36 |  57  60  59  59  72  69 |  76  81  79  80  80 |  81  72  76  76
+ 4 Kowalski   R 2 CB/CDM       StaysBack    Tower               66  69 |  40  41  63  42  37  45 |  67  69  53  42  45  44 |  55  66  58  64  77  68 |  73  83  80  79  83 |  90  68  80  78
+ 5 Marsh      L 3 LB/LWB/CB    StaysHome    -                   80  84 |  53  56  61  64  48  47 |  73  68  64  80  66  54 |  75  73  76  70  78  74 |  75  75  72  76  65 |  66  76  70  76
+ 6 Osei       R 3 CM/CDM       BoxToBox     Engine              89  81 |  73  78  78  75  66  69 |  78  87  79  76  74  77 |  83  78  85  78  77  83 |  68  71  70  76  64 |  71  92  78  71
+ 7 Lund       R 3 CDM/CB/CM    Holds        Switcher            67  69 |  55  67  70  60  58  57 |  78  90  74  65  63  63 |  69  73  68  76  77  76 |  76  82  78  79  73 |  76  77  84  73
+ 8 Baptiste   L 4 CM/CAM/ST    Attacks      Showman             78  76 |  67  79  74  72  66  74 |  83  82  84  72  74  69 |  85  82  82  76  82  77 |  70  71  66  72  65 |  72  78  75  74
+ 9 Rahman     R 3 RW/RM        HugsTheLine  Starter/Showman     87  90 |  81  74  84  80  74  74 |  78  75  80  78  82  75 |  91  80  91  88  83  79 |  38  46  48  52  58 |  64  79  68  73
+10 Castro     R 4 ST/RW        Runner       Curler              86  92 |  86  75  81  86  81  81 |  69  59  70  64  75  70 |  77  75  84  73  84  81 |  35  35  40  47  72 |  76  78  78  82
+11 Yilmaz     R 2 LW/LM/ST     CutsInside   Curler/Showman      88  91 |  81  83  73  79  72  74 |  77  69  78  78  77  78 |  87  77  87  81  77  78 |  36  47  43  42  54 |  57  74  59  65

@@ -24,7 +24,7 @@ public class Determinism
     public void ComputersPlayTheSameMatch(uint seed, ulong expected)
     {
         var h = new Hash();
-        var m = new Match(seed, halfSeconds: 180, knockout: false);
+        var m = new Match(seed, Lineup.Of((int)seed % 4), Lineup.Of((int)(seed / 4) % 4), 180, false);
         while (m.State != Phase.Finished) { m.Step(); h.Add(m); }
         h.Check(expected, $"seed {seed}");
     }
@@ -39,7 +39,7 @@ public class Determinism
         for (uint seed = 1; seed <= 8; seed++)
         {
             var chance = new Random((int)seed);
-            var m = new MatchSetup(seed, (Shape)(seed % 3), (Shape)((seed + 1) % 3), 60, true, 2, 3).Kickoff();
+            var m = new MatchSetup(seed, Lineup.Of((int)seed % 4), Lineup.Of((int)(seed + 1) % 4), 60, true, 2, 3).Kickoff();
             if (seed == 8) m.Stage(Phase.Penalty, 0, default);
             Command home = default, away = default;
             while (m.State != Phase.Finished && m.Tick < 120 * 900)

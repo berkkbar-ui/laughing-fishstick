@@ -3,7 +3,7 @@ using System;
 namespace FootballSim
 {
     // Everything two machines must agree on before a match. The same setup and the same commands give the same match, bit for bit.
-    public readonly record struct MatchSetup(uint Seed, Shape Home, Shape Away, int HalfSeconds, bool Knockout, int HomeLevel, int AwayLevel)
+    public readonly record struct MatchSetup(uint Seed, Lineup Home, Lineup Away, int HalfSeconds, bool Knockout, int HomeLevel, int AwayLevel)
     {
         public Match Kickoff()
         {

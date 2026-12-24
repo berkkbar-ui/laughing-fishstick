@@ -369,16 +369,38 @@ namespace FootballSim
         public V P, Velocity, Face, Lean, Target;
         // The target as last planned, how far that plan moved it, and how far it moves in a tick until the next one.
         public V Planned, Shift, Drift;
-        // Strength decides shoulder contests. Brace is 1 while leaning on an opponent and fades, BraceSide is where he is (+1 left).
-        public float Pace, Skill, Strength = 1, Balance = 1, Brace, BraceSide;
+        // Who he is, the place he plays and his role there. Strange is how little he knows that place, from 0 at home to .75.
+        public Profile Who { get; private set; } = null!;
+        public Position Place { get; private set; }
+        public Role Role { get; private set; }
+        public float Strange { get; private set; }
+        // How far a stat is above 75, in steps of 15: 1 for 90, -1 for 60.
+        public float Is(Stat stat) => Who.Scale(stat);
+        // The same as a share of a perfect execution.
+        public float Rate(Stat stat) => Rate(Who.Scale(stat));
+        public static float Rate(float steps) => .885f + .09f * steps;
+        public bool Has(Talent talent) => Who.Has(talent);
+
+        // What his stats make of his body: top speed (m/s), push-off and grip in a bend (m/s²).
+        public float Pace, Drive, Grip;
+        // Balance is what he has of it at this moment. Brace is 1 while leaning on an opponent and fades, BraceSide is where he is (+1 left).
+        public float Balance = 1, Brace, BraceSide;
         public Touch Contact;
         public bool Rushing;
         // A CPU carrier keeping the ball until something better turns up.
         public bool Holds;
         public float Stride, Shield, Stamina = 1;
         // Preferred foot: 0 left, 1 right. WeakFoot scales accuracy with the other foot (0..1).
-        public int Foot = 1;
-        public float WeakFoot = .5f;
+        public int Foot => Who.Foot;
+        public float WeakFoot => .2f * Who.Weak;
+
+        public void Be(Profile who, Position place, Role role)
+        {
+            (Who, Place, Role, Strange) = (who, place, role, 1 - who.Fit(place));
+            Pace = 7.7f + .5f * Is(Stat.SprintSpeed);
+            Drive = MathGame.PushOff * (1 + .1f * Is(Stat.Acceleration)) * (Has(Talent.Starter) ? 1.06f : 1);
+            Grip = MathGame.Studs * (1 + .1f * Is(Stat.Agility));
+        }
 
         // Timed strike. KickStrike is the tick of boot (or head or hand) contact with the ball.
         public Kick KickKind;
@@ -428,7 +450,7 @@ namespace FootballSim
         public int PushUntil = -1;
         public V PushWay;
         // Ticks he has been holding on to an opponent.
-        public int Grip;
+        public int Clutch;
         // Direction of the strike chosen at wind-up (the body turns toward it).
         public V KickDir;
         // A pressed action waiting for the ball (one-touch passes, volleys, headers).
@@ -464,8 +486,8 @@ namespace FootballSim
             V turn = Unit(desired) * run + Unit(ball - P) * (1 - run);
             float angle = turn.LengthSquared() < .01f ? 0 : Atan2(Face.X * turn.Y - Face.Y * turn.X, V.Dot(Face, turn));
             bool pivot = carrying && !input.Sprint;
-            float rate = Dt * (pivot ? 14f : Max(4.2f, 12 - .9f * Len(Velocity)));
-            Face = Unit(Rotate(Face, Math.Clamp(angle * 18 * Dt, -rate, rate)));
+            float nimble = 1 + .12f * Is(Stat.Agility), rate = Dt * nimble * (pivot ? 14f : Max(4.2f, 12 - .9f * Len(Velocity)));
+            Face = Unit(Rotate(Face, Math.Clamp(angle * 18 * nimble * Dt, -rate, rate)));
             // Running speed is tied to where the body faces: a player cannot sprint sideways or backwards.
             if (!input.Jockey && V.Dot(desired, Face) < .7f * Len(desired)) desired = Limit(desired, 4.2f);
             V acc = Push((desired - Velocity) * 12);
@@ -474,7 +496,8 @@ namespace FootballSim
             Velocity += acc * Dt;
             float speed = Len(Velocity);
             Advance(Dt);
-            Stamina = Math.Clamp(Stamina + Dt * (speed > 6 ? -.022f : speed < 3 ? .014f : .002f), 0, 1);
+            float spent = .022f * (1 - .4f * Is(Stat.Stamina)) * (Has(Talent.Engine) ? .75f : 1);
+            Stamina = Math.Clamp(Stamina + Dt * (speed > 6 ? -spent : speed < 3 ? .014f : .002f), 0, 1);
             if (!carrying) Shield = 0;
             Travel();
             Cooldown--;
@@ -490,7 +513,7 @@ namespace FootballSim
         // How far he runs flat out in a time, from a speed: the exact solution of that push.
         public float Reach(float speed, float time)
         {
-            float gone = Ceiling / PushOff;
+            float gone = Ceiling / Drive;
             return Ceiling * time - (Ceiling - speed) * gone * (1 - Exp(-time / gone));
         }
 
@@ -501,8 +524,8 @@ namespace FootballSim
             distance += .5f * Studs * stop * stop;
             speed = Math.Clamp(speed, 0, .97f * Ceiling);
             // A close guess and one round of Newton's method, which leaves an error of a millisecond.
-            float top = Ceiling, gone = top / PushOff, lack = 1 - speed / top;
-            float ease = 2 * distance / (speed + Sqrt(speed * speed + 2 * PushOff * lack * distance) + .0001f) / gone;
+            float top = Ceiling, gone = top / Drive, lack = 1 - speed / top;
+            float ease = 2 * distance / (speed + Sqrt(speed * speed + 2 * Drive * lack * distance) + .0001f) / gone;
             float time = distance / top + lack * gone * (1 - 1 / (1 + ease + .8f * ease * ease));
             float left = lack * top * Exp(-time / gone);
             time += (distance - top * time + (lack * top - left) * gone) / Max(1, top - left);
@@ -513,10 +536,10 @@ namespace FootballSim
         // turning share what the studs hold.
         V Push(V ask)
         {
-            float speed = Len(Velocity), hold = Studs * Balance * (.9f + .1f * Stamina);
+            float speed = Len(Velocity), firm = Balance * (.9f + .1f * Stamina), hold = Grip * firm;
             V way = speed > .5f ? Velocity / speed : Unit(ask);
             float along = V.Dot(ask, way), across = Cross2(way, ask);
-            float most = along > 0 ? PushOff / Studs * hold * Max(0, 1 - speed / Ceiling) : hold;
+            float most = along > 0 ? Drive * firm * Max(0, 1 - speed / Ceiling) : hold;
             along = Math.Clamp(along, -most, most);
             float side = Sqrt(Max(0, hold * hold - along * along));
             return way * along + Left(way) * Math.Clamp(across, -side, side);

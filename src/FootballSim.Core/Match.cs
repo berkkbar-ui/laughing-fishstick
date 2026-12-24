@@ -53,7 +53,9 @@ namespace FootballSim
             9,
             20
         };
-        readonly Shape homeShape, awayShape;
+        // Who plays where. A person's team starts with its club's plan, like the computer's.
+        readonly (Lineup Home, Lineup Away) lineups;
+        public Lineup Lineup(int team) => team == 0 ? lineups.Home : lineups.Away;
         // The player a switch press takes over: the outfield team-mate closest to where the ball will be, with a bonus for
         // being goal-side of it when defending. Deterministic, never the current player or the keeper.
         public int NextSwitch(int team)
@@ -135,44 +137,31 @@ namespace FootballSim
         // Goals, cards and the like, for commentary, sound and pictures. Not part of the simulation state either.
         public event Action<Incident>? Happened;
         void Tell(Moment kind, int player = -1, int other = -1) => Happened?.Invoke(new Incident(Tick, kind, player, other));
+        // Ordinary men on both sides, for tests and trials.
         public Match(uint seed = 1, Shape a = 0, Shape b = 0, int halfSeconds = 240, bool knockout = true)
+            : this(seed, FootballSim.Lineup.Plain(0, a), FootballSim.Lineup.Plain(1, b), halfSeconds, knockout) { }
+
+        public Match(uint seed, Lineup home, Lineup away, int halfSeconds = 240, bool knockout = true)
         {
             this.seed = seed;
             half = halfSeconds * 120;
             this.knockout = knockout;
-            homeShape = a;
-            awayShape = b;
+            lineups = (home, away);
             for (int i = 0; i < 22; i++)
             {
-                Players[i] = new Player
-                {
-                    Id = i,
-                    Pace = 7.2f + Rand(),
-                    Skill = .79f + .19f * Rand(),
-                    Strength = .85f + .3f * Rand()
-                };
-                float foot = Rand();
-                Players[i].Foot = foot < .24f ? 0 : 1;
-                Players[i].WeakFoot = foot > .94f ? .9f : .35f + .3f * Rand();
+                var side = Lineup(i / 11);
+                Players[i] = new Player { Id = i };
+                Players[i].Be(side.Players[i % 11], side.Position(i % 11), side.Roles[i % 11]);
             }
+            for (int t = 0; t < 2; t++) sides[t].Plan = Lineup(t).Plan;
 
             Kickoff();
         }
 
         V Slot(Player p)
         {
-            int i = p.Id % 11;
-            if (i == 0)
-                return new V(-50, 0);
-            Shape s = p.Team == 0 ? homeShape : awayShape;
-            int back = s == Shape.ThreeFiveTwo ? 3 : 4, mid = s == Shape.FourThreeThree ? 3 : s == Shape.FourFourTwo ? 4 : 5;
-            int row = i <= back ? 0 : i <= back + mid ? 1 : 2;
-            int count = row == 0 ? back : row == 1 ? mid : 10 - back - mid;
-            int col = i - 1 - (row == 0 ? 0 : row == 1 ? back : back + mid);
-            float x = (row - 1) * 14, gap = Min(19, 54f / count);
-            // Three in midfield are a triangle: a holding man in front of the defence and two closer to him.
-            if (row == 1 && mid == 3) (x, gap) = (col == 1 ? -5 : 1, 13);
-            return new V(x, (col - (count - 1) * .5f) * gap);
+            var place = Positions.Of(Lineup(p.Team).Shape)[p.Id % 11];
+            return new V(place.X, place.Y);
         }
 
         // Formation row: 0 defence, 1 midfield, 2 attack.
