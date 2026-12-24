@@ -4,7 +4,7 @@ What has been asked for, with its exact targets, and where each item stands. An 
 target. Targets are never lowered and their measurement never changed. If an approach fails twice, find out why and try a
 different one. Stop only for something that cannot be done without the owner, and then say exactly what is needed.
 
-Order of work: **S (stats) → P1-P3 exports → O online → A, F, V, C, T → L, release**. No balance work before S is finished.
+Order of work: **S (stats) → A (animation) → T (shooting) → O (online) → everything else → L, release**.
 
 ## Checklist
 
@@ -16,27 +16,27 @@ Order of work: **S (stats) → P1-P3 exports → O online → A, F, V, C, T → 
 - [ ] R2 Work through that ranking from the top.
 - [x] R3 One page on how EA Sports FC 27 handles stats, positions, overalls and roles, with sources (official pages and guides). Before S1.
 
-### S Permanent stats, overalls and positions (next; before any balance work)
+### S Permanent stats, overalls and positions (before any balance work)
 Copy how the system works, not EA's names, branding, card designs or real players.
-- [ ] S1 Stats 1-99 for all 44 players in one readable data file. Six main stats: pace, shooting, passing, dribbling, defending, physical.
+- [x] S1 Stats 1-99 for all 44 players in one readable data file. Six main stats: pace, shooting, passing, dribbling, defending, physical.
   Goalkeepers: diving, handling, kicking, reflexes, speed, positioning. Each made of 2 to 6 detailed ones, every one of which changes something in the match.
-- [ ] S2 Positions GK CB LB RB LWB RWB CDM CM CAM LM RM LW RW ST. One main and up to two others per player. The three formations use them.
-- [ ] S3 An overall per position, weighted by what it needs. Out of position: lower overall, and stands and moves less well for the role.
-- [ ] S4 Two or three roles per position group, with visibly different movement.
-- [ ] S5 Up to two special strengths per player, with our own names and a clear effect.
-- [ ] S6 Positions and overalls in the line-ups. A squad screen that shows every stat, swaps two players' positions and chooses roles, on keyboard and controller.
-- [ ] S7 Deterministic; stats and line-up are part of the match setup that online players share; protocol number raised.
+- [x] S2 Positions GK CB LB RB LWB RWB CDM CM CAM LM RM LW RW ST. One main and up to two others per player. The three formations use them.
+- [x] S3 An overall per position, weighted by what it needs. Out of position: lower overall, and stands and moves less well for the role.
+- [x] S4 Two or three roles per position group, with visibly different movement.
+- [x] S5 Up to two special strengths per player, with our own names and a clear effect.
+- [x] S6 Positions and overalls in the line-ups. A squad screen that shows every stat, swaps two players' positions and chooses roles, on keyboard and controller.
+- [x] S7 Deterministic; stats and line-up are part of the match setup that online players share; protocol number raised.
 
 Done when:
-- [ ] S8 a player has the same stats in 100 matches with different seeds
-- [ ] S9 for every detailed stat, a test shows 90 clearly beating 60 at what it controls
-- [ ] S10 centre-backs average higher defending and physical than wingers, wingers higher pace and dribbling
-- [ ] S11 the four clubs play differently, but over 400 matches per pairing each scores 45% to 55% of the goals
-- [ ] S12 a team rated 85 scores 60% to 75% of the goals against one rated 75
-- [ ] S13 goals per match stay within 10% of the baseline below at every half length (3, 4, 5, 6 minutes)
-- [ ] S14 online matches still agree on every platform, and all tests pass
-- [ ] S15 pictures sent: line-up, squad screen, one full player profile
-- [ ] S16 when every point is met: report to the owner, then go on with the rest of this list without waiting
+- [x] S8 a player has the same stats in 100 matches with different seeds
+- [x] S9 for every detailed stat, a test shows 90 clearly beating 60 at what it controls
+- [x] S10 centre-backs average higher defending and physical than wingers, wingers higher pace and dribbling
+- [x] S11 the four clubs play differently, but over 400 matches per pairing each scores 45% to 55% of the goals
+- [x] S12 a team rated 85 scores 60% to 75% of the goals against one rated 75
+- [x] S13 goals per match stay within 10% of the baseline below at every half length (3, 4, 5, 6 minutes)
+- [ ] S14 online matches still agree on every platform, and all tests pass (all tests pass; open: Apple's processors, see Blocked)
+- [x] S15 pictures sent: line-up, squad screen, one full player profile
+- [x] S16 when every point is met: report to the owner, then go on with the rest of this list without waiting
 
 ### A Animation (first priority of what players see)
 - [ ] A1 Joint jerks from about 43 to **10 or fewer** per player per minute, measured as `Scenarios.Everyone()` does today, by fixing the causes
@@ -123,13 +123,31 @@ Tensions inside the newest requests, and how they are read:
 ## Baseline (69a3a76, before any change to gameplay)
 400 matches with 4-minute halves: goals 1.35, xG 0.96, shots 9.86, on target 49%, corners 1.45, passes 79% of 165, fouls 1.53,
 penalties .07. Computers play in 12.0 µs a tick. Joint jerks about 43 per player per minute.
-Goals by half length, 2000 matches each: being measured.
+The generator that chance comes from gave poor numbers for neighbouring seeds. It was replaced before any balancing, and these are the
+goals per match of the old rules with the new generator, 2000 matches each: 0.99 (3 minutes a half), 1.32 (4), 1.72 (5), 2.05 (6).
+
+## Results
+Stats, over 400 matches for each pairing of clubs and 2000 for each half length:
+| Target | Result |
+|---|---|
+| S11 each club 45% to 55% of the goals | 46.1% to 52.1% in all six pairings at all four half lengths |
+| S12 85 against 75: 60% to 75% | 72.2% over 800 matches |
+| S13 goals within 10% of the baseline | 0.96, 1.34, 1.66, 2.03: at most 4% off |
+| S9 90 beats 60 | 41 of 41 detailed stats |
+
+Animation, by `Scenarios.Everyone()`: joint jerks 49 → 9 per player per minute (target 10), slip under a running player 0.28 m/s.
 
 ## Done
 - Determinism proven bit for bit on x64 Linux and Windows and on ARM64 Linux and Windows, with people's commands, penalties and netplay.
-  The two macOS jobs were queued at the last look (run 51649586515).
 
 
-## Blocked, needs the owner
-- Epic developer portal: product, sandbox, deployment and a client, for O2 and O3. The credentials go into the repo's Actions secrets.
+- Review of the whole code: real problems fixed, nothing rewritten that worked.
+
+## Blocked
+- Apple's processors: GitHub has not given a macOS machine to any of three runs ("not acquired by Runner, capacity constraints").
+  `mac.yml` is started again with every merge that changes how a match is computed.
+
+## Needs the owner
+- Epic: ready, the credentials are in the repo's Actions secrets. To be checked with a small workflow before O starts: the secrets exist, the
+  SDK can be downloaded, a device signs in, two players share a lobby and send each other data.
 - The public repo for releases, for L3 and L9.

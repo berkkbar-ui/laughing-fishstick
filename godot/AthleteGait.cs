@@ -4,8 +4,9 @@ using FootballSim;
 // How a footballer runs: gaits by speed and direction, and the steps in between, setting off, braking and going through a bend.
 internal sealed partial class Athlete
 {
-    // Turns of the stride since he set off, with which foot, and how hard he pushes, in g.
-    private float launch = 9, strideWas, push, pushRate, sway, swayRate, bend;
+    // Turns of the stride since he set off, with which foot, and how hard he pushes, in g. bend and off: how much shows of the clips of a bend
+    // and of the first steps.
+    private float launch = 9, strideWas, push, pushRate, sway, swayRate, bend, off;
     private bool launchLeft;
     // Time in a braking clip, how much of it shows, which clip it is and on which side.
     private float brakeTime, braking;
@@ -85,7 +86,10 @@ internal sealed partial class Athlete
         // Through a bend the outer leg lands wide.
         if (bend <= 0) return;
         Bend.Sample(sway > 0 ? phase + .5f : phase, other, sway > 0);
-        into.Blend(other, bend);
+        var steps = into.Weight;
+        into.Blend(other, bend * .4f);
+        into.BlendUpper(other, bend);
+        into.Weight = steps;
     }
 
     // Legs follow the direction of travel: forward, backward and sideways cycles share the simulation's stride phase.
@@ -98,7 +102,7 @@ internal sealed partial class Athlete
             Ready.Sample(beat / Ready.Duration, other, id % 2 == 0);
             pose.Blend(other, set);
         }
-        bend = 0;
+        bend = off = 0;
         float moving = Ease(.12f, .95f, p.Speed);
         if (moving > 0)
         {
@@ -123,11 +127,12 @@ internal sealed partial class Athlete
                 layer.Blend(sideways, side);
             }
             // The first two steps from a standstill: low, on the balls of the feet, with the trunk well ahead of them.
-            float off = Ease(.15f, .5f, push) * (1 - Ease(.62f, 1.1f, launch)) * Ease(.3f, .8f, along);
+            off = Ease(.15f, .5f, push) * (1 - Ease(.62f, 1.1f, launch)) * Ease(.3f, .8f, along);
             if (off > 0)
             {
                 Launch.Sample(launch, other, launchLeft);
                 layer.Blend(other, off);
+                off *= moving;
             }
             // A set defender or keeper keeps the low stance of the trunk and arms while the legs move.
             if (set > 0) layer.BlendUpper(pose, .6f * set * (1 - Ease(2.5f, 5, p.Speed)));

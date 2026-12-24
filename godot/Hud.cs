@@ -438,13 +438,13 @@ internal sealed class Hud
         paint.Box(x, y, w, h, Painter.Panel, 8);
         paint.Box(x, y, w, 6, club.Shirt);
         if (open < .94f) return;
-        paint.Crest(club, x + 84, y + 84, .95f);
+        paint.Crest(club, x + 84, y + 76, .85f);
         paint.Text(club.Name.ToUpperInvariant(), x + 150, y + 78, 56, Painter.Ice, 0, Painter.Bold);
         var side = fixture.Teams[team];
         paint.Text($"{Fixture.Shapes[(int)side.Shape]}     rated {side.Rating}", x + 152, y + 112, 27, Painter.Accent, 0, Painter.Bold);
         for (int i = 0; i < 11; i++)
         {
-            float left = x + 40 + i / 4 * 264, top = y + 162 + i % 4 * 36;
+            float left = x + 40 + i / 4 * 264, top = y + 172 + i % 4 * 35;
             paint.Text(Painter.Number(side.Players[i].Number), left, top, 28, Painter.Accent, 32, Painter.Bold);
             paint.Text(fixture.Player(team * 11 + i), left + 42, top, 28, Painter.Ice);
             paint.Text(side.Position(i).ToString(), left + 158, top, 22, Painter.Muted);

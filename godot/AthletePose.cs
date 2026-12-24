@@ -441,8 +441,8 @@ internal sealed partial class Athlete
     private void LeanBody(BodyFrame p)
     {
         float free = 1 - busy;
-        // A clip of a bend leans by itself.
-        float roll = Mathf.Clamp(p.Lean, -.42f, .42f) * free * (1 - .5f * bend), pitch = Mathf.Clamp(p.Pitch, -.30f, .22f) * free;
+        // The clips of a bend and of the first steps lean by themselves.
+        float roll = Mathf.Clamp(p.Lean, -.42f, .42f) * free * (1 - .5f * bend), pitch = Mathf.Clamp(p.Pitch, -.30f, .22f) * free * (1 - off);
         if (Mathf.Abs(roll) + Mathf.Abs(pitch) < .002f) return;
         TiltHips(new Quaternion(Vector3.Back, -roll) * new Quaternion(Vector3.Right, -pitch));
         // The trunk returns half of the way upright and the head stays level.
@@ -610,6 +610,15 @@ internal sealed partial class Athlete
     private static float Floor(float height) => .015f * Mathf.Log(1 + Mathf.Exp(height / .015f));
 
     // Hold each standing foot at the spot where it landed. The lock sits at the ball of the foot, so the heel can lift.
+    // Whether a foot that stays where it is would hang in the air, however low the hips can go.
+    private bool OutOfReach(int side, Vector3 ball, Vector3 place)
+    {
+        var hip = rig.At[Bone.Thigh(side)];
+        var ankle = rig.At[Bone.Foot(side)] + body.GlobalTransform.Basis.Inverse() * (place - ball);
+        float flat = new Vector2(ankle.X - hip.X, ankle.Z - hip.Z).Length(), leg = rig.Thigh + rig.Shin, height = hip.Y - .09f - ankle.Y + rig.Sole(side);
+        return flat * flat + height * height > leg * leg;
+    }
+
     private void Plant(BodyFrame p, float dt, bool jump)
     {
         Span<Vector3> target = stackalloc Vector3[2];
@@ -629,7 +638,8 @@ internal sealed partial class Athlete
             if (!loaded || drift[i].Length() < .05f) stepping[i] = false;
             if (loaded && !locked[i] && !stepping[i]) foothold[i] = ground + drift[i];
             var off = (foothold[i] - ground) with { Y = 0 };
-            stepping[i] |= loaded && off.Length() > LockReach;
+            // Too far off, or behind him at the full stretch of his leg: time for a step.
+            stepping[i] |= loaded && (off.Length() > LockReach || locked[i] && OutOfReach(i, ground, foothold[i]));
             locked[i] = loaded && !stepping[i];
             // A standing foot touches the grass, a moving one clears it, and boots never cut into the pitch. All of this eases in and out:
             // a foot that is held or let go at once would jerk the knee.

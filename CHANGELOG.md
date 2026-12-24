@@ -4,7 +4,7 @@
 
 ### Match play
 - Controls follow the FC and FIFA series: finesse, power, low and chipped shots, driven and lofted through balls, pass and go, fake shots, feints, rolls, stepovers, drag backs and spins, contain, second-man press and calling out the keeper.
-- Halves last 3, 4, 5 or 6 minutes, with about 1.0, 1.4, 1.7 and 2.1 goals a match between two computer sides at Professional.
+- Halves last 3, 4, 5 or 6 minutes, with about 1.0, 1.3, 1.7 and 2.0 goals a match between two computer sides at Professional.
 - Players keep their stats from match to match. Each has 29 detailed stats, or 12 for a goalkeeper, a rating for each position, a role and up to two special strengths, and the four clubs play four kinds of football. They used to get random abilities at every kick-off.
 - Free kicks, corners and penalties have an aim, a run-up and a chosen flight. The wall jumps or creeps, a marker shows where a cross lands, and the taker can call a man short.
 - The D-pad sets the mentality and quick tactics: offside trap, team press, swapped wings, a centre-back forward, counter-attack, possession, high pressure and long ball. The computer uses them by score and minute.
@@ -19,7 +19,7 @@
 - Home and away, the three formations and all four half lengths are balanced over hundreds of matches. 4-3-3 used to score 37 % of the goals against 4-4-2.
 
 ### Presentation
-- Ten new footballers with their own faces, builds and heights of 1.75 to 1.92 m, moved by motion capture: gaits, kicks, headers, dives, skills and celebrations. The foot that carries the weight stays where it was set down, and the body leans and turns with inertia. A movement that interrupts another carries its speed over, knees and elbows bend only the way joints do, and the boot meets the ball.
+- Ten new footballers with their own faces, builds and heights of 1.75 to 1.92 m, moved by motion capture: gaits, kicks, headers, dives, skills and celebrations. The foot that carries the weight stays where it was set down, and the body leans and turns with inertia. Men push off low from a standstill, brake side on or square, lean into bends, and no two run quite alike. Shots, tackles and falls each have three or more forms, and whoever goes down gets up the way people do. A movement that interrupts another carries its speed over, knees and elbows bend only the way joints do, and the boot meets the ball.
 - Faces with eyes that follow the ball, blinking, effort, joy and grief. Kits with crests, numbers and names, draped shorts, knitted socks, sweat and grass stains. Matches in the afternoon, the evening or under floodlights.
 - New stadium, pitch, kits, ball, nets, crowd, light and sound.
 - Walk-out, line-ups, stadium flyover, replays from several angles, cards, set-piece cameras, half-time and full-time statistics.

@@ -96,7 +96,7 @@ jobs:
         run: |
           $v=(Select-String '^config/version="([^"]+)"' godot/project.godot).Matches[0].Groups[1].Value
           "VERSION=$v" >> $env:GITHUB_ENV
-          Invoke-WebRequest https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe -OutFile rcedit.exe
+          Invoke-WebRequest https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe -OutFile rcedit.exe -MaximumRetryCount 5 -RetryIntervalSec 10
           ./tools/Package.ps1 -Editor "$PWD/rcedit.exe"
           Expand-Archive "build/FootballKickOff-$v-win64.zip" build/test
           $p=Start-Process build/test/FootballKickOff.exe -ArgumentList '--headless --fixed-fps 60 -- --smoke' -PassThru
