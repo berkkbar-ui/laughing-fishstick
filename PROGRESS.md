@@ -1,0 +1,136 @@
+# Progress towards 0.4.0 (beta)
+
+What has been asked for, with its exact targets, and where each item stands. An item is ticked only when it meets its
+target. Targets are never lowered and their measurement never changed. If an approach fails twice, find out why and try a
+different one. Stop only for something that cannot be done without the owner, and then say exactly what is needed.
+
+Order of work: **R1 → S (stats) → P1-P3 exports → O online → A, F, V, C, T → L, release**. No balance work before S is finished.
+
+## Checklist
+
+### R Research
+- [ ] R1 `docs/fifa18.md`, before any change to gameplay or animation. Short, with sources (official manual, EA's articles and patch notes,
+  reviews, guides). Covers animation, gameplay and its patches, AI, controls with skill moves and set pieces, presentation, criticism.
+  Each point: what FIFA 18 does, what ours does, whether closing the gap is worth it. Gaps ranked by how much a player notices,
+  with measurable numbers where possible, and what could not be confirmed.
+- [ ] R2 Work through that ranking from the top.
+- [ ] R3 One page on how EA Sports FC 27 handles stats, positions, overalls and roles, with sources (official pages and guides). Before S1.
+
+### S Permanent stats, overalls and positions (next; before any balance work)
+Copy how the system works, not EA's names, branding, card designs or real players.
+- [ ] S1 Stats 1-99 for all 44 players in one readable data file. Six main stats: pace, shooting, passing, dribbling, defending, physical.
+  Goalkeepers: diving, handling, kicking, reflexes, speed, positioning. Each made of 2 to 6 detailed ones, every one of which changes something in the match.
+- [ ] S2 Positions GK CB LB RB LWB RWB CDM CM CAM LM RM LW RW ST. One main and up to two others per player. The three formations use them.
+- [ ] S3 An overall per position, weighted by what it needs. Out of position: lower overall, and stands and moves less well for the role.
+- [ ] S4 Two or three roles per position group, with visibly different movement.
+- [ ] S5 Up to two special strengths per player, with our own names and a clear effect.
+- [ ] S6 Positions and overalls in the line-ups. A squad screen that shows every stat, swaps two players' positions and chooses roles, on keyboard and controller.
+- [ ] S7 Deterministic; stats and line-up are part of the match setup that online players share; protocol number raised.
+
+Done when:
+- [ ] S8 a player has the same stats in 100 matches with different seeds
+- [ ] S9 for every detailed stat, a test shows 90 clearly beating 60 at what it controls
+- [ ] S10 centre-backs average higher defending and physical than wingers, wingers higher pace and dribbling
+- [ ] S11 the four clubs play differently, but over 400 matches per pairing each scores 45% to 55% of the goals
+- [ ] S12 a team rated 85 scores 60% to 75% of the goals against one rated 75
+- [ ] S13 goals per match stay within 10% of the baseline below at every half length (3, 4, 5, 6 minutes)
+- [ ] S14 online matches still agree on every platform, and all tests pass
+- [ ] S15 pictures sent: line-up, squad screen, one full player profile
+
+### A Animation (first priority of what players see)
+- [ ] A1 Joint jerks from about 43 to **10 or fewer** per player per minute, measured as `Scenarios.Everyone()` does today, by fixing the causes
+- [ ] A2 No visible foot sliding
+- [ ] A3 At least **three variations each** of shots, tackles, falls and celebrations
+- [ ] A4 New clips for starting, stopping and sharp turns
+- [ ] A5 Weight and momentum in starting, stopping, turning, dribbling, first touches, passing and shooting; players do not all run alike
+- [ ] A6 Believable shoulder challenges, tackles, stumbles, falls and getting up
+- [ ] A7 Better goalkeeper dives, catches and recoveries
+- [ ] A8 Judged from rendered frames as well as numbers: before and after, match camera and close up, at 30, 60 and 120 fps,
+  until the clips could be shown to a FIFA 18 player. Best clips sent.
+
+### F Players' looks
+- [ ] F1 No broken faces or clipping kits in **20 random close-ups**, including celebrations
+
+### V Presentation
+- [ ] V1 The **five most noticeable** presentation gaps from R1 closed
+
+### C Controls
+- [ ] C1 **Every move in the README** works on keyboard and on controller, checked by automated tests
+
+### T Shooting
+- [ ] T1 Low finesse removed: RB + B, then B gives a normal low shot
+- [ ] T2 Power shot: longer wind-up than a normal shot, ball at least **15% faster**, less accurate, can be blocked during the wind-up;
+  heavier swing, its own sound, short camera shake that can be turned off in the settings
+- [ ] T3 Free kicks: aiming marker that grows with power, and the **first third** of the ball's path
+- [ ] T4 Penalties: aiming marker for the shooter only, growing with power and with holding too long; hidden from both in local two-player matches
+- [ ] T5 Each change has a test and all existing tests pass
+- [ ] T6 Over **200 staged shots from 18 m**, power shots score within **5 percentage points** of normal shots
+- [ ] T7 Computer-taken penalties score **70% to 85%**
+- [ ] T8 One clip each sent: power shot, free kick, penalty
+
+### O Online play, cross-play over Epic Online Services
+- [ ] O1 Same match on x64 and ARM64, Apple Silicon included (see below)
+- [ ] O2 Players on different systems can invite, join and finish a match, on poor connections and when someone drops out
+- [ ] O3 **20 full matches in a row between Windows and Mac** without a desync, including on poor connections
+
+### P Pipeline and performance
+- [ ] P1 Builds, tests and packages for Windows, macOS (including Apple Silicon) and Linux
+- [ ] P2 Everything tested on Windows, Apple Silicon and Linux runners, including full online matches between systems if the pipeline can run them
+- [ ] P3 Stays within the free minutes of a private repo: macOS only when needed
+- [ ] P4 No errors at **30, 60 and 120 fps**, and a measured frame time on the best hardware available
+
+### L Release
+- [ ] L1 First launch, settings, controllers, crash handling, credits and privacy information good enough for a polished game
+- [ ] L2 Asset licences checked, CMU motion capture above all; only invented clubs, players and brands
+- [ ] L3 Release tool, workflows and links moved to a separate public repo holding only releases, a short README and the credits
+- [ ] L4 This repo marked all rights reserved
+- [ ] L5 Free, legitimate code signing looked for; otherwise unsigned with clear install steps for the Windows and macOS warnings
+- [ ] L6 Measurements and pictures before and after show clear improvement in gameplay, animation and visuals
+- [ ] L7 Owner told that everything is ready for the switch. The owner creates the public repo and makes this one private.
+- [ ] L8 Findings, plan and the decisions and accounts needed, sent in one message
+- [ ] L9 0.4.0 published as a **beta** once every item above is met; the notes say plainly what was never tried on real machines
+
+### Standing rules
+- No tournament, career or other new mode. No transfers, player growth, card packs or substitutes.
+- Ask before anything that costs money, submits to a store, deletes branches or changes who can see the repo. Keys never in the repo or chat.
+- Learn from how FIFA 18 plays and feels; copy none of its assets, text, names or branding.
+- Any repo rule, test setup or workflow that slows the work down may be changed or removed.
+- Fix causes. The simulation stays deterministic and independent of Godot. When an intended change moves a tested number, measure it anew and say so.
+- Small tested commits to main. At each milestone: what changed, the evidence, what could not be tested, what is needed.
+  After each area's improvement, push it and send clips or numbers.
+- Only as much store, legal and business work as a safe free release needs.
+
+## Conflicts between requests, and what applies
+| Earlier | Later, applies |
+|---|---|
+| Sold, with store and price to decide | Free. No stores, no pricing, Epic for online services only |
+| Quality "for a paid game" | Same quality bar, for a free game |
+| Published in this repo's releases | Published in a separate public repo; this one goes private |
+| The owner plays and approves the builds, with checklists for it | The owner tests nothing; everything is tested here and the gaps are named in the notes |
+| At least 7/10 in each area, lowest first | The checklist above |
+| Three rounds per area, then list what fell short and release | No limit; released when every item is met |
+| First work: ARM64, exports, online | The stats come right after the research, ahead of these |
+| Work from the top of the FIFA 18 ranking | Nothing that changes the balance before the stats are finished |
+| Goals 40% above expected goals and 1.4 corners are weak spots (no target given) | Goals stay within 10% of today's, so the gap to expected goals has to close from the chances, not by cutting goals |
+
+Tensions inside the newest requests, and how they are read:
+- "All existing tests pass" against removing low finesse: the two tests that ask for low finesse change to expect the normal low shot. No other test is touched for it.
+- "Marker to the shooter only" against "hidden from both": the second is the exception for two players on one screen.
+- FIFA 18 stays the benchmark for play, animation and presentation; FC 27 is the model for the stats only.
+- Windows and Mac matches cost up to ten times the free minutes once the repo is private, so the long runs are done while it is public.
+- The message about stats arrived cut off after "When every point". Whatever followed is not in this list.
+
+## Baseline (69a3a76, before any change to gameplay)
+400 matches with 4-minute halves: goals 1.35, xG 0.96, shots 9.86, on target 49%, corners 1.45, passes 79% of 165, fouls 1.53,
+penalties .07. Computers play in 12.0 µs a tick. Joint jerks about 43 per player per minute.
+Goals by half length, 2000 matches each: being measured.
+
+## Done
+- Determinism proven bit for bit on x64 Linux and Windows and on ARM64 Linux and Windows, with people's commands, penalties and netplay.
+  The two macOS jobs were queued at the last look (run 51649586515).
+
+- Read for R1: FIFA 18 manual, patch notes, EA's talk on motion matching, reviews and guides. The document is being written.
+
+## Blocked, needs the owner
+- Epic developer portal: product, sandbox, deployment and a client, for O2 and O3. The credentials go into the repo's Actions secrets.
+- The public repo for releases, for L3 and L9.
