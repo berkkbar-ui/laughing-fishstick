@@ -59,8 +59,9 @@ def one_off(clip, ref, contact, before, after, rate=60, path=.3):
     return out
 
 
-def kick(name, source, ref, before, after, contact_y=.10):
-    """A recorded kick with the right foot. The ball leaves along +y."""
+def kick(name, source, ref, before, after, contact_y=-.06):
+    """A recorded kick with the right foot. The ball leaves along +y. It is hit beside the standing foot, where the boot is lowest and
+    nearly at its fastest."""
     c = soften_feet(recording(source, ref, 2))
     q = c.joints(ref)
     toe, plant = q[:, INDEX["Toe1"]], q[:, INDEX["Foot0"]]
@@ -80,6 +81,17 @@ def kick(name, source, ref, before, after, contact_y=.10):
     out = one_off(c, ref, k, before, after)
     out.name = name
     return out
+
+
+def compact(clip, bones, gain):
+    """The same move with less swing: every pose of the named bones is brought nearer to the one at contact."""
+    r = local(clip.rotation)
+    k = int(round(-clip.info["start"] * clip.rate))
+    for b in bones:
+        i = INDEX[b]
+        r[:, i] = r[k, i] @ from_rotvec(rotvec(r[k, i].T @ r[:, i]) * gain)
+    clip.rotation = world(r)
+    return clip
 
 
 def sprint(run, fast):
@@ -239,7 +251,7 @@ def library(ref):
 
     # Kicks with the right foot, time 0 at contact.
     put("Shot", kick("", "11_01", ref, .45, .60)), put("Drive", kick("", "10_02", ref, .45, .55))
-    put("Lob", kick("", "10_06", ref, .45, .55)), put("Pass", kick("", "74_05", ref, .36, .45))
+    put("Lob", kick("", "10_06", ref, .45, .55)), put("Pass", compact(kick("", "74_05", ref, .36, .45), ("Thigh1", "Leg1", "Foot1", "Toe1"), .6))
     # Volley: the shot, hit waist high with the trunk falling away.
     v = kick("", "11_01", ref, .45, .60)
     lift = envelope(v, (-.45, 0), (-.16, 6), (0, 26), (.2, 18), (.6, 0))

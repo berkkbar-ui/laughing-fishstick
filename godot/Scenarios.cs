@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using V = System.Numerics.Vector2;
 
-// --scenarios: staged situations played through the real match, controls, menus and rig, then measured.
+// --scenarios: staged situations played through the real match, controls, menus and rig, then measured. --scenarios=Runs,Saves plays only these.
 internal sealed class Scenarios(Game game) : Checks(game)
 {
     private readonly List<string> failures = [];
@@ -19,18 +19,9 @@ internal sealed class Scenarios(Game game) : Checks(game)
     public override void Frame()
     {
         Game.audio.Stop();
-        Levels();
-        Menus();
-        Buttons();
-        Run("sprint", 260, 120, t => new Command { Move = V.UnitX, Sprint = true }, 6.5f, .02f);
-        Run("dribble", 360, 60, t => new Command { Move = t < 180 ? V.UnitX : new V(.7f, .7f) }, 4, .4f, true);
-        Everyone();
-        Strikes();
-        Skills();
-        DeadBalls();
-        Tackles();
-        Header();
-        Saves();
+        Action[] all = [Levels, Menus, Buttons, Runs, Everyone, Strikes, Skills, DeadBalls, Tackles, Header, Saves];
+        foreach (var scenario in all)
+            if (Game.Option("--scenarios") is "" or null || Game.Option("--scenarios")!.Split(',').Contains(scenario.Method.Name)) scenario();
         GD.Print(failures.Count == 0 ? "SCENARIOS PASSED" : $"SCENARIOS FAILED ({failures.Count})");
         foreach (string f in failures) GD.Print("  " + f);
         Finish(failures.Count == 0);
@@ -40,6 +31,12 @@ internal sealed class Scenarios(Game game) : Checks(game)
     {
         GD.Print((ok ? "  ok   " : "  FAIL ") + what);
         if (!ok) failures.Add(what);
+    }
+
+    private void Runs()
+    {
+        Run("sprint", 260, 120, t => new Command { Move = V.UnitX, Sprint = true }, 6.5f, .02f);
+        Run("dribble", 360, 60, t => new Command { Move = t < 180 ? V.UnitX : new V(.7f, .7f) }, 4, .4f, true);
     }
 
     // The level is the opponent's. Against the computer the player's own team-mates stay at the baseline.
@@ -109,7 +106,7 @@ internal sealed class Scenarios(Game game) : Checks(game)
         GD.Print($"  slip under a running player {slip / steps:F2} m/s, jumps {jumps / minutes:F1} and snaps of a joint {snaps / minutes:F0} a player and minute");
         Check(slip / steps < .35, "running feet hold the ground");
         Check(jumps / minutes < 4, "bodies move without jumps");
-        Check(snaps / minutes < 60, "joints turn no harder than a human's");
+        Check(snaps / minutes <= 10, "joints turn no harder than a human's");
     }
 
     // Menus driven by real input, saving to a file of their own.
@@ -298,15 +295,15 @@ internal sealed class Scenarios(Game game) : Checks(game)
         foreach (var p in m.Players)
             if (!active.Contains(p.Id)) (p.P, p.Velocity) = (Park(p.Id), default);
         m.Step(home, away);
-        var picture = Show();
+        var picture = Show(home, away);
         if (!m.Players.All(p => float.IsFinite(p.P.X + p.P.Y) && p.Stamina is >= 0 and <= 1) || !float.IsFinite(m.Ball.P.X + m.Ball.P.Y + m.Ball.H))
             throw new InvalidOperationException($"The match broke at tick {m.Tick}");
         return picture.Bodies[watch];
     }
 
-    private Picture Show()
+    private Picture Show(Command? home = null, Command? away = null)
     {
-        tape.Record();
+        tape.Record(home, away);
         var picture = tape.Read(tape.Now - Tape.Lag).A;
         for (int i = 0; i < 22; i++) People[i].Render(picture.Bodies[i], tape.Now / 120f, 0);
         return picture;
@@ -489,7 +486,7 @@ internal sealed class Scenarios(Game game) : Checks(game)
         Picture Pass(Command home, Command? away = null)
         {
             m.Step(home, away);
-            return Show();
+            return Show(home, away);
         }
     }
 

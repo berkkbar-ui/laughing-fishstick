@@ -12,11 +12,13 @@ internal readonly record struct BodyFrame(Vector3 Position, float Heading, float
     bool Keeper, bool Slide, float Dive, float Altitude, int Hands, float Grip, bool Holding,
     float Gaze, float Nod, float Cheer, float Gloom, float Fall, float Stumble,
     int TouchFoot, float Tap, int TouchKind, Vector3 Dribble, Trick Skill, float SkillAge,
+    float Due, int DueFoot, int DueKind, Vector3 Meet,
     Gesture Gesture, bool Hidden)
 {
     // Someone who only stands or walks.
     public static BodyFrame Standing(Vector3 position, float heading) => new(position, heading, 0, heading, 0, 0, 0, 0, 0, false, false,
         Touch.None, Kick.None, 99, 1, 0, Style.Normal, 1, default, false, false, 0, 0, 0, 0, false, 0, 0, -1, -1, 99, 99, 0, 99, 0, default, Trick.None, 99,
+        99, 0, 0, default,
         Gesture.None, false);
 
     // The body between two recorded ticks.
@@ -45,6 +47,7 @@ internal readonly record struct BodyFrame(Vector3 Position, float Heading, float
             SkillAge = a.SkillAge + dt,
             Age = a.Age + dt,
             Tap = a.Tap + dt,
+            Due = a.Due > 9 ? a.Due : Math.Max(0, a.Due - dt),
             Grip = Mathf.Lerp(a.Grip, b.Grip, t)
         };
     }
@@ -120,7 +123,7 @@ internal sealed partial class Athlete
             action, kick, (match.Tick - actionTick) / 120f, duration, power, style, foot, target,
             p.Keeper, sliding, dive, altitude, hands, grip, p.Holding,
             gaze, nod, cheer, gloom, (match.Tick - p.FallTick) / 120f, (match.Tick - p.StumbleTick) / 120f,
-            p.TouchFoot, (match.Tick - p.TouchTick) / 120f, p.TouchKind, touchPoint, match.Tick - p.TrickTick < 130 ? p.Trick : Trick.None, (match.Tick - p.TrickTick) / 120f,
+            p.TouchFoot, (match.Tick - p.TouchTick) / 120f, p.TouchKind, touchPoint, match.Tick - p.TrickTick < 130 ? p.Trick : Trick.None, (match.Tick - p.TrickTick) / 120f, 99, 0, 0, default,
             Gesture.None, p.SentOff && match.State != Phase.Stopped);
     }
 

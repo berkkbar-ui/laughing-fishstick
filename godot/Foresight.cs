@@ -1,0 +1,44 @@
+using Godot;
+using FootballSim;
+using System;
+
+// The next touch of the ball by one player: when, with which foot, and where the ball lies then, seen from his body.
+internal readonly record struct Meeting(int Tick, int Foot, int Kind, Vector3 Ball)
+{
+    public static Meeting Of(Player p, Match m)
+    {
+        var to = m.Ball.P - p.P;
+        return new(m.Tick, p.TouchFoot, p.TouchKind, new(to.X * p.Face.Y - to.Y * p.Face.X, m.Ball.H, -(to.X * p.Face.X + to.Y * p.Face.Y)));
+    }
+}
+
+// Plays a copy of the match a little ahead of the real one, so that a boot is on its way before the ball is touched. Whoever
+// steers may do something else than hold his course: then nothing comes of it and the boot swings back.
+internal sealed class Foresight
+{
+    // Ticks looked ahead, and ticks from one look to the next.
+    private const int Ahead = 14, Every = 2;
+    private readonly Meeting[] next = new Meeting[22];
+    private Match? copy;
+
+    public void Look(Match match, Command? home, Command? away)
+    {
+        if (match.State != Phase.Play) { Array.Clear(next); return; }
+        if (match.Tick % Every != 0) return;
+        if (copy == null) copy = match.Snapshot(); else copy.Restore(match);
+        Array.Clear(next);
+        var (h, a) = (Held(home), Held(away));
+        for (int i = 0; i < Ahead && copy.State == Phase.Play; i++)
+        {
+            copy.Repeat(h, a);
+            foreach (var p in copy.Players)
+                if (p.TouchTick == copy.Tick && next[p.Id].Tick == 0) next[p.Id] = Meeting.Of(p, copy);
+        }
+    }
+
+    // The first touch after a tick, if one is in sight.
+    public Meeting? Next(int player, int tick) => next[player].Tick > tick ? next[player] : null;
+
+    // What somebody goes on doing: the sticks and the held buttons, but no press again.
+    private static Command? Held(Command? given) => given is Command c ? Wire.Unpack(Wire.Held(Wire.Pack(c))) : null;
+}

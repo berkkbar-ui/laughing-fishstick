@@ -26,7 +26,7 @@ godot --headless --path godot --import
 godot --headless --fixed-fps 30 --path godot -- --smoke
 godot --headless --path godot -- --scenarios
 ~~~
-- The scenarios draw every tick. The smoke test draws 30 pictures a second, because motion has to hold at any frame rate.
+- The scenarios draw every tick. `--scenarios=Everyone,Tackles` plays only these (`Scenarios.cs` lists them), so that several processes can share the work. The smoke test draws 30 pictures a second, because motion has to hold at any frame rate.
 - `godot --path godot -- --stills=live:900,goal:200 --seed=5` saves pictures to the user data folder. Look at them after every visual change. `Checks.cs` lists the views, among them `model`, `head`, `legs` and `rear` for one footballer up close, and `--hour` and `--clubs` choose the light and the kits.
 - `dotnet run -c Release --project tools/Lab -- play 200 240` reports goals, shots, passes and more over 200 matches with four-minute halves, `-- clubs` every pairing of clubs, and `-- speed` the cost of a tick. Run it before and after a change to gameplay.
 - Never loosen or delete an assertion just to pass. When an intended change moves a measured value, measure it anew and say so. A mean over few matches scatters: with 40 matches goals are only good to a fifth. Replace the golden hashes in `Determinism.cs` only for intended changes to gameplay.
