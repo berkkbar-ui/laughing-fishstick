@@ -84,7 +84,7 @@ namespace FootballSim
             double r = xd - n * Ln2;
             double r2 = r * r;
             double p = 1 + r + r2 * (.5 + r * (1.0 / 6 + r * (1.0 / 24 + r * (1.0 / 120 + r * (1.0 / 720 + r * (1.0 / 5040 + r * (1.0 / 40320 + r * (1.0 / 362880 + r / 3628800))))))));
-            return (float)Math.ScaleB(p, n);
+            return (float)(p * BitConverter.Int64BitsToDouble((long)(n + 1023) << 52));
         }
 
         public static float Log(float x)
@@ -107,7 +107,7 @@ namespace FootballSim
             return (float)(p + exp * Ln2);
         }
 
-        static void SinCos(float x, out float sin, out float cos)
+        public static void SinCos(float x, out float sin, out float cos)
         {
             double xd = x;
             if (xd > 1e7 || xd < -1e7)

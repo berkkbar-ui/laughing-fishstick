@@ -98,16 +98,14 @@ namespace FootballSim
                 if (k < minWind) continue;
                 Kick at = b.H > 1.3f ? Kick.Header : b.H > .36f ? Kick.Volley : kind;
                 if (at == Kick.Header && b.H > 2.45f) continue;
-                // Don't commit to a ball that would require reversing momentum faster
-                // than the 22 m/s² acceleration used by KickMotion.
-                // The body turns toward the strike direction at the wind-up turn rate (see KickMotion).
+                // He does not commit to a ball for which his last steps cannot turn his run in time (see KickMotion). The body turns toward the strike direction at the wind-up turn rate (see KickMotion).
                 float turnAngle = Turn(p.Face, aimDir);
                 V face = Unit(Rotate(p.Face, Math.Clamp(turnAngle, -8 * Dt * k, 8 * Dt * k)));
                 int foot = ChooseFoot(p, p.Face, Ball.P - p.P, aimDir);
                 V need = b.P - ContactPoint(default, face, foot, at);
                 float t = k * Dt, run = Dist(p.P, need);
-                float can = Min(p.Pace, speed + 6 * t) * t + .12f;
-                if (run <= can && Dist(p.P + p.Velocity * t, need) <= 11 * t * t + .14f)
+                float can = p.Reach(speed, t) + .12f;
+                if (run <= can && Dist(p.P + p.Velocity * t, need) <= .5f * Stretch * t * t + .16f)
                 {
                     kind = at;
                     return k;
@@ -158,7 +156,7 @@ namespace FootballSim
                 float approach = p.KickKind is Kick.Shot ? 5.2f : p.KickKind is Kick.Throw or Kick.Punt ? 1.6f : 3.8f;
                 if (setPiece) approach = p.KickKind is Kick.Shot or Kick.Cross or Kick.Loft ? 2.4f : 1.2f;
                 V want = p.Face * Min(approach, Max(Len(p.Velocity), setPiece ? approach : 0));
-                p.Velocity += Limit(want - p.Velocity, 14 * Dt);
+                p.Velocity += Limit(want - p.Velocity, Studs * Dt);
             }
             else
             {
@@ -167,7 +165,7 @@ namespace FootballSim
                 V face = Unit(Rotate(p.Face, Math.Clamp(angle, -turn * k, turn * k)));
                 V need = b.P - (ContactPoint(default, face, p.KickFoot, p.KickKind));
                 V want = Limit((need - p.P) / Max(1, k) / Dt, p.Pace);
-                p.Velocity += Limit(want - p.Velocity, 22 * Dt);
+                p.Velocity += Limit(want - p.Velocity, Stretch * Dt);
             }
             p.Advance(Dt);
             p.Travel();
@@ -294,7 +292,7 @@ namespace FootballSim
             float distance = Dist(Ball.P, new V(dir * End, 0));
             var stats = Teams[t];
             stats.Shots++;
-            stats.Xg += Xg(Ball.P, t, composure);
+            stats.Xg += Xg(Ball.P, t, composure) * (kind == Kick.Header ? .5f : 1);
             stats.ShotDistance += distance;
             if (InBox(Ball.P, dir)) stats.ShotsInBox++;
             if (distance > 20) stats.LongShots++;

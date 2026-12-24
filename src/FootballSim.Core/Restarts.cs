@@ -133,12 +133,12 @@ namespace FootballSim
             taker.Velocity = default;
         }
 
-        // The time before a restart: everyone walks or jogs to his place. Returns whether play resumes this tick.
-        bool Resume(Command? home, Command? away)
+        // The time before a restart: everyone walks or jogs to his place. Play goes on from the next tick.
+        void Resume(Command? home, Command? away)
         {
             if (Clock <= Duration) Added++;
             pause--;
-            if (State == Phase.Stopped) { Linger(); return false; }
+            if (State == Phase.Stopped) { Linger(); return; }
             if (State == Phase.Throw) Ball.H = 1.95f;
             var taker = Players[Last];
             Direct(ref home, ref away);
@@ -155,7 +155,7 @@ namespace FootballSim
                 Separate();
             }
             // A taker who is held up for ten seconds is put in place.
-            if (pause > 0 || !ready && pause > -1200) return false;
+            if (pause > 0 || !ready && pause > -1200) return;
             if (State is Phase.KickOff or Phase.Throw || Dist(taker.P, takeSpot) > 1) Place(taker);
             State = Phase.Play;
             pause = 0;
@@ -163,7 +163,6 @@ namespace FootballSim
             Carrier = Last;
             taker.Decision = Tick + (Shooting ? 110 : 45);
             if (restartKind == Phase.Throw) taker.Holding = true;
-            return true;
         }
 
         // Down on the grass: slide to a halt and stay there.

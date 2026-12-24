@@ -5,9 +5,9 @@ namespace FootballSim.Tests;
 public class Determinism
 {
     [Theory]
-    [InlineData(7u, 0x2ac3343dd6335ffful)]
-    [InlineData(99u, 0x2cb9c183099dcfd9ul)]
-    [InlineData(2024u, 0xcd6a126cf0de7a8cul)]
+    [InlineData(7u, 0xcb20fedcb8a02925ul)]
+    [InlineData(99u, 0x1ba37f4d7ff61d45ul)]
+    [InlineData(2024u, 0x3eed44d8e6a22357ul)]
     public void GoldenHash(uint seed, ulong expected)
     {
         ulong h = 14695981039346656037;

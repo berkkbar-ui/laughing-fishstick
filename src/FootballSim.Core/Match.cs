@@ -129,17 +129,13 @@ namespace FootballSim
             return (seed >> 8) / 16777216f;
         }
 
-        // Short matches compress a game's events into minutes, as arcade football does. From halves of five minutes (1) to
-        // forty-five (0) the sides take more time on the ball and wait longer for the right moment.
-        float Tempo => Math.Clamp(540f * 120 / half - .24f, 0, 1);
-
         // Every physical contact with the ball (boot, head, hands) as it happens: tests and the presentation
         // use it to check and to synchronise contact. Not part of the simulation state.
         public event Action<ContactEvent>? Contacted;
         // Goals, cards and the like, for commentary, sound and pictures. Not part of the simulation state either.
         public event Action<Incident>? Happened;
         void Tell(Moment kind, int player = -1, int other = -1) => Happened?.Invoke(new Incident(Tick, kind, player, other));
-        public Match(uint seed = 1, Shape a = 0, Shape b = 0, int halfSeconds = 2700, bool knockout = true)
+        public Match(uint seed = 1, Shape a = 0, Shape b = 0, int halfSeconds = 240, bool knockout = true)
         {
             this.seed = seed;
             half = halfSeconds * 120;
@@ -173,11 +169,14 @@ namespace FootballSim
             int row = i <= back ? 0 : i <= back + mid ? 1 : 2;
             int count = row == 0 ? back : row == 1 ? mid : 10 - back - mid;
             int col = i - 1 - (row == 0 ? 0 : row == 1 ? back : back + mid);
-            return new V((row - 1) * 14, (col - (count - 1) * .5f) * Min(19, 54f / count));
+            float x = (row - 1) * 14, gap = Min(19, 54f / count);
+            // Three in midfield are a triangle: a holding man in front of the defence and two closer to him.
+            if (row == 1 && mid == 3) (x, gap) = (col == 1 ? -5 : 1, 13);
+            return new V(x, (col - (count - 1) * .5f) * gap);
         }
 
         // Formation row: 0 defence, 1 midfield, 2 attack.
-        int Row(Player p) => p.Keeper ? -1 : Station(p).X < -1 ? 0 : Station(p).X > 1 ? 2 : 1;
+        int Row(Player p) => p.Keeper ? -1 : Station(p).X < -7 ? 0 : Station(p).X > 7 ? 2 : 1;
 
         public void Step(Command? home = null, Command? away = null)
         {
@@ -194,7 +193,7 @@ namespace FootballSim
             if (State == Phase.Goal) { Celebrate(); return; }
             if (Clock >= Duration + Added) { EndPeriod(); return; }
             Clock++;
-            if (State != Phase.Play && !Resume(home, away)) return;
+            if (State != Phase.Play) { Resume(home, away); return; }
 
             // A restart is over once its taker no longer has the ball.
             if (setPiece && Carrier < 0) setPiece = false;

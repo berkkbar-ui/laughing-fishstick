@@ -29,10 +29,12 @@ public class Teamwork(ITestOutputHelper log)
     {
         var m = Carrier(21, new V(-20, 0));
         Assert.Equal(9, m.Carrier);
-        int runs = m.Teams[0].Runs;
+        // The same moment without the order: the team may send a man of its own accord in that very tick.
+        var other = Carrier(21, new V(-20, 0));
+        other.Step(new Command(), new Command());
         m.Step(new Command { Action = Act.Switch }, new Command());
         Assert.Equal(9, m.Selected[0]);
-        Assert.Equal(runs + 1, m.Teams[0].Runs);
+        Assert.Equal(other.Teams[0].Runs + 1, m.Teams[0].Runs);
         var runner = m.Players.Where(p => p.Team == 0).MaxBy(p => p.RunUntil)!;
         Assert.True(runner.RunUntil > m.Tick);
         Assert.False(runner.Keeper);

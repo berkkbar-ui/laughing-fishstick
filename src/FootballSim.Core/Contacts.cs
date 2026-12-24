@@ -78,7 +78,7 @@ namespace FootballSim
             Receiver = passer = shooter = -1;
             p.LastAction = Tick;
             // Time on the ball: a receiver in space settles and looks up before choosing; a pressed one acts quickly.
-            if (fresh) p.Decision = Tick + (human ? 0 : (int)((14 + 10 * (3 - Level[t])) + Rand() * 22 + Math.Min(Space(t, p.P), 8) * 7 + (1 - Tempo) * (60 + Rand() * 90)));
+            if (fresh) p.Decision = Tick + (human ? 0 : (int)((14 + 10 * (3 - Level[t])) + Rand() * 22 + Math.Min(Space(t, p.P), 8) * 7));
             if (fresh && (struck && speed > 6 || speed > (shot ? 12 : 18))) Block(p, shot);
             else if (Ball.H > 1.55f) NodOn(p, speed);
             else Cushion(p, cmd, human, speed);
@@ -117,10 +117,12 @@ namespace FootballSim
             V intent = human ? cmd.Move : FirstTouchDirection(p);
             bool push = intent.LengthSquared() > .1f;
             V along = push ? Unit(intent) : p.Face;
-            float lead = !push ? .45f : human ? (cmd.Sprint ? 2.3f : 1.1f) : 1.0f;
             float quality = Math.Clamp(p.Skill * (1 - .45f * pressure) * (1 - Max(0, speed - 8) / 30) * (Ball.H > .5f ? .85f : 1), .2f, 1);
-            V aim = p.P + p.Velocity * .3f + along * lead;
-            V roll = (aim - Ball.P) / .3f;
+            // Left dead at his feet, or pushed as far ahead as he can follow: further at a sprint than from standing.
+            bool sprint = human && cmd.Sprint;
+            float time = push ? .45f : .3f, pace = Max(0, V.Dot(p.Velocity, along));
+            V aim = push ? Carried(p, along, time, sprint) + along * (.5f + (sprint ? .12f : .06f) * pace) : p.P + p.Velocity * .3f + along * .45f;
+            V roll = (aim - Ball.P) / time;
             float sloppy = (1 - quality) * (Rand() - .5f) * 1.6f;
             Ball.Velocity = Limit(Rotate(roll, sloppy) * (1 + (1 - quality) * (Rand() - .3f)), 12);
             p.Contact = Ball.H > .84f ? Touch.Chest : Touch.Control;

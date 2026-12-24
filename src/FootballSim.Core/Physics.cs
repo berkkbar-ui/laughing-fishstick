@@ -136,12 +136,19 @@ namespace FootballSim
     {
         public const float Dt = 1f / 120, Jog = 5.4f, R = .11f, End = 52.5f, Side = 34, Post = 3.66f, Bar = 2.44f;
         // FIFA posts and bar are 12 cm tubes; centres sit one radius outside the 7.32 x 2.44 m mouth.
-        public const float Tube = .06f, Gravity = 9.81f, Drag = .0105f, RollDecel = 1.28f;
+        public const float Tube = .06f, Gravity = 9.81f, Drag = .0165f, RollDecel = 1.28f;
+        // What the legs can do, in m/s². Professionals push off with 7.4 to 7.8 N per kilogram and brake harder than that. The same
+        // studs hold him in a bend. The last step or two into a strike or a challenge stretches further than that.
+        public const float PushOff = 7.6f, Studs = 9, Stretch = 13;
         public static float Len(V v) => Sqrt(v.X * v.X + v.Y * v.Y);
         public static float Dist(V a, V b) => Len(a - b);
         public static V Unit(V v) => v.LengthSquared() < .00001f ? default : v / Len(v);
         public static V Limit(V v, float m) => v.LengthSquared() > m * m ? Unit(v) * m : v;
-        public static V Rotate(V v, float a) => new V(v.X * Cos(a) - v.Y * Sin(a), v.Y * Cos(a) + v.X * Sin(a));
+        public static V Rotate(V v, float a)
+        {
+            SinCos(a, out float s, out float c);
+            return new V(v.X * c - v.Y * s, v.Y * c + v.X * s);
+        }
         public static V Left(V face) => new V(-face.Y, face.X);
         public static float Cross2(V a, V b) => a.X * b.Y - a.Y * b.X;
         // System.Numerics' own Lerp and Reflect use FMA where the CPU has it, which changes the last bit and
@@ -222,22 +229,21 @@ namespace FootballSim
         // Rotation in rad/s: about the vertical (positive bends the path to its left) and topspin (negative is backspin).
         public float Spin, Top;
 
-        // The drag crisis: the airflow round a football turns turbulent between about 9 and 16 m/s and drag drops to a third.
-        // Wind-tunnel studies put the critical Reynolds number at 2.2-3.3 · 10^5.
+        // The drag crisis: the airflow round a football turns turbulent as it gets faster and drag drops to little more than a third.
+        // Wind tunnels put the end of the drop at a Reynolds number of 2.2-3.0 · 10^5, 15 to 21 m/s.
         static float DragCoefficient(float v)
         {
-            float x = Math.Clamp((v - 9) / 7, 0, 1);
-            return .45f - .27f * x * x * (3 - 2 * x);
+            float x = Math.Clamp((v - 10) / 8, 0, 1);
+            return .45f - .28f * x * x * (3 - 2 * x);
         }
 
-        // Lift per unit of speed from a spin: the lift coefficient grows with the spin parameter Rω/v and saturates.
-        static float Magnus(float spin, float v) => Math.Clamp(Air * R * spin, -Air * .33f * v, Air * .33f * v);
-
-        // One tick of free flight, without the ground.
+        // One tick of free flight, without the ground. The lift coefficient of a spinning ball equals the spin parameter Rω/v
+        // until it saturates, whatever the axis, and the lift costs drag: filmed free kicks have 0.23-0.29 of lift and 0.25-0.30 of drag.
         void Fly()
         {
-            float s = Len(Velocity), v = Sqrt(s * s + Lift * Lift);
-            float drag = Air * DragCoefficient(v) * v, side = Magnus(Spin, v), dip = Magnus(Top, v);
+            float s = Len(Velocity), v = Sqrt(s * s + Lift * Lift), spin = Sqrt(Spin * Spin + Top * Top);
+            float lift = Min(R * spin, .33f * v), force = spin > .01f ? Air * lift / spin : 0;
+            float drag = Air * (DragCoefficient(v) * v + .4f * lift), side = force * Spin, dip = force * Top;
             V along = s > .01f ? Velocity / s : default;
             Velocity += Dt * (new V(-Velocity.Y, Velocity.X) * side - drag * Velocity + along * (dip * Lift));
             Lift -= Dt * (Gravity + drag * Lift + dip * s);
@@ -257,8 +263,8 @@ namespace FootballSim
             Top += 1.5f * change / R;
             Spin *= .7f;
             H = R;
-            // Turf returns about 0.6 of a gentle landing and less of a hard one.
-            Lift = impact > .9f ? impact * Max(.45f, .64f - .012f * impact) : 0;
+            // Good turf returns 0.6 of the speed of a two-metre drop, and less of a harder landing.
+            Lift = impact > .9f ? impact * Max(.45f, .68f - .012f * impact) : 0;
         }
 
         public void Step()
@@ -447,10 +453,8 @@ namespace FootballSim
 
         public void Move(Command input, V ball, bool carrying = false)
         {
-            // Fatigue trims sprint speed and acceleration gradually; a spent player is slower, never unusable.
-            float fit = .88f + .12f * Stamina;
             // With both triggers he keeps facing the ball, or the man in front of him, at a run.
-            float top = input.Jockey ? input.Sprint ? 5 : 3.6f : input.Sprint ? Pace * fit : Jog;
+            float top = input.Jockey ? input.Sprint ? 5 : 3.6f : input.Sprint ? Top : Jog;
             if (carrying) top *= input.Jockey ? .8f : input.Sprint ? .92f : .9f;
             V desired = Limit(input.Move, 1) * top;
             // Getting up after a slide or dive: slow, heavy first steps.
@@ -462,21 +466,60 @@ namespace FootballSim
             bool pivot = carrying && !input.Sprint;
             float rate = Dt * (pivot ? 14f : Max(4.2f, 12 - .9f * Len(Velocity)));
             Face = Unit(Rotate(Face, Math.Clamp(angle * 18 * Dt, -rate, rate)));
-            float brake = V.Dot(Velocity, desired - Velocity) < 0 ? (pivot ? 20 : 15) : 9.5f;
-            V acc = Limit((desired - Velocity) * 12, brake * Balance * (.9f + .1f * Stamina));
             // Running speed is tied to where the body faces: a player cannot sprint sideways or backwards.
+            if (!input.Jockey && V.Dot(desired, Face) < .7f * Len(desired)) desired = Limit(desired, 4.2f);
+            V acc = Push((desired - Velocity) * 12);
             Lean += (acc * .016f - Lean) * Dt * 10;
             Balance += Dt * 4 * (1 - .22f * Abs(Sin(angle)) * Len(Velocity) / 8 - Balance);
             Velocity += acc * Dt;
-            float along = V.Dot(Velocity, Face), speed = Len(Velocity);
-            if (speed > 4.2f && along < speed * .7f && !input.Jockey)
-                Velocity *= 1 - Dt * 2.5f;
+            float speed = Len(Velocity);
             Advance(Dt);
             Stamina = Math.Clamp(Stamina + Dt * (speed > 6 ? -.022f : speed < 3 ? .014f : .002f), 0, 1);
             if (!carrying) Shield = 0;
             Travel();
             Cooldown--;
             Brace = Max(0, Brace - 3 * Dt);
+        }
+
+        // Fatigue trims the sprint gradually: a spent player is slower, never unusable.
+        public float Top => Pace * (.88f + .12f * Stamina);
+
+        // The speed at which his legs have no force left to push with.
+        float Ceiling => 1.03f * Top;
+
+        // How far he runs flat out in a time, from a speed: the exact solution of that push.
+        public float Reach(float speed, float time)
+        {
+            float gone = Ceiling / PushOff;
+            return Ceiling * time - (Ceiling - speed) * gone * (1 - Exp(-time / gone));
+        }
+
+        // How long he needs for a distance from a speed. Running the other way he has to stop first.
+        public float RunTime(float speed, float distance)
+        {
+            float stop = Max(0, -speed) / Studs;
+            distance += .5f * Studs * stop * stop;
+            speed = Math.Clamp(speed, 0, .97f * Ceiling);
+            // A close guess and one round of Newton's method, which leaves an error of a millisecond.
+            float top = Ceiling, gone = top / PushOff, lack = 1 - speed / top;
+            float ease = 2 * distance / (speed + Sqrt(speed * speed + 2 * PushOff * lack * distance) + .0001f) / gone;
+            float time = distance / top + lack * gone * (1 - 1 / (1 + ease + .8f * ease * ease));
+            float left = lack * top * Exp(-time / gone);
+            time += (distance - top * time + (lack * top - left) * gone) / Max(1, top - left);
+            return stop + time;
+        }
+
+        // What he gets of an acceleration he asks for. The push forward fades in a straight line as he gets faster. Braking and
+        // turning share what the studs hold.
+        V Push(V ask)
+        {
+            float speed = Len(Velocity), hold = Studs * Balance * (.9f + .1f * Stamina);
+            V way = speed > .5f ? Velocity / speed : Unit(ask);
+            float along = V.Dot(ask, way), across = Cross2(way, ask);
+            float most = along > 0 ? PushOff / Studs * hold * Max(0, 1 - speed / Ceiling) : hold;
+            along = Math.Clamp(along, -most, most);
+            float side = Sqrt(Max(0, hold * hold - along * along));
+            return way * along + Left(way) * Math.Clamp(across, -side, side);
         }
 
         // Cover the ground of one tick without leaving the pitch surround.

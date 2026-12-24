@@ -182,7 +182,7 @@ namespace FootballSim
         int NextCaller(int team)
         {
             for (int i = routine.Caller < 0 ? team * 11 + 1 : routine.Caller + 1; i < team * 11 + 11; i++)
-                if (i != Last && !Players[i].SentOff && Dist(Players[i].P, restartKind == Phase.Throw ? Ball.P : routine.Mark) < 17) return i;
+                if (i != Last && !Players[i].SentOff && Dist(Players[i].P, restartKind == Phase.Throw ? Ball.P : routine.Mark) < 13) return i;
             return -1;
         }
 

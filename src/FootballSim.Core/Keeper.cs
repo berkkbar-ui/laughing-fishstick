@@ -20,11 +20,11 @@ namespace FootballSim
         // The keeper's speed and his distance from the ball at the latest strike at his goal.
         float keeperPace, keeperGap;
 
-        // Reach of the hands along the dive from the keeper's root, by dive age in ticks.
-        public static float DiveReach(int age) => .5f + 1.18f * Math.Clamp(age / 24f, 0, 1) * (2 - Math.Clamp(age / 24f, 0, 1));
+        // How far his hands are from his hips along the dive, by its age in ticks: 1.4 m at full stretch for a man of 1.88 m.
+        static float DiveReach(int age) => .4f + Math.Clamp(age / 24f, 0, 1) * (2 - Math.Clamp(age / 24f, 0, 1));
         public static float DiveHandHeight(Player k, int age) =>
             1.25f + (Math.Clamp(k.DiveH, LowHands, k.DiveDir == default ? JumpHands : HighHands) - 1.25f) * Math.Clamp(age / 18f, 0, 1);
-        public static V DiveHands(Player k, int age) => k.P + (k.DiveDir == default ? k.Face * .2f : k.DiveDir * (DiveReach(age) * .72f));
+        public static V DiveHands(Player k, int age) => k.P + (k.DiveDir == default ? k.Face * .2f : k.DiveDir * DiveReach(age));
 
         // Where to stand, thought over with the rest of the team every tenth tick.
         void Guard(Player k, V goal, bool attack, V lead)
@@ -160,8 +160,8 @@ namespace FootballSim
             for (int u = 0; u < 90 && Abs(e.P.X) < End; u++) e.Step();
             if ((Abs(e.P.Y) > Post + .35f || e.H > Bar + .3f) && Abs(across) > .9f) { k.DiveFor = shotTick; return; }
             bool central = Abs(across) < .45f, high = b.H > 1.95f;
-            // Too early to leave the ground: the hands should be at full stretch as the ball arrives.
-            if (t > (central ? 24 : 30) && (!central || high))
+            // Too early to leave the ground: the hands should be at full stretch as the ball arrives. For a far corner he goes sooner.
+            if (t > (central ? 24 : Math.Clamp(15 * Abs(across), 30, 40)) && (!central || high))
             {
                 // Meanwhile he moves across to where it will come, and back under one that is dropping behind him.
                 k.Target = new V(b.H > 2.4f ? g * (End - .6f) : k.P.X, Math.Clamp(b.P.Y, -Post, Post));
@@ -181,8 +181,9 @@ namespace FootballSim
                 GoDown(k, default, b.H, 30);
                 return;
             }
-            float need = Max(0, Abs(across) - DiveReach(Math.Min(t, 30)) * .55f);
-            float push = Math.Clamp(need / Max(t * Dt, .12f) + .35f, 1.5f, 2.5f) * (.85f + .15f * k.Skill);
+            // He pushes off sideways at up to 3.8 m/s.
+            float need = Max(0, Abs(across) - DiveReach(t) * .85f);
+            float push = Math.Clamp(need / Max(t * Dt, .12f) + .35f, 1.5f, 3.8f) * (.85f + .15f * k.Skill);
             k.Velocity = new V(k.Velocity.X * .3f, Sign(across) * push);
             GoDown(k, new V(0, Sign(across)), b.H, DiveTicks);
         }

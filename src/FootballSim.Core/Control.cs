@@ -179,6 +179,15 @@ namespace FootballSim
             return foot;
         }
 
+        // Where a man on the ball will be after a time running a new way: as far along it as his legs carry him, and still drifting off
+        // it by what they have to brake of the old one.
+        static V Carried(Player p, V heading, float time, bool sprint)
+        {
+            float along = V.Dot(p.Velocity, heading);
+            V aside = p.Velocity - heading * along;
+            return p.P + heading * Min(p.Reach(Max(0, along), time), (sprint ? p.Pace * .92f : Jog * .9f) * time) + aside * Min(time, Len(aside) / (2 * Studs));
+        }
+
         // Touch the ball if it is due: it has fallen behind the lead the run needs, drifted wide, or the run changes.
         void Tap(Player p, Command order)
         {
@@ -221,11 +230,11 @@ namespace FootballSim
                 Ball.Velocity = Rotate(heading, sloppy) * Math.Clamp(1.4f + .5f * Max(0, V.Dot(rel, heading)), 1.2f, 2.6f);
             else
             {
-                float target = !moving ? 0 : knock ? along : Math.Clamp(Max(along + 1.2f, 2.5f), 0, order.Sprint ? p.Pace * .92f : 5.4f * .9f);
                 float interval = knock ? 1.0f : close ? .34f : Math.Clamp(2 * StepLength(Max(speed, 1)) / Max(speed, 1), .45f, .72f) * (1 - .35f * near);
                 // Knock-on: pushed about two metres beyond where the sprinter will be a second later.
                 if (knock) lead = 1.4f + .08f * Min(Space(p.Team, p.P + want * 6), 12);
-                V goal = !moving && speed < .6f ? p.P + (guard ? heading * .5f : p.Face * .4f) : p.P + heading * (target * interval + lead);
+                V goal = !moving && speed < .6f ? p.P + (guard ? heading * .5f : p.Face * .4f)
+                    : (knock ? p.P + heading * (along * interval) : Carried(p, heading, moving ? interval : 0, order.Sprint)) + heading * lead;
                 V move = goal - Ball.P;
                 Ball.Velocity = Rotate(Unit(move), sloppy) * Min(Len(move) / interval + .5f * 1.6f * interval, knock ? 11 : 10);
             }

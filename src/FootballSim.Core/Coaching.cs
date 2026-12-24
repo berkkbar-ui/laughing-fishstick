@@ -77,7 +77,7 @@ namespace FootballSim
         {
             V slot = Slot(p);
             var side = sides[p.Team];
-            if (side.Swapped && slot.X >= -1 && Abs(slot.Y) > 12) slot.Y = -slot.Y;
+            if (side.Swapped && slot.X >= -1 && Abs(slot.Y) > 14) slot.Y = -slot.Y;
             // Number 4 of a back four, number 3 of a back three.
             if (side.Joined && p.Id % 11 == (Slot(Players[p.Team * 11 + 4]).X < -1 ? 3 : 2)) slot = new V(14, slot.Y * .3f);
             return slot;

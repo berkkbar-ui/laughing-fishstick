@@ -15,7 +15,7 @@ namespace FootballSim
         {
             V delta = p.Target - p.P;
             bool attack = PossessionTeam == p.Team, chasing = p.Id == sides[p.Team].Chaser;
-            var c = Go(p, delta, chasing && !attack || p.Keeper || p.RunUntil > Tick || !attack && InForce(p.Team, Call.Trap) && Row(p) == 0, p.Keeper ? 6 : 4);
+            var c = Go(p, delta, p.Drift / Dt, chasing && !attack || p.Keeper || p.RunUntil > Tick || !attack && InForce(p.Team, Call.Trap) && Row(p) == 0, p.Keeper ? 6 : 4);
             if (p.Id == Carrier) return Carry(p, c);
             bool pending = p.IntentUntil >= Tick;
             // Ball chasers and receivers run to the earliest point where they can meet the ball.
@@ -24,7 +24,7 @@ namespace FootballSim
                 // A through ball is run onto: the receiver keeps going and meets it ahead of him, not by coming back.
                 V meet = Intercept(p, out float when, p.Id == Receiver && through && attack ? Direction(p.Team) : 0);
                 V to = meet - p.P;
-                c = Go(p, to, Len(to) > 2.5f || when > .6f || !attack, 16);
+                c = Go(p, to, default, Len(to) > 2.5f || when > .6f || !attack, 16);
                 if (!pending && (!attack || p.Id != Receiver)) return c;
             }
             if (pending)
@@ -45,6 +45,7 @@ namespace FootballSim
         {
             if (p.Cooldown > 0 || p.Slide > 0 || Ball.H <= .5f && Ball.Lift <= 1 || Tick - Players[Last].LastAction < Reflex) return false;
             int dir = Direction(p.Team);
+            if (Dist(Ball.P + Ball.Velocity * .3f, p.P) > 4.5f) return false;
             var arrive = Ball.After(36);
             if (!InBox(arrive.P, -dir) || arrive.H is < 1 or > 4 || Dist(arrive.P, p.P) > 3) return false;
             c.Action = Act.Loft;
@@ -56,21 +57,24 @@ namespace FootballSim
             return true;
         }
 
-        // Run to a point and stop on it: speed falls with the distance left, so that the legs brake without overshoot. Going
-        // for the ball he brakes late. Without hurry a player jogs, and opens up to a sprint as the way gets longer.
-        static Command Go(Player p, V way, bool hurry, float brake = 4)
+        // Run to a point, which may be moving, and stop on it: he closes on it at a speed he can still brake from in the distance
+        // left. Going for the ball he brakes late. Without hurry a player jogs, and opens up to a sprint as the way gets longer.
+        static Command Go(Player p, V way, V flow, bool hurry, float brake = 4)
         {
             float far = Len(way), most = hurry ? p.Pace : Jog + (p.Pace - Jog) * Math.Clamp((far - 4) / 3, 0, 1);
-            return new Command { Move = far < .02f ? default : way / far * (Min(brake * far, most) / p.Pace), Sprint = true };
+            V close = far < .02f ? default : way / far * Min(brake * far, Sqrt(1.6f * Studs * far));
+            return new Command { Move = Limit(flow + close, most) / p.Pace, Sprint = true };
         }
 
         // A ball in the air is attacked in the box and headed on when an opponent is there too. With time, it is brought down.
         Command MeetCross(Player p, Command c)
         {
             if (p.Cooldown > 0 || p.Kicking(Tick) || Ball.H <= .5f && Ball.Lift <= 1) return c;
+            if (Dist(Ball.P + Ball.Velocity * .25f, p.P) > 4.5f) return c;
             var arrive = Ball.After(30);
             if (Dist(arrive.P, p.P) >= 3.2f || arrive.H <= .4f) return c;
-            if (InBox(Ball.P + Ball.Velocity * .4f, Direction(p.Team)))
+            // Headed at goal from no further than the penalty spot or so: beyond it a header has neither pace nor aim.
+            if (Quality(End - arrive.P.X * Direction(p.Team), Abs(arrive.P.Y), 1) > .27f)
             {
                 c.Action = Act.Shoot;
                 return c;
@@ -88,7 +92,9 @@ namespace FootballSim
             const float soon = Lunge * Dt;
             float toBall = Dist(p.P, Ball.P);
             bool chasing = p.Id == sides[p.Team].Chaser;
-            if (chasing && Dist(p.P, carrier.P) < 3.2f && Len(carrier.Velocity) < 6.5f)
+            // He stands off side-on while the carrier is slow or comes straight at him; from one who is running past him he turns and runs.
+            float pace = Len(carrier.Velocity);
+            if (chasing && Dist(p.P, carrier.P) < 3.2f && (pace < 3.8f || pace < 6.5f && V.Dot(carrier.Velocity, Unit(p.P - carrier.P)) > .85f * pace))
             {
                 c.Jockey = true;
                 c.Sprint = false;
@@ -97,8 +103,7 @@ namespace FootballSim
             float exposed = Dist(bp, carrier.P + carrier.Velocity * soon);
             // From behind in his own box he stays on his feet: a mistimed tackle there is a penalty.
             if (InBox(carrier.P, Direction(carrier.Team)) && V.Dot(p.Face, carrier.Face) > .1f) return c;
-            // Over a full match he waits for his moment instead of diving in.
-            float rate = (.0025f + .0015f * Level[p.Team]) * (.5f + .5f * Tempo);
+            float rate = .0025f + .0015f * Level[p.Team];
             if ((chasing || p.Id == sides[p.Team].Cover) && Dist(p.P + p.Velocity * soon, bp) < 1.2f
                 && (exposed > .6f || carrier.Shield < .2f && V.Dot(p.P - carrier.P, carrier.Face) > .3f)
                 && Rand() < rate * (exposed > .8f ? 6 : 1))
@@ -112,7 +117,7 @@ namespace FootballSim
             if (Len(p.Velocity) > 4 && toBall is > 1.8f and < 6f && (exposed > .75f || carrier.TouchKind == 2 && exposed > .6f) && Slide(p, out V aim))
             {
                 bool danger = carrier.P.X * Direction(carrier.Team) > 15 || V.Dot(carrier.P - p.P, new V(-Direction(p.Team), 0)) > 0;
-                if (danger && Rand() < (.12f + .04f * Level[p.Team]) * (1 + 2 * Tempo)) return Lunging(p, c, aim);
+                if (danger && Rand() < .36f + .12f * Level[p.Team]) return Lunging(p, c, aim);
             }
             return c;
         }
@@ -159,7 +164,7 @@ namespace FootballSim
                 float t = k * Dt;
                 if (b.H > 2.2f) continue;
                 if (forward != 0 && (b.P.X - p.P.X) * forward < -.3f && Len(b.Velocity) > 2.5f) continue;
-                float can = Min(p.Pace, speed + 5 * t) * t + .45f;
+                float can = p.Reach(speed, t) + .45f;
                 if (Dist(p.P, b.P) <= can)
                 {
                     when = t;
@@ -260,7 +265,7 @@ namespace FootballSim
             p.PlanAct = plan.Action;
             p.PlanPower = plan.Power;
             giveGo = plan.Action == Act.Pass && plan.Target >= 0 && Ball.P.X * Direction(p.Team) > 10 && Rand() < .3f ? p.Id : -1;
-            p.Decision = Tick + 8 + 5 * (3 - Level[p.Team]) + (int)(Rand() * 6) + (int)((1 - Tempo) * (30 + Rand() * 40));
+            p.Decision = Tick + 8 + 5 * (3 - Level[p.Team]) + (int)(Rand() * 6);
             if (plan.Action == Act.None)
             {
                 p.Target = plan.Point;
@@ -316,7 +321,7 @@ namespace FootballSim
                 near = d;
                 foe = o;
             }
-            if (foe == null || Rand() > (.12f + .07f * Level[p.Team] + 1.2f * (p.Skill - .88f)) * (.3f + .7f * Tempo)) return;
+            if (foe == null || Rand() > .12f + .07f * Level[p.Team] + 1.2f * (p.Skill - .88f)) return;
             V gap = Unit(foe.P - p.P), forward = new V(Direction(p.Team), 0);
             float ahead = V.Dot(gap, p.Face);
             if (ahead > .55f && near > 1.1f)
@@ -419,20 +424,20 @@ namespace FootballSim
             if (distance >= 31) return;
             float xg = Xg(Ball.P, p.Team, p.Skill * (1 - .3f * pressure));
             // Inside the box a shot is rarely wrong: the alternatives are crowded and the chance is gone in a moment.
-            float value = xg * (InBox(Ball.P, dir) ? 2.25f + .55f * Tempo : 1.3f) * Jitter(p.Team) - (1 - xg) * Loss;
-            // A clear chance close in is always taken, whatever the tempo.
+            float value = xg * (InBox(Ball.P, dir) ? 2.8f : 1.3f) * Jitter(p.Team) - (1 - xg) * Loss;
+            // A clear chance close in is always taken.
             if (xg > .3f) value = Max(value, xg * 2f);
             // Recycle a screened speculative attempt if the defenders have closed the lane.
             if (distance > 20 && xg < .045f && pressure < .75f) value *= .32f;
             plan.Offer(ref plan.Shot, value, Act.Shoot, plan.Point, -1, .8f);
         }
 
-        // What giving the ball away costs beyond the ground lost: the rest of the move. A long match can afford patience.
-        float Loss => .01f - .005f * Tempo;
+        // What giving the ball away costs beyond the ground lost: the rest of the move.
+        const float Loss = .004f;
 
         // Ground gained counts for itself, and more in a short match, which leaves no time to build up patiently.
         // A side that counters or plays it long values it more, one that keeps the ball less.
-        float Gain(int team, V dest) => (.0015f + .0014f * Tempo) * (dest.X - Ball.P.X) * Direction(team)
+        float Gain(int team, V dest) => .0029f * (dest.X - Ball.P.X) * Direction(team)
             * (sides[team].Plan switch { Call.LongBall => 1.35f, Call.Counter => 1.15f, Call.Possession => .65f, _ => 1 } + .08f * sides[team].Mentality);
 
         // The gain if the ball arrives, less what the other side gains if it does not.
@@ -512,8 +517,7 @@ namespace FootballSim
                 best = ease; sure = keep; safest = point;
             }
             // Holding the ball is worth less the nearer the goal: the defence is setting itself, so act while the chance is there.
-            float patience = Ball.P.X * dir > 28 ? .5f : .6f - .1f * Tempo;
-            float held = sure * Threat(Ball.P, p.Team) * (1 - .75f * pressure) * patience - (1 - sure) * Loss;
+            float held = sure * Threat(Ball.P, p.Team) * (1 - .75f * pressure) * .5f - (1 - sure) * Loss;
             if (held <= plan.Value) return;
             plan.Offer(ref plan.Dribble, held, Act.None, safest, -1, plan.Power);
             plan.Hold = true;

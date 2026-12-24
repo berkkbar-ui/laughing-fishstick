@@ -151,37 +151,38 @@ public class Tackling(ITestOutputHelper log)
         Assert.Fail("Slide never reached the ball");
     }
 
+    // One against one from a run: straight at the defender the ball is often lost, round him it is kept, and it is never simply
+    // knocked too far ahead to reach.
     [Fact]
-    public void Pressure()
+    public void TakingAManOn()
     {
-        int beat = 0, hold = 0, loss = 0;
-        for (int i = 0; i < 120; i++)
+        (int Beat, int Tackled, int Astray) Try(bool round)
         {
-            var m = Scene(i, 0, 0);
-            m.Players[12].P = new V(2 + i % 6 * .3f, i % 15 * .3f - 2);
-            var input = new Command
+            int beat = 0, tackled = 0, astray = 0;
+            for (int i = 0; i < 240; i++)
             {
-                Move = V.Normalize(new V(1, i % 7 * .3f - .9f)),
-                Sprint = i % 2 == 0
-            };
-            for (int j = 0; j < 120; j++)
-            {
-                m.Step(input);
-                if (m.Last >= 11)
-                    break;
+                var m = Scene(i, 0, 0);
+                var (man, foe) = (m.Players[9], m.Players[12]);
+                foe.P = new V(6 + i % 6 * .3f, i % 15 * .3f - 2);
+                (man.Velocity, man.Face, m.Ball.Velocity) = (new V(5, 0), V.UnitX, new V(5.5f, 0));
+                for (int j = 0; j < 240 && m.Last < 11; j++)
+                {
+                    float ahead = foe.P.X - m.Ball.P.X;
+                    float side = !round ? i % 7 * .3f - .9f : ahead is > -.3f and < 3 ? m.Ball.P.Y >= foe.P.Y ? 1.1f : -1.1f : 0;
+                    m.Step(new Command { Move = V.Normalize(new V(1, side)), Sprint = round || i % 2 == 0 });
+                }
+                if (m.Last >= 11) tackled++;
+                else if (V.Distance(m.Ball.P, man.P) > 2.2f) astray++;
+                else if (m.Ball.P.X > foe.P.X + 1) beat++;
             }
-
-            if (m.Last >= 11 || V.Distance(m.Ball.P, m.Players[9].P) > 2.2f)
-                loss++;
-            else if (m.Ball.P.X > m.Players[12].P.X + 1)
-                beat++;
-            else
-                hold++;
+            log.WriteLine($"{(round ? "round him" : "straight at him")}: beaten {beat}, tackled {tackled}, astray {astray} of 240");
+            return (beat, tackled, astray);
         }
-
-        log.WriteLine($"Pressure n=120 beat {beat} hold {hold} loss {loss}");
-        // Measured over 20 blocks of 120 seeds: loss 56-68, beat 6-14.
-        Assert.InRange(loss, 48, 76);
-        Assert.InRange(beat, 3, 20);
+        // Measured over 2400: straight at him 16 % beaten and 51 % tackled, round him 36 % and under 1 %.
+        var (straight, round) = (Try(false), Try(true));
+        Assert.InRange(straight.Beat, 15, 65);
+        Assert.InRange(straight.Tackled, 90, 155);
+        Assert.InRange(round.Beat, 55, 125);
+        Assert.True(round.Tackled < 24 && straight.Astray + round.Astray < 12);
     }
 }

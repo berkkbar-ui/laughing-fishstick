@@ -46,16 +46,31 @@ namespace FootballSim
             }
         }
 
-        // The two outfield players nearest the ball become chaser and cover. 
+        // How soon a defender can be where a man running with the ball will be by then. Whoever trails him never is.
+        static float Confront(Player p, Player carrier)
+        {
+            float there = 0;
+            for (float t = 0; t < 2; t += .2f)
+            {
+                there = Arrive(p, carrier.P + carrier.Velocity * t, 1, 0);
+                if (there <= t + .2f) return there;
+            }
+            return 2 + there;
+        }
+
+        // The two outfield players nearest a loose ball become chaser and cover. Against a man on the ball it is the two who can
+        // confront him first, and the one already at it stays at it unless somebody is clearly better placed.
         void PickPressers(int team, V lead, float speed)
         {
             float first = 99999, second = 99999;
+            int before = sides[team].Chaser;
             for (int i = team * 11 + 1; i < team * 11 + 11; i++)
             {
                 var p = Players[i];
                 if (p.SentOff) continue;
                 float d = i == Receiver ? -2
                     : i == Carrier || i == Last && speed < 10 && Dist(p.P, Ball.P) < 2.4f ? -1
+                    : Carrier >= 0 && Carrier / 11 != team ? Confront(p, Players[Carrier]) - (i == before ? .15f : 0)
                     : V.DistanceSquared(p.P + p.Velocity * .16f, lead);
                 if (d < first)
                 {
@@ -90,6 +105,8 @@ namespace FootballSim
                     {
                         var p = Players[i];
                         if (p.SentOff || p.Cooldown > 20 || p.Slide > 0) continue;
+                        // Nobody runs faster than ten metres a second: most are ruled out without the exact sum.
+                        if (Dist(p.P, b.P) * .1f > first + .06f) continue;
                         float there = Arrive(p, b.P, .6f, 0);
                         if (there < first) { first = there; best = i; }
                     }
@@ -113,7 +130,7 @@ namespace FootballSim
                 if (Players[i].RunUntil > Tick) runners++;
             bool breaking = Breaking(team);
             if (runners >= (breaking || sides[team].Mentality > 0 ? 3 : 2) || bx <= -30 || V.Dot(carrier.Face, new V(dir, 0)) <= .2f
-                || Tick < sides[team].NextRun || Rand() >= (.2f + .05f * Level[team]) * (breaking ? 2 : 1)) return;
+                || Tick < sides[team].NextRun || Rand() >= (.32f + .06f * Level[team]) * (breaking ? 2 : 1)) return;
             Player? runner = null;
             float bestGap = 3, across = 0;
             for (int i = team * 11 + 1; i < team * 11 + 11; i++)
@@ -250,7 +267,7 @@ namespace FootballSim
             {
                 // A keeper with the ball in his hands is left alone.
                 if (carrier is { Holding: true, Keeper: true }) return carrier.P + new V(-dir * 11, 0);
-                V threat = carrier != null ? carrier.P + carrier.Velocity * .3f : lead;
+                V threat = carrier != null ? carrier.P + carrier.Velocity * Math.Clamp(Dist(p.P, carrier.P) / 12, .3f, .9f) : lead;
                 return threat + Unit(goal - threat) * (carrier == null ? 0 : (bx < -22 || Hunting(team) ? 1 : 1.35f));
             }
             bool hunting = Hunting(team);
@@ -268,7 +285,7 @@ namespace FootballSim
             float own = mark.P.X * dir;
             float gap = own < -30 ? 1.4f : own < -15 ? 2.1f : hunting ? 2.2f : 3.4f;
             V goalSide = mark.P + mark.Velocity * .25f + Unit(goal - mark.P) * gap + Unit(b - mark.P) * .6f;
-            float w = Bursting(mark) ? .84f : own < -30 ? .58f : own < -15 ? .48f : .36f;
+            float w = Bursting(mark) ? .84f : own < -30 ? .8f : own < -10 ? .7f : .4f;
             if (Dist(mark.P, b) > 30) w *= .4f;
             return Lerp(zone, goalSide, Math.Clamp(w + .04f * (Level[team] - 2), 0, .9f));
         }
@@ -287,9 +304,10 @@ namespace FootballSim
             if (side.Plan == Call.Counter) step -= 4;
             // The line steps up together, to leave whoever is behind it offside.
             if (InForce(p.Team, Call.Trap) && Row(p) == 0) step += 9;
-            if (Row(p) == 2 && Abs(slot.Y) > 12) slot.X -= 11 * Math.Clamp((18 - bx) / 18, 0, 1);
+            if (Row(p) == 2 && Abs(slot.Y) > 12) slot.X -= 5 * Math.Clamp((18 - bx) / 18, 0, 1);
             float x = Math.Clamp(bx * .66f + slot.X - 9 + step, -45.5f, 30);
-            return new V(dir * x, Math.Clamp(slot.Y * dir * .72f + .35f * Ball.P.Y, -30, 30));
+            // The back line keeps the gaps between its men small.
+            return new V(dir * x, Math.Clamp(slot.Y * dir * (Row(p) == 0 ? .58f : .72f) + .35f * Ball.P.Y, -30, 30));
         }
 
         // Share out the attackers, the most dangerous pairing first, so that no two defenders follow the same man.

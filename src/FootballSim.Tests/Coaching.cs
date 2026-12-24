@@ -81,7 +81,8 @@ public class Coaching(ITestOutputHelper log)
         // Number 4 is out pressing the ball.
         float before = Enumerable.Range(1, 3).Average(i => m.Players[i].P.X);
         m.Step(Say(Call.Trap), new Command());
-        for (int t = 0; t < 200; t++) { Hold(); m.Step(new Command(), new Command()); }
+        // The line may be running back when the call comes, and turning round takes most of a second.
+        for (int t = 0; t < 235; t++) { Hold(); m.Step(new Command(), new Command()); }
         float[] line = Enumerable.Range(1, 3).Select(i => m.Players[i].P.X).ToArray();
         log.WriteLine($"back line from {before:F1} to {line.Average():F1}, {line.Max() - line.Min():F1} m deep");
         Assert.True(line.Average() > before + 4);

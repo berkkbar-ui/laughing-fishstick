@@ -24,14 +24,19 @@ switch (args.Length > 0 ? args[0] : "play")
 
 static void Speed()
 {
-    var m = new Match(5);
-    for (int i = 0; i < 20000; i++) m.Step();
-    var clock = Stopwatch.StartNew();
-    long before = GC.GetAllocatedBytesForCurrentThread();
-    const int ticks = 200000;
-    for (int i = 0; i < ticks; i++) m.Step();
+    // Whole matches in a row, the first two to warm up.
+    var matches = Enumerable.Range(5, 8).Select(seed => new Match((uint)seed, knockout: false)).ToArray();
+    int ticks = 0;
+    long before = 0;
+    var clock = new Stopwatch();
+    foreach (var played in matches)
+    {
+        if (played == matches[2]) { ticks = 0; before = GC.GetAllocatedBytesForCurrentThread(); clock.Start(); }
+        for (; played.State != Phase.Finished; played.Step()) ticks++;
+    }
     double step = clock.Elapsed.TotalMicroseconds / ticks;
     long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+    var m = matches[0];
     clock.Restart();
     for (int i = 0; i < 20000; i++) m.Snapshot();
     Console.WriteLine($"step {step:F2} us, {bytes / (double)ticks:F2} bytes allocated; snapshot {clock.Elapsed.TotalMicroseconds / 20000:F2} us");

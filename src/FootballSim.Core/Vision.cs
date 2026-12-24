@@ -39,20 +39,13 @@ namespace FootballSim
             return Max(0, Max(second, Ball.P.X * Direction(team)));
         }
 
-        // Time for a player to reach a point (within reach) from his current velocity, accelerating at the
-        // simulation's limit toward his top speed, after a reaction delay.
+        // Time for a player to get within reach of a point from his current velocity, after a reaction delay.
         static float Arrive(Player o, V pt, float reach, float reaction)
         {
             V to = pt - o.P;
             float d = Len(to) - reach;
             if (d <= 0) return reaction * .5f;
-            float v0 = Max(0, V.Dot(o.Velocity, to) / (d + reach));
-            const float a = 8.5f;
-            float vmax = Max(o.Pace, 6.5f);
-            float tAcc = Max(0, (vmax - v0) / a);
-            float dAcc = v0 * tAcc + .5f * a * tAcc * tAcc;
-            float t = d <= dAcc ? (-v0 + Sqrt(v0 * v0 + 2 * a * d)) / a : tAcc + (d - dAcc) / vmax;
-            return t + reaction;
+            return o.RunTime(V.Dot(o.Velocity, to) / (d + reach), d) + reaction;
         }
 
         // Expected-goal model of an unobstructed strike from (distance to goal line, lateral offset).
@@ -112,7 +105,8 @@ namespace FootballSim
         // A receiver closed down on arrival rarely gets to use the position: discount by the space around it.
         float Room(V dest, int team) => Math.Clamp(.7f + Space(team, dest) / 14, .8f, 1);
 
-        // Probability a pass from the ball to dest arrives: each opponent races the ball to points along its path.
+        // Probability a pass from the ball to dest arrives: each opponent races the ball to points along its path. A defender reads
+        // most of it from the backswing and starts almost with the ball.
         float PassSafety(Player p, V dest, float launch, bool air, int receiver)
         {
             V from = Ball.P;
@@ -121,6 +115,13 @@ namespace FootballSim
             if (d < 1) return 1;
             float safe = 1;
             int dir = Direction(p.Team);
+            // When the ball passes the points at a sixth, a third and so on of its way.
+            Span<float> passes = stackalloc float[6];
+            for (int i = 0; i < 6; i++)
+            {
+                float s = (i + 1) / 6f;
+                passes[i] = air ? s * d / launch : Min(9, RollTime(launch, s * d));
+            }
             for (int n = 0; n < 22; n++)
             {
                 var o = Players[n];
@@ -130,23 +131,20 @@ namespace FootballSim
                 V rel = o.P - from;
                 float along = V.Dot(rel, path) / d, wide = Abs(Cross2(path, rel)) / d;
                 if (along is > 0 and < 2.4f && wide < .75f) safe *= wide < Body + .1f ? .15f : .6f;
-                float worst = 0;
+                // Later than this he is no danger at all, and nobody runs faster than ten metres a second.
+                float margin = 1.3f, reach = o.Keeper ? 1.4f : .9f;
                 for (int i = 1; i <= 6; i++)
                 {
                     float s = i / 6f;
                     if (air && s > .15f && s < .8f) continue;
                     V pt = from + path * s;
-                    float tb = air ? s * d / launch : RollTime(launch, s * d);
-                    if (float.IsInfinity(tb)) tb = 9;
-                    float reach = o.Keeper ? 1.4f : .9f;
                     V run = pt - o.P;
+                    if ((Len(run) - reach) * .1f - passes[i - 1] > margin) continue;
                     // Turning to chase a ball played in behind costs a defender about a third of a second.
                     float turn = V.Dot(o.Face, run) < -.3f * Len(run) ? .35f : 0;
-                    float to = Arrive(o, pt, reach, .22f + turn);
-                    float margin = to - tb;
-                    worst = Max(worst, 1 / (1 + Exp(margin * 7)));
+                    margin = Min(margin, Arrive(o, pt, reach, .08f + turn) - passes[i - 1]);
                 }
-                safe *= 1 - worst;
+                safe *= 1 - 1 / (1 + Exp(margin * 7));
             }
             // The longer it hangs, the less exact it is and the longer the receiver has to wait for it.
             if (air) safe *= 1 - .006f * d;
@@ -191,15 +189,10 @@ namespace FootballSim
             {
                 var o = Players[n];
                 if (o.SentOff || o.Team == p.Team || o.Keeper) continue;
-                float worst = 0;
+                float margin = 9;
                 for (int i = 1; i <= 4; i++)
-                {
-                    V pt = p.P + path * (i / 4f);
-                    float tc = len * i / 4f / pace;
-                    float to = Arrive(o, pt, .8f, .2f);
-                    worst = Max(worst, .85f / (1 + Exp((to - tc) * 6)));
-                }
-                keep *= 1 - worst;
+                    margin = Min(margin, Arrive(o, p.P + path * (i / 4f), .8f, 0) - len * i / 4f / pace);
+                keep *= 1 - .85f / (1 + Exp(margin * 6));
             }
             if (Abs(point.X) > End - 1 || Abs(point.Y) > Side - 1) keep *= .3f;
             return keep * (.7f + .3f * p.Skill);
