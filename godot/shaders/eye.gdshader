@@ -1,5 +1,5 @@
 shader_type spatial;
-// An eyeball. The unwrap holds angles from straight ahead, so the iris can turn towards what the player looks at.
+// An eyeball. The unwrap holds angles from straight ahead, so the iris can turn towards what the player looks at. A U above 2 marks teeth.
 render_mode specular_schlick_ggx;
 uniform vec3 colour : source_color = vec3(.25, .13, .06);
 uniform float seed = 0.;
@@ -21,36 +21,45 @@ float noise(vec2 p) {
 }
 
 void fragment() {
-	vec2 ball = (UV - .5) * 4., at = ball - gaze;
-	// The iris lies 3 mm behind the cornea, which bends the light: it seems to slide when seen from the side.
-	vec3 look = normalize(VIEW);
-	vec2 slide = vec2(dot(look, normalize(TANGENT)), dot(look, normalize(BINORMAL)));
-	float r = length(at), inside = 1. - smoothstep(IRIS * .8, IRIS, r);
-	vec2 deep = at + slide * .06 * inside;
-	float d = length(deep) / IRIS, angle = atan(deep.y, deep.x), edge = fwidth(d) + .02;
-	// Fibres run outwards from the pupil, with a paler ruff around it and a dark ring at the rim.
-	float fibre = noise(vec2(angle * 14. + seed, d * 2.5)) * .6 + noise(vec2(angle * 34. - seed, d * 4.)) * .4;
-	float ruff = smoothstep(.40, .50, d + fibre * .08) * smoothstep(.74, .54, d);
-	vec3 iris = colour * mix(.55, 1.5, fibre) * (1. + .55 * ruff);
-	iris *= mix(1., .10, smoothstep(.66, .97, d));
-	iris *= smoothstep(.36 - edge, .36 + edge, d);
-	// The white is never white: it yellows and reddens towards the corners, where the lids shade it.
-	float corner = smoothstep(.30, .95, length(ball * vec2(.9, 1.)));
-	float vein = smoothstep(.72, .95, noise(ball * vec2(7., 34.) + seed)) * corner;
-	vec3 white = mix(vec3(.46, .44, .42), vec3(.32, .22, .19), corner) - vec3(.02, .14, .14) * vein;
-	vec3 c = mix(iris, white, smoothstep(1. - edge, 1. + edge, d + (fibre - .5) * .05));
-	// The upper lid and its lashes throw a shadow on the ball.
-	float shade = mix(1., .38, smoothstep(.06, .34, ball.y)) * mix(1., .75, smoothstep(-.18, -.36, ball.y)) * mix(1., .6, smoothstep(.45, .9, abs(ball.x)));
-	ALBEDO = c * shade;
-	AO = shade;
-	AO_LIGHT_AFFECT = .6;
-	// The cornea stands out as a steeper dome.
-	NORMAL_MAP = vec3(clamp(at / IRIS * .16 * inside, -.4, .4) + .5, 1.);
-	NORMAL_MAP_DEPTH = 1.;
-	ROUGHNESS = mix(.16, .04, inside);
-	SPECULAR = .55;
-	// The bright sky or the floodlights over the stand always leave a glint in a wet eye.
-	vec3 up = (VIEW_MATRIX * vec4(0., 1., 0., 0.)).xyz;
-	vec3 mirror = reflect(-look, normalize(NORMAL + (TANGENT * at.x + BINORMAL * at.y) * .45 * inside));
-	EMISSION = vec3(.55, .58, .62) * smoothstep(.62, .78, dot(mirror, up)) * smoothstep(1., .9, r / IRIS) * .55;
+	if (UV.x > 2.) {
+		// The lips shade the teeth, the more the further back they stand.
+		ALBEDO = vec3(.50, .47, .40);
+		ROUGHNESS = .5;
+		SPECULAR = .25;
+		AO = .55;
+		AO_LIGHT_AFFECT = .8;
+	} else {
+		vec2 ball = (UV - .5) * 4., at = ball - gaze;
+		// The iris lies 3 mm behind the cornea, which bends the light: it seems to slide when seen from the side.
+		vec3 look = normalize(VIEW);
+		vec2 slide = vec2(dot(look, normalize(TANGENT)), dot(look, normalize(BINORMAL)));
+		float r = length(at), inside = 1. - smoothstep(IRIS * .8, IRIS, r);
+		vec2 deep = at + slide * .06 * inside;
+		float d = length(deep) / IRIS, angle = atan(deep.y, deep.x), edge = fwidth(d) + .02;
+		// Fibres run outwards from the pupil, with a paler ruff around it and a dark ring at the rim.
+		float fibre = noise(vec2(angle * 14. + seed, d * 2.5)) * .6 + noise(vec2(angle * 34. - seed, d * 4.)) * .4;
+		float ruff = smoothstep(.40, .50, d + fibre * .08) * smoothstep(.74, .54, d);
+		vec3 iris = colour * mix(.55, 1.5, fibre) * (1. + .55 * ruff);
+		iris *= mix(1., .10, smoothstep(.66, .97, d));
+		iris *= smoothstep(.36 - edge, .36 + edge, d);
+		// The white is never white: it yellows and reddens towards the corners, where the lids shade it.
+		float corner = smoothstep(.30, .95, length(ball * vec2(.9, 1.)));
+		float vein = smoothstep(.72, .95, noise(ball * vec2(7., 34.) + seed)) * corner;
+		vec3 white = mix(vec3(.46, .44, .42), vec3(.32, .22, .19), corner) - vec3(.02, .14, .14) * vein;
+		vec3 c = mix(iris, white, smoothstep(1. - edge, 1. + edge, d + (fibre - .5) * .05));
+		// The upper lid and its lashes throw a shadow on the ball.
+		float shade = mix(1., .38, smoothstep(.06, .34, ball.y)) * mix(1., .75, smoothstep(-.18, -.36, ball.y)) * mix(1., .6, smoothstep(.45, .9, abs(ball.x)));
+		ALBEDO = c * shade;
+		AO = shade;
+		AO_LIGHT_AFFECT = .6;
+		// The cornea stands out as a steeper dome.
+		NORMAL_MAP = vec3(clamp(at / IRIS * .16 * inside, -.4, .4) + .5, 1.);
+		NORMAL_MAP_DEPTH = 1.;
+		ROUGHNESS = mix(.16, .04, inside);
+		SPECULAR = .55;
+		// The bright sky or the floodlights over the stand always leave a glint in a wet eye.
+		vec3 up = (VIEW_MATRIX * vec4(0., 1., 0., 0.)).xyz;
+		vec3 mirror = reflect(-look, normalize(NORMAL + (TANGENT * at.x + BINORMAL * at.y) * .45 * inside));
+		EMISSION = vec3(.55, .58, .62) * smoothstep(.62, .78, dot(mirror, up)) * smoothstep(1., .9, r / IRIS) * .55;
+	}
 }

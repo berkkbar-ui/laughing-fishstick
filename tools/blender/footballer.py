@@ -56,7 +56,7 @@ NARROW = {"torso/measure-shoulder-dist-decr": 1, "torso/torso-scale-horiz-decr":
 EXPRESSIONS = dict(
     Blink={"eye-*-closure": 1},
     Strain={"eyebrows-*-down": .7, "eye-*-slit": .45, "nose-compression": .5, "mouth-retraction": .6, "mouth-part-later": .5},
-    Joy={"mouth-corner-puller": 1, "mouth-part-later": .5, "eyebrows-*-up": .35, "eye-*-slit": .2},
+    Joy={"mouth-corner-puller": .8, "mouth-elevation": .5, "mouth-open": .4, "eyebrows-*-up": .35, "eye-*-slit": .2},
     Grief={"eyebrows-*-inner-up": .9, "mouth-depression": .7, "eye-*-slit": .2})
 
 # Hair by height on the head (0 at the eyes, 1 at the crown): its length in metres, the way it is combed and how far it lies down.
@@ -378,6 +378,11 @@ def build(number, fine=True):
         return part
 
     parts.append(eyes([place(human.joint(raw, side + "-eye")) for side in ("r", "l")], .01496 * size))
+    # The teeth share the material of the eyes. The shader finds them by a U above 2.
+    grin = [i for i, g in enumerate(base.groups) if g in ("helper-upper-teeth", "helper-lower-teeth")]
+    faces, _ = pick(base.faces, base.face_uv, base.uv, grin)
+    ivory = [[(3, 0)] * len(f) for f in faces]
+    parts.append(compact(Part("Eye", v.copy(), faces, ivory, ivory, w, moves={k: place(x) - v for k, x in faces_of.items()})))
     asset("Brow", f"eyebrows/eyebrow{spec['brow']:03d}/eyebrow{spec['brow']:03d}.mhclo", shape=brow)
     asset("Brow", "eyelashes/eyelashes01/eyelashes01.mhclo", shape=lash)
     if spec["hair"] != "none":

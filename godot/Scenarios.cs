@@ -55,7 +55,8 @@ internal sealed class Scenarios(Game game) : Checks(game)
     }
 
     // Half a minute of a match between computers: whoever runs stands on his feet instead of sliding over the grass, and no
-    // chest changes its speed by more than 5 m/s from one tick to the next.
+    // chest changes its speed by more than 5 m/s from one tick to the next. A joint that turns 17 rad/s faster than a tick before snaps: that is
+    // the hardest a knee is swung in a full kick, 2000 rad/s².
     private void Everyone()
     {
         GD.Print("All players in a match");
@@ -64,7 +65,8 @@ internal sealed class Scenarios(Game game) : Checks(game)
         Game.cast.Dress(Game.fixture);
         tape.Load(m, People);
         var (sole, chest, pace) = (new Vector3[22, 2], new Vector3[22], new Vector3[22]);
-        int steps = 0, jumps = 0, ticks = 0, live = 0;
+        var (joint, turning) = (new Quaternion[22, Bone.Count], new Vector3[22, Bone.Count]);
+        int steps = 0, jumps = 0, snaps = 0, ticks = 0, live = 0;
         double slip = 0;
         while (ticks < 3600)
         {
@@ -93,11 +95,21 @@ internal sealed class Scenarios(Game game) : Checks(game)
                     }
                 }
                 (chest[i], pace[i]) = (who.ChestAt, now);
+                for (int b = 0; b < Bone.Count; b++)
+                {
+                    var q = who.Joint(b);
+                    var by = ticks == 0 ? Quaternion.Identity : (q * joint[i, b].Inverse()).Normalized();
+                    var turn = new Vector3(by.X, by.Y, by.Z) * (by.W < 0 ? -240 : 240);
+                    if (live > 60 && turn.DistanceTo(turning[i, b]) > 17) snaps++;
+                    (joint[i, b], turning[i, b]) = (q, turn);
+                }
             }
         }
-        GD.Print($"  slip under a running player {slip / steps:F2} m/s, jumps {jumps / 22f / (ticks / 7200f):F1} a player and minute");
-        Check(slip / steps < .6, "running feet hold the ground");
-        Check(jumps / 22f / (ticks / 7200f) < 12, "bodies move without jumps");
+        float minutes = 22 * ticks / 7200f;
+        GD.Print($"  slip under a running player {slip / steps:F2} m/s, jumps {jumps / minutes:F1} and snaps of a joint {snaps / minutes:F0} a player and minute");
+        Check(slip / steps < .35, "running feet hold the ground");
+        Check(jumps / minutes < 4, "bodies move without jumps");
+        Check(snaps / minutes < 60, "joints turn no harder than a human's");
     }
 
     // Menus driven by real input, saving to a file of their own.

@@ -25,7 +25,7 @@ for j in (0, 1):
         PARENT[f"Finger{j}{f}"], PARENT[f"Bend{j}{f}"] = f"Hand{j}", f"Finger{j}{f}"
 
 SOURCE = dict(Hips=["root", "pelvis.L", "pelvis.R", "spine05"], Spine=["spine04", "spine03"], Ribs=["spine02"], Chest=["spine01"],
-              Neck=["neck01", "neck02"], Jaw=["jaw", "oris05", "oris06", "oris06.L", "oris06.R", "oris07.L", "oris07.R", "special04"]
+              Neck=["neck01", "neck02"], Jaw=["jaw", "oris01", "oris07.L", "oris07.R"]
               + [f"tongue0{i}" for i in range(5)] + [f"tongue0{i}.{s}" for i in (5, 6, 7) for s in "LR"])
 for j, s in enumerate("LR"):
     SOURCE.update({f"Clav{j}": ["clavicle." + s, "shoulder01." + s], f"Arm{j}": ["upperarm01." + s], f"Biceps{j}": ["upperarm02." + s],

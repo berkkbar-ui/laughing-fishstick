@@ -4,21 +4,29 @@
 
 ### Match play
 - Controls follow the FC and FIFA series: finesse, power, low and chipped shots, driven and lofted through balls, pass and go, fake shots, feints, rolls, stepovers, drag backs and spins, contain, second-man press and calling out the keeper.
-- The ball's drag drops sharply above about 9 to 16 m/s, as measured on real footballs. Spin bends and dips it, and bounces trade spin for pace.
+- Halves last 3, 4, 5 or 6 minutes, with about 1.0, 1.4, 1.7 and 2.1 goals a match between two computer sides at Professional.
+- Free kicks, corners and penalties have an aim, a run-up and a chosen flight. The wall jumps or creeps, a marker shows where a cross lands, and the taker can call a man short.
+- The D-pad sets the mentality and quick tactics: offside trap, team press, swapped wings, a centre-back forward, counter-attack, possession, high pressure and long ball. The computer uses them by score and minute.
+- New on the ball: long touches, dummies, a team-mate called short, fake crosses, and driven, threaded, bouncing and early balls. New without it: pulling a shirt and getting up early from a slide.
+- The ball's drag falls to little more than a third between 10 and 18 m/s, as in wind tunnels. Spin bends and dips it and costs it pace, and bounces trade spin for pace.
+- Legs follow a force-velocity curve and hold only so much grip, so sprints, stops and turns match measured footballers. A foot touches the ball only while it swings through, never while it carries the weight.
+- Shots from long range give up accuracy: about 4 % of those from beyond 22 m go in.
 - Goalkeepers set themselves by the angle, come out to a lone attacker, stand up or go down at his feet, jump on the spot and dive with a reach and speed that fit their build.
 - A tackle is a duel decided by timing, angle, pace and strength. Shoulders push, and hard contact makes players stumble.
 - The computer counter-attacks, presses after losing the ball, takes defenders on, overlaps, shares out marking and varies its shots.
 - Computer players ease into and out of their runs, jog when there is no hurry and keep their eyes on the ball while they adjust their position.
-- Matches are balanced over all pairings of formations and every length of match.
+- Home and away, the three formations and all four half lengths are balanced over hundreds of matches. 4-3-3 used to score 37 % of the goals against 4-4-2.
 
 ### Presentation
-- Ten new footballers with their own faces, builds and heights of 1.75 to 1.92 m, moved by motion capture: gaits, kicks, headers, dives, skills and celebrations. The foot that carries the weight stays where it was set down, and the body leans and turns with inertia.
+- Ten new footballers with their own faces, builds and heights of 1.75 to 1.92 m, moved by motion capture: gaits, kicks, headers, dives, skills and celebrations. The foot that carries the weight stays where it was set down, and the body leans and turns with inertia. A movement that interrupts another carries its speed over, knees and elbows bend only the way joints do, and the boot meets the ball.
+- Faces with eyes that follow the ball, blinking, effort, joy and grief. Kits with crests, numbers and names, draped shorts, knitted socks, sweat and grass stains. Matches in the afternoon, the evening or under floodlights.
 - New stadium, pitch, kits, ball, nets, crowd, light and sound.
 - Walk-out, line-ups, stadium flyover, replays from several angles, cards, set-piece cameras, half-time and full-time statistics.
 - New menus, scoreboard, radar and settings, with three levels of picture quality, vertical sync and a frame rate display.
 
 ### Engineering
 - Rollback netcode for two machines, tested over simulated lines. The online service and its menus follow in the next major update. See docs/multiplayer.md.
+- One pipeline tests the simulation and builds the game side by side, on current tools, and a release publishes that build without making it again.
 - Tests are grouped by subject. Every asset can be rebuilt from its sources with one script each.
 
 ## 0.3.2

@@ -1,6 +1,6 @@
 # Football Kick Off
 
-Football Kick Off is an 11-a-side football game for Windows with the controls and the presentation of a television match: walk-out, line-ups, replays from several angles, cards, statistics and a stadium that reacts. Play the computer at four levels or a friend on the same machine, over halves of 3 to 45 minutes. Under the picture runs a deterministic simulation at 120 steps a second, in which every pass, shot, tackle and save is a timed physical contact with a ball that drags, spins, bounces and rolls as measured ones do.
+Football Kick Off is an 11-a-side football game for Windows with the controls and the presentation of a television match: walk-out, line-ups, replays from several angles, cards, statistics and a stadium that reacts. Play the computer at four levels or a friend on the same machine, over halves of 3, 4, 5 or 6 minutes. Under the picture runs a deterministic simulation at 120 steps a second, in which every pass, shot, tackle and save is a timed physical contact with a ball that drags, spins, bounces and rolls as measured ones do.
 
 [Download the latest release](https://github.com/berkkbar-ui/laughing-fishstick/releases)
 
@@ -24,20 +24,33 @@ The gamepad layout is that of the FC and FIFA series. The keyboard has the same 
 | RT | Sprint | Sprint | Shift | Num 0 |
 | LT | Shield the ball | Jockey | Space | Num . |
 | Right stick | Skill moves | Change player that way | T F G H | Home Del End PgDn |
+| D-pad left, right | More cautious, more attacking | The same | 2, 4 | Num * and + |
+| D-pad up, down | Quick tactics | The same | 1, 3 | Num / and - |
 
 Hold a kick longer for more power. A kick pressed before the ball arrives is played first time.
 
 | Combination | Result |
 |---|---|
 | LB + A | Pass and go |
-| RB + A, RB + Y | Driven pass, threaded through ball |
-| LB + Y | Lofted through ball |
+| RB + A, RB + X, RB + Y | Driven pass, bouncing lob, threaded through ball |
+| LB + X, LB + Y | Early cross, lofted through ball |
+| X twice, three times | Low cross, cross along the ground |
 | RB + B, LB + B | Finesse shot, chip |
 | LB + RB + B | Power shot |
 | B then B | Low shot |
-| B then A | Fake shot |
+| B then A, X then A | Fake shot, fake cross |
 | Right stick flicked sideways, held sideways, up, down | Feint, ball roll, stepover, drag back |
-| LB + right stick | Spin |
+| LB + right stick, RT + right stick | Spin, long touch that way |
+| RB tapped, RB held as the ball arrives | A team-mate comes short, the ball runs through |
+| Tackle held, slide tackle again | Pull the shirt, get up early |
+
+| Set piece | Controls |
+|---|---|
+| Free kick and corner | The left stick aims and the right stick moves the start of the run-up. B shoots, LB + B shoots hard, X crosses, A plays it short. LT calls a man short and LB takes over a man in the box. During the run-up the left stick bends the ball. |
+| Wall | Y jumps, A sends a man out, RB creeps forward, LT and RT move it sideways. |
+| Penalty | The right stick chooses the run-up. Left stick forward starts it and then aims, LT slows it, RT speeds it up, B shoots. The keeper moves with the left stick and dives with the right one. |
+
+D-pad up offers the offside trap, wingers swapping sides, a team press and a centre-back going forward. D-pad down offers counter-attack, possession, high pressure and long ball. The next press on the D-pad picks one.
 
 A skips scenes and replays. Start or Escape pauses. With one gamepad in a two-player match, player 2 holds it. The number pad needs Num Lock.
 

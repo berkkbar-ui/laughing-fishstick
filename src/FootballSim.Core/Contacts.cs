@@ -47,6 +47,9 @@ namespace FootballSim
             }
             if (hit < 0) return;
             var r = Players[hit];
+            // With time to spare he lets the ball come to his foot instead of stretching for it.
+            V gap = Ball.P - r.P;
+            if (!r.Keeper && Ball.H < .5f && V.Dot(gap, gap) > .3f && V.Dot(gap, Ball.Velocity - r.Velocity) < 0 && Space(r.Team, Ball.P) > 1.5f) return;
             Receive(r, orders[hit], Human(r));
         }
 
@@ -132,7 +135,7 @@ namespace FootballSim
             p.Target = p.P + (push ? along : new V(Direction(p.Team), 0)) * 2;
             p.TouchTick = Tick;
             p.TouchKind = 3;
-            p.TouchFoot = Cross2(p.Face, Ball.P - p.P) > 0 ? 0 : 1;
+            p.TouchFoot = TapFoot(p, Ball.P - p.P, Len(p.Velocity));
             p.Cooldown = 6;
             Teams[p.Team].FirstTouches++;
         }

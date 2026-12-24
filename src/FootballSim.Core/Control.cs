@@ -165,18 +165,19 @@ namespace FootballSim
             Teams[p.Team].Dribbles++;
         }
 
-        // The touching foot: the one in late swing, else the one on the ball's side.
+        // How far a foot is, in strides, from the last part of its swing, where it meets a ball in front of the body.
+        // One that has landed carries him and counts as further off.
+        static float OffSwing(Player p, int foot)
+        {
+            float phase = p.FootPhase(foot);
+            return phase < .4f ? 3 * (phase + .1f) : Abs(phase - .9f);
+        }
+
+        // The touching foot: the one swinging forward, and of two alike the one on the ball's side.
         static int TapFoot(Player p, V rel, float speed)
         {
-            int near = Cross2(p.Face, rel) > 0 ? 0 : 1, foot = near;
-            if (speed < 1.2f) return near;
-            float best = 9;
-            for (int f = 0; f < 2; f++)
-            {
-                float score = Abs(p.FootPhase(f) - .85f) + (f == foot ? 0 : .12f);
-                if (score < best) { best = score; foot = f; }
-            }
-            return foot;
+            int near = Cross2(p.Face, rel) > 0 ? 0 : 1;
+            return speed < 1.2f || OffSwing(p, near) < OffSwing(p, 1 - near) + .06f ? near : 1 - near;
         }
 
         // Where a man on the ball will be after a time running a new way: as far along it as his legs carry him, and still drifting off
@@ -216,7 +217,10 @@ namespace FootballSim
             bool stopped = !moving && speed < .6f && dist > .62f;
             bool cut = moving && Ball.Velocity.LengthSquared() > .3f && V.Dot(Unit(Ball.Velocity), want) < .6f && dist < .9f;
             bool due = guard && V.Dot(rel, heading) < .15f || behind || astray || stopped || cut || knock && dist < .9f;
-            if (!due || Tick - p.TouchTick < 8 || dist > 1.3f) return;
+            if (!due || Tick - p.TouchTick < 8 || dist > .95f) return;
+            // A runner touches the ball in his stride. Only a turn, or a ball about to be lost, cannot wait for the foot to come forward.
+            bool urgent = guard || cut || stopped || V.Dot(rel, heading) < .25f || Abs(Cross2(heading, rel)) > .6f || dist > .8f;
+            if (speed > 1.5f && !urgent && Min(OffSwing(p, 0), OffSwing(p, 1)) > .1f) return;
 
             // The touch is weighted for the speed the carrier will have along the new heading, not his current speed:
             // a sharp turn is a soft cut or drag-back that the body can follow.

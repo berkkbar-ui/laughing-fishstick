@@ -49,7 +49,7 @@ namespace FootballSim
         }
 
         // Expected-goal model of an unobstructed strike from (distance to goal line, lateral offset).
-        // Calibrated so an open shot from the penalty spot is ~0.35, from 20 m ~0.11 and from 25 m ~0.06.
+        // Calibrated on whole matches: chances add up to the goals that are scored. An open shot from the penalty spot is ~0.35, from 20 m ~0.11.
         public static float Quality(float distance, float lateral, float composure)
         {
             float x = Max(.01f, distance);
@@ -79,7 +79,7 @@ namespace FootballSim
                 if (lateral > cone) continue;
                 // A body close to the shooter covers most of the cone; one near the goal covers little.
                 float cover = Math.Clamp(.62f / cone, 0, 1) * (1 - lateral / cone * .6f);
-                xg *= 1 - Math.Clamp(cover * .85f, 0, .9f);
+                xg *= 1 - Math.Clamp(cover * .65f, 0, .9f);
             }
             var keeper = Players[(1 - team) * 11];
             if (!keeper.SentOff)

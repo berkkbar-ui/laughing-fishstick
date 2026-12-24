@@ -160,27 +160,28 @@ internal sealed class Rig
         return from.Dot(to) < -.9999f ? new Quaternion(Vector3.Up, Mathf.Pi) : new Quaternion(from, to);
     }
 
-    // Two-bone solve that keeps the limb's present bending plane. The end bone keeps its own global rotation.
-    private void Reach(int upper, int lower, int end, Vector3 target, float a, float b, Vector3 fallback)
+    // Bring the end of a limb to a target: swing the whole limb towards it, then bend or stretch the hinge in its middle. The end bone keeps
+    // its own global rotation. A nearly straight limb shows no plane of bending: there the joint points the way that anatomy lets it, given
+    // in the frame of the upper bone.
+    private void Reach(int upper, int lower, int end, Vector3 target, float a, float b, Vector3 hinge)
     {
         var root = At[upper];
         var d = target - root;
+        if (d.IsZeroApprox()) return;
         // A limb eases into full stretch. If it hit the end of its reach at speed, the knee or elbow would snap straight.
         float r = Mathf.Max(d.Length(), Mathf.Abs(a - b) + .002f), whole = a + b, soft = whole * .03f;
         if (r > whole - soft) r = whole - soft * Mathf.Exp(-(r - whole + soft) / soft);
-        if (d.IsZeroApprox()) return;
         d = d.Normalized();
-        var pole = At[lower] - root;
-        pole -= d * d.Dot(pole);
-        if (pole.LengthSquared() < .0004f) pole += fallback - d * d.Dot(fallback);
-        pole = pole.Normalized();
+        var swing = Between(At[end] - root, d);
+        var before = swing * (At[lower] - root);
+        var pole = before + swing * (G[upper] * hinge) * .08f;
+        pole = (pole - d * d.Dot(pole)).Normalized();
         float x = (a * a - b * b + r * r) / (2 * r);
-        var middle = root + d * x + pole * Mathf.Sqrt(Mathf.Max(0, a * a - x * x));
-        var tip = root + d * r;
-        G[upper] = (Between(At[lower] - root, middle - root) * G[upper]).Normalized();
-        G[lower] = (Between(At[end] - At[lower], tip - middle) * G[lower]).Normalized();
-        At[lower] = middle;
-        At[end] = tip;
+        var middle = d * x + pole * Mathf.Sqrt(Mathf.Max(0, a * a - x * x));
+        G[upper] = (Between(before, middle) * swing * G[upper]).Normalized();
+        G[lower] = (Between(swing * (At[end] - root) - before, d * r - middle) * swing * G[lower]).Normalized();
+        At[lower] = root + middle;
+        At[end] = root + d * r;
     }
 
     public void ReachFoot(int side, Vector3 ankle)
@@ -191,7 +192,7 @@ internal sealed class Rig
     }
 
     public void ReachHand(int side, Vector3 wrist) =>
-        Reach(Bone.Arm(side), Bone.Fore(side), Bone.Hand(side), wrist, Upper, Lower, new Vector3(side == 0 ? -.5f : .5f, -1, .4f));
+        Reach(Bone.Arm(side), Bone.Fore(side), Bone.Hand(side), wrist, Upper, Lower, Vector3.Back);
 
     public Vector3 Toe(int side) => At[Bone.Toe(side)] + G[Bone.Toe(side)] * ToeTip;
     public Vector3 Ball(int side) => At[Bone.Toe(side)];

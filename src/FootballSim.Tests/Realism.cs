@@ -34,8 +34,8 @@ public class Realism(ITestOutputHelper log)
 
     private static int Goals(Match m) => m.Teams[0].Goals + m.Teams[1].Goals;
 
-    // About one goal for every five minutes of play, whatever the length: 1.11, 1.53, 1.96 and 2.35 over 240 matches each. The bands are
-    // two and a half standard errors of a mean of forty on either side.
+    // About one goal for every six minutes of play, whatever the length: 1.00, 1.42, 1.70 and 2.10 over at least 240 matches each.
+    // A mean of forty has a standard error of .15 to .23, and the bands lie more than one below and three above.
     [Fact]
     public void GoalsGrowWithTheLengthOfTheHalves()
     {
