@@ -127,8 +127,13 @@ namespace FootballSim
 
         float Rand()
         {
-            seed = unchecked(seed * 1664525 + 1013904223);
-            return (seed >> 8) / 16777216f;
+            // PCG RXS-M-XS. The scrambling keeps matches of neighbouring seeds from running alike.
+            unchecked
+            {
+                seed = seed * 747796405 + 2891336453;
+                uint x = (seed >> (int)(seed >> 28) + 4 ^ seed) * 277803737;
+                return ((x >> 22 ^ x) >> 8) / 16777216f;
+            }
         }
 
         // Every physical contact with the ball (boot, head, hands) as it happens: tests and the presentation

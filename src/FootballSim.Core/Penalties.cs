@@ -265,7 +265,7 @@ namespace FootballSim
             keeper.Face = new V(-PenaltyEnd, 0);
             keeper.DiveFor = Tick;
             if (Abs(side) < .25f) { GoDown(keeper, default, 2, 30); return; }
-            keeper.Velocity = new V(0, Sign(side) * 3.8f * (1 + .14f * keeper.Is(Stat.Spring)));
+            keeper.Velocity = new V(0, Sign(side) * 3.8f * (1 + .2f * keeper.Is(Stat.Spring)));
             GoDown(keeper, new V(0, Sign(side)), Math.Clamp(height, .2f, 2.2f), DiveTicks);
         }
 

@@ -374,7 +374,7 @@ namespace FootballSim
         public Position Place { get; private set; }
         public Role Role { get; private set; }
         public float Strange { get; private set; }
-        // How far a stat is above 75, in steps of 15: 1 for 90, -1 for 60.
+        // How far a stat is above 75, in the steps of Profile.
         public float Is(Stat stat) => Who.Scale(stat);
         // The same as a share of a perfect execution.
         public float Rate(Stat stat) => Rate(Who.Scale(stat));
@@ -397,9 +397,9 @@ namespace FootballSim
         public void Be(Profile who, Position place, Role role)
         {
             (Who, Place, Role, Strange) = (who, place, role, 1 - who.Fit(place));
-            Pace = 7.7f + .5f * Is(Stat.SprintSpeed);
-            Drive = MathGame.PushOff * (1 + .1f * Is(Stat.Acceleration)) * (Has(Talent.Starter) ? 1.06f : 1);
-            Grip = MathGame.Studs * (1 + .1f * Is(Stat.Agility));
+            Pace = 7.7f + .57f * Is(Stat.SprintSpeed);
+            Drive = MathGame.PushOff * (1 + .115f * Is(Stat.Acceleration)) * (Has(Talent.Starter) ? 1.06f : 1);
+            Grip = MathGame.Studs * (1 + .15f * Is(Stat.Agility));
         }
 
         // Timed strike. KickStrike is the tick of boot (or head or hand) contact with the ball.
@@ -486,7 +486,7 @@ namespace FootballSim
             V turn = Unit(desired) * run + Unit(ball - P) * (1 - run);
             float angle = turn.LengthSquared() < .01f ? 0 : Atan2(Face.X * turn.Y - Face.Y * turn.X, V.Dot(Face, turn));
             bool pivot = carrying && !input.Sprint;
-            float nimble = 1 + .12f * Is(Stat.Agility), rate = Dt * nimble * (pivot ? 14f : Max(4.2f, 12 - .9f * Len(Velocity)));
+            float nimble = 1 + .18f * Is(Stat.Agility), rate = Dt * nimble * (pivot ? 14f : Max(4.2f, 12 - .9f * Len(Velocity)));
             Face = Unit(Rotate(Face, Math.Clamp(angle * 18 * nimble * Dt, -rate, rate)));
             // Running speed is tied to where the body faces: a player cannot sprint sideways or backwards.
             if (!input.Jockey && V.Dot(desired, Face) < .7f * Len(desired)) desired = Limit(desired, 4.2f);
@@ -496,7 +496,7 @@ namespace FootballSim
             Velocity += acc * Dt;
             float speed = Len(Velocity);
             Advance(Dt);
-            float spent = .022f * (1 - .4f * Is(Stat.Stamina)) * (Has(Talent.Engine) ? .75f : 1);
+            float spent = .022f * (1 - .28f * Is(Stat.Stamina)) * (Has(Talent.Engine) ? .75f : 1);
             Stamina = Math.Clamp(Stamina + Dt * (speed > 6 ? -spent : speed < 3 ? .014f : .002f), 0, 1);
             if (!carrying) Shield = 0;
             Travel();

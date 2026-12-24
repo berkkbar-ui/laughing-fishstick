@@ -237,7 +237,7 @@ namespace FootballSim
         }
 
         // What a man brings to a duel in the air: the leap, the timing, and the shoulders to make room for both.
-        static float InTheAir(Player p) => .09f * p.Is(Stat.Jumping) + .06f * p.Is(Stat.Heading) + .06f * p.Is(Stat.Strength) + (p.Has(Talent.Tower) ? .15f : 0);
+        static float InTheAir(Player p) => .14f * p.Is(Stat.Jumping) + .06f * p.Is(Stat.Heading) + .06f * p.Is(Stat.Strength) + (p.Has(Talent.Tower) ? .15f : 0);
 
         // Two men go up for the same ball. That, and being on the side it comes from, decide who gets his head to it.
         bool Outjumped(Player p)
@@ -279,7 +279,7 @@ namespace FootballSim
             bool weak = p.KickFoot != p.Foot && kind is not (Kick.Header or Kick.Throw);
             // How cleanly he can strike it here. What he makes of it depends on the kind of kick.
             float composure = execution * p.Balance * (weak ? .78f + .22f * p.WeakFoot : 1)
-                * (1 - (.34f - .2f * p.Is(Stat.Composure)) * pressure) * (kind == Kick.Volley ? .86f : kind == Kick.Header ? .82f : 1)
+                * (1 - (.34f - .25f * p.Is(Stat.Composure)) * pressure) * (kind == Kick.Volley ? .86f : kind == Kick.Header ? .82f : 1)
                 * (1 - .1f * Len(p.Velocity) / 8);
             if (aimed && kind == Kick.Shot) ShootFreeKick(p, composure * p.Rate(Stat.FreeKicks));
             else if (aimed && kind == Kick.Cross) Deliver(p, composure * p.Rate(origin == Phase.Corner ? Stat.Crossing : Stat.FreeKicks), origin);
@@ -311,9 +311,9 @@ namespace FootballSim
         // His standing for a shot of a kind from a distance, in steps from 75: finishing in the box, long shots from outside it.
         static float Marksman(Player p, Kick kind, float distance) => kind switch
         {
-            Kick.Volley => p.Is(Stat.Volleys),
+            Kick.Volley => 1.6f * p.Is(Stat.Volleys),
             Kick.Header => p.Is(Stat.Heading),
-            _ => p.Is(Stat.Finishing) + (p.Is(Stat.LongShots) - p.Is(Stat.Finishing)) * Math.Clamp((distance - 15) / 5, 0, 1)
+            _ => 1.4f * p.Is(Stat.Finishing) + (p.Is(Stat.LongShots) - 1.4f * p.Is(Stat.Finishing)) * Math.Clamp((distance - 15) / 5, 0, 1)
         };
 
         void Shoot(Player p, Kick kind, float composure)
@@ -361,7 +361,7 @@ namespace FootballSim
         {
             // The inside of the right foot bends the ball to the left, that of the left foot to the right.
             float inside = p.KickFoot == 1 ? Bend(p) : -Bend(p);
-            float corner = .35f + 1.45f * Rand(), hard = 1 + .06f * p.Is(Stat.ShotPower);
+            float corner = .35f + 1.45f * Rand(), hard = 1 + .075f * p.Is(Stat.ShotPower);
             // Headed at goal: hard to place with a man climbing all over him. Pressed down it bounces in front of the line.
             if (kind == Kick.Header) return new ShotShape(10 + 5 * power, p.KickStyle == Style.Low ? R : p.KickHuman ? .4f + 1.7f * power : .3f + 1.7f * Rand(), 0, 0, Space(p.Team, p.P) < 1.2f ? 3 : 1.9f);
             if (kind == Kick.Volley) return new ShotShape((18 + 10 * power + 3 * composure) * hard, corner, 6 * inside, 12, 1.1f);
@@ -378,7 +378,7 @@ namespace FootballSim
         }
 
         // How much a man bends the ball, as a share of the usual.
-        static float Bend(Player p) => (1 + .25f * p.Is(Stat.Curve)) * (p.Has(Talent.Curler) ? 1.15f : 1);
+        static float Bend(Player p) => (1 + .3f * p.Is(Stat.Curve)) * (p.Has(Talent.Curler) ? 1.15f : 1);
 
         // Lateral aim on the goal line: the stick picks a side, otherwise the side the keeper leaves open.
         float ShotAim(Player p, Kick kind, V toGoal, float distance)
@@ -503,7 +503,7 @@ namespace FootballSim
                 // The bouncing lob comes down early and runs on.
                 if (kind == Kick.Loft && p.KickStyle == Style.Driven) { aimed *= .72f; reach *= .72f; height = R; Ball.Top = 0; }
                 // A keeper's kick goes only as far as his leg sends it.
-                Ball.Launch(Ball.P + aimed, height, Min(p.Keeper && kind != Kick.Throw ? 23.5f + 2.6f * p.Is(Stat.KickLength) : 30, launch * (1 + reach * .003f)));
+                Ball.Launch(Ball.P + aimed, height, Min(p.Keeper && kind != Kick.Throw ? 23.5f + 3.7f * p.Is(Stat.KickLength) : 30, launch * (1 + reach * .003f)));
             }
             else
             {

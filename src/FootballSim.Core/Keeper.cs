@@ -16,13 +16,13 @@ namespace FootballSim
 
         // Ticks from the strike to the first movement: 0.16 to 0.28 s by level, longer if he was still moving when it came.
         // Face to face with the striker he does not wait to read it but spreads himself as the foot comes through.
-        int ReactionTicks(Player k) => (int)((Level[k.Team] switch { 0 => 34, 1 => 28, 2 => 23, _ => 19 } - 4 * k.Is(Stat.Reading) - (k.Has(Talent.Cat) && Ball.Lift < 3 ? 3 : 0))
+        int ReactionTicks(Player k) => (int)((Level[k.Team] switch { 0 => 34, 1 => 28, 2 => 23, _ => 19 } - 6 * k.Is(Stat.Reading) - (k.Has(Talent.Cat) && Ball.Lift < 3 ? 3 : 0))
             / (keeperGap < 5 ? 2 : 1) + Min(4, keeperPace) * 2);
         // The keeper's speed and his distance from the ball at the latest strike at his goal.
         float keeperPace, keeperGap;
 
         // How far his hands are from his hips along the dive, by its age in ticks: 1.4 m at full stretch for a man of 1.88 m.
-        static float DiveReach(Player k, int age) => .4f + Math.Clamp(age / 24f, 0, 1) * (2 - Math.Clamp(age / 24f, 0, 1)) * (1 + .09f * k.Is(Stat.Reach));
+        static float DiveReach(Player k, int age) => .4f + Math.Clamp(age / 24f, 0, 1) * (2 - Math.Clamp(age / 24f, 0, 1)) * (1 + .11f * k.Is(Stat.Reach));
         public static float DiveHandHeight(Player k, int age) =>
             1.25f + (Math.Clamp(k.DiveH, LowHands, k.DiveDir == default ? JumpHands : HighHands) - 1.25f) * Math.Clamp(age / 18f, 0, 1);
         public static V DiveHands(Player k, int age) => k.P + (k.DiveDir == default ? k.Face * .2f : k.DiveDir * DiveReach(k, age));
@@ -53,7 +53,7 @@ namespace FootballSim
             // With the ball far away a keeper who plays off his line covers the space behind a high defence.
             if (k.Role == Role.OffHisLine && dist > 38) off = Min(off * 1.5f, 22);
             // A poor judge of angles strays from that line towards the middle of the goal, where he feels safe.
-            float stray = Math.Clamp(.1f - .1f * k.Is(Stat.Angles), 0, .4f);
+            float stray = Math.Clamp(.1f - .11f * k.Is(Stat.Angles), 0, .4f);
             k.Target = goal + Unit(angle * (1 - stray) + new V(dir * stray, 0)) * (off * (1 - stray));
             // The near post is his when the ball is beside the goal.
             if (depth < 7 && Abs(b.Y) > 6) k.Target = new V(-dir * (End - .8f), Sign(b.Y) * (Post - .8f));
@@ -188,7 +188,7 @@ namespace FootballSim
             }
             // He pushes off sideways at up to 3.8 m/s, more or less.
             float need = Max(0, Abs(across) - DiveReach(k, t) * .85f);
-            float push = Math.Clamp(need / Max(t * Dt, .12f) + .35f, 1.5f, 3.8f * (1 + .14f * k.Is(Stat.Spring)));
+            float push = Math.Clamp(need / Max(t * Dt, .12f) + .35f, 1.5f, 3.8f * (1 + .2f * k.Is(Stat.Spring)));
             k.Velocity = new V(k.Velocity.X * .3f, Sign(across) * push);
             GoDown(k, new V(0, Sign(across)), b.H, DiveTicks);
         }
@@ -254,7 +254,7 @@ namespace FootballSim
             V mid = (hands + k.P) * .5f;
             if (!reached && (V.DistanceSquared(mid, Ball.P) >= .25f * .25f || Ball.H >= Max(height, .6f) + .25f)) return;
             float speed = Len(Ball.Velocity), stretch = jump ? .2f : Math.Clamp(Dist(Ball.P, k.P) / 1.8f, 0, 1);
-            bool hold = speed < 20.3f + 2.5f * k.Is(Stat.Catching) && stretch < .65f && Rand() < .8f + .14f * k.Is(Stat.Catching);
+            bool hold = speed < 20.3f + 4 * k.Is(Stat.Catching) && stretch < .65f && Rand() < .8f + .2f * k.Is(Stat.Catching);
             Save(k, hold, reached ? hands : mid, reached ? height : Max(height, .6f));
         }
 
@@ -264,7 +264,7 @@ namespace FootballSim
             int crowd = 0;
             for (int i = (1 - k.Team) * 11 + 1; i < (1 - k.Team) * 11 + 11; i++)
                 if (!Players[i].SentOff && V.DistanceSquared(Players[i].P, k.P) < 2.6f) crowd++;
-            bool hold = (speed < 22 + 3 * k.Is(Stat.Catching) || Rand() < .4f) && (Ball.H < 1.3f || crowd < 2);
+            bool hold = (speed < 22 + 5 * k.Is(Stat.Catching) || Rand() < .4f) && (Ball.H < 1.3f || crowd < 2);
             Save(k, hold, k.P + Limit(Ball.P - k.P, .95f), Math.Clamp(Ball.H, .2f, 2.3f));
         }
 

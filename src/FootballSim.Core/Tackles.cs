@@ -166,7 +166,7 @@ namespace FootballSim
 
         // How much of a push a player withstands: his strength, more so while he shields the ball with his feet set.
         // Set for the challenge, a defender pushes harder too, and so does whoever likes a fight.
-        float Might(Player p) => (1 + .15f * p.Is(Stat.Strength) + (p.Id == Carrier ? 0 : .04f * p.Is(Stat.Aggression)))
+        float Might(Player p) => (1 + .21f * p.Is(Stat.Strength) + (p.Id == Carrier ? 0 : .04f * p.Is(Stat.Aggression)))
             * (1 + (p.Has(Talent.Oak) ? 1.1f : .7f) * p.Shield + (p.Jockeying ? .2f : 0)) * (Tick - p.StumbleTick < 60 || p.Grounded(Tick) ? .5f : 1);
 
         // Bodies cannot overlap: whoever has more might gives less ground. Opponents who meet lean on each other, and a hard

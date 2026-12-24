@@ -63,7 +63,10 @@ public class SetPieces(ITestOutputHelper log)
         for (uint seed = 1; seed <= 12; seed++)
             foreach (int side in new[] { 1, -1 })
             {
-                var ball = Take(Given(Phase.FreeKick, new V(29, 0), seed), new Command { Action = Act.Shoot, Power = .6f }, new Command { Move = new V(0, side) });
+                // Half of the takers are left-footed: each foot bends the ball its own way to begin with.
+                var m = Given(Phase.FreeKick, new V(29, 0), seed);
+                foreach (var p in m.Players) p.Be(p.Who.Footed((int)(seed % 2)), p.Place, p.Role);
+                var ball = Take(m, new Command { Action = Act.Shoot, Power = .6f }, new Command { Move = new V(0, side) });
                 // Positive spin bends to the left of its flight, towards +y here.
                 if (side > 0) left += ball.Spin; else right += ball.Spin;
             }
