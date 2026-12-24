@@ -45,7 +45,7 @@ jobs:
           grep -F "## $version" CHANGELOG.md
           dotnet build godot/FootballKickOff.csproj
           godot --headless --path godot --import
-          godot --headless --path godot -- --smoke
+          godot --headless --fixed-fps 30 --path godot -- --smoke
           godot --headless --path godot -- --scenarios
       - name: Export the complete Windows distribution
         run: |

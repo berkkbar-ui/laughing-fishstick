@@ -118,14 +118,18 @@ internal sealed partial class Athlete
     // Follow a value the way a mass on a critically damped spring does, 2 / stiff seconds behind.
     private static void Spring(ref float at, ref float rate, float to, float stiff, float dt)
     {
-        rate += (stiff * stiff * (to - at) - 2 * stiff * rate) * dt;
-        at += rate * dt;
+        float off = at - to, push = (rate + off * stiff) * dt;
+        float left = Mathf.Exp(-stiff * dt);
+        at = to + (off + push) * left;
+        rate = (rate - push * stiff) * left;
     }
 
     private static void Spring(ref Vector3 at, ref Vector3 rate, Vector3 to, float stiff, float dt)
     {
-        rate += (stiff * stiff * (to - at) - 2 * stiff * rate) * dt;
-        at += rate * dt;
+        Vector3 off = at - to, push = (rate + off * stiff) * dt;
+        float left = Mathf.Exp(-stiff * dt);
+        at = to + (off + push) * left;
+        rate = (rate - push * stiff) * left;
     }
 
     // Loose cloth trails behind the body and swings past it when he stops or turns.
@@ -634,7 +638,7 @@ internal sealed partial class Athlete
             // A standing foot touches the grass, a moving one clears it, and boots never cut into the pitch.
             float up = footless > 0 || busy >= .3f ? 0 : locked[i] ? -sole : stepping[i] ? .05f : Mathf.Max(0, .03f - sole);
             if (jump) rise[i] = riseRate[i] = 0;
-            else Spring(ref rise[i], ref riseRate[i], up, 60, Mathf.Max(dt, 0));
+            else Spring(ref rise[i], ref riseRate[i], up, 100, Mathf.Max(dt, 0));
             float free = 1 - reaching[i];
             target[i] = ankle + body.GlobalTransform.Basis.Inverse() * drift[i] * free + Vector3.Up * Mathf.Max(rise[i] * free, -sole);
             reaching[i] = 0;
