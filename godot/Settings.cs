@@ -8,6 +8,8 @@ internal sealed class Settings(Controls home, Controls away)
         "Finesse, press (RB)", "Sprint", "Shield / jockey", "Move up", "Move left", "Move down", "Move right", "Skill up", "Skill left", "Skill down", "Skill right"];
     public string Path = "user://match.cfg";
     public int Quality = 2, Assist;
+    // Wait for the screen before each picture, and show how many pictures a second there are.
+    public bool Sync = true, Meter;
     public float Crowd = .8f, Effects = .8f, Whistle = .7f;
     private readonly ConfigFile file = new();
 
@@ -19,6 +21,8 @@ internal sealed class Settings(Controls home, Controls away)
         file.Load(Path);
         Quality = file.GetValue("game", "quality", 2).AsInt32();
         Assist = file.GetValue("game", "assist", 0).AsInt32();
+        Sync = file.GetValue("game", "sync", true).AsBool();
+        Meter = file.GetValue("game", "meter", false).AsBool();
         Crowd = file.GetValue("game", "crowd", .8f).AsSingle();
         Effects = file.GetValue("game", "effects", .8f).AsSingle();
         Whistle = file.GetValue("game", "whistle", .7f).AsSingle();
@@ -31,6 +35,8 @@ internal sealed class Settings(Controls home, Controls away)
     {
         file.SetValue("game", "quality", Quality);
         file.SetValue("game", "assist", Assist);
+        file.SetValue("game", "sync", Sync);
+        file.SetValue("game", "meter", Meter);
         file.SetValue("game", "crowd", Crowd);
         file.SetValue("game", "effects", Effects);
         file.SetValue("game", "whistle", Whistle);
@@ -54,11 +60,20 @@ internal sealed class Settings(Controls home, Controls away)
         return null;
     }
 
-    public void Apply(Viewport view, Stadium stadium, Director director, StadiumAudio audio)
+    public void Apply(Viewport view, Stadium stadium, Director director, Hud hud, StadiumAudio audio)
     {
         view.Msaa3D = Quality switch { 0 => Viewport.Msaa.Msaa2X, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
         view.Scaling3DMode = Quality == 0 ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
         view.Scaling3DScale = Quality == 0 ? .77f : 1;
+        RenderingServer.DirectionalShadowAtlasSetSize(Quality == 0 ? 2048 : 4096, true);
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(Quality switch
+        {
+            0 => RenderingServer.ShadowQuality.SoftVeryLow,
+            1 => RenderingServer.ShadowQuality.SoftMedium,
+            _ => RenderingServer.ShadowQuality.SoftHigh
+        });
+        DisplayServer.WindowSetVsyncMode(Sync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
+        hud.Meter = Meter;
         stadium.Detail = Quality;
         director.Focus = Quality > 0;
         home.Assist = away.Assist = (FootballSim.Assist)Assist;

@@ -59,7 +59,7 @@ void fragment() {
 	float band = clamp(along / (w + .02), -1., 1.) * step(abs(p.x), HALF.x + 3.), cross_band = clamp(across / (w + .02), -1., 1.);
 	grass *= 1. + .135 * band + .035 * cross_band;
 	// A cool, watered green; the band lying away from the viewer is darker and bluer.
-	grass *= vec3(.47, .72, .60) * vec3(1. + .05 * band, 1., 1. - .05 * band);
+	grass *= vec3(.345, .575, .48) * vec3(1. + .05 * band, 1., 1. - .05 * band);
 	grass *= .86 + .28 * broad.r;
 	grass = mix(grass, grass * vec3(1.16, 1.02, .86), smoothstep(.55, .85, patchy.r) * .35);
 

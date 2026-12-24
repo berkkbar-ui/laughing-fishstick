@@ -13,7 +13,7 @@ internal sealed partial class Athlete
     private static readonly int[][] Tones = [[0, 1, 2], [4, 5], [0, 1], [0, 1], [0, 1], [3, 4], [1, 2], [3, 4, 5], [0, 1], [4, 5]];
     private static readonly string[] HairStyle = ["short02", "", "short04", "short01", "short04", "afro01", "", "short01", "short04", ""];
     private static readonly int[] Brow = [1, 5, 2, 3, 6, 4, 7, 8, 9, 10];
-    private static readonly Color[] HairColors = [new("17110d"), new("2a1b11"), new("4b2f1a"), new("7a5630"), new("b08a52")];
+    private static readonly Color[] HairColors = [new("17110d"), new("241710"), new("3a2618"), new("523a25"), new("86704f")];
     private readonly Node3D body;
     private readonly Rig rig;
     private readonly MeshInstance3D mesh;
@@ -40,6 +40,11 @@ internal sealed partial class Athlete
         // Dives and jumps leave the box of the rest pose.
         mesh.CustomAabb = new Aabb(new(-1.6f, -.2f, -1.6f), new(3.2f, 3, 3.2f));
         rig = new Rig(model);
+        foreach (var gait in Gaits) rig.FindSteps(gait, Vector3.Forward);
+        rig.FindSteps(WalkBack, Vector3.Back);
+        rig.FindSteps(JogBack, Vector3.Back);
+        rig.FindSteps(StepRight, Vector3.Right);
+        rig.FindSteps(Shuffle, Vector3.Right);
         slots = new string[mesh.Mesh.GetSurfaceCount()];
         for (int s = 0; s < slots.Length; s++)
         {
@@ -109,8 +114,8 @@ internal sealed partial class Athlete
         ResetPose();
         bool keeper = id % 11 == 0 && id < 22;
         int tone = Tones[face][(id * 7 + id / 11) % Tones[face].Length];
-        // Fair hair only grows on fair skin.
-        var hair = HairColors[tone >= 3 ? id % 2 : (id * 3 + id / 5) % (tone == 0 ? 5 : 4)];
+        // Most hair is dark, and fair hair only grows on the fairest skin.
+        var hair = HairColors[tone >= 3 ? id % 2 : tone == 0 && id % 4 == 1 ? 4 : (id * 5 + id / 7) % 4];
         var shirt = club == null ? new Color("1c1f25") : keeper ? Club.KeeperShirt(id / 11) : club.Shirt;
         bool plain = keeper || club == null;
         var shorts = club == null ? new Color("15171b") : keeper ? shirt.Darkened(.55f) : club.Shorts;

@@ -26,6 +26,8 @@ internal sealed class Pose
 {
     public readonly Quaternion[] Q = new Quaternion[Bone.Count];
     public Vector3 Hips;
+    // How far each foot carries weight, 0 to 1: the left in X, the right in Y.
+    public Vector2 Weight;
 
     public static Quaternion Mix(Quaternion a, Quaternion b, float w)
     {
@@ -37,6 +39,7 @@ internal sealed class Pose
     {
         from.Q.CopyTo(Q, 0);
         Hips = from.Hips;
+        Weight = from.Weight;
     }
 
     public void Blend(Pose to, float weight)
@@ -45,6 +48,7 @@ internal sealed class Pose
         if (weight >= 1) { Copy(to); return; }
         for (int i = 0; i < Bone.Count; i++) Q[i] = Mix(Q[i], to.Q[i], weight);
         Hips = Hips.Lerp(to.Hips, weight);
+        Weight = Weight.Lerp(to.Weight, weight);
     }
 
     // Blend the trunk and arms only, or the arms only.
@@ -65,7 +69,35 @@ internal sealed class MotionClip
     public bool Loop;
     public Quaternion[] Rotations = [];
     public Vector3[] Hips = [];
+    // Per frame, for gaits: which feet are on the ground. Found by Rig.FindSteps.
+    public Vector2[] Weight = [];
     public float End => Start + (Frames - 1) / Rate;
+
+    // Put more poses between the recorded ones, on a Catmull-Rom curve through them. Straight lines from pose to pose would kick
+    // every joint at every recorded frame. A gait's last pose leads back to its first.
+    public void Refine(int times)
+    {
+        bool round = Loop && Speed > 0;
+        int count = round ? Frames * times : (Frames - 1) * times + 1;
+        var rotations = new Quaternion[count * Bone.Count];
+        var hips = new Vector3[count];
+        int At(int f) => round ? (f + Frames) % Frames : Loop ? (f + Frames - 1) % (Frames - 1) : Math.Clamp(f, 0, Frames - 1);
+        for (int k = 0; k < count; k++)
+        {
+            int f = k / times;
+            float u = k % times / (float)times, uu = u * u, uuu = uu * u;
+            var w = new Vector4(-uuu + 2 * uu - u, 3 * uuu - 5 * uu + 2, -3 * uuu + 4 * uu + u, uuu - uu) / 2;
+            int a = At(f - 1), b = At(f), c = At(f + 1), d = At(f + 2);
+            hips[k] = Hips[a] * w.X + Hips[b] * w.Y + Hips[c] * w.Z + Hips[d] * w.W;
+            for (int i = 0; i < Bone.Count; i++)
+            {
+                Quaternion q = Rotations[b * Bone.Count + i];
+                Quaternion Near(int frame) => Rotations[frame * Bone.Count + i] is var r && r.Dot(q) < 0 ? -r : r;
+                rotations[k * Bone.Count + i] = (Near(a) * w.X + q * w.Y + Near(c) * w.Z + Near(d) * w.W).Normalized();
+            }
+        }
+        (Rotations, Hips, Frames, Rate) = (rotations, hips, count, Rate * times);
+    }
 
     // time is in seconds for a one-off move and in turns of the loop for a loop.
     public void Sample(float time, Pose pose, bool mirror = false)
@@ -97,6 +129,8 @@ internal sealed class MotionClip
         }
         var h = Hips[a].Lerp(Hips[b], u);
         pose.Hips = mirror ? new Vector3(-h.X, h.Y, h.Z) : h;
+        var weight = Weight.Length > 0 ? Weight[a].Lerp(Weight[b], u) : Vector2.One;
+        pose.Weight = mirror ? new Vector2(weight.Y, weight.X) : weight;
     }
 }
 
@@ -142,6 +176,7 @@ internal static class Motions
                 float At(int k) => BitConverter.ToInt16(raw, i * 8 + k * 2) / 32767f;
                 clip.Rotations[i] = new Quaternion(At(0), At(1), At(2), At(3)).Normalized();
             }
+            clip.Refine(4);
             clips.Add(name, clip);
         }
         return clips;

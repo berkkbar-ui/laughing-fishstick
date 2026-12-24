@@ -13,6 +13,9 @@ float noise(vec2 p) {
 
 void fragment() {
 	vec3 skin = texture(tone, UV).rgb;
+	// The painted fair tones are those of a studio. Outdoors, blood and sun make them warmer and deeper.
+	float light = dot(skin, vec3(.3, .5, .2));
+	skin *= mix(vec3(1.), vec3(.84, .70, .62), smoothstep(.18, .55, light));
 	vec3 m = texture(masks, UV).rgb;
 	// The hairline is ragged: single hairs reach past it and gaps open behind it.
 	float edge = m.r * (1. - m.r) * 4.;

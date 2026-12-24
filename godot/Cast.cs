@@ -46,6 +46,13 @@ internal sealed class Cast
         if (receiver >= 0) target.Position = People[receiver].Position + Vector3.Up * .05f;
     }
 
+    // Whoever stands where the camera is would fill the picture with an elbow. He is left out of it.
+    public void StepAside(Vector3 camera)
+    {
+        foreach (var who in People)
+            if (camera.Y < 2.6f && new Vector2(who.Position.X - camera.X, who.Position.Z - camera.Z).Length() < 1.5f) who.Visible(false);
+    }
+
     // A staged scene before the match.
     public void Stage(Func<int, BodyFrame> pose, Vector3 ballAt, float time)
     {

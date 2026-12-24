@@ -68,8 +68,9 @@ void fragment() {
 		NORMAL_MAP = vec3(f.rg, 1.);
 		NORMAL_MAP_DEPTH = 1.25;
 	}
-	AO = f.b;
-	AO_LIGHT_AFFECT = part == 2 ? 0. : .35;
+	// The folds belong to the suit that shirt and shorts are cut from. Socks have none.
+	AO = part == 2 ? 1. : f.b;
+	AO_LIGHT_AFFECT = .35;
 	if (!FRONT_FACING) ALBEDO *= .35;
 	// Polyester lets a little light through and brightens at grazing angles.
 	BACKLIGHT = c * .10;

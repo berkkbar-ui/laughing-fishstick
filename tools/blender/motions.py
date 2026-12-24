@@ -49,7 +49,7 @@ def rests(arm):
 
 
 def spread(rotation):
-    """Rotations of all 41 bones (n, 3, 3) from the motion bones: swing and twist are split along the limbs."""
+    """Rotations of all bones (n, 3, 3) from the motion bones: swing and twist are split along the limbs."""
     g = {b: rotation[:, i] for i, b in enumerate(motion.MBONES)}
     n = len(rotation)
     for j, side in (("0", -1.), ("1", 1.)):
@@ -60,7 +60,7 @@ def spread(rotation):
             g[upper + j] = np.array([up[f] @ rig.swing(rest, up[f].T @ full[f] @ rest) for f in range(n)])
         g["Twist" + j], g["Calf" + j] = g["Fore" + j], g["Leg" + j]
         for f in range(5):
-            g[f"Finger{j}{f}"] = g["Hand" + j]
+            g[f"Finger{j}{f}"] = g[f"Bend{j}{f}"] = g["Hand" + j]
     g["Jaw"] = g["Head"]
     return g
 

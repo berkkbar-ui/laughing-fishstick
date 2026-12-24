@@ -18,19 +18,25 @@ internal sealed partial class Athlete
         Joy = Motions.Get("Joy"), Wings = Motions.Get("Wings"), Knees = Motions.Get("Knees"), Despair = Motions.Get("Despair"), Clap = Motions.Get("Clap");
     // Ticks from a keeper's push to full stretch, from Keeper.DiveStep.
     private const float Stretch = 24 / 120f;
-    // A foot stays where it lands while its ankle is this close to standing height.
-    private const float LockHeight = .055f, LockSpeed = 1.6f, LockReach = .24f;
+    // In one-off moves a foot stays where it lands while its ankle is this close to standing height and slower than this.
+    // A foothold further than LockReach from where the clip has the foot is given up for a new step.
+    private const float LockHeight = .055f, LockSpeed = 1.6f, LockReach = .28f;
 
-    private readonly Pose pose = new(), layer = new(), other = new(), last = new();
+    private readonly Pose pose = new(), layer = new(), other = new(), sideways = new(), last = new();
     private readonly Quaternion[] cut = new Quaternion[Bone.Count];
     private Vector3 cutHips;
     private float cutAge = 1;
     private int signature;
     private readonly Vector3[] foothold = new Vector3[2], drift = new Vector3[2], ballWas = new Vector3[2];
-    private readonly bool[] locked = new bool[2];
+    private readonly bool[] locked = new bool[2], stepping = new bool[2];
+    private readonly float[] rise = new float[2];
     private float heading, lastTime = -1;
     private Vector3 lastPlace;
     private int footless;     // ticks for which the feet may not lock: airborne, sliding or lying
+    // The body's own inertia: these follow the simulation without ever switching from one frame to the next.
+    private float lean, leanRate, pitch, pitchRate, turnRate, brace, ready;
+    private Vector2 travel;
+    private Vector3 carry, stretch;     // how far the hips are carried after a boot that the leg alone would not bring to the ball
     private float busy;       // weight of whole-body actions, which carry their own head movement
     private Vector3 shift;    // displacement of the whole body towards a contact point
 
@@ -61,6 +67,7 @@ internal sealed partial class Athlete
         bool jump = dt < 0 || dt > .1f || p.Position.DistanceSquaredTo(lastPlace) > 1;
         lastTime = time;
         lastPlace = p.Position;
+        p = Settle(p, dt, jump);
         PlaceBody(p, time, jump ? 0 : dt, jump, mark);
         busy = 0;
         shift = Vector3.Zero;
@@ -73,6 +80,8 @@ internal sealed partial class Athlete
         rig.Solve(pose);
         LeanBody(p);
         Shoulder(p);
+        carry = jump ? Vector3.Zero : carry.MoveToward(stretch, 3.5f * dt);
+        stretch = Vector3.Zero;
         rig.Move(shift);
         ReachBall(p);
         Signal(p, dt, jump);
@@ -83,11 +92,35 @@ internal sealed partial class Athlete
             p.Cheer >= 0 ? .22f : p.Contact == Touch.Header ? .1f * Window(-.1f, 0, .1f, .3f, p.Age) : .02f + .05f * Ease(5, 8, p.Speed));
     }
 
+    private BodyFrame Settle(BodyFrame p, float dt, bool jump)
+    {
+        var go = new Vector2(Mathf.Sin(p.Course), Mathf.Cos(p.Course)) * p.Speed;
+        float set = p.Alert && !p.Holding ? 1 : 0;
+        if (jump) (lean, leanRate, pitch, pitchRate, brace, ready, travel) = (p.Lean, 0, p.Pitch, 0, p.Brace, set, go);
+        else
+        {
+            Spring(ref lean, ref leanRate, p.Lean, 13, dt);
+            Spring(ref pitch, ref pitchRate, p.Pitch, 13, dt);
+            brace = Mathf.Lerp(brace, p.Brace, 1 - Mathf.Exp(-14 * dt));
+            ready = Mathf.MoveToward(ready, set, 3.5f * dt);
+            travel = travel.Lerp(go, 1 - Mathf.Exp(-40 * dt));
+        }
+        float speed = travel.Length();
+        return p with { Lean = lean, Pitch = pitch, Brace = brace, Speed = speed, Course = speed > .05f ? Mathf.Atan2(travel.X, travel.Y) : p.Course };
+    }
+
+    // Follow a value the way a mass on a critically damped spring does, 2 / stiff seconds behind.
+    private static void Spring(ref float at, ref float rate, float to, float stiff, float dt)
+    {
+        rate += (stiff * stiff * (to - at) - 2 * stiff * rate) * dt;
+        at += rate * dt;
+    }
+
     private void PlaceBody(BodyFrame p, float time, float dt, bool jump, int mark)
     {
         body.Position = p.Position;
-        // The simulation pivots its facing almost instantly; the body turns at an athletic 10 rad/s.
-        heading = jump ? p.Heading : heading + Mathf.Clamp(Mathf.AngleDifference(heading, p.Heading), -10 * dt, 10 * dt);
+        if (jump) (heading, turnRate) = (p.Heading, 0);
+        else Spring(ref heading, ref turnRate, heading + Mathf.AngleDifference(heading, p.Heading), 24, dt);
         body.Rotation = new(0, heading, 0);
         ring.Visible = chevron.Visible = mark == 1;
         nextRing.Visible = mark == 2;
@@ -112,14 +145,19 @@ internal sealed partial class Athlete
     // Legs follow the direction of travel: forward, backward and sideways cycles share the simulation's stride phase.
     private void Gait(BodyFrame p, float time)
     {
-        bool set = p.Alert && !p.Holding;
-        float beat = time + id * 1.37f;
-        (set ? Ready : Stand).Sample(beat / (set ? Ready : Stand).Duration, pose, id % 2 == 0);
+        float beat = time + id * 1.37f, set = Ease(0, 1, ready);
+        Stand.Sample(beat / Stand.Duration, pose, id % 2 == 0);
+        if (set > 0)
+        {
+            Ready.Sample(beat / Ready.Duration, other, id % 2 == 0);
+            pose.Blend(other, set);
+        }
         float moving = Ease(.12f, .95f, p.Speed);
         if (moving <= 0) return;
         float phase = p.Stride / Mathf.Tau, angle = Mathf.AngleDifference(heading, p.Course);
         float along = Mathf.Cos(angle), across = Mathf.Sin(angle);
-        float side = across * across * (1 - Ease(3.6f, 5.2f, p.Speed));
+        // Runners at speed cross their legs over instead of stepping sideways.
+        float side = Ease(.08f, .8f, across * across) * (1 - Ease(3.6f, 5.2f, p.Speed) * Ease(0, .5f, along));
         if (along >= 0) SampleForward(p.Speed, phase, layer);
         else
         {
@@ -128,15 +166,15 @@ internal sealed partial class Athlete
             layer.Blend(other, Ease(1.3f, 2.9f, p.Speed));
         }
         // Around exactly sideways the forward and backward legs would cancel out, so sideways steps take over completely.
-        if (side > .02f)
+        if (side > 0)
         {
-            StepRight.Sample(phase, other, across > 0);
-            layer.Blend(other, Ease(.08f, .8f, side) * (1 - Ease(1.3f, 2.6f, p.Speed)));
+            StepRight.Sample(phase, sideways, across > 0);
             Shuffle.Sample(phase, other, across > 0);
-            layer.Blend(other, Ease(.08f, .8f, side) * Ease(1.3f, 2.6f, p.Speed));
+            sideways.Blend(other, Ease(1.3f, 2.6f, p.Speed));
+            layer.Blend(sideways, side);
         }
         // A set defender or keeper keeps the low stance of the trunk and arms while the legs move.
-        if (set) layer.BlendUpper(pose, .6f * (1 - Ease(2.5f, 5, p.Speed)));
+        if (set > 0) layer.BlendUpper(pose, .6f * set * (1 - Ease(2.5f, 5, p.Speed)));
         pose.Blend(layer, moving);
     }
 
@@ -374,12 +412,25 @@ internal sealed partial class Athlete
         float free = 1 - busy;
         float roll = Mathf.Clamp(p.Lean, -.42f, .42f) * free, pitch = Mathf.Clamp(p.Pitch, -.30f, .22f) * free;
         if (Mathf.Abs(roll) + Mathf.Abs(pitch) < .002f) return;
-        var tilt = new Quaternion(Vector3.Back, -roll) * new Quaternion(Vector3.Right, -pitch);
-        rig.Move(tilt * rig.At[0] - rig.At[0]);
-        rig.Turn(Bone.Hips, tilt);
+        TiltHips(new Quaternion(Vector3.Back, -roll) * new Quaternion(Vector3.Right, -pitch));
         // The trunk returns half of the way upright and the head stays level.
         rig.Turn(Bone.Chest, new Quaternion(Vector3.Back, roll * .35f));
         rig.Turn(Bone.Neck, new Quaternion(Vector3.Back, roll * .5f));
+    }
+
+    // Tip the body over its feet. The boots keep their height and their angle to the grass and go half of the way with it.
+    private void TiltHips(Quaternion tilt)
+    {
+        Span<Vector3> ankle = [rig.At[Bone.Foot(0)], rig.At[Bone.Foot(1)]];
+        Span<Quaternion> foot = [rig.G[Bone.Foot(0)], rig.G[Bone.Foot(1)]];
+        rig.Move(tilt * rig.At[0] - rig.At[0]);
+        rig.Turn(Bone.Hips, tilt);
+        for (int i = 0; i < 2; i++)
+        {
+            var with = rig.At[Bone.Foot(i)];
+            rig.ReachFoot(i, new((with.X + ankle[i].X) * .5f, ankle[i].Y, (with.Z + ankle[i].Z) * .5f));
+            rig.Turn(Bone.Foot(i), foot[i] * rig.G[Bone.Foot(i)].Inverse());
+        }
     }
 
     // Shoulder to shoulder: the weight goes into the opponent and the arm on his side comes up between the two.
@@ -387,9 +438,7 @@ internal sealed partial class Athlete
     {
         float push = p.Brace * (1 - busy), w = Mathf.Abs(push);
         if (w < .02f) return;
-        var tilt = new Quaternion(Vector3.Back, push * .15f);
-        rig.Move(tilt * rig.At[0] - rig.At[0]);
-        rig.Turn(Bone.Hips, tilt);
+        TiltHips(new Quaternion(Vector3.Back, push * .15f));
         rig.Turn(Bone.Neck, new Quaternion(Vector3.Back, push * -.1f));
         int side = push > 0 ? 0 : 1;
         rig.Turn(Bone.Arm(side), new Quaternion(Vector3.Back, -.55f * push));
@@ -471,7 +520,8 @@ internal sealed partial class Athlete
         // Carry the hips the part of the way that the leg cannot stretch.
         Vector3 hip = rig.At[Bone.Thigh(side)], reach = rig.At[Bone.Foot(side)] + (surface - toe) * weight - hip;
         float beyond = reach.Length() - (rig.Thigh + rig.Shin) * .995f;
-        if (beyond > 0) rig.Move(reach.Normalized() * Mathf.Min(beyond, .14f));
+        if (beyond > 0) stretch = reach.Normalized() * Mathf.Min(beyond, .14f);
+        rig.Move(carry);
         rig.ReachFoot(side, rig.At[Bone.Foot(side)] + surface - rig.Toe(side) + (toe - surface) * (1 - weight));
         locked[side] = false;
         reaching[side] = weight;
@@ -486,34 +536,34 @@ internal sealed partial class Athlete
         {
             var ankle = rig.At[Bone.Foot(i)];
             var ground = body.ToGlobal(rig.Ball(i));
-            float pace = jump || dt <= 0 ? 9 : new Vector2(ground.X - ballWas[i].X, ground.Z - ballWas[i].Z).Length() / dt;
+            float pace = jump || dt <= 0 ? 9 : new Vector2(ground.X - ballWas[i].X, ground.Z - ballWas[i].Z).Length() / dt, sole = rig.Sole(i);
             ballWas[i] = ground;
-            bool low = ankle.Y < rig.AnkleHeight + LockHeight && rig.Sole(i) < .03f;
-            bool still = pace < LockSpeed + (locked[i] ? 1.2f : 0) + p.Speed * .12f;
-            if (jump || footless > 0 || reaching[i] > 0) { locked[i] = false; if (jump) drift[i] = Vector3.Zero; }
-            else if (!locked[i] && low && still)
-            {
-                locked[i] = true;
-                foothold[i] = ground + drift[i];
-            }
-            else if (locked[i] && !(low && still)) locked[i] = false;
+            // The gait knows which foot carries the weight. In a one-off move it is the low and slow one.
+            bool loaded = busy < .3f ? pose.Weight[i] > (locked[i] ? .35f : .6f)
+                : ankle.Y < rig.AnkleHeight + LockHeight && sole < .03f && pace < LockSpeed + (locked[i] ? 1.2f : 0) + p.Speed * .12f;
+            if (jump || footless > 0 || reaching[i] > 0) loaded = false;
+            if (jump) drift[i] = Vector3.Zero;
+            if (!loaded || drift[i].Length() < .05f) stepping[i] = false;
+            if (loaded && !locked[i] && !stepping[i]) foothold[i] = ground + drift[i];
+            locked[i] = loaded && !stepping[i];
             if (locked[i])
             {
                 drift[i] = foothold[i] - ground;
                 drift[i].Y = 0;
-                if (drift[i].Length() > LockReach) locked[i] = false;
+                if (drift[i].Length() > LockReach) (locked[i], stepping[i]) = (false, true);
             }
-            else if (dt > 0) drift[i] *= Mathf.Exp(-dt * 13);
-            target[i] = ankle + body.GlobalTransform.Basis.Inverse() * drift[i] * (1 - reaching[i]);
-            // Boots never cut into the pitch.
-            float sole = rig.Sole(i);
-            if (sole < 0) target[i].Y -= sole;
+            if (!locked[i] && dt > 0) drift[i] *= Mathf.Exp(-dt * 13);
+            // A standing foot touches the grass, a moving one clears it, and boots never cut into the pitch.
+            float up = footless > 0 || busy >= .3f ? 0 : locked[i] ? -sole : stepping[i] ? .05f : Mathf.Max(0, .03f - sole);
+            rise[i] = jump ? 0 : Mathf.Lerp(rise[i], up, 1 - Mathf.Exp(-Mathf.Max(dt, 0) * (locked[i] ? 60 : 25)));
+            target[i] = ankle + (body.GlobalTransform.Basis.Inverse() * drift[i] + Vector3.Up * rise[i]) * (1 - reaching[i]);
+            if (sole + rise[i] < 0) target[i].Y -= sole + rise[i];
             reaching[i] = 0;
             if (footless == 0)
             {
                 // Sink the hips when a planted foot would be out of reach.
                 var hip = rig.At[Bone.Thigh(i)];
-                float flat = new Vector2(target[i].X - hip.X, target[i].Z - hip.Z).Length(), leg = (rig.Thigh + rig.Shin) * .998f;
+                float flat = new Vector2(target[i].X - hip.X, target[i].Z - hip.Z).Length(), leg = (rig.Thigh + rig.Shin) * .985f;
                 if (locked[i] && flat < leg) drop = Mathf.Max(drop, hip.Y - target[i].Y - Mathf.Sqrt(leg * leg - flat * flat));
             }
         }
@@ -551,6 +601,7 @@ internal sealed partial class Athlete
         var d = rig.At[Bone.Leg(leg)] - rig.At[Bone.Thigh(leg)];
         return Mathf.Atan2(-d.Z, -d.Y);
     }
+    public Vector3 ChestAt => body.ToGlobal(rig.At[Bone.Chest]);
     public Vector3 ToeAt(int leg) => body.ToGlobal(rig.Toe(leg));
     public Vector3 AnkleAt(int leg) => body.ToGlobal(rig.At[Bone.Foot(leg)]);
     public Vector3 SoleAt(int leg) => body.ToGlobal(rig.Ball(leg));

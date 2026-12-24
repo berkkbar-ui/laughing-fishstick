@@ -24,6 +24,7 @@ internal sealed class Scenarios(Game game) : Checks(game)
         Buttons();
         Run("sprint", 260, 120, t => new Command { Move = V.UnitX, Sprint = true }, 6.5f, .02f);
         Run("dribble", 360, 60, t => new Command { Move = t < 180 ? V.UnitX : new V(.7f, .7f) }, 4, .4f, true);
+        Everyone();
         Strikes();
         Skills();
         Tackles();
@@ -52,6 +53,52 @@ internal sealed class Scenarios(Game game) : Checks(game)
             }
     }
 
+    // Half a minute of a match between computers: whoever runs stands on his feet instead of sliding over the grass, and no
+    // chest changes its speed by more than 5 m/s from one tick to the next.
+    private void Everyone()
+    {
+        GD.Print("All players in a match");
+        m = new Match(5);
+        tape = new Tape();
+        Game.cast.Dress(Game.fixture);
+        tape.Load(m, People);
+        var (sole, chest, pace) = (new Vector3[22, 2], new Vector3[22], new Vector3[22]);
+        int steps = 0, jumps = 0, ticks = 0, live = 0;
+        double slip = 0;
+        while (ticks < 3600)
+        {
+            m.Step();
+            Show();
+            live = m.State == Phase.Play ? live + 1 : 0;
+            if (live > 0) ticks++;
+            for (int i = 0; i < 22; i++)
+            {
+                var (who, p) = (People[i], m.Players[i]);
+                float least = 99;
+                for (int f = 0; f < 2; f++)
+                {
+                    var at = who.SoleAt(f);
+                    if (who.SoleHeight(f) < .012f) least = Mathf.Min(least, new Vector2(at.X - sole[i, f].X, at.Z - sole[i, f].Z).Length() * 120);
+                    sole[i, f] = at;
+                }
+                var now = (who.ChestAt - chest[i]) * 120;
+                if (live > 60)
+                {
+                    if (now.DistanceTo(pace[i]) > 5) jumps++;
+                    if (least < 99 && System.Numerics.Vector2.Dot(p.Velocity, p.Face) > 2 && !p.Kicking(m.Tick) && m.Tick - p.LastAction > 50 && p.Slide <= 0 && !p.Grounded(m.Tick))
+                    {
+                        steps++;
+                        slip += least;
+                    }
+                }
+                (chest[i], pace[i]) = (who.ChestAt, now);
+            }
+        }
+        GD.Print($"  slip under a running player {slip / steps:F2} m/s, jumps {jumps / 22f / (ticks / 7200f):F1} a player and minute");
+        Check(slip / steps < .6, "running feet hold the ground");
+        Check(jumps / 22f / (ticks / 7200f) < 12, "bodies move without jumps");
+    }
+
     // Menus driven by real input, saving to a file of their own.
     private void Menus()
     {
@@ -67,6 +114,7 @@ internal sealed class Scenarios(Game game) : Checks(game)
         var menu = new Menu(layer, new Fixture(), settings) { Start = () => started = true, Resume = () => resumed = true };
         void Pad(JoyButton b) => menu.Input(Key.None, b);
         void Press(Key k) => menu.Input(k, JoyButton.Invalid);
+        void Point(string row) { for (int i = 0; i == 0 || menu.RowName != row; i++) menu.Hover(i); }
         Forget();
         menu.Open(Menu.Page.Setup);
         Pad(JoyButton.A);
@@ -81,14 +129,14 @@ internal sealed class Scenarios(Game game) : Checks(game)
         Check(resumed && !Saved(), "B resumes from pause, and looking around saves nothing");
 
         menu.Open(Menu.Page.Settings);
-        Pad(JoyButton.DpadDown); Pad(JoyButton.DpadDown);
+        for (int i = 0; i < 4; i++) Pad(JoyButton.DpadDown);
         settings.Crowd = 1;
         Pad(JoyButton.DpadRight);
         Check(menu.RowName == "Crowd" && !Saved(), "a level at its limit saves nothing");
         Pad(JoyButton.DpadLeft);
         Check(Mathf.IsEqualApprox(settings.Crowd, .9f) && Saved(), "a changed level is saved");
         Forget();
-        menu.Hover(7);
+        Point("Shoot / tackle");
         Pad(JoyButton.A);
         Press(Key.K);
         Check(menu.Listening && menu.Notice.Contains("player 1, pass") && !Saved(), $"a key in use is refused: {menu.Notice}");
@@ -195,12 +243,18 @@ internal sealed class Scenarios(Game game) : Checks(game)
         foreach (var p in m.Players)
             if (!active.Contains(p.Id)) (p.P, p.Velocity) = (Park(p.Id), default);
         m.Step(home, away);
-        tape.Record();
-        var picture = tape.Read(tape.Now - Tape.Lag).A;
-        for (int i = 0; i < 22; i++) People[i].Render(picture.Bodies[i], tape.Now / 120f, 0);
+        var picture = Show();
         if (!m.Players.All(p => float.IsFinite(p.P.X + p.P.Y) && p.Stamina is >= 0 and <= 1) || !float.IsFinite(m.Ball.P.X + m.Ball.P.Y + m.Ball.H))
             throw new InvalidOperationException($"The match broke at tick {m.Tick}");
         return picture.Bodies[watch];
+    }
+
+    private Picture Show()
+    {
+        tape.Record();
+        var picture = tape.Read(tape.Now - Tape.Lag).A;
+        for (int i = 0; i < 22; i++) People[i].Render(picture.Bodies[i], tape.Now / 120f, 0);
+        return picture;
     }
 
     private bool Upright(int id) => Mathf.Abs(People[id].HipsPitch) < .45f && Mathf.Abs(People[id].HipsRoll) < .2f && People[id].HipsY > .72f;

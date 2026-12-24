@@ -92,7 +92,7 @@ public class Assets
         using var json = JsonDocument.Parse(reader.ReadBytes(count));
         var model = json.RootElement;
         Assert.Equal(1, model.GetProperty("skins").GetArrayLength());
-        Assert.Equal(41, model.GetProperty("skins")[0].GetProperty("joints").GetArrayLength());
+        Assert.Equal(51, model.GetProperty("skins")[0].GetProperty("joints").GetArrayLength());
         var accessors = model.GetProperty("accessors");
         var primitives = model.GetProperty("meshes")[0].GetProperty("primitives");
         Assert.True(primitives.GetArrayLength() >= 8);

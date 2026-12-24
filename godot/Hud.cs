@@ -64,6 +64,7 @@ internal sealed class Hud
     private void Draw()
     {
         if (match == null) return;
+        if (Meter) FrameRate();
         if (IntroTime >= 0)
         {
             Intro();
@@ -87,6 +88,16 @@ internal sealed class Hud
         Wipe();
     }
 
+    public bool Meter;
+
+    private void FrameRate()
+    {
+        double rate = Engine.GetFramesPerSecond();
+        paint.Slant(1462, 34, 96, 30, Painter.Panel);
+        paint.Text(Painter.Number(Math.Min((int)rate, 999)), 1474, 57, 21, rate < 55 ? Painter.Red : Painter.Accent, 0, Painter.Bold);
+        paint.Text("fps", 1516, 57, 19, Painter.Muted);
+    }
+
     private void ScoreBug()
     {
         int seconds = match.Clock <= 240 && match.State == Phase.KickOff
@@ -96,9 +107,10 @@ internal sealed class Hud
             clockSeconds = seconds;
             clock = $"{seconds / 60:00}:{seconds % 60:00}";
         }
+        bool kicks = match.State == Phase.Shootout || match.Teams[0].Kicks + match.Teams[1].Kicks > 0;
         const float x = 44, y = 34, h = 44;
         paint.Slant(x, y, 92, h, Painter.Ink);
-        paint.Text(clock, x + 6, y + 31, 27, Painter.Ice, 88);
+        paint.Text(kicks ? "PENS" : clock, x + 6, y + 31, 27, Painter.Ice, 88);
         for (int t = 0; t < 2; t++)
         {
             float left = x + 98 + t * 236;
@@ -112,7 +124,7 @@ internal sealed class Hud
         paint.Text(Painter.Number(match.Teams[0].Goals), x + 214, y + 34, 34, Painter.Ink, 58, Painter.Bold);
         paint.Text(Painter.Number(match.Teams[1].Goals), x + 278, y + 34, 34, Painter.Ink, 58, Painter.Bold);
         paint.Box(x + 270, y + 21, 9, 3, Painter.Ink);
-        if (match.Added > 0 && match.Remaining <= match.Added)
+        if (!kicks && match.Added > 0 && match.Remaining <= match.Added)
         {
             int minutes = (int)Math.Ceiling(match.Added * 45.0 / (Fixture.HalfMinutes[fixture.Half] * 60 * 120));
             paint.Slant(x - 1, y + h + 3, 54, 28, Painter.Accent);
@@ -122,7 +134,6 @@ internal sealed class Hud
         string? note = match.State switch
         {
             Phase.Penalty => "PENALTY",
-            Phase.Shootout => "SHOOT-OUT",
             Phase.Play when match.Advantage => "ADVANTAGE",
             _ => match.Period > 1 && match.State == Phase.Play ? "EXTRA TIME" : null
         };
@@ -131,7 +142,7 @@ internal sealed class Hud
             paint.Slant(x + 211, y + h + 3, 120, 28, Painter.Accent);
             paint.Text(note, x + 211, y + h + 24, 19, Painter.Ink, 122, Painter.Bold);
         }
-        if (match.State == Phase.Shootout) Shootout();
+        if (kicks) Shootout();
     }
 
     private void Shootout()

@@ -1,11 +1,11 @@
-"""The 41-bone footballer skeleton: names, parents, joint positions, skin weights and the T-pose used by motion data."""
+"""The 51-bone footballer skeleton: names, parents, joint positions, skin weights and the T-pose used by motion data."""
 import numpy as np
 import human
 
 # Side 0 is the left limb and 1 the right, as in godot/Athlete.cs.
 CORE = ["Hips", "Spine", "Ribs", "Chest", "Neck", "Head", "Jaw"]
 LIMB = ["Clav", "Arm", "Biceps", "Fore", "Twist", "Hand", "Finger{j}0", "Finger{j}1", "Finger{j}2", "Finger{j}3", "Finger{j}4",
-        "Thigh", "Quad", "Leg", "Calf", "Foot", "Toe"]
+        "Bend{j}0", "Bend{j}1", "Bend{j}2", "Bend{j}3", "Bend{j}4", "Thigh", "Quad", "Leg", "Calf", "Foot", "Toe"]
 
 
 def limb(name, j):
@@ -21,7 +21,8 @@ for j in (0, 1):
     for child, parent in chain.items():
         PARENT[child + str(j)] = parent if parent in CORE else parent + str(j)
     for f in range(5):
-        PARENT[f"Finger{j}{f}"] = f"Hand{j}"
+        # A finger turns at the knuckle and bends once more at its middle joint.
+        PARENT[f"Finger{j}{f}"], PARENT[f"Bend{j}{f}"] = f"Hand{j}", f"Finger{j}{f}"
 
 SOURCE = dict(Hips=["root", "pelvis.L", "pelvis.R", "spine05"], Spine=["spine04", "spine03"], Ribs=["spine02"], Chest=["spine01"],
               Neck=["neck01", "neck02"], Jaw=["jaw", "oris05", "oris06", "oris06.L", "oris06.R", "oris07.L", "oris07.R", "special04"]
@@ -35,7 +36,8 @@ for j, s in enumerate("LR"):
                    f"Toe{j}": [f"toe{t}-{k}.{s}" for t in range(1, 6) for k in range(1, 4)]})
     SOURCE["Chest"] = SOURCE["Chest"] + ["breast." + s]
     for f in range(5):
-        SOURCE[f"Finger{j}{f}"] = [f"finger{f + 1}-{k}.{s}" for k in range(1, 4)]
+        SOURCE[f"Finger{j}{f}"] = [f"finger{f + 1}-1.{s}"]
+        SOURCE[f"Bend{j}{f}"] = [f"finger{f + 1}-{k}.{s}" for k in (2, 3)]
 
 
 def weights():
@@ -63,7 +65,7 @@ def joints(v, lift):
         for a, b, c in (("Biceps", "Arm", "Fore"), ("Twist", "Fore", "Hand"), ("Quad", "Thigh", "Leg"), ("Calf", "Leg", "Foot")):
             p[a + str(j)] = (p[b + str(j)] + p[c + str(j)]) / 2
         for f in range(5):
-            p[f"Finger{j}{f}"] = q(f"finger-{f + 1}-1")
+            p[f"Finger{j}{f}"], p[f"Bend{j}{f}"] = q(f"finger-{f + 1}-1"), q(f"finger-{f + 1}-2")
         p[f"tip{j}"] = q("finger-3-4")
         p[f"ToeTip{j}"] = q("toe-3-4")
     p["HeadTop"] = at("head-2")
@@ -100,7 +102,7 @@ def tpose(p):
         for n in ["Twist", "Hand"]:
             r[n + str(j)] = r[f"Fore{j}"]
         for f in range(5):
-            r[f"Finger{j}{f}"] = r[f"Fore{j}"]
+            r[f"Finger{j}{f}"] = r[f"Bend{j}{f}"] = r[f"Fore{j}"]
         r[f"Thigh{j}"] = r[f"Quad{j}"] = swing(p[f"Leg{j}"] - p[f"Thigh{j}"], down)
         r[f"Leg{j}"] = r[f"Calf{j}"] = swing(p[f"Foot{j}"] - p[f"Leg{j}"], down)
         ahead = p[f"ToeTip{j}"] - p[f"Foot{j}"]

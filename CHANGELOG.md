@@ -8,13 +8,14 @@
 - Goalkeepers set themselves by the angle, come out to a lone attacker, stand up or go down at his feet, jump on the spot and dive with a reach and speed that fit their build.
 - A tackle is a duel decided by timing, angle, pace and strength. Shoulders push, and hard contact makes players stumble.
 - The computer counter-attacks, presses after losing the ball, takes defenders on, overlaps, shares out marking and varies its shots.
-- Matches are balanced over all pairings of formations.
+- Computer players ease into and out of their runs, jog when there is no hurry and keep their eyes on the ball while they adjust their position.
+- Matches are balanced over all pairings of formations and every length of match.
 
 ### Presentation
-- Ten new footballers with their own faces, builds and heights of 1.75 to 1.92 m, moved by motion capture: gaits, kicks, headers, dives, skills and celebrations.
+- Ten new footballers with their own faces, builds and heights of 1.75 to 1.92 m, moved by motion capture: gaits, kicks, headers, dives, skills and celebrations. The foot that carries the weight stays where it was set down, and the body leans and turns with inertia.
 - New stadium, pitch, kits, ball, nets, crowd, light and sound.
 - Walk-out, line-ups, stadium flyover, replays from several angles, cards, set-piece cameras, half-time and full-time statistics.
-- New menus, scoreboard, radar and settings.
+- New menus, scoreboard, radar and settings, with three levels of picture quality, vertical sync and a frame rate display.
 
 ### Engineering
 - Rollback netcode for two machines, tested over simulated lines. The online service and its menus follow in the next major update. See docs/multiplayer.md.

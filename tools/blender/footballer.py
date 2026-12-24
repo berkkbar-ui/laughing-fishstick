@@ -1,4 +1,4 @@
-"""Builds the skinned footballers: anatomy, kit, boots and hair on the 41-bone rig of rig.py.
+"""Builds the skinned footballers: anatomy, kit, boots and hair on the 51-bone rig of rig.py.
 
 blender --background --factory-startup --python tools/blender/footballer.py            all models
 blender --background --factory-startup --python tools/blender/footballer.py -- 0 4     chosen models
@@ -127,7 +127,7 @@ def build(number):
     body = [i for i, g in enumerate(base.groups) if g == "body"]
     centre = np.array([v[list(base.faces[i])].mean(0) for i in body])
     face_w = lambda values: np.array([values[list(base.faces[i])].mean() for i in body])
-    hand = face_w(column(*[f"Hand{j}" for j in (0, 1)], *[f"Finger{j}{f}" for j in (0, 1) for f in range(5)]))
+    hand = face_w(column(*[f"Hand{j}" for j in (0, 1)], *[f"{n}{j}{f}" for n in ("Finger", "Bend") for j in (0, 1) for f in range(5)]))
     arm = np.abs(centre[:, 0]) > .5 * (abs(p["Arm1"][0]) + abs(p["Fore1"][0])) - .05
     leg = (centre[:, 2] < knee + .17) & (centre[:, 2] > knee - .085) & (np.abs(centre[:, 0]) < .3) & (hand < .2)
     neck = centre[:, 2] > p["Neck"][2] - .075 - .55 * np.abs(centre[:, 0])
@@ -227,9 +227,10 @@ def build(number):
                                      & (centre[:, 1] < p["Foot1"][1] + .11))[0]]
     faces, _ = pick(base.faces, base.face_uv, base.uv, low)
     n = normals(v, [base.faces[i] for i in body])
-    sock = v + n * .0045
     top_z = knee - .055
-    height = (sock[:, 2] - p["Foot1"][2]) / (top_z - p["Foot1"][2])
+    height = (v[:, 2] - p["Foot1"][2]) / (top_z - p["Foot1"][2])
+    # Thinner than the skin inside the boot, so that it never comes through the tongue.
+    sock = v + n * (-.005 + .0095 * ramp(.10, .22, height))[:, None]
     guard = ramp(.18, .35, height) * ramp(.86, .70, height) * np.clip(n[:, 1], 0, 1) ** 1.5
     band = ramp(.90, .93, height) * ramp(1.03, 1.0, height)
     edges = {}
@@ -306,7 +307,7 @@ def skeleton(p, name="Rig"):
     for b in rig.BONES:
         bone = data.edit_bones.new(b)
         bone.head = Vector(p[b])
-        bone.tail = Vector(p[end[b]]) if b in end else bone.head + (Vector((0, .05, -.02)) if b == "Jaw" else Vector(p["tip" + b[6]] - p["Hand" + b[6]]) * .5)
+        bone.tail = Vector(p[end[b]]) if b in end else bone.head + (Vector((0, .05, -.02)) if b == "Jaw" else Vector(p["tip" + b[-2]] - p["Hand" + b[-2]]) * .3)
         if b in rig.PARENT:
             bone.parent = data.edit_bones[rig.PARENT[b]]
     bpy.ops.object.mode_set(mode="OBJECT")

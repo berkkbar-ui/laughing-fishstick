@@ -24,6 +24,8 @@ public partial class Game : Node3D
     private Phase before;
     internal double StageTime;
     private readonly int[] marks = new int[22];
+    // The score on the big screen.
+    private (int, int) shown;
     private Checks? checks;
 
     public Game() => settings = new(home, away);
@@ -54,7 +56,7 @@ public partial class Game : Node3D
         checks = Checks.Create(this);
     }
 
-    private void Apply() => settings.Apply(GetViewport(), stadium, director, audio);
+    private void Apply() => settings.Apply(GetViewport(), stadium, director, hud, audio);
 
     // The value of a command-line option after "--", or null.
     internal static string? Option(string name)
@@ -82,6 +84,7 @@ public partial class Game : Node3D
         hud.Load(match, fixture, director, tape);
         audio.Load(match);
         before = match.State;
+        shown = (-1, -1);
     }
 
     internal void Enter(Stage next)
@@ -188,7 +191,10 @@ public partial class Game : Node3D
         int receiver = live && match.State == Phase.Play && Ours(match.Last / 11) && match.Carrier == match.Selected[match.Last / 11] ? Target(match.Last / 11) : -1;
         cast.Show(a, b, t, director.Moment, dt, director.Rate, marks, receiver);
         director.Film(dt, cast, a.Ball, a.Impact);
-        stadium.Show($"{fixture.Club(0).Short}  {match.Teams[0].Goals} - {match.Teams[1].Goals}  {fixture.Club(1).Short}");
+        cast.StepAside(camera.Position);
+        var score = (match.Teams[0].Goals, match.Teams[1].Goals);
+        if (score != shown) stadium.Show($"{fixture.Club(0).Short}  {score.Item1} - {score.Item2}  {fixture.Club(1).Short}");
+        shown = score;
         stadium.Update(dt, Tension(), a.Impact, a.Ripple);
         hud.Update(ahead);
     }

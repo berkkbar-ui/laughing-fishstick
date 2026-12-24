@@ -10,7 +10,7 @@ internal sealed class Rig
     // Per skeleton bone: its global T-pose rotation and the inverse of its parent's.
     private readonly Quaternion[] tpose, inverseParent;
     private readonly int[] parent, driver;
-    // S swing of an upper limb, T forearm twist, C calf twist, F finger, J jaw, R turns with its motion bone.
+    // S swing of an upper limb, T forearm twist, C calf twist, F finger, B its middle joint, J jaw, R turns with its motion bone.
     private readonly char[] kinds;
     private readonly string[] names;
     private readonly Quaternion[] world;
@@ -55,7 +55,7 @@ internal sealed class Rig
             string name = names[b] = skeleton.GetBoneName(b);
             driver[b] = Driver(name);
             kinds[b] = name[..^1] is "Arm" or "Thigh" ? 'S' : name.StartsWith("Twist") ? 'T' : name.StartsWith("Calf") ? 'C'
-                : name.StartsWith("Finger") ? 'F' : name == "Jaw" ? 'J' : 'R';
+                : name.StartsWith("Finger") ? 'F' : name.StartsWith("Bend") ? 'B' : name == "Jaw" ? 'J' : 'R';
         }
         var index = new int[Bone.Count];
         for (int i = 0; i < Bone.Count; i++)
@@ -77,7 +77,7 @@ internal sealed class Rig
     private static int Driver(string name)
     {
         int side = name[^1] == '1' ? 1 : 0;
-        if (name.StartsWith("Finger")) return Bone.Hand(name[6] - '0');
+        if (name.StartsWith("Finger") || name.StartsWith("Bend")) return Bone.Hand(name[^2] - '0');
         return name[..^1] switch
         {
             "Biceps" => Bone.Arm(side),
@@ -86,6 +86,36 @@ internal sealed class Rig
             "Calf" => Bone.Leg(side),
             _ => name == "Jaw" ? Bone.Head : Array.IndexOf(Bone.Names, name)
         };
+    }
+
+    // In a gait a foot carries weight while it is low and moves back under the body as fast as the body moves on.
+    public void FindSteps(MotionClip clip, Vector3 way)
+    {
+        if (clip.Weight.Length > 0) return;
+        var pose = new Pose();
+        var at = new Vector3[clip.Frames, 2];
+        var height = new float[clip.Frames, 2];
+        Span<float> lowest = [9, 9];
+        for (int f = 0; f < clip.Frames; f++)
+        {
+            clip.Sample(f / (float)clip.Frames, pose);
+            Solve(pose);
+            for (int i = 0; i < 2; i++)
+            {
+                at[f, i] = Ball(i);
+                height[f, i] = Sole(i);
+                lowest[i] = Math.Min(lowest[i], height[f, i]);
+            }
+        }
+        float second = clip.Frames * clip.Speed / (2 * FootballSim.MathGame.StepLength(clip.Speed));
+        var weight = new Vector2[clip.Frames];
+        for (int f = 0; f < clip.Frames; f++)
+            for (int i = 0; i < 2; i++)
+            {
+                var pace = (at[(f + 1) % clip.Frames, i] - at[(f + clip.Frames - 1) % clip.Frames, i]) * (second / 2) + way * clip.Speed;
+                if (height[f, i] < lowest[i] + .03f && new Vector2(pace.X, pace.Z).Length() < .4f + .3f * clip.Speed) weight[f][i] = 1;
+            }
+        clip.Weight = weight;
     }
 
     // Global rotations and joint positions from a pose. The hips' height follows this body's legs.
@@ -135,7 +165,9 @@ internal sealed class Rig
     {
         var root = At[upper];
         var d = target - root;
-        float r = Mathf.Clamp(d.Length(), Mathf.Abs(a - b) + .002f, (a + b) * .9995f);
+        // A limb eases into full stretch. If it hit the end of its reach at speed, the knee or elbow would snap straight.
+        float r = Mathf.Max(d.Length(), Mathf.Abs(a - b) + .002f), whole = a + b, soft = whole * .03f;
+        if (r > whole - soft) r = whole - soft * Mathf.Exp(-(r - whole + soft) / soft);
         if (d.IsZeroApprox()) return;
         d = d.Normalized();
         var pole = At[lower] - root;
@@ -216,12 +248,13 @@ internal sealed class Rig
                     turn *= Pose.Mix(Quaternion.Identity, Twist(foot, Vector3.Down), .33f);
                     break;
                 }
-                case 'F':
+                case 'F' or 'B':
                 {
-                    int finger = name[^1] - '0', hand = name[6] - '0';
-                    float sign = hand == 0 ? 1 : -1;
-                    turn *= finger == 0 ? new Quaternion(Vector3.Up, sign * (.25f - spread * .5f)) * new Quaternion(Vector3.Back, sign * curl * .4f)
-                        : new Quaternion(Vector3.Back, sign * curl * (.8f + .12f * finger)) * new Quaternion(Vector3.Up, sign * (2.5f - finger) * spread * .22f);
+                    int finger = name[^1] - '0', hand = name[^2] - '0';
+                    float sign = hand == 0 ? 1 : -1, bend = kinds[b] == 'B' ? 1.9f : 1;
+                    // The little finger curls more than the index, and the middle joint nearly as much again as the knuckle.
+                    turn *= finger == 0 ? new Quaternion(Vector3.Up, sign * (.25f - spread * .5f)) * new Quaternion(Vector3.Back, sign * curl * .4f * bend)
+                        : new Quaternion(Vector3.Back, sign * curl * (.6f + .12f * finger) * bend) * new Quaternion(Vector3.Up, sign * (2.5f - finger) * spread * .22f);
                     break;
                 }
                 case 'J':
