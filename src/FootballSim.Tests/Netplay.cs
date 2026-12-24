@@ -108,16 +108,19 @@ public class NetplayTests
     {
         var c = new Command
         {
-            Move = new V(.6f, -.8f), Look = new V(-1, 0), Action = Act.Slide, Power = .4f, Trick = Trick.FakeShot, Style = Style.Driven,
-            Assist = Assist.Manual, Sprint = true, Contain = true, Rush = true, Skip = true
+            Move = new V(.6f, -.8f), Look = new V(-1, 0), Action = Act.Slide, Power = .4f, Trick = Trick.Knock, Style = Style.LowFinesse,
+            Assist = Assist.Manual, Call = Call.Join, Sprint = true, Contain = true, Rush = true, Pull = true, Skip = true
         };
         var d = Wire.Unpack(Wire.Pack(c));
         Assert.True((d.Move - c.Move).Length() < .01f && d.Look == c.Look && Math.Abs(d.Power - c.Power) < .003f);
-        Assert.Equal((c.Action, c.Trick, c.Style, c.Assist, c.Sprint, c.Jockey, c.Contain, c.Press, c.Rush, c.GiveGo, c.Skip),
-            (d.Action, d.Trick, d.Style, d.Assist, d.Sprint, d.Jockey, d.Contain, d.Press, d.Rush, d.GiveGo, d.Skip));
+        Assert.Equal((c.Action, c.Trick, c.Style, c.Assist, c.Call, c.Sprint, c.Jockey, c.Contain, c.Press, c.Rush, c.GiveGo, c.Pull, c.Skip),
+            (d.Action, d.Trick, d.Style, d.Assist, d.Call, d.Sprint, d.Jockey, d.Contain, d.Press, d.Rush, d.GiveGo, d.Pull, d.Skip));
         Assert.Equal(Wire.Pack(d), Wire.Pack(Wire.Unpack(Wire.Pack(d))));
         var held = Wire.Unpack(Wire.Held(Wire.Pack(c)));
-        Assert.Equal((Act.None, Trick.None, false, true), (held.Action, held.Trick, held.Skip, held.Sprint));
+        Assert.Equal((Act.None, Trick.None, Call.None, false, true), (held.Action, held.Trick, held.Call, held.Skip, held.Sprint));
+        // No values that a stranger could send are out of range, whichever bits are set.
+        var wild = Wire.Unpack(ulong.MaxValue);
+        Assert.True(Enum.IsDefined(wild.Action) && Enum.IsDefined(wild.Trick) && Enum.IsDefined(wild.Style) && Enum.IsDefined(wild.Assist) && Enum.IsDefined(wild.Call));
     }
 
     [Fact]

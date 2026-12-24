@@ -7,7 +7,8 @@ using V = System.Numerics.Vector2;
 // stoppage lasts (Match.Break); the director only fills that time.
 internal sealed class Director
 {
-    public enum View { Play, Taker, Scorer, Booking, Reaction, HighReplay, LowReplay, Ground }
+    // Taker: behind a free kick at goal or a penalty. Box: from above the taker of a cross into the box.
+    public enum View { Play, Taker, Box, Scorer, Booking, Reaction, HighReplay, LowReplay, Ground }
     // Length of the wipe between scenes in ticks. The screen is covered at its middle, where the picture changes.
     private const int WipeTicks = 60;
     private const int HighTicks = 640;
@@ -19,7 +20,11 @@ internal sealed class Director
     private Match match = null!;
     private Tape tape = null!;
     private Phase phase;
-    private int since, total, subject = -1, wipeAt = -1000, takerUntil, cutAt;
+    // Ticks the camera takes to travel from behind a set piece to its place in the stand.
+    private const int GlideTicks = 100;
+    private int since, total, subject = -1, wipeAt = -1000, cutAt, struckAt, glideAt = -1000;
+    private Transform3D from;
+    private float fromFov;
     private Incident booking;
     private Vector3 anchor, look;
     private float zoom;
@@ -51,7 +56,8 @@ internal sealed class Director
         since = t.Now;
         total = m.Break;
         subject = -1;
-        wipeAt = takerUntil = -1000;
+        wipeAt = glideAt = -1000;
+        struckAt = t.Now;
         Now = View.Play;
         fresh = true;
         broadcast.Reset();
@@ -72,7 +78,7 @@ internal sealed class Director
     // The stick in pitch directions. Behind the taker of a set piece it is turned with the camera.
     public V Steer(V stick)
     {
-        if (Now != View.Taker) return stick;
+        if (Now is not (View.Taker or View.Box) && tape.Now - glideAt > GlideTicks) return stick;
         var right = camera.GlobalTransform.Basis.X;
         var x = MathGame.Unit(new V(right.X, -right.Z));
         return x * stick.X + new V(-x.Y, x.X) * stick.Y;
@@ -83,17 +89,16 @@ internal sealed class Director
     {
         if (match.State != phase)
         {
-            if (match.State == Phase.Play && Now == View.Taker) takerUntil = int.MaxValue;
             phase = match.State;
             since = tape.Now;
             total = match.Break;
         }
-        // Stay behind the taker until the ball is well on its way.
-        if (takerUntil == int.MaxValue && !match.Placed) takerUntil = tape.Now + 70;
+        if (match.State != Phase.Play || match.Placed) struckAt = tape.Now;
         if (phase is Phase.Goal or Phase.Interval && match.Break <= WipeTicks / 2 || phase == Phase.Goal && ToReplay is > 0 and <= WipeTicks / 2) StartWipe();
         Moment = tape.Now - Tape.Lag + ahead;
         var next = Choose(ahead);
         if (next == Now) return;
+        if (next == View.Play && Now is View.Taker or View.Box && match.State == Phase.Play) (glideAt, from, fromFov) = (tape.Now, camera.GlobalTransform, camera.Fov);
         Now = next;
         cutAt = tape.Now;
         fresh = true;
@@ -133,21 +138,19 @@ internal sealed class Director
                 return age < 150 ? View.Play : age < 620 && match.Winner >= 0 ? View.Scorer : View.Ground;
             case Phase.Penalty or Phase.Shootout:
                 return View.Taker;
-            case Phase.FreeKick when InRange:
-                return age > 40 ? View.Taker : Now;
-            case Phase.GoalKick or Phase.Corner when subject >= 0:
-                if (age is > 45 and < 185) return View.Reaction;
-                if (age >= 185) subject = -1;
-                return View.Play;
+            case Phase.GoalKick or Phase.Corner when subject >= 0 && age < 185:
+                return age > 45 ? View.Reaction : View.Play;
+            case Phase.FreeKick or Phase.Corner:
+                subject = -1;
+                return age < 40 ? Now : match.Shooting ? View.Taker : match.Crossing ? View.Box : View.Play;
             case Phase.Play:
                 subject = -1;
-                return tape.Now < takerUntil && Now == View.Taker ? View.Taker : View.Play;
+                // Stay until the ball is on its way: past the wall, or halfway into the box.
+                return Now is View.Taker or View.Box && tape.Now - struckAt < (Now == View.Taker ? 70 : 34) ? Now : View.Play;
             default:
                 return View.Play;
         }
     }
-
-    private bool InRange => MathGame.Dist(match.Ball.P, new(match.Direction(match.Last / 11) * MathGame.End, 0)) < 30 && Math.Abs(match.Ball.P.Y) < 20;
 
     // Point the camera once the players stand where this frame shows them.
     public void Film(float dt, Cast cast, Ball ballState, Vector3 impact)
@@ -160,18 +163,39 @@ internal sealed class Director
             {
                 var velocity = new Vector3(ballState.Velocity.X, 0, -ballState.Velocity.Y);
                 broadcast.Follow(fresh ? 0 : dt, ball, velocity, match.State == Phase.Play ? match.Direction(match.Last / 11) * 1.8f : 0);
+                Glide();
                 break;
             }
             case View.Taker:
             {
-                var goal = new Vector3((match.State == Phase.Shootout ? 1 : match.Direction(match.Last / 11)) * MathGame.End, 1.1f, 0);
-                var spot = new Vector3(match.Ball.P.X, 0, -match.Ball.P.Y);
-                if (fresh || match.State != Phase.Play) anchor = spot;
-                var line = (goal - anchor) with { Y = 0 };
-                line = line.Normalized();
-                camera.Position = anchor - line * 7.6f + line.Cross(Vector3.Up) * 1.1f + Vector3.Up * 2.3f;
-                camera.Fov = 42;
-                camera.LookAt(goal.Lerp(anchor, .25f) + Vector3.Up * .35f);
+                bool penalty = match.State is Phase.Penalty or Phase.Shootout, waiting = match.Placed || match.State == Phase.FreeKick || penalty && match.Players[match.Last].LastAction != match.ShotTick;
+                if (fresh || waiting)
+                {
+                    anchor = new(match.Ball.P.X, 0, -match.Ball.P.Y);
+                    // It turns with the aim of a free kick. A penalty taker gives nothing away.
+                    var mark = penalty ? new V(match.Routine.Mark.X, 0) : match.Routine.Mark;
+                    look = fresh ? new(mark.X, 0, -mark.Y) : look.Lerp(new(mark.X, 0, -mark.Y), 1 - Mathf.Exp(-dt * 9));
+                }
+                var line = (look - anchor).Normalized();
+                camera.Position = anchor - line * (penalty ? 7.8f : 6.9f) + line.Cross(Vector3.Up) * (penalty ? 1.1f : .55f) + Vector3.Up * (penalty ? 2.3f : 2.05f);
+                camera.Fov = penalty ? 42 : 40;
+                camera.LookAt(look.Lerp(anchor, .25f) + Vector3.Up * 1.35f);
+                break;
+            }
+            case View.Box:
+            {
+                if (fresh || match.Placed || match.State != Phase.Play)
+                {
+                    anchor = new(match.Ball.P.X, 0, -match.Ball.P.Y);
+                    float end = match.Direction(match.Last / 11);
+                    // Between the middle of the box and the mark, so that both stay in the picture.
+                    var middle = new Vector3(end * (MathGame.End - 9), 0, 0).Lerp(new(match.Routine.Mark.X, 0, -match.Routine.Mark.Y), .35f);
+                    look = fresh ? middle : look.Lerp(middle, 1 - Mathf.Exp(-dt * 3));
+                }
+                var line = (look - anchor).Normalized();
+                camera.Position = anchor - line * 8.5f + Vector3.Up * 6.2f;
+                camera.Fov = 38;
+                camera.LookAt(look.Lerp(anchor, .22f) + Vector3.Up * .6f);
                 break;
             }
             case View.Scorer:
@@ -236,6 +260,17 @@ internal sealed class Director
         if (Now != View.Ground) zoom = 0;
         fresh = false;
         SetFocus(focus);
+    }
+
+    // After a set piece the picture travels to the camera in the stand instead of cutting to it.
+    private void Glide()
+    {
+        float t = (tape.Now - glideAt) / (float)GlideTicks;
+        if (t is < 0 or >= 1) return;
+        t = Mathf.SmoothStep(0, 1, t);
+        var to = camera.GlobalTransform;
+        camera.GlobalTransform = new(new Basis(from.Basis.GetRotationQuaternion().Slerp(to.Basis.GetRotationQuaternion(), t)), from.Origin.Lerp(to.Origin, t));
+        camera.Fov = Mathf.Lerp(fromFov, camera.Fov, t);
     }
 
     // Blur what lies well behind a close subject. 0 keeps everything sharp.

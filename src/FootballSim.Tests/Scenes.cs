@@ -43,9 +43,9 @@ public static class Scenes
     }
 
     // Player 9 faces carrier 12 head-on; carrier idles or dribbles toward him.
-    public static Match Duel(bool moving)
+    public static Match Duel(bool moving, uint seed = 7)
     {
-        var m = UnderWay(7);
+        var m = UnderWay(seed);
         foreach (var p in m.Players)
             if (p.Id != 9 && p.Id != 12) { p.P = new V(p.Id * 2 - 22, p.Id < 11 ? 31 : -31); p.Velocity = default; }
         m.Selected[1] = 12;
@@ -71,6 +71,8 @@ public static class Scenes
         m.Selected[0] = 9;
         m.Ball = new Ball { P = at + c.Face * .5f, H = MathGame.R };
         for (int i = 0; i < 30 && m.Carrier != 9; i++) m.Step(new Command(), new Command());
+        // Open play, not the kick-off any more.
+        m.GiveBall(9);
         return m;
     }
 

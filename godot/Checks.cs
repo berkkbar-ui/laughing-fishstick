@@ -81,9 +81,11 @@ internal sealed class Smoke : Checks
 }
 
 // --stills=VIEW:TICK[,VIEW:TICK...]: pictures of a CPU match, saved to the user data folder as still-VIEW-TICK.png.
+// --hour=0, 1 or 2 plays it in the afternoon, evening or at night.
 //   menu, settings, pause: the menus     intro: TICK is hundredths of a second into the opening scenes
 //   live: the television picture         cam: the same without graphics
 //   goal, card, corner, freekick, half:  the first such incident of the match, plus TICK ticks
+//   wall, cross, spot, shootout:         a staged free kick at goal, wide free kick, penalty or shootout, plus TICK ticks
 //   body, face, back, side, keeper:      close to the player on the ball, or to the home keeper
 internal sealed class Stills : Checks
 {
@@ -134,12 +136,24 @@ internal sealed class Stills : Checks
             if (view == "settings") Game.menu.Open(Menu.Page.Settings);
             return;
         }
+        if (int.TryParse(Game.Option("--hour"), out int hour) && hour != Game.fixture.Hour)
+        {
+            Game.fixture.Hour = hour;
+            Game.Prepare();
+        }
         Game.Enter(view == "intro" ? Game.Stage.Intro : Game.Stage.Live);
         if (view == "intro") return;
         int until = tick;
         waiting = view switch { "goal" => Moment.Goal, "card" => Moment.Yellow, "corner" => Moment.Corner, "freekick" => Moment.Foul, "half" => Moment.HalfTime, "full" => Moment.FullTime, _ => Moment.KickOff };
         if (waiting != Moment.KickOff) Game.Prepare();
         var match = Game.match;
+        var staged = view switch { "wall" or "cross" => Phase.FreeKick, "spot" => Phase.Penalty, "shootout" => Phase.Shootout, _ => Phase.Play };
+        if (staged != Phase.Play)
+        {
+            while (match.Tick < 1500 || match.State != Phase.Play) Step(false);
+            match.Stage(staged, 0, new(match.Direction(0) * (view == "cross" ? 36 : 30), view == "cross" ? 24 : 5));
+            until = match.Tick + tick;
+        }
         if (waiting != Moment.KickOff)
         {
             bool found = false;

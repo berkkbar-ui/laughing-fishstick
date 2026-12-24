@@ -5,7 +5,8 @@ internal sealed class Settings(Controls home, Controls away)
 {
     public static readonly string[] Qualities = ["Low", "Medium", "High"], Assists = ["Assisted", "Semi", "Manual"];
     public static readonly string[] ButtonNames = ["Pass / contain", "Shoot / tackle", "Lob, cross / slide", "Through / keeper", "Run, switch (LB)",
-        "Finesse, press (RB)", "Sprint", "Shield / jockey", "Move up", "Move left", "Move down", "Move right", "Skill up", "Skill left", "Skill down", "Skill right"];
+        "Finesse, press (RB)", "Sprint", "Shield / jockey", "Move up", "Move left", "Move down", "Move right", "Skill up", "Skill left", "Skill down", "Skill right",
+        "Tactics up", "Calmer / left", "Tactics down", "Bolder / right"];
     public string Path = "user://match.cfg";
     public int Quality = 2, Assist;
     // Wait for the screen before each picture, and show how many pictures a second there are.

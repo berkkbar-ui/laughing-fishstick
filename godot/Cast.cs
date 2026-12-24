@@ -8,7 +8,7 @@ internal sealed class Cast
     public readonly Athlete[] People = new Athlete[Tape.People];
     private readonly Node3D ball;
     private readonly Shirts shirts;
-    private readonly MeshInstance3D target;
+    private readonly MeshInstance3D target, mark;
 
     public Cast(Node3D parent)
     {
@@ -20,6 +20,8 @@ internal sealed class Cast
         // The team-mate a pass would go to.
         target = Athlete.Ring(parent, "e0ffec", .39f);
         target.Scale = new Vector3(.8f, .42f, .8f);
+        // Where a cross from a set piece comes down.
+        mark = Athlete.Ring(parent, "ffd21f", 1.1f, .24f);
     }
 
     public Vector3 Ball => ball.Position;
@@ -46,6 +48,13 @@ internal sealed class Cast
         if (receiver >= 0) target.Position = People[receiver].Position + Vector3.Up * .05f;
     }
 
+    // The landing point of a corner or wide free kick, for whoever is taking it.
+    public void Mark(System.Numerics.Vector2? at)
+    {
+        mark.Visible = at.HasValue;
+        if (at is System.Numerics.Vector2 p) mark.Position = new(p.X, .06f, -p.Y);
+    }
+
     // Whoever stands where the camera is would fill the picture with an elbow. He is left out of it.
     public void StepAside(Vector3 camera)
     {
@@ -58,6 +67,6 @@ internal sealed class Cast
     {
         for (int i = 0; i < People.Length; i++) People[i].Render(pose(i), time, 0);
         ball.Position = ballAt;
-        target.Visible = false;
+        target.Visible = mark.Visible = false;
     }
 }

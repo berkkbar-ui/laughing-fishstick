@@ -74,8 +74,9 @@ internal sealed class Menu
                 Add(70, 640, 400, 56, "Opponent", () => fixture.TwoPlayers ? "Player 2" : "Computer", _ => { fixture.TwoPlayers = !fixture.TwoPlayers; Changed(); });
                 Add(70, 704, 400, 56, "Difficulty", () => Fixture.Levels[fixture.Level], d => { fixture.Level = Turn(fixture.Level, d, Fixture.Levels.Length); Changed(); });
                 Add(1130, 640, 400, 56, "Half length", () => $"{Fixture.HalfMinutes[fixture.Half]} min", d => { fixture.Half = Turn(fixture.Half, d, Fixture.HalfMinutes.Length); Changed(); });
-                Add(1130, 704, 400, 56, "Settings", null, _ => Enter(Page.Settings));
-                Add(620, 776, 360, 72, "Kick off", null, _ => Start(), true);
+                Add(1130, 704, 400, 56, "Kick-off time", () => Stadium.HourNames[fixture.Hour], d => { fixture.Hour = Turn(fixture.Hour, d, Stadium.HourNames.Length); Changed(); });
+                Add(620, 792, 360, 50, "Settings", null, _ => Enter(Page.Settings));
+                Add(620, 706, 360, 72, "Kick off", null, _ => Start(), true);
                 break;
             case Page.Settings:
                 Add(70, 160, 480, 50, "Picture quality", () => Settings.Qualities[settings.Quality], d => Set(() => settings.Quality = Turn(settings.Quality, d, 3)));
@@ -90,7 +91,7 @@ internal sealed class Menu
                 for (int i = 0; i < Settings.ButtonNames.Length; i++)
                 {
                     int button = i;
-                    Add(620 + i / 8 * 460, 222 + i % 8 * 58, 450, 50, Settings.ButtonNames[i], () => Listening && Cursor == keys + button ? "press a key" : KeyName(settings.Side(side).Bindings[button]),
+                    Add(620 + i / 10 * 460, 218 + i % 10 * 51, 450, 46, Settings.ButtonNames[i], () => Listening && Cursor == keys + button ? "press a key" : KeyName(settings.Side(side).Bindings[button]),
                         _ => { Listening = true; Notice = ""; });
                 }
                 Add(70, 700, 480, 56, "Back", null, _ => Leave(), true);
@@ -247,6 +248,7 @@ internal sealed class Menu
                     paint.Text(t == 0 ? "PLAYER 1" : fixture.TwoPlayers ? "PLAYER 2" : "COMPUTER", x + 382, 206, 22, Painter.Accent, -1);
                     paint.Box(x, 622, 400, 154, Painter.Panel, 10);
                 }
+                paint.Box(620, 792, 360, 50, Painter.Panel, 10);
                 Keys(868);
                 break;
             case Page.Settings:
@@ -254,7 +256,7 @@ internal sealed class Menu
                 paint.Text("SETTINGS", 70, 112, 60, Painter.Ice, 0, Painter.Bold);
                 paint.Text(Listening ? Notice == "" ? "Press the new key, or Escape to keep the old one" : Notice : "", 620, 740, 27, Notice == "" ? Painter.Muted : Painter.Warning);
                 paint.Text("On a gamepad: A pass, B shoot, X lob or cross, Y through ball, RT sprint, LT shield, LB run or switch,", 620, 800, 23, Painter.Muted);
-                paint.Text("RB finesse or second presser, right stick for skill moves. B then A fakes a shot.", 620, 830, 23, Painter.Muted);
+                paint.Text("RB finesse or second presser, right stick for skill moves. D-pad: left and right the mentality, up and down quick tactics.", 620, 830, 23, Painter.Muted);
                 break;
             case Page.Pause:
                 paint.Box(0, 0, 1600, 900, new Color("070c1cb0"));

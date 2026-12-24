@@ -5,8 +5,7 @@ using static FootballSim.MathGame;
 
 namespace FootballSim
 {
-    // Everything between the whistle and the next kick: kick-offs, dead balls, set-piece positions, celebrations and
-    // intervals. Stoppages last a fixed number of ticks in the match itself, so two machines playing the same match stay
+    // Everything between the whistle and the next kick: kick-offs, dead balls, celebrations and intervals. Stoppages last a fixed number of ticks in the match itself, so two machines playing the same match stay
     // in step whatever they show meanwhile. The presentation fills them with close-ups and replays.
     public sealed partial class Match
     {
@@ -19,8 +18,10 @@ namespace FootballSim
         bool Dead => State != Phase.Play || setPiece;
         // Play may start: the taker stands over the ball.
         public bool Placed => State == Phase.Play && setPiece;
-        // Where the taker stands and which way he faces before the kick.
+        public bool Throwing => restartKind == Phase.Throw;
+        // Where the taker stands and which way he faces before the kick, and how far up the pitch a throw-in was given.
         V takeSpot, takeFace;
+        float throwSpot;
         // What follows a stopped foul.
         V nextSpot;
         int nextTeam;
@@ -65,7 +66,7 @@ namespace FootballSim
             p.Trick = Trick.None;
             p.Holding = p.Jockeying = p.Rushing = false;
             p.Slide = p.Down = 0;
-            p.RunUntil = p.IntentUntil = p.FooledUntil = -1;
+            p.RunUntil = p.RunTurn = p.IntentUntil = p.FooledUntil = p.PushUntil = -1;
         }
 
         // The whistle for a foul. Play stands still while the referee deals with it.
@@ -99,13 +100,10 @@ namespace FootballSim
             }
             var taker = Players[Taker(state, team, spot)];
             Last = Selected[team] = taker.Id;
-            takeFace = Unit(new V(Direction(team), -spot.Y * .1f));
-            if (state == Phase.Corner) takeFace = Unit(new V(Direction(team) * 44, 0) - spot);
-            if (state == Phase.Throw) takeFace = Unit(new V(Direction(team) * .6f, -Sign(spot.Y)));
-            // The taker stands so the ball sits at the boot's contact point for a right- or left-footed strike.
-            takeSpot = state == Phase.Throw ? spot - takeFace * .25f : spot - ContactPoint(default, takeFace, taker.Foot, Kick.Pass);
             taker.Cooldown = 0;
             setPiece = true;
+            throwSpot = spot.X;
+            Prepare(taker);
             if (state == Phase.KickOff) Place(taker);
             if (state == Phase.Corner) Tell(Moment.Corner, taker.Id);
         }
@@ -128,8 +126,6 @@ namespace FootballSim
             return id;
         }
 
-        bool InRange(int team, V spot) => Dist(spot, new V(Direction(team) * End, 0)) < 30 && Abs(spot.Y) < 20;
-
         void Place(Player taker)
         {
             taker.P = takeSpot;
@@ -138,14 +134,15 @@ namespace FootballSim
         }
 
         // The time before a restart: everyone walks or jogs to his place. Returns whether play resumes this tick.
-        bool Resume()
+        bool Resume(Command? home, Command? away)
         {
             if (Clock <= Duration) Added++;
             pause--;
             if (State == Phase.Stopped) { Linger(); return false; }
             if (State == Phase.Throw) Ball.H = 1.95f;
             var taker = Players[Last];
-            bool ready = State == Phase.KickOff || Approach(taker);
+            Direct(ref home, ref away);
+            bool ready = State == Phase.KickOff || WalkUp(taker) & WallReady();
             if (State != Phase.KickOff)
             {
                 if (Tick % 10 == 0)
@@ -159,12 +156,12 @@ namespace FootballSim
             }
             // A taker who is held up for ten seconds is put in place.
             if (pause > 0 || !ready && pause > -1200) return false;
-            Place(taker);
+            if (State is Phase.KickOff or Phase.Throw || Dist(taker.P, takeSpot) > 1) Place(taker);
             State = Phase.Play;
             pause = 0;
             // The taker starts in possession of the dead ball.
             Carrier = Last;
-            taker.Decision = Tick + (InRange(taker.Team, Ball.P) && restartKind == Phase.FreeKick ? 110 : 45);
+            taker.Decision = Tick + (Shooting ? 110 : 45);
             if (restartKind == Phase.Throw) taker.Holding = true;
             return true;
         }
@@ -185,11 +182,11 @@ namespace FootballSim
             if (p.Grounded(Tick)) { Lie(p); return; }
             V gap = p.Target - p.P;
             float far = Len(gap);
-            p.Move(new Command { Move = far < .25f ? default : Unit(gap) * Math.Clamp(far * .35f, .2f, far > 9 ? 1 : hurry), Jockey = far < 1.5f }, Ball.P);
+            p.Move(new Command { Move = far < .25f ? default : Unit(gap) * Math.Clamp(far * .35f, .2f, far > 9 ? 1 : hurry), Jockey = far < 1.5f, Sprint = far > 12 }, Ball.P);
         }
 
-        // The taker runs up to the ball and settles into the exact spot. Returns whether he is there.
-        bool Approach(Player p)
+        // The taker goes to where he waits and settles there. Returns whether he is there.
+        bool WalkUp(Player p)
         {
             if (p.Slide > 0) { SlideStep(p); return false; }
             if (p.Grounded(Tick)) { Lie(p); return false; }
@@ -200,12 +197,8 @@ namespace FootballSim
                 p.Move(new Command { Move = Unit(gap) * Math.Clamp(far * .4f, .3f, 1), Sprint = far > 14 }, Ball.P);
                 return false;
             }
-            p.Velocity = Limit(gap * 3, 1.2f);
-            p.Travel();
-            p.Advance(Dt);
-            float angle = Atan2(Cross2(p.Face, takeFace), V.Dot(p.Face, takeFace));
-            p.Face = Unit(Rotate(p.Face, Math.Clamp(angle, -5 * Dt, 5 * Dt)));
-            return far < .05f && Abs(angle) < .05f;
+            Settle(p);
+            return State != Phase.Throw || far < .05f && V.Dot(p.Face, takeFace) > .998f;
         }
 
         // After the whistle: players slow down and drift towards their places while the ball rolls to a stop.
@@ -292,55 +285,6 @@ namespace FootballSim
             if (sign * Ball.P.X >= End + 1.8f - R) Ball.Velocity.X *= -.14f;
             if (Abs(Ball.P.Y) >= Post - R) Ball.Velocity.Y *= -.18f;
             if (Ball.H >= Bar - R) Ball.Lift *= -.2f;
-        }
-
-        // Places in metres from the goal line and across, on the side of the corner, for the ten outfield players from the
-        // foremost back. The first list attacks the box, the second defends it.
-        static readonly V[] CornerRuns =
-            { new V(5, 3), new V(6, -4.2f), new V(7.5f, .4f), new V(11, -1.6f), new V(9.5f, -8), new V(18, 3), new V(9, 5.5f), new V(8.5f, -2.6f), new V(49, -8), new V(47, 9) };
-        static readonly V[] CornerGuards =
-            { new V(46, 3), new V(17, 1), new V(12, 8), new V(10, -5.5f), new V(10, 3), new V(10.5f, -1), new V(5, -3.4f), new V(5, 0), new V(5, 3.2f), new V(1.6f, 3.6f) };
-
-        // Set-piece places. Returns false when the ordinary shape applies.
-        bool SetPlace(Player p, bool attack, out V place)
-        {
-            place = default;
-            if (p.Keeper || p.Id == Last) return false;
-            int role = 10 - p.Id % 11, dir = Direction(p.Team);
-            float side = Sign(Ball.P.Y);
-            if (restartKind == Phase.Corner)
-            {
-                V spot = (attack ? CornerRuns : CornerGuards)[role];
-                // The attackers wait a few metres out and attack their spots as the ball is struck.
-                float wait = attack && role != 5 && spot.X < 20 && !Players[Last].Kicking(Tick) ? 4.5f : 0;
-                place = new V((attack ? dir : -dir) * (End - spot.X - wait), side * spot.Y);
-                return true;
-            }
-            if (restartKind != Phase.FreeKick || !InRange(attack ? p.Team : 1 - p.Team, Ball.P)) return false;
-            float goal = (attack ? dir : -dir) * End;
-            V to = new V(goal, 0) - Ball.P;
-            if (!attack)
-            {
-                int wall = Len(to) < 23 ? 4 : 3;
-                if (role < 1 || role > wall) return false;
-                // The wall covers the near post, shoulder to shoulder at ten yards.
-                V line = Unit(new V(goal, side * Post * .55f) - Ball.P);
-                place = Ball.P + line * 9.15f + Left(line) * ((role - 1 - (wall - 1) * .5f) * .56f);
-                return true;
-            }
-            if (role > 3) return false;
-            place = new V(goal - dir * 13.5f, side * (role - 1.5f) * -5);
-            return true;
-        }
-
-        // Opponents stay ten yards from a placed ball, two metres at a throw-in.
-        V KeepOff(V target)
-        {
-            float room = restartKind == Phase.Throw ? 2.5f : 9.15f;
-            V gap = target - Ball.P;
-            if (gap.LengthSquared() >= room * room) return target;
-            V goal = new V(-Direction(Last / 11) * End, 0);
-            return Ball.P + (gap.LengthSquared() < .04f ? -Unit(goal - Ball.P) : Unit(gap)) * room;
         }
     }
 }

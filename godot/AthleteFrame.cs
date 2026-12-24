@@ -106,13 +106,16 @@ internal sealed partial class Athlete
             nod = Mathf.Atan2(match.Ball.H - 1.65f, far);
         }
         // A dribbler glances between the ball and the pitch ahead.
-        if (p.Id == match.Carrier)
+        bool dribbling = p.Id == match.Carrier && match.State == Phase.Play && !match.Placed;
+        if (dribbling)
         {
             gaze *= .4f;
             nod = -.34f - .16f * Mathf.Sin(match.Tick * .021f + p.Id);
         }
-        bool alert = p.Keeper ? far < 34 && match.Carrier != p.Id : p.Jockeying || p.Rushing && far < 3.5f;
-        return new BodyFrame(World(p.P, 0), Mathf.Atan2(-face.X, face.Y), speed, speed > .05f ? Mathf.Atan2(-p.Velocity.X, p.Velocity.Y) : Mathf.Atan2(-face.X, face.Y),
+        // Knees bend before a jump in the wall and after it.
+        int leap = match.Tick - p.LeapTick;
+        bool alert = leap is > -24 and < 0 or > Match.LeapTicks and < Match.LeapTicks + 16 || p.Keeper ? far < 34 && match.Carrier != p.Id : p.Jockeying || p.Rushing && far < 3.5f;
+        return new BodyFrame(World(p.P, Match.Rise(p, match.Tick)), Mathf.Atan2(-face.X, face.Y), speed, speed > .05f ? Mathf.Atan2(-p.Velocity.X, p.Velocity.Y) : Mathf.Atan2(-face.X, face.Y),
             p.Stride, Mathf.Atan(across) * .66f, Mathf.Atan(along) * .4f, p.Shield, p.Brace * p.BraceSide, p.Id == match.Carrier, alert,
             action, kick, (match.Tick - actionTick) / 120f, duration, power, style, foot, target,
             p.Keeper, sliding, dive, altitude, hands, grip, p.Holding,

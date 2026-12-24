@@ -19,40 +19,45 @@ namespace FootballSim
     {
         public const int Size = 8;
 
+        // Bits: action 4, trick 4, style 3, assist 2, call 4, held buttons 8, power 7, then the two sticks, 8 for each axis.
+        const int Styled = 8, Assisted = 11, Called = 13, Flags = 17, Powered = 25, Sticks = 32;
+
         public static ulong Pack(in Command c)
         {
             static ulong Byte(float value) => (byte)(sbyte)MathF.Round(Math.Clamp(value, -1, 1) * 127);
-            ulong flags = (c.Sprint ? 1u : 0) | (c.Jockey ? 2u : 0) | (c.Contain ? 4u : 0) | (c.Press ? 8u : 0) | (c.Rush ? 16u : 0) | (c.GiveGo ? 32u : 0) | (c.Skip ? 64u : 0);
-            return (ulong)c.Action | (ulong)c.Trick << 4 | (ulong)c.Style << 8 | (ulong)c.Assist << 12 | flags << 16
-                | (ulong)MathF.Round(Math.Clamp(c.Power, 0, 1) * 255) << 24
-                | Byte(c.Move.X) << 32 | Byte(c.Move.Y) << 40 | Byte(c.Look.X) << 48 | Byte(c.Look.Y) << 56;
+            ulong flags = (c.Sprint ? 1u : 0) | (c.Jockey ? 2u : 0) | (c.Contain ? 4u : 0) | (c.Press ? 8u : 0) | (c.Rush ? 16u : 0) | (c.GiveGo ? 32u : 0) | (c.Pull ? 64u : 0) | (c.Skip ? 128u : 0);
+            return (ulong)c.Action | (ulong)c.Trick << 4 | (ulong)c.Style << Styled | (ulong)c.Assist << Assisted | (ulong)c.Call << Called | flags << Flags
+                | (ulong)MathF.Round(Math.Clamp(c.Power, 0, 1) * 127) << Powered
+                | Byte(c.Move.X) << Sticks | Byte(c.Move.Y) << Sticks + 8 | Byte(c.Look.X) << Sticks + 16 | Byte(c.Look.Y) << Sticks + 24;
         }
 
         public static Command Unpack(ulong bits)
         {
             static float Axis(ulong value) => Math.Max((sbyte)(byte)value / 127f, -1);
-            uint flags = (uint)(bits >> 16) & 255;
+            uint flags = (uint)(bits >> Flags) & 255;
             return new Command
             {
-                Action = (Act)Math.Min((int)(bits & 15), (int)Act.Slide),
-                Trick = (Trick)Math.Min((int)(bits >> 4 & 15), (int)Trick.FakeShot),
-                Style = (Style)Math.Min((int)(bits >> 8 & 15), (int)Style.Driven),
-                Assist = (Assist)Math.Min((int)(bits >> 12 & 15), (int)Assist.Manual),
+                Action = (Act)Math.Min((int)(bits & 15), (int)Act.Support),
+                Trick = (Trick)Math.Min((int)(bits >> 4 & 15), (int)Trick.Knock),
+                Style = (Style)(bits >> Styled & 7),
+                Assist = (Assist)Math.Min((int)(bits >> Assisted & 3), (int)Assist.Manual),
+                Call = (Call)Math.Min((int)(bits >> Called & 15), (int)Call.Join),
                 Sprint = (flags & 1) != 0,
                 Jockey = (flags & 2) != 0,
                 Contain = (flags & 4) != 0,
                 Press = (flags & 8) != 0,
                 Rush = (flags & 16) != 0,
                 GiveGo = (flags & 32) != 0,
-                Skip = (flags & 64) != 0,
-                Power = (bits >> 24 & 255) / 255f,
-                Move = new V(Axis(bits >> 32), Axis(bits >> 40)),
-                Look = new V(Axis(bits >> 48), Axis(bits >> 56))
+                Pull = (flags & 64) != 0,
+                Skip = (flags & 128) != 0,
+                Power = (bits >> Powered & 127) / 127f,
+                Move = new V(Axis(bits >> Sticks), Axis(bits >> Sticks + 8)),
+                Look = new V(Axis(bits >> Sticks + 16), Axis(bits >> Sticks + 24))
             };
         }
 
         // What an opponent who has not been heard from is presumably doing: what he did last, except that a press is not repeated.
-        public static ulong Held(ulong bits) => bits & ~0x4000FFul;
+        public static ulong Held(ulong bits) => bits & ~(0xFFul | 15ul << Called | 128ul << Flags);
     }
 
     public enum Link : byte { Greeting, Playing, Refused, Lost, Desynced }
@@ -63,7 +68,7 @@ namespace FootballSim
     public sealed class Netplay
     {
         // Raise this whenever the simulation or a packet changes: two versions cannot play each other.
-        public const int Protocol = 2;
+        public const int Protocol = 3;
         // Local commands take effect a little later, which hides most of the way to the opponent without being felt.
         public const int Delay = 4;
         // The furthest the present may run ahead of what both sides know. Beyond it the match waits.

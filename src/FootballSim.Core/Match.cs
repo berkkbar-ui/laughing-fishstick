@@ -15,6 +15,8 @@ namespace FootballSim
         public float ShotDistance;
         // Build-up.
         public int Crosses, Throughs, OneTouch, GiveAndGo, Runs, Interceptions, Whiffs, Dribbles, FirstTouches, Misses, Dispossessed;
+        // Which kicks of a shootout went in: one bit for each, the first one lowest.
+        public uint Converted;
         // Tackles: slides and their ball contact, standing tackles and the balls they won.
         public int Slides, SlidesWon, StandingTackles, StandingWon, Catches, Parries, SlideFouls, TripFouls;
     }
@@ -32,6 +34,10 @@ namespace FootballSim
         public int GiveGoFrom = -1, GiveGoUntil;
         // The team-mate called to press, until when, and until when the keeper is called out.
         public int Pressing = -1, PressUntil = -1, CalledOut = -1;
+        // What it has been told to do (see Coaching.cs).
+        public int Mentality, TrapUntil = -1, HuntUntil = -1;
+        public Call Plan;
+        public bool Swapped, Joined;
     }
 
     public sealed partial class Match
@@ -102,15 +108,16 @@ namespace FootballSim
         Phase restartKind;
         int conceding;
         bool through, setPiece;
-        int pause, passer = -1, shooter = -1, offside = 0, penaltyTeam, flight;
-        public int PenaltyTeam => penaltyTeam;
+        int pause, passer = -1, shooter = -1, offside = 0;
         // The team that had the ball last, and since when.
         int holders, turnover = -10000;
         // For a few seconds after winning the ball a team breaks forward, and after losing it high up a team hunts to win it back.
-        bool Breaking(int team) => holders == team && Tick - turnover < 600 && Ball.P.X * Direction(team) < 25;
-        bool Hunting(int team) => holders != team && Level[team] > 0 && Tick - turnover < 420 + 60 * Level[team] && Ball.P.X * Direction(team) > -5;
+        bool Breaking(int team) => holders == team && Tick - turnover < (sides[team].Plan switch { Call.Counter => 960, Call.Possession => 240, _ => 600 }) && Ball.P.X * Direction(team) < 25;
+        bool Hunting(int team) => holders != team && (InForce(team, Call.Hunt) || sides[team].Plan == Call.Pressure && Ball.P.X * Direction(team) > -20
+            || Level[team] > 0 && sides[team].Plan != Call.Counter && Tick - turnover < 420 + 60 * Level[team] && Ball.P.X * Direction(team) > -5);
         // The tick of the latest shot strike and the team that took it (for keepers and statistics).
         int shotTick = -1000;
+        public int ShotTick => shotTick;
         // Who gets the goal when his shot goes in off somebody.
         int striker = -1;
         // Nobody may interfere with a keeper letting go of the ball: opponents cannot touch it before this tick.
@@ -170,7 +177,7 @@ namespace FootballSim
         }
 
         // Formation row: 0 defence, 1 midfield, 2 attack.
-        int Row(Player p) => p.Keeper ? -1 : Slot(p).X < -1 ? 0 : Slot(p).X > 1 ? 2 : 1;
+        int Row(Player p) => p.Keeper ? -1 : Station(p).X < -1 ? 0 : Station(p).X > 1 ? 2 : 1;
 
         public void Step(Command? home = null, Command? away = null)
         {
@@ -179,13 +186,15 @@ namespace FootballSim
             sides[0].Manned = home.HasValue;
             sides[1].Manned = away.HasValue;
             HearSkips(home, away);
+            Hear(0, home?.Call ?? Call.None);
+            Hear(1, away?.Call ?? Call.None);
             if (State is Phase.Shootout or Phase.Penalty) { Penalty(home, away); return; }
             // The clock stops for the interval and while a goal is celebrated and replayed.
             if (State == Phase.Interval) { Rest(); return; }
             if (State == Phase.Goal) { Celebrate(); return; }
             if (Clock >= Duration + Added) { EndPeriod(); return; }
             Clock++;
-            if (State != Phase.Play && !Resume()) return;
+            if (State != Phase.Play && !Resume(home, away)) return;
 
             // A restart is over once its taker no longer has the ball.
             if (setPiece && Carrier < 0) setPiece = false;
@@ -195,6 +204,7 @@ namespace FootballSim
             else
                 foreach (var p in Players) p.Target += p.Drift;
 
+            Direct(ref home, ref away);
             Switch(0, home);
             Switch(1, away);
             for (int i = 0; i < 22; i++)
@@ -232,9 +242,11 @@ namespace FootballSim
 
         void Switch(int team, Command? input)
         {
+            if (input?.Action == Act.Support && Carrier >= 0 && Carrier == Selected[team]) ComeShort(Players[Carrier]);
             if (input?.Action != Act.Switch) return;
             // In possession the switch button calls a team-mate's run instead of changing player.
             V look = input.Value.Look;
+            if (RunsUp && team == Last / 11) return;
             if (Carrier >= 0 && Carrier == Selected[team] && Players[Carrier].Team == team)
             {
                 CallRun(team);
@@ -250,7 +262,7 @@ namespace FootballSim
             var order = input ?? Bot(p);
             if (input.HasValue && Receiver == p.Id && order.Move == default && order.Action == Act.None)
                 order.Move = Bot(p).Move;
-            if (order.Action == Act.Switch) order.Action = Act.None;
+            if (order.Action is Act.Switch or Act.Support) order.Action = Act.None;
             if (human) order = Defend(p, order);
             else if (p.Id == sides[p.Team].Pressing && Tick <= sides[p.Team].PressUntil) order = Close(p, order);
             if (!human && p.FooledUntil > Tick) order = new Command { Move = p.FooledMove };
@@ -268,16 +280,20 @@ namespace FootballSim
         // One player's tick: carry on with a slide, strike or hold, start a new action, or run.
         void Play(Player p, Command? home, Command? away)
         {
-            bool human = Human(p);
+            // The wall belongs to the team plan until the free kick has been struck.
+            bool human = Human(p) && !(Shooting && p.Team != Last / 11);
             var order = orders[p.Id] = Order(p, human ? (p.Team == 0 ? home : away) : null, human);
 
+            if (human && order.Action == Act.Slide) GetUp(p);
             if (p.Slide > 0) { SlideStep(p); return; }
             if (p.Grounded(Tick)) { Lie(p); return; }
             if (p.Kicking(Tick)) { KickMotion(p, order); return; }
             if (p.KickKind != Kick.None && Tick > p.KickStrike) p.KickKind = Kick.None;
             if (p.Tricking(Tick)) { TrickMotion(p); return; }
-            if (order.Trick != Trick.None && StartTrick(p, order)) return;
+            if (order.Trick == Trick.Knock) KnockOn(p, order.Look);
+            else if (order.Trick != Trick.None && StartTrick(p, order)) return;
             if (p.Holding && p.Id == Carrier) { HoldStep(p, order, human); return; }
+            if (RunsUp && p.Id == Carrier) { TakeSetPiece(p, order, human); return; }
             if (p.Keeper && p.Cooldown <= 0) KeeperReact(p);
             if (p.Slide > 0) { SlideStep(p); return; }
 
@@ -287,11 +303,14 @@ namespace FootballSim
                 StartTackle(p, order);
             if (p.Slide > 0 || p.Kicking(Tick)) return;
 
-            // A set-piece taker waits over the dead ball until he strikes it.
+            // At a kick-off he waits over the ball.
             if (setPiece && p.Id == Carrier) { order.Move = default; order.Sprint = false; }
             if (p.LungeTick > Tick - 14 && p.LungeTick > 0) order.Move *= .3f;
             if (p.Id == Carrier && !p.Holding && !setPiece) order.Move = FollowBall(p, order.Move);
+            if (order.Pull && !setPiece) Grab(p);
             p.Move(order, Ball.P, p.Id == Carrier);
+            if (order.Jockey && p.Id == Carrier && !setPiece) TurnAway(p, order.Move);
+            StandOff(p);
             if (p.Rushing) Teams[p.Team].RushTicks++;
         }
 
@@ -332,7 +351,7 @@ namespace FootballSim
             }
             var c = Players[Carrier];
             if (c.Holding) HoldBall(c);
-            else if (c.Kicking(Tick)) GuideBall(c);
+            else if (c.Kicking(Tick) && !RunsUp) GuideBall(c);
             else if (c.Tricking(Tick)) TrickBall(c);
             else if (setPiece) { Ball.Top = 0; Ball.Velocity = default; Ball.Lift = 0; Ball.H = R; }
             else Dribble(c, orders[c.Id]);
@@ -361,10 +380,12 @@ namespace FootballSim
                 else if (Last / 11 == attacking)
                 {
                     if (shooter >= 0) Tell(Moment.Miss, shooter);
-                    Restart(Phase.GoalKick, 1 - attacking, new V(47 * end, 0));
+                    // From the corner of the six-yard box on the side where it went out.
+                    Restart(Phase.GoalKick, 1 - attacking, new V(47 * end, Ball.P.Y > 0 ? 5 : -5));
                 }
                 else
-                    Restart(Phase.Corner, attacking, new V(End * end, Ball.P.Y > 0 ? 34 : -34));
+                    // Inside the quarter circle.
+                    Restart(Phase.Corner, attacking, new V((End - .45f) * end, Ball.P.Y > 0 ? Side - .45f : .45f - Side));
             }
             else if (Abs(Ball.P.Y) > Side + R)
                 Restart(Phase.Throw, 1 - Last / 11, new V(Ball.P.X, side * 34));

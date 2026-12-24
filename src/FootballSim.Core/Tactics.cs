@@ -17,7 +17,7 @@ namespace FootballSim
             V goal = new V(-dir * End, 0), b = Ball.P;
             bool attack = PossessionTeam == team;
             float line = Line(team), speed = Len(Ball.Velocity);
-            float urgency = Period % 2 == 1 && Remaining < half * .3f ? Sign(Teams[1 - team].Goals - Teams[team].Goals) * 4 : 0;
+            Coach(team);
             V lead = b + Unit(Ball.Velocity) * Roll(speed, .38f);
             PickPressers(team, lead, speed);
             if (!attack && Tick >= sides[team].ManualUntil && Dist(Players[Selected[team]].P, b) > 15)
@@ -30,7 +30,7 @@ namespace FootballSim
             }
 
             Span<int> marks = stackalloc int[11];
-            if (!attack) PickMarks(team, urgency, marks);
+            if (!attack) PickMarks(team, marks);
             int supports = 0;
             for (int i = team * 11; i < team * 11 + 11; i++)
             {
@@ -40,8 +40,8 @@ namespace FootballSim
                 else if (Dead && SetPlace(p, attack, out V place)) p.Target = place;
                 else if (i == Receiver) p.Target = ReceivePoint(p, speed);
                 else if (i == sides[team].Chaser && Carrier < 0 && !Dead && (!attack || Receiver < 0)) p.Target = lead;
-                else if (attack) p.Target = AttackPoint(p, carrier, line, urgency, ref supports);
-                else p.Target = DefendPoint(p, carrier, goal, lead, urgency, marks[i - team * 11]);
+                else if (attack) p.Target = AttackPoint(p, carrier, line, ref supports);
+                else p.Target = DefendPoint(p, carrier, goal, lead, marks[i - team * 11]);
                 if (Dead && !attack && !p.Keeper) p.Target = KeepOff(p.Target);
             }
         }
@@ -112,24 +112,59 @@ namespace FootballSim
             for (int i = team * 11; i < team * 11 + 11; i++)
                 if (Players[i].RunUntil > Tick) runners++;
             bool breaking = Breaking(team);
-            if (runners >= (breaking ? 3 : 2) || bx <= -30 || V.Dot(carrier.Face, new V(dir, 0)) <= .2f
+            if (runners >= (breaking || sides[team].Mentality > 0 ? 3 : 2) || bx <= -30 || V.Dot(carrier.Face, new V(dir, 0)) <= .2f
                 || Tick < sides[team].NextRun || Rand() >= (.2f + .05f * Level[team]) * (breaking ? 2 : 1)) return;
             Player? runner = null;
-            float bestGap = 0;
+            float bestGap = 3, across = 0;
             for (int i = team * 11 + 1; i < team * 11 + 11; i++)
             {
                 var q = Players[i];
                 if (q.SentOff || i == Carrier || q.RunUntil > Tick || Row(q) == 0) continue;
                 float ax = q.P.X * dir;
                 if (ax < bx - 5 || ax > line + .5f) continue;
-                float gap = Space(team, new V(dir * (line + 6), q.P.Y));
-                if (gap > bestGap) { bestGap = gap; runner = q; }
+                // The hole in the back line that is easiest to reach from where he is.
+                for (int k = -2; k <= 2; k++)
+                {
+                    float y = Math.Clamp(q.P.Y + 5.5f * k, -26, 26), gap = Space(team, new V(dir * (line + 5), y)) - .55f * Math.Abs(k);
+                    if (gap > bestGap) { bestGap = gap; runner = q; across = y; }
+                }
             }
-            if (runner == null || bestGap <= 3) return;
-            runner.RunUntil = Tick + 170;
-            sides[team].NextRun = Tick + (breaking ? 90 : 240);
-            runner.RunTarget = new V(dir * Min(End - 7, line + 10), Math.Clamp(runner.P.Y * .75f, -22, 22));
+            if (runner == null) return;
+            Send(runner, new V(dir * Min(End - 7, line + 10), across * .85f), breaking);
+            sides[team].NextRun = Tick + (int)((breaking ? 90 : 240) * (1 - .15f * sides[team].Mentality) * (sides[team].Plan switch { Call.Possession => 1.6f, Call.LongBall => .6f, _ => 1 }));
             Teams[team].Runs++;
+        }
+
+        // Send a man on a run. A clever one does not always go straight there: he may show for the ball first and then spin away
+        // behind his marker, or hold his run on the line and go a moment later.
+        void Send(Player p, V goal, bool direct)
+        {
+            int dir = Direction(p.Team);
+            float kind = direct || Level[p.Team] == 0 ? 0 : Rand();
+            // Not everyone waits for the ball to be played.
+            p.Dart(goal, Tick + 170, Rand() < .5f ? 1.2f * Rand() : -.3f);
+            if (kind < .5f) return;
+            V first = kind < .8f ? p.P + Unit(Ball.P - p.P) * 4 : new V(dir * (Line(p.Team) - .6f), Lerp(p.P, goal, .35f).Y);
+            p.RunTarget = first;
+            p.RunTurn = Tick + (kind < .8f ? 48 : 62);
+            p.RunUntil += p.RunTurn - Tick;
+        }
+
+        // The nearest free man comes towards the carrier for a short pass.
+        void ComeShort(Player carrier)
+        {
+            Player? best = null;
+            float near = 26;
+            for (int i = carrier.Team * 11 + 1; i < carrier.Team * 11 + 11; i++)
+            {
+                var q = Players[i];
+                float d = Dist(q.P, carrier.P);
+                if (q.SentOff || i == carrier.Id || d < 7 || d >= near) continue;
+                near = d;
+                best = q;
+            }
+            if (best == null) return;
+            best.Dart(carrier.P + Unit(best.P - carrier.P) * 6, Tick + 150);
         }
 
         // Overlap: the full-back on the ball side goes outside a wide carrier in the attacking half.
@@ -141,11 +176,10 @@ namespace FootballSim
             for (int i = team * 11 + 1; i < team * 11 + 11; i++)
             {
                 var q = Players[i];
-                float y = Slot(q).Y;
+                float y = Station(q).Y;
                 if (q.SentOff || Row(q) != 0 || Abs(y) <= 15 || Sign(y * dir) != Sign(carrier.P.Y) || q.RunUntil >= Tick) continue;
-                q.RunUntil = Tick + 180;
                 sides[team].NextOverlap = Tick + 480;
-                q.RunTarget = new V(dir * Min(End - 10, bx + 12), Sign(carrier.P.Y) * 29);
+                q.Dart(new V(dir * Min(End - 10, bx + 12), Sign(carrier.P.Y) * 29), Tick + 180);
                 Teams[team].Runs++;
                 return;
             }
@@ -162,26 +196,29 @@ namespace FootballSim
             return b + axis * Max(0, Min(along + (through ? 4 : -1), Roll(speed, 3)));
         }
 
-        V AttackPoint(Player p, Player? carrier, float line, float urgency, ref int supports)
+        V AttackPoint(Player p, Player? carrier, float line, ref int supports)
         {
             int team = p.Team, dir = Direction(team), row = Row(p);
-            V b = Ball.P, slot = Slot(p);
-            float bx = b.X * dir;
+            V b = Ball.P, slot = Station(p);
+            float bx = b.X * dir, bold = sides[team].Mentality;
+            var plan = sides[team].Plan;
             if (p.RunUntil > Tick)
             {
+                if (p.RunTurn >= 0 && Tick >= p.RunTurn) (p.RunTarget, p.RunTurn) = (p.RunNext, -1);
                 V run = p.RunTarget;
-                // Stay onside until the ball is played.
-                if (run.X * dir > line - .3f && Last != p.Id) run.X = dir * (line - .3f);
-                if (Dist(p.P, p.RunTarget) < 1.5f) p.RunUntil = -1;
+                // Hold the line until the ball is played.
+                if (run.X * dir > line + p.Early && Last != p.Id) run.X = dir * (line + p.Early);
+                if (Dist(p.P, p.RunTarget) < 1.5f && p.RunTurn < 0) p.RunUntil = -1;
                 return run;
             }
             // In possession the team steps up: forwards play on the last defender's shoulder,
             // midfield level with or just behind the ball, the back line about 25 m behind it.
             bool wide = Abs(slot.Y) > 16;
-            float x = bx * .66f + slot.X * 1.05f + 3 + urgency;
+            float x = bx * .66f + slot.X * 1.05f + 3 + 2.4f * bold;
             if (row == 2) x = Max(x, line - (Abs(slot.Y) < 6 ? 1.2f : 3.5f));
-            if (row == 1) x = Max(x, bx - 3);
-            if (row == 0) x = Max(x, Min(bx - 26, 5));
+            if (row == 1) x = Max(x, bx - 3 + 1.5f * bold);
+            // A bold side sends its full-backs up as well.
+            if (row == 0) x = Max(x, Min(bx - 26 + (wide ? 6 : 2) * bold, 5 + (wide ? 5 : 1) * Max(0, bold)));
             if (row >= 1 && Breaking(team)) x += 5;
             if (wide && row >= 1 && slot.Y * dir * b.Y > 0) x += 8;
             x = Math.Clamp(x, -43, Min(48, line - .6f));
@@ -195,7 +232,7 @@ namespace FootballSim
                 else if (row == 2) target = new V(dir * Min(line - .3f, 46), -s * 3.5f);
                 else if (row == 1 && Abs(slot.Y) < 8) target = new V(dir * Min(line - .3f, 40), -s * 1);
             }
-            else if (carrier != null && (row >= 1 ? supports < 2 && Dist(p.P, b) < 22 : supports < 1 && Dist(p.P, b) < 18))
+            else if (carrier != null && (row >= 1 ? supports < (plan == Call.Possession ? 3 : plan == Call.LongBall ? 1 : 2) && Dist(p.P, b) < 22 : supports < 1 && Dist(p.P, b) < 18))
             {
                 target = Support(p, carrier, line, target);
                 supports++;
@@ -204,7 +241,7 @@ namespace FootballSim
         }
 
         // Defending: press, cover, then a compact block with goal-side marking.
-        V DefendPoint(Player p, Player? carrier, V goal, V lead, float urgency, int marked)
+        V DefendPoint(Player p, Player? carrier, V goal, V lead, int marked)
         {
             int team = p.Team, dir = Direction(team);
             V b = Ball.P;
@@ -224,8 +261,8 @@ namespace FootballSim
                 if (hunting && carrier != null) return carrier.P + Unit(carrier.P - presser.P) * 2.4f;
                 return presser.P + Unit(goal - presser.P) * 4.5f + new V(0, -Sign(b.Y) * 1.5f);
             }
-            V zone = Zone(p, urgency);
-            if (marked < 0) return zone;
+            V zone = Zone(p);
+            if (marked < 0 || InForce(team, Call.Trap) && Row(p) == 0) return zone;
             var mark = Players[marked];
             // Goal-side and a step off: tight near goal or on a runner, zonal in midfield.
             float own = mark.P.X * dir;
@@ -241,22 +278,26 @@ namespace FootballSim
 
         // Where a defender stands with nobody to mark: the shape moves with the ball and narrows towards it. The wide men of a
         // front three come back beside the midfield, so that the team defends with eight or nine.
-        V Zone(Player p, float urgency)
+        V Zone(Player p)
         {
             int dir = Direction(p.Team);
-            V slot = Slot(p);
-            float bx = Ball.P.X * dir;
+            V slot = Station(p);
+            var side = sides[p.Team];
+            float bx = Ball.P.X * dir, step = 1.8f * side.Mentality + (Hunting(p.Team) ? 5 : 0);
+            if (side.Plan == Call.Counter) step -= 4;
+            // The line steps up together, to leave whoever is behind it offside.
+            if (InForce(p.Team, Call.Trap) && Row(p) == 0) step += 9;
             if (Row(p) == 2 && Abs(slot.Y) > 12) slot.X -= 11 * Math.Clamp((18 - bx) / 18, 0, 1);
-            float x = Math.Clamp(bx * .66f + slot.X - 9 + urgency * .5f + (Hunting(p.Team) ? 5 : 0), -45.5f, 30);
+            float x = Math.Clamp(bx * .66f + slot.X - 9 + step, -45.5f, 30);
             return new V(dir * x, Math.Clamp(slot.Y * dir * .72f + .35f * Ball.P.Y, -30, 30));
         }
 
         // Share out the attackers, the most dangerous pairing first, so that no two defenders follow the same man.
-        void PickMarks(int team, float urgency, Span<int> mark)
+        void PickMarks(int team, Span<int> mark)
         {
             mark.Fill(-1);
             Span<V> zone = stackalloc V[11];
-            for (int i = 1; i < 11; i++) zone[i] = Zone(Players[team * 11 + i], urgency);
+            for (int i = 1; i < 11; i++) zone[i] = Zone(Players[team * 11 + i]);
             int dir = Direction(team), taken = 0;
             for (int round = 0; round < 10; round++)
             {

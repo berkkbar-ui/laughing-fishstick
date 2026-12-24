@@ -5,8 +5,8 @@ using static FootballSim.MathGame;
 
 namespace FootballSim
 {
-    // What a player at the controls adds to the basic orders: skill moves, shot styles, containing, pressing and
-    // directional switching. CPU players do not use these, so a match without a human is unaffected.
+    // Skill moves, and what a player at the controls adds to the basic orders: second thoughts about a kick, containing,
+    // pressing and directional switching.
     public sealed partial class Match
     {
         public static int TrickTicks(Trick trick) => trick switch
@@ -111,12 +111,14 @@ namespace FootballSim
             }
         }
 
-        // A second press of shoot during the backswing keeps the ball down; pass during the backswing turns the shot into a fake.
+        // Second thoughts during the backswing: the button pressed again keeps the ball down, pass turns the kick into a fake.
         bool Restyle(Player p, Command order, int left, bool own)
         {
-            if (p.KickKind != Kick.Shot || left < 5) return false;
-            if (order.Style == Style.Low && p.KickStyle == Style.Normal) p.KickStyle = Style.Low;
-            if (order.Trick != Trick.FakeShot || !own || setPiece) return false;
+            if (left < 5) return false;
+            if (p.KickAct == Act.Shoot && order.Style is Style.Low or Style.LowFinesse)
+                p.KickStyle = p.KickStyle is Style.Finesse or Style.LowFinesse ? Style.LowFinesse : Style.Low;
+            if (p.KickKind == Kick.Cross && order.Style is Style.Low or Style.Ground) p.KickStyle = order.Style;
+            if (order.Trick != Trick.FakeShot || p.KickKind is not (Kick.Shot or Kick.Cross or Kick.Loft) || !own || setPiece) return false;
             p.KickKind = Kick.None;
             p.TrickTick = -1000;
             return StartTrick(p, order);

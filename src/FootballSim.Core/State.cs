@@ -52,7 +52,7 @@ namespace FootballSim
             (advantageEnd, advantageTeam, foulSpot) = (from.advantageEnd, from.advantageTeam, from.foulSpot);
             (pause, setPiece, restartKind, takeSpot, takeFace) = (from.pause, from.setPiece, from.restartKind, from.takeSpot, from.takeFace);
             (nextTeam, nextSpot, nextPenalty) = (from.nextTeam, from.nextSpot, from.nextPenalty);
-            (penaltyTeam, flight) = (from.penaltyTeam, from.flight);
+            (routine, throwSpot, penaltyTeam, duel, flight) = (from.routine, from.throwSpot, from.penaltyTeam, from.duel, from.flight);
         }
 
         // Step without telling anyone: for ticks that are played a second time.

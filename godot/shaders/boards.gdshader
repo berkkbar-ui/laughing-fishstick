@@ -6,6 +6,8 @@ uniform float height = .92;
 // Metres one advert covers, and seconds it is held; 0 lets the adverts run past.
 uniform float span = 16.;
 uniform float hold = 9.;
+// Brightness: turned down as it gets dark.
+uniform float glare = .7;
 uniform vec3 wash : source_color = vec3(.05, .12, .5);
 
 vec3 advert(float strip, vec2 at, vec2 dx, vec2 dy) {
@@ -31,7 +33,7 @@ void fragment() {
 	float near = 1. - clamp(length(fwidth(UV * vec2(62., 62.))) * 1.2, 0., 1.);
 	c *= mix(1., 1.5 * smoothstep(.52, .25, length(lamp)), near);
 	ALBEDO = vec3(.02);
-	EMISSION = c * .7;
+	EMISSION = c * glare;
 	ROUGHNESS = .35;
 	SPECULAR = .4;
 }

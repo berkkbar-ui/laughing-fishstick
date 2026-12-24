@@ -9,7 +9,10 @@ internal sealed class Stadium
     private readonly Node3D root;
     private readonly ShaderMaterial net, crowd, boards, ribbon;
     private readonly Godot.Environment environment;
-    private readonly DirectionalLight3D sun;
+    private readonly DirectionalLight3D sun, house;
+    private readonly DirectionalLight3D[] floods;
+    private readonly ShaderMaterial sky;
+    private readonly StandardMaterial3D lamps = new() { AlbedoColor = new Color("f4f7ff"), EmissionEnabled = true, Emission = new Color("eaf1ff"), Roughness = .3f };
     private readonly Label score;
     private readonly SubViewport screen;
     private float mood;
@@ -25,7 +28,7 @@ internal sealed class Stadium
         boards = Led(adverts, .92f, 16, 9);
         ribbon = Led(adverts, 1, 22, 0);
         (screen, score) = Screen();
-        (sun, environment) = Light();
+        (sun, floods, house, sky, environment) = Light();
         foreach (string name in new[] { "Pitch", "Goals", "Stadium" }) Build(name);
         Seat();
     }
@@ -35,9 +38,12 @@ internal sealed class Stadium
     {
         set
         {
+            detail = value;
             environment.SsaoEnabled = value > 0;
             environment.GlowEnabled = value > 0;
             sun.DirectionalShadowMaxDistance = value == 0 ? 110 : 170;
+            // In the evening the sun's shadow is the one that counts.
+            for (int i = 0; i < 4; i++) floods[i].ShadowEnabled = !sun.Visible && (value > 0 || i % 2 == 0);
         }
     }
 
@@ -66,14 +72,65 @@ internal sealed class Stadium
         net.SetShaderParameter("age", age);
     }
 
-    // Late afternoon sun over the main stand: its roof shades the near side of the pitch.
-    private (DirectionalLight3D, Godot.Environment) Light()
+    // The light at one hour: the sun, the four floodlights, the sky and the air.
+    private sealed record Hour(Vector3 Sun, string SunColor, float SunEnergy, float Floods, float House, string Top, string Horizon, string Glow, string Cloud, string Ground, float Spread,
+        float Ambient, string Haze, float Density, float Exposure, float Lamps, float Boards);
+
+    private static readonly Hour[] Hours =
+    [
+        // Afternoon: the sun stands over the main stand, whose roof shades the near side of the pitch.
+        new(new(-52, -34, 0), "ffefd6", 2.5f, 0, 0, "5a74b0", "bcd0ea", "ffe9c8", "fffefb", "667558", 1, .74f, "b4c8e0", .00035f, 1.0f, 2.2f, .6f),
+        // Evening: low and warm from behind one corner, long shadows, the floodlights just switched on.
+        new(new(-34, 58, 0), "ffc48a", 2.7f, .16f, .12f, "4c639c", "d9b9a6", "ffb878", "ffd9bc", "565c4a", 1.2f, .66f, "d6b8a8", .0006f, 1.05f, 4, .52f),
+        // Night: four floodlit corners, and stands lit by little more than what spills over.
+        new(new(-58, -34, 0), "ffffff", 0, .74f, .5f, "0d1424", "26324a", "000000", "1d2536", "3c4a34", 0, .7f, "33415c", .0009f, 1.12f, 7, .42f)
+    ];
+
+    public static readonly string[] HourNames = ["Afternoon", "Evening", "Night"];
+
+    // Shadows of the bowl itself fall in the sun only: the floodlights hang above everything that could be in their way.
+    private const uint Bowl = 2;
+    private int hour = -1, detail = 2;
+
+    public int Time
+    {
+        set
+        {
+            if (hour == value) return;
+            hour = value;
+            var h = Hours[value];
+            sun.Visible = h.SunEnergy > 0;
+            (sun.RotationDegrees, sun.LightColor, sun.LightEnergy) = (h.Sun, new Color(h.SunColor), h.SunEnergy);
+            house.Visible = h.House > 0;
+            house.LightEnergy = h.House;
+            foreach (var lamp in floods) (lamp.Visible, lamp.LightEnergy) = (h.Floods > 0, h.Floods);
+            sky.SetShaderParameter("top", Linear(h.Top));
+            sky.SetShaderParameter("horizon", Linear(h.Horizon));
+            sky.SetShaderParameter("glow", Linear(h.Glow));
+            sky.SetShaderParameter("cloud", Linear(h.Cloud));
+            sky.SetShaderParameter("ground", Linear(h.Ground));
+            sky.SetShaderParameter("spread", h.Spread);
+            environment.AmbientLightEnergy = h.Ambient;
+            environment.FogLightColor = new Color(h.Haze);
+            environment.FogDensity = h.Density;
+            environment.TonemapExposure = h.Exposure;
+            lamps.EmissionEnergyMultiplier = h.Lamps;
+            boards.SetShaderParameter("glare", h.Boards);
+            ribbon.SetShaderParameter("glare", h.Boards);
+            Detail = detail;
+        }
+    }
+
+    private static Vector3 Linear(string color)
+    {
+        var c = new Color(color).SrgbToLinear();
+        return new(c.R, c.G, c.B);
+    }
+
+    private (DirectionalLight3D, DirectionalLight3D[], DirectionalLight3D, ShaderMaterial, Godot.Environment) Light()
     {
         var sun = new DirectionalLight3D
         {
-            RotationDegrees = new(-58, -34, 0),
-            LightColor = new Color("fff4e4"),
-            LightEnergy = 2.05f,
             LightAngularDistance = .5f,
             ShadowEnabled = true,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
@@ -87,15 +144,46 @@ internal sealed class Stadium
             ShadowBlur = .8f
         };
         root.AddChild(sun);
+        // Four banks of lamps under the roof, one over each corner. Each throws a pale shadow of its own.
+        var floods = new DirectionalLight3D[4];
+        for (int i = 0; i < 4; i++)
+        {
+            floods[i] = new DirectionalLight3D
+            {
+                RotationDegrees = new(-44, 52 + (i / 2 * 180) + (i % 2 * 76), 0),
+                LightColor = new Color("f1f5ff"),
+                LightAngularDistance = 1.2f,
+                LightCullMask = ~Bowl,
+                SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
+                ShadowEnabled = true,
+                ShadowCasterMask = ~Bowl,
+                DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
+                DirectionalShadowSplit1 = .4f,
+                DirectionalShadowMaxDistance = 130,
+                ShadowBias = .04f,
+                ShadowNormalBias = 1.2f,
+                Visible = false
+            };
+            root.AddChild(floods[i]);
+        }
+        // What the lamps spill into the stands.
+        var house = new DirectionalLight3D
+        {
+            RotationDegrees = new(-62, 20, 0),
+            LightColor = new Color("dfe8ff"),
+            LightCullMask = Bowl,
+            SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
+            Visible = false
+        };
+        root.AddChild(house);
+        var sky = Shaders.Material("sky");
         var result = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
-            Sky = new Sky { SkyMaterial = Shaders.Material("sky"), RadianceSize = Sky.RadianceSizeEnum.Size128, ProcessMode = Sky.ProcessModeEnum.Quality },
+            Sky = new Sky { SkyMaterial = sky, RadianceSize = Sky.RadianceSizeEnum.Size128, ProcessMode = Sky.ProcessModeEnum.Quality },
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-            AmbientLightEnergy = 1,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
-            TonemapExposure = 1.05f,
             SsaoEnabled = true,
             SsaoRadius = .7f,
             SsaoIntensity = 1.8f,
@@ -105,15 +193,13 @@ internal sealed class Stadium
             GlowBloom = .02f,
             GlowHdrThreshold = 1.4f,
             FogEnabled = true,
-            FogLightColor = new Color("c3d2e4"),
-            FogDensity = .0009f,
             FogSkyAffect = 0,
             AdjustmentEnabled = true,
             AdjustmentContrast = 1.1f,
             AdjustmentSaturation = 1.06f
         };
         root.AddChild(new WorldEnvironment { Environment = result });
-        return (sun, result);
+        return (sun, floods, house, sky, result);
     }
 
     private void Build(string name)
@@ -123,6 +209,8 @@ internal sealed class Stadium
         foreach (MeshInstance3D mesh in model.FindChildren("*", "MeshInstance3D", true, false))
             for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
                 mesh.SetSurfaceOverrideMaterial(i, Surface(mesh.Mesh.SurfaceGetMaterial(i).ResourceName));
+        if (name == "Stadium")
+            foreach (MeshInstance3D mesh in model.FindChildren("*", "MeshInstance3D", true, false)) mesh.Layers = Bowl;
     }
 
     private Material Surface(string name) => name switch
@@ -134,7 +222,7 @@ internal sealed class Stadium
         "Flag" => Shaders.Material("flag"),
         "Glass" => Shaders.Material("glass"),
         "Screen" => new StandardMaterial3D { AlbedoColor = Colors.Black, EmissionEnabled = true, EmissionTexture = screen.GetTexture(), EmissionEnergyMultiplier = 1.3f, Roughness = .4f },
-        "Lamp" => new StandardMaterial3D { AlbedoColor = new Color("f4f7ff"), EmissionEnabled = true, Emission = new Color("eaf1ff"), EmissionEnergyMultiplier = 2.2f, Roughness = .3f },
+        "Lamp" => lamps,
         "Post" => new StandardMaterial3D { AlbedoColor = new Color("f3f5f6"), Roughness = .28f, ClearcoatEnabled = true },
         "Pole" => new StandardMaterial3D { AlbedoColor = new Color("f0c21b"), Roughness = .5f },
         "Skylight" => new StandardMaterial3D { AlbedoColor = new Color(.80f, .88f, .93f, .42f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = .3f, CullMode = BaseMaterial3D.CullModeEnum.Disabled },
@@ -271,7 +359,7 @@ internal sealed class Stadium
     {
         var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = buffer.Length / 16 };
         many.Buffer = buffer;
-        var result = new MultiMeshInstance3D { Multimesh = many, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        var result = new MultiMeshInstance3D { Multimesh = many, MaterialOverride = material, Layers = Bowl, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         root.AddChild(result);
         return result;
     }

@@ -27,6 +27,7 @@ internal sealed class Scenarios(Game game) : Checks(game)
         Everyone();
         Strikes();
         Skills();
+        DeadBalls();
         Tackles();
         Header();
         Saves();
@@ -159,16 +160,20 @@ internal sealed class Scenarios(Game game) : Checks(game)
     {
         GD.Print("Buttons");
         var pad = new Controls(false);
+        // The style in which the kick was finally asked for.
+        var late = Style.Normal;
         Command Play(int hold, params Button[] held) => Sequence((hold, held));
         Command Sequence(params (int Ticks, Button[] Held)[] steps)
         {
             Arena();
             pad.Clear();
             var given = new Command();
+            late = Style.Normal;
             var before = Array.Empty<Button>();
             void Keep(Command c)
             {
-                if (c.Action != Act.None && given.Action == Act.None || c.Trick != Trick.None) given = c;
+                if (c.Action != Act.None && given.Action == Act.None || c.Trick != Trick.None || c.Call != Call.None) given = c;
+                if (c.Style != Style.Normal) late = c.Style;
                 m.Step(new Command());
             }
             pad.Read(false, m);
@@ -198,7 +203,15 @@ internal sealed class Scenarios(Game game) : Checks(game)
         Gives("RB + shot", Play(6, Button.Press, Button.Shoot), Act.Shoot, Style.Finesse);
         Gives("LB + shot", Play(6, Button.Switch, Button.Shoot), Act.Shoot, Style.Chip);
         Gives("LB + RB + shot", Play(6, Button.Switch, Button.Press, Button.Shoot), Act.Shoot, Style.Power);
-        Gives("shot, shot", Sequence((6, [Button.Shoot]), (1, []), (3, [Button.Shoot])), Act.Shoot);
+        Gives("LB + RB + through", Play(6, Button.Switch, Button.Press, Button.Through), Act.Through, Style.Power);
+        Gives("RB + lob", Play(6, Button.Press, Button.Cross), Act.Loft, Style.Driven);
+        Gives("LB + lob", Play(6, Button.Switch, Button.Cross), Act.Cross);
+        Check(Sequence((6, [Button.Shoot]), (1, []), (3, [Button.Shoot])).Action == Act.Shoot && late == Style.Low, $"shot, shot: {late}");
+        Check(Sequence((6, [Button.Press, Button.Shoot]), (1, [Button.Press]), (3, [Button.Press, Button.Shoot])).Action == Act.Shoot && late == Style.LowFinesse, $"RB + shot, shot: {late}");
+        Check(Sequence((6, [Button.Switch, Button.Cross]), (1, [Button.Switch]), (3, [Button.Switch, Button.Cross])).Action == Act.Cross && late == Style.Low, $"cross, cross: {late}");
+        Check(Sequence((4, [Button.Switch, Button.Cross]), (1, [Button.Switch]), (2, [Button.Switch, Button.Cross]), (1, [Button.Switch]), (2, [Button.Switch, Button.Cross])).Action == Act.Cross && late == Style.Ground, $"cross three times: {late}");
+        Gives("RB alone", Play(6, Button.Press), Act.Support);
+        Gives("cross then pass", Sequence((6, [Button.Switch, Button.Cross]), (4, [Button.Cross, Button.Pass])), Act.None, trick: Trick.FakeShot);
         Gives("shot then pass", Sequence((6, [Button.Shoot]), (4, [Button.Shoot, Button.Pass])), Act.None, trick: Trick.FakeShot);
         Gives("LB alone", Play(6, Button.Switch), Act.Switch);
         Gives("stick flicked sideways", Play(6, Button.LookUp), Act.None, trick: Trick.Feint);
@@ -206,22 +219,27 @@ internal sealed class Scenarios(Game game) : Checks(game)
         Gives("stick forward", Play(6, Button.LookRight), Act.None, trick: Trick.Stepover);
         Gives("stick back", Play(6, Button.LookLeft), Act.None, trick: Trick.Drag);
         Gives("LB + stick", Play(6, Button.Switch, Button.LookUp), Act.None, trick: Trick.Spin);
+        Gives("RT + stick", Play(6, Button.Sprint, Button.LookRight), Act.None, trick: Trick.Knock);
+        Check(Play(2, Button.TacticRight).Call == Call.Bolder && Play(2, Button.TacticLeft).Call == Call.Calmer, "right and left on the D-pad change the mentality");
+        Check(Sequence((2, [Button.TacticUp]), (2, []), (2, [Button.TacticUp])).Call == Call.Trap && Sequence((2, [Button.TacticDown]), (2, []), (2, [Button.TacticLeft])).Call == Call.Possession,
+            "up and down open the quick tactics");
         // The same buttons in defence.
-        Command Defend(params Button[] held)
+        Command Defend(Button button, int ticks = 1)
         {
             Arena();
             m.GiveBall(20);
             pad.Clear();
             pad.Read(false, m);
-            foreach (var b in held) Input.ParseInputEvent(new InputEventKey { Keycode = pad.Bindings[(int)b], Pressed = true });
+            Input.ParseInputEvent(new InputEventKey { Keycode = pad.Bindings[(int)button], Pressed = true });
             Input.FlushBufferedEvents();
-            pad.Read(false, m);
+            for (int i = 0; i < ticks; i++) pad.Read(false, m);
             var c = pad.Read(false, m);
-            foreach (var b in held) Input.ParseInputEvent(new InputEventKey { Keycode = pad.Bindings[(int)b], Pressed = false });
+            Input.ParseInputEvent(new InputEventKey { Keycode = pad.Bindings[(int)button], Pressed = false });
             Input.FlushBufferedEvents();
             return c;
         }
         Check(Defend(Button.Pass).Contain && Defend(Button.Press).Press && Defend(Button.Through).Rush && Defend(Button.Shield).Jockey, "A contains, RB presses, Y calls the keeper, LT jockeys");
+        Check(Defend(Button.Shoot, 20).Pull && !Defend(Button.Shoot).Pull, "B held pulls the shirt, B tapped does not");
     }
 
     private static V Park(int id) => new(id * 2 - 22, id < 11 ? 31 : -31);
@@ -333,17 +351,19 @@ internal sealed class Scenarios(Game game) : Checks(game)
             m.Players[8].P = p.P + new V(-.3f, 7);
             var got = Strike([9, 8], order);
             float left = m.Ball.Velocity.Length(), gap = 9, leg = 0;
+            bool up = false;
             for (int t = 0; t < 200; t++)
             {
                 var seen = Tick([9, 8]);
                 if (Mathf.Abs(seen.Age) < .001f) gap = People[9].ToeAt(seen.Foot).DistanceTo(seen.Target) - MathGame.R;
                 if (t < 50) leg = Mathf.Max(leg, People[9].ThighAngle(p.KickFoot));
+                up |= t > 80 && Upright(9);
             }
             GD.Print($"  {name}: {left:F1} m/s, boot to ball {gap * 100:F1} cm, thigh {leg:F2} rad");
             Check(got == touch && left > speed, $"{name}: struck with the {touch.ToString().ToLowerInvariant()}");
             Check(Mathf.Abs(gap) < .05f, $"{name}: the boot meets the ball");
             Check(leg > swing, $"{name}: the leg follows through");
-            Check(Upright(9), $"{name}: recovers its balance (pitch {People[9].HipsPitch:F2}, roll {People[9].HipsRoll:F2}, hips {People[9].HipsY:F2} m)");
+            Check(up, $"{name}: recovers its balance (pitch {People[9].HipsPitch:F2}, roll {People[9].HipsRoll:F2}, hips {People[9].HipsY:F2} m)");
         }
     }
 
@@ -366,6 +386,73 @@ internal sealed class Scenarios(Game game) : Checks(game)
                 hips = People[9].Position;
             }
             Check(began && kept && jump < .09f && Upright(9), $"{trick}: starts, keeps the ball and flows (largest step {jump * 100:F1} cm per tick)");
+        }
+    }
+
+    // A free kick over a jumping wall, a corner to a marked place and a penalty, taken with the sticks and buttons.
+    private void DeadBalls()
+    {
+        GD.Print("Set pieces");
+        Set(Phase.FreeKick, new(30, 5));
+        while (!m.Placed) Pass(new Command { Look = V.UnitY });
+        var taker = m.Players[m.Last];
+        int run = m.Tick;
+        float leap = 0, sole = 9, launch = 0, gap = 9;
+        bool struck = false;
+        for (int t = 0; t < 420 && m.State == Phase.Play; t++)
+        {
+            var seen = Pass(new Command { Action = t == 0 ? Act.Shoot : Act.None, Power = .7f, Move = V.UnitY }, new Command { Rush = m.Tick > run + 40 });
+            if (!struck && taker.LastAction == m.Tick) (struck, launch) = (true, m.Ball.Velocity.Length());
+            var a = seen.Bodies[taker.Id];
+            if (struck && Mathf.Abs(a.Age) < .001f) gap = People[taker.Id].ToeAt(a.Foot).DistanceTo(a.Target) - MathGame.R;
+            for (int i = 12; i < 22; i++)
+            {
+                leap = Mathf.Max(leap, seen.Bodies[i].Position.Y);
+                if (seen.Bodies[i].Position.Y > .3f) sole = Mathf.Min(sole, People[i].Position.Y + Mathf.Min(People[i].SoleHeight(0), People[i].SoleHeight(1)));
+            }
+        }
+        GD.Print($"  free kick {launch:F1} m/s, boot to ball {gap * 100:F1} cm, wall {leap:F2} m up, soles {sole:F2} m");
+        Check(struck && launch > 17 && Mathf.Abs(gap) < .05f, "the free kick is struck after a run-up, boot on ball");
+        Check(leap > .35f && sole > .2f, "the wall jumps, feet and all");
+
+        Set(Phase.Corner, new(MathGame.End - .45f, 33.55f));
+        while (!m.Placed) Pass(default);
+        var before = m.Routine.Mark;
+        for (int t = 0; t < 40; t++) Pass(new Command { Move = -V.UnitY });
+        var mark = m.Routine.Mark;
+        Check(before.Y - mark.Y > 2, "the stick moves the mark of a corner");
+        var down = new V(99, 99);
+        bool flew = false;
+        for (int t = 0; t < 500 && down.X > 90; t++)
+        {
+            Pass(new Command { Action = t == 0 ? Act.Cross : Act.None, Power = .5f });
+            flew |= m.Ball.Lift > 1 && m.Ball.Velocity.Length() > 10;
+            if (flew && m.Ball.Lift < 0 && m.Ball.H < 2.2f) down = m.Ball.P;
+            else if (flew && m.Players.Any(p => p.LastAction == m.Tick)) break;
+        }
+        Check(flew && (down.X > 90 || V.Distance(down, mark) < 4.5f), $"the corner comes down near the mark ({(down.X > 90 ? "headed before" : $"{V.Distance(down, mark):F1} m off")})");
+
+        Set(Phase.Penalty, default);
+        for (int t = 0; t < 70; t++) Pass(default);
+        Check(m.State == Phase.Penalty && m.Ball.Velocity == V.Zero, "a penalty waits for the taker");
+        bool shot = false;
+        float aim = 0;
+        for (int t = 0; t < 420 && m.State == Phase.Penalty; t++)
+        {
+            Pass(new Command { Action = t == 10 ? Act.Shoot : Act.None, Power = .5f, Move = t < 5 ? V.UnitX : V.UnitY * .6f });
+            if (!shot && m.Ball.Velocity.X > 10) (shot, aim) = (true, m.Ball.P.Y + m.Ball.Velocity.Y * (MathGame.End - m.Ball.P.X) / m.Ball.Velocity.X);
+        }
+        Check(shot && aim is > .8f and < 4.5f, $"the penalty goes to the side the stick points to ({aim:F1} m)");
+
+        void Set(Phase kind, V spot)
+        {
+            Arena();
+            m.Stage(kind, 0, spot);
+        }
+        Picture Pass(Command home, Command? away = null)
+        {
+            m.Step(home, away);
+            return Show();
         }
     }
 

@@ -22,12 +22,23 @@ namespace FootballSim
             {
                 var p = Players[i];
                 if (p.SentOff || p.Cooldown > 0 || p.Slide > 0 || p.Kicking(Tick) || Tick < released && p.Team != Last / 11) continue;
+                // A dummy: the man it was meant for lets it run.
+                if (p.Id == Receiver && orders[i].Press && Human(p))
+                {
+                    if (V.DistanceSquared(p.P, Ball.P) < 1) (Receiver, p.Cooldown) = (-1, 45);
+                    continue;
+                }
                 if (p.Id == Last && Tick - p.LastAction < 30 && p.Contact != Touch.Control && p.Contact != Touch.Chest) continue;
                 float d = V.DistanceSquared(p.P, Ball.P);
                 bool hands = Hands(p);
                 // Standing hands: generous for slow balls, tight for a struck shot the keeper has to react to.
                 float reach = hands ? (p.Rushing ? 1.3f : Len(Ball.Velocity) > 16 ? .45f : 1.0f) : p.Id == Receiver ? .85f : TooSoon(p) ? Body : .68f;
                 float top = hands ? 2.15f : 1.95f;
+                float rise = Rise(p, Tick);
+                // A shot at head height only hits who stands in its way. One under a jumping wall goes through.
+                if (shooter >= 0 && !hands && Len(Ball.Velocity) > 12 && (Ball.H > 1 || rise > 0)) reach = Body + .04f;
+                if (rise > R && Ball.H < rise) continue;
+                top += rise;
                 // With nobody near him, the receiver lets a high ball drop to chest or foot.
                 if (p.Id == Receiver && !hands && Ball.Lift < 0 && Space(p.Team, p.P) > 2) top = 1.45f;
                 if (Ball.H > top || d > reach * reach || d >= best) continue;
@@ -68,7 +79,7 @@ namespace FootballSim
             p.LastAction = Tick;
             // Time on the ball: a receiver in space settles and looks up before choosing; a pressed one acts quickly.
             if (fresh) p.Decision = Tick + (human ? 0 : (int)((14 + 10 * (3 - Level[t])) + Rand() * 22 + Math.Min(Space(t, p.P), 8) * 7 + (1 - Tempo) * (60 + Rand() * 90)));
-            if (fresh && (struck && speed > 6 || speed > 18)) Block(p, shot);
+            if (fresh && (struck && speed > 6 || speed > (shot ? 12 : 18))) Block(p, shot);
             else if (Ball.H > 1.55f) NodOn(p, speed);
             else Cushion(p, cmd, human, speed);
         }

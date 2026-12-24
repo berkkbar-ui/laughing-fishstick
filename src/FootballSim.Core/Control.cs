@@ -17,11 +17,12 @@ namespace FootballSim
             Remaining = Lifetime;
         }
 
+        // A kick stays pending until it is played, a word to a team-mate is heard at once.
         public Act Read(bool available)
         {
             if (Remaining == 0) return Act.None;
             var action = Pending;
-            if (--Remaining == 0 || (available && action == Act.Switch)) Clear();
+            if (--Remaining == 0 || (available && action is Act.Switch or Act.Support)) Clear();
             return available ? action : Act.None;
         }
 
@@ -41,6 +42,15 @@ namespace FootballSim
             Receiver = passer = shooter = -1;
             setPiece = false;
             if (id >= 0) { Players[id].TouchTick = Tick; Selected[id / 11] = id; }
+        }
+
+        // Scenario and test setup: begin a set piece, a penalty or a shootout.
+        public void Stage(Phase kind, int team, V spot)
+        {
+            if (kind is not (Phase.Penalty or Phase.Shootout)) { Restart(kind, team, spot); return; }
+            State = kind;
+            penaltyTeam = team;
+            SetPenalty();
         }
 
         // Sets the ball loose as if Last had just played it, for staged situations. The keeper takes a shot for what it is.
@@ -76,7 +86,7 @@ namespace FootballSim
                 return;
             }
             Ball.Step();
-            p.Shield = Shielding(p);
+            p.Shield = Shielding(p, order.Jockey);
             Tap(p, order);
         }
 
@@ -93,8 +103,9 @@ namespace FootballSim
             return null;
         }
 
-        // How hard the carrier shields the ball from an opponent close behind him (0 to 1).
-        float Shielding(Player p)
+        // How hard the carrier shields the ball (0 to 1): of his own accord from an opponent close behind him, on purpose from
+        // one on any side.
+        float Shielding(Player p, bool wanted)
         {
             float shield = 0;
             for (int i = 0; i < 22; i++)
@@ -102,10 +113,56 @@ namespace FootballSim
                 var opponent = Players[i];
                 if (opponent.Team == p.Team || opponent.SentOff) continue;
                 V gap = opponent.P - p.P;
-                if (gap.LengthSquared() < 3.24f && V.Dot(gap, p.Face) < -.22f)
+                if (gap.LengthSquared() < 3.24f && (wanted || V.Dot(gap, p.Face) < -.22f))
                     shield = Max(shield, 1 - Len(gap) / 1.8f);
             }
             return shield;
+        }
+
+        // Shielding on the spot he puts his body between the nearest opponent and the ball.
+        void TurnAway(Player p, V move)
+        {
+            var foe = Nearest(p, 2.2f);
+            if (foe == null || Len(move) > .35f) return;
+            V away = Unit(p.P - foe.P);
+            // Half turned, so that he leans on him with a shoulder.
+            float side = Cross2(p.Face, away) >= 0 ? -1 : 1;
+            FaceTowards(p, Rotate(away, side * .5f), 5);
+        }
+
+        // The nearest opponent on his feet within a distance.
+        Player? Nearest(Player p, float within)
+        {
+            Player? best = null;
+            for (int i = (1 - p.Team) * 11; i < (1 - p.Team) * 11 + 11; i++)
+            {
+                var o = Players[i];
+                float d = Dist(o.P, p.P);
+                if (o.SentOff || o.Grounded(Tick) || d >= within) continue;
+                within = d;
+                best = o;
+            }
+            return best;
+        }
+
+        // Asked for a long touch: the next time his foot gets to the ball he pushes it that way.
+        void KnockOn(Player p, V way)
+        {
+            if (Carrier != p.Id || p.Holding || setPiece) return;
+            (p.PushUntil, p.PushWay) = (Tick + 48, way == default ? p.Face : Unit(way));
+        }
+
+        // Past an opponent or into space, to be run after.
+        void Push(Player p)
+        {
+            V way = p.PushWay;
+            p.PushUntil = -1;
+            Ball.Velocity = Rotate(way, (1 - p.Skill) * (Rand() - .5f) * .3f) * Math.Clamp(6.5f + .55f * V.Dot(p.Velocity, way), 6.5f, 11);
+            Ball.Lift = 0;
+            p.TouchTick = Tick;
+            p.TouchFoot = TapFoot(p, Ball.P - p.P, Len(p.Velocity));
+            p.TouchKind = 2;
+            Teams[p.Team].Dribbles++;
         }
 
         // The touching foot: the one in late swing, else the one on the ball's side.
@@ -127,12 +184,16 @@ namespace FootballSim
         {
             V rel = Ball.P - p.P;
             float dist = Len(rel), speed = Len(p.Velocity);
+            if (Tick < p.PushUntil && dist < .95f && Tick - p.TouchTick >= 8) { Push(p); return; }
             V want = order.Move.LengthSquared() > .01f ? Unit(order.Move) : default;
             bool moving = want != default;
             bool close = order.Jockey || speed < 2.4f || p.Shield > .3f;
             bool knock = order.Sprint && speed > 5.5f && moving && Space(p.Team, p.P + want * 6) > 5.5f
                 && Tick - p.TouchTick > 50 && !close;
             V heading = moving ? want : speed > .5f ? Unit(p.Velocity) : p.Face;
+            // Shielding on the spot the ball goes to the far side of the body.
+            bool guard = false;
+            if (order.Jockey && Len(order.Move) < .35f && Nearest(p, 2.2f) is Player foe) (guard, heading) = (true, Unit(p.P - foe.P));
             // Never dribble into your own goal mouth: near your own line the touch goes across.
             int own = -Direction(p.Team);
             if (p.P.X * own > End - 8 && Abs(p.P.Y) < 12 && heading.X * own > .3f)
@@ -145,7 +206,7 @@ namespace FootballSim
             bool astray = Abs(Cross2(heading, rel)) > .42f;
             bool stopped = !moving && speed < .6f && dist > .62f;
             bool cut = moving && Ball.Velocity.LengthSquared() > .3f && V.Dot(Unit(Ball.Velocity), want) < .6f && dist < .9f;
-            bool due = behind || astray || stopped || cut || knock && dist < .9f;
+            bool due = guard && V.Dot(rel, heading) < .15f || behind || astray || stopped || cut || knock && dist < .9f;
             if (!due || Tick - p.TouchTick < 8 || dist > 1.3f) return;
 
             // The touch is weighted for the speed the carrier will have along the new heading, not his current speed:
@@ -164,7 +225,7 @@ namespace FootballSim
                 float interval = knock ? 1.0f : close ? .34f : Math.Clamp(2 * StepLength(Max(speed, 1)) / Max(speed, 1), .45f, .72f) * (1 - .35f * near);
                 // Knock-on: pushed about two metres beyond where the sprinter will be a second later.
                 if (knock) lead = 1.4f + .08f * Min(Space(p.Team, p.P + want * 6), 12);
-                V goal = !moving && speed < .6f ? p.P + p.Face * .4f : p.P + heading * (target * interval + lead);
+                V goal = !moving && speed < .6f ? p.P + (guard ? heading * .5f : p.Face * .4f) : p.P + heading * (target * interval + lead);
                 V move = goal - Ball.P;
                 Ball.Velocity = Rotate(Unit(move), sloppy) * Min(Len(move) / interval + .5f * 1.6f * interval, knock ? 11 : 10);
             }
@@ -205,15 +266,28 @@ namespace FootballSim
             // Every other release has a shorter wind-up, so a late press still beats the limit.
             if (human && p.Keeper && Tick - p.HoldTick >= HoldLimit - WindUp(Kick.Punt, 1))
                 order = new Command { Action = Act.Shoot, Power = 1, Move = new V(Direction(p.Team), 0) };
+            if (human && p.Keeper && order.Action == Act.Through)
+            {
+                // Down at his feet, to play on.
+                p.Holding = false;
+                Ball.P = p.P + p.Face * .55f;
+                Ball.H = R;
+                p.TouchTick = Tick;
+                return;
+            }
             if (order.Action is >= Act.Pass and <= Act.Shoot)
             {
                 RequestKick(p, order, human);
                 if (p.Kicking(Tick)) { KickMotion(p, order); return; }
             }
-            // Keepers may walk with the ball; throw-in takers stand on the line.
-            if (!p.Keeper || restartKind == Phase.Throw) order.Move = default;
+            // Keepers may walk with the ball, throw-in takers a few steps along the line.
+            if (!p.Keeper)
+            {
+                float step = human ? order.Move.X * .26f : 0;
+                order = new Command { Move = new V((p.P.X - throwSpot) * step > 0 && Abs(p.P.X - throwSpot) > 4 ? 0 : step, 0) };
+            }
             order.Sprint = false;
-            p.Move(order, Ball.P, true);
+            p.Move(order, Ball.P, p.Keeper);
             // Release within six seconds.
             if (!human && Tick >= p.Decision + 600) p.Decision = Tick;
         }
@@ -234,9 +308,8 @@ namespace FootballSim
                 if (score > bestScore) { bestScore = score; best = q; }
             }
             if (best == null) return;
-            best.RunUntil = Tick + 200;
             float y = Math.Clamp(best.P.Y * .7f, -24, 24);
-            best.RunTarget = new V(dir * Min(End - 6, Max(line + 9, best.P.X * dir + 14)), y);
+            best.Dart(new V(dir * Min(End - 6, Max(line + 9, best.P.X * dir + 14)), y), Tick + 200);
             Teams[team].Runs++;
         }
 

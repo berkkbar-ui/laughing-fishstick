@@ -79,6 +79,7 @@ public partial class Game : Node3D
         tape = new Tape();
         cast.Dress(fixture);
         stadium.Dress(fixture.Club(0).Shirt, fixture.Club(1).Shirt);
+        stadium.Time = fixture.Hour;
         tape.Load(match, cast.People);
         director.Load(match, tape);
         hud.Load(match, fixture, director, tape);
@@ -187,9 +188,12 @@ public partial class Game : Node3D
         director.Cue(ahead);
         var (a, b, t) = tape.Read(director.Moment);
         bool live = !director.Replaying;
-        for (int i = 0; i < 22; i++) marks[i] = live ? Mark(i) : 0;
+        // Behind the taker of a free kick or penalty the marker would hang in the middle of the picture.
+        bool marked = live && director.Now != Director.View.Taker;
+        for (int i = 0; i < 22; i++) marks[i] = marked ? Mark(i) : 0;
         int receiver = live && match.State == Phase.Play && Ours(match.Last / 11) && match.Carrier == match.Selected[match.Last / 11] ? Target(match.Last / 11) : -1;
         cast.Show(a, b, t, director.Moment, dt, director.Rate, marks, receiver);
+        cast.Mark(match.Crossing && director.Now == Director.View.Box && Ours(match.Last / 11) ? match.Routine.Mark : null);
         director.Film(dt, cast, a.Ball, a.Impact);
         cast.StepAside(camera.Position);
         var score = (match.Teams[0].Goals, match.Teams[1].Goals);

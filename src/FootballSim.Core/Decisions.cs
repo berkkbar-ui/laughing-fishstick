@@ -15,7 +15,7 @@ namespace FootballSim
         {
             V delta = p.Target - p.P;
             bool attack = PossessionTeam == p.Team, chasing = p.Id == sides[p.Team].Chaser;
-            var c = Go(p, delta, chasing && !attack || p.Keeper || p.RunUntil > Tick, p.Keeper ? 6 : 4);
+            var c = Go(p, delta, chasing && !attack || p.Keeper || p.RunUntil > Tick || !attack && InForce(p.Team, Call.Trap) && Row(p) == 0, p.Keeper ? 6 : 4);
             if (p.Id == Carrier) return Carry(p, c);
             bool pending = p.IntentUntil >= Tick;
             // Ball chasers and receivers run to the earliest point where they can meet the ball.
@@ -36,7 +36,24 @@ namespace FootballSim
             if (p.Keeper) return c;
             if (attack) return Carrier < 0 && Receiver == p.Id ? MeetCross(p, c) : c;
             if (Carrier >= 0) return p.Cooldown <= 0 && p.Slide == 0 ? Challenge(p, c, Players[Carrier]) : c;
+            if (ClearAir(p, ref c)) return c;
             return chasing ? ChaseDown(p, c) : c;
+        }
+
+        // A high ball coming down in his own box is headed away, by whoever can get to it.
+        bool ClearAir(Player p, ref Command c)
+        {
+            if (p.Cooldown > 0 || p.Slide > 0 || Ball.H <= .5f && Ball.Lift <= 1 || Tick - Players[Last].LastAction < Reflex) return false;
+            int dir = Direction(p.Team);
+            var arrive = Ball.After(36);
+            if (!InBox(arrive.P, -dir) || arrive.H is < 1 or > 4 || Dist(arrive.P, p.P) > 3) return false;
+            c.Action = Act.Loft;
+            p.PlanTarget = -1;
+            // Away from the middle, back towards the side it came from unless that is where the danger is.
+            p.PlanDest = p.P + new V(dir * 20, p.P.Y >= 0 ? 11 : -11);
+            p.PlanAct = Act.Loft;
+            p.PlanPower = .7f;
+            return true;
         }
 
         // Run to a point and stop on it: speed falls with the distance left, so that the legs brake without overshoot. Going
@@ -223,14 +240,17 @@ namespace FootballSim
                 if (Space(p.Team, p.P) < 11) return Hoof(p, c);
                 p.Decision = Math.Min(p.Decision, Tick + 45);
             }
+            // With somebody at the controls of his team, the taker waits for the call.
+            if (setPiece && (routine.Running || sides[p.Team].Manned)) return c;
             if (Tick < p.Decision)
             {
-                if (p.Holding) return c;
+                if (p.Holding || setPiece) return c;
                 c.Move = Limit((p.Target - p.P) * 1.5f, p.Holds && Space(p.Team, p.P) > 4 ? .45f : 1);
                 c.Sprint = !p.Holds && Space(p.Team, p.P + p.Face * 4) > 6 && !setPiece;
                 c.Jockey = p.Shield > .3f;
                 return c;
             }
+            if (Aimed) return PlanSetPiece(p, c);
             float pressure = Max(0, 1 - Space(p.Team, p.P) / 4);
             var plan = Decide(p, pressure);
             // Trapped deep in his own half with nothing on: up the pitch with it.
@@ -366,7 +386,8 @@ namespace FootballSim
                 if (q.P.X * dir < -38 && Abs(q.P.Y) < 22) continue;
                 float d = Dist(Ball.P, q.P + q.Velocity * .5f);
                 if (d < 4 || d > 55) continue;
-                if (restart || q.P.X * dir <= line)
+                // From where he stands the passer cannot tell a step from level.
+                if (restart || q.P.X * dir <= line + 1)
                 {
                     ConsiderPass(ref plan, p, q);
                     if (!p.Holding) ConsiderThrough(ref plan, p, q);
@@ -410,7 +431,9 @@ namespace FootballSim
         float Loss => .01f - .005f * Tempo;
 
         // Ground gained counts for itself, and more in a short match, which leaves no time to build up patiently.
-        float Gain(int team, V dest) => (.0015f + .0014f * Tempo) * (dest.X - Ball.P.X) * Direction(team);
+        // A side that counters or plays it long values it more, one that keeps the ball less.
+        float Gain(int team, V dest) => (.0015f + .0014f * Tempo) * (dest.X - Ball.P.X) * Direction(team)
+            * (sides[team].Plan switch { Call.LongBall => 1.35f, Call.Counter => 1.15f, Call.Possession => .65f, _ => 1 } + .08f * sides[team].Mentality);
 
         // The gain if the ball arrives, less what the other side gains if it does not.
         float PassValue(int team, V dest, float safe, float risk) =>

@@ -71,7 +71,7 @@ internal sealed partial class Athlete
         PlaceBody(p, time, jump ? 0 : dt, jump, mark);
         busy = 0;
         shift = Vector3.Zero;
-        footless = 0;
+        footless = p.Position.Y > .02f ? 1 : 0;
         int now = 1;
         Gait(p, time);
         now = Emotion(p, time, now);
@@ -124,7 +124,7 @@ internal sealed partial class Athlete
         body.Rotation = new(0, heading, 0);
         ring.Visible = chevron.Visible = mark == 1;
         nextRing.Visible = mark == 2;
-        ring.Position = nextRing.Position = body.Position + Vector3.Up * .03f;
+        ring.Position = nextRing.Position = body.Position with { Y = .03f };
         chevron.Position = body.Position + Vector3.Up * (2.25f + .04f * Mathf.Sin(time * 5));
     }
 
@@ -294,7 +294,7 @@ internal sealed partial class Athlete
     private static MotionClip KickClip(BodyFrame p) => p.Kick switch
     {
         Kick.Volley or Kick.Punt => p.Target.Y > .45f ? Volley : Shot,
-        Kick.Shot => p.Style switch { Style.Finesse => Drive, Style.Chip => Lob, _ => Shot },
+        Kick.Shot => p.Style switch { Style.Finesse or Style.LowFinesse => Drive, Style.Chip => Lob, _ => Shot },
         Kick.Cross => Drive,
         Kick.Loft => Lob,
         _ => p.Power > .72f ? Drive : Pass

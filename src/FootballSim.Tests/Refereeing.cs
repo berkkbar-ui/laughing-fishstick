@@ -164,9 +164,9 @@ public class Refereeing
         var m = new Match { State = Phase.Shootout }; Invoke(m, "SetPenalty");
         for (int i = 0; i < 500; i++) m.Step(new Command());
         Assert.Equal(0, m.Teams[0].Kicks); Assert.Equal(V.Zero, m.Ball.Velocity);
-        // The penalty is a timed strike: wind-up, then the boot meets the ball.
+        // The order starts the run-up, at the end of which the boot meets the ball.
         m.Step(new Command { Action = Act.Shoot });
-        for (int i = 0; i < 80 && m.Ball.Velocity.X <= 0; i++) m.Step(new Command());
+        for (int i = 0; i < 240 && m.Ball.Velocity.X <= 0; i++) m.Step(new Command());
         Assert.True(m.Ball.Velocity.X > 0);
     }
 

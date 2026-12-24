@@ -114,6 +114,30 @@ namespace FootballSim
             else if (p.Cooldown > 0) p.Cooldown--;
         }
 
+        // A second press gets a slider who missed back on his feet sooner.
+        void GetUp(Player p)
+        {
+            if (p.Keeper || p.Slide <= 0 || SlideTicks - p.Slide < 34) return;
+            p.Slide = 0;
+            p.Cooldown = 30;
+            p.Down = 26;
+        }
+
+        // A hand on the shirt of a carrier who is getting away. It slows them both down, and sooner or later the referee sees it.
+        void Grab(Player p)
+        {
+            var c = Carrier >= 0 ? Players[Carrier] : null;
+            if (c == null || c.Team == p.Team || c.Holding || Dist(c.P, p.P) > 1.25f || V.Dot(c.Face, p.P - c.P) > .35f) { p.Grip = 0; return; }
+            p.Grip++;
+            float hold = .9f * Math.Clamp(1 + 1.2f * (p.Strength - c.Strength), .6f, 1.4f);
+            if (Len(c.Velocity) > 2.5f) c.Velocity *= 1 - hold * Dt;
+            p.Velocity += Limit(c.Velocity - p.Velocity, 4 * Dt);
+            p.Brace = c.Brace = 1;
+            p.BraceSide = Cross2(p.Face, c.P - p.P) >= 0 ? 1 : -1;
+            c.BraceSide = Cross2(c.Face, p.P - c.P) >= 0 ? 1 : -1;
+            if (p.Grip > 36 && Rand() < .011f) Award(p, c);
+        }
+
         // A tackler's touch takes the ball off its carrier, if it has one, and leaves it loose.
         void WinBall(Player p, Player? loser)
         {
@@ -135,7 +159,8 @@ namespace FootballSim
         }
 
         // How much of a push a player withstands: his strength, more so while he shields the ball with his feet set.
-        float Might(Player p) => p.Strength * (1 + .7f * p.Shield) * (Tick - p.StumbleTick < 60 || p.Grounded(Tick) ? .5f : 1);
+        // Set for the challenge, a defender pushes harder too.
+        float Might(Player p) => p.Strength * (1 + .7f * p.Shield + (p.Jockeying ? .2f : 0)) * (Tick - p.StumbleTick < 60 || p.Grounded(Tick) ? .5f : 1);
 
         // Bodies cannot overlap: whoever has more might gives less ground. Opponents who meet lean on each other, and a hard
         // knock staggers the one who takes more of it and may shake the ball loose.

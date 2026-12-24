@@ -15,11 +15,13 @@ namespace FootballSim
         Shoot,
         Tackle,
         Switch,
-        Slide
+        Slide,
+        // Asks the nearest team-mate to come short for the ball.
+        Support
     }
 
     // How a kick button is modified. Shots: finesse, low driven, power or chip. Passes: driven (threaded for a
-    // through ball), or chipped (a lofted through ball).
+    // through ball), or chipped (a lofted through ball). Crosses: low, or along the ground.
     public enum Style : byte
     {
         Normal,
@@ -27,7 +29,9 @@ namespace FootballSim
         Low,
         Power,
         Chip,
-        Driven
+        Driven,
+        Ground,
+        LowFinesse
     }
 
     // Skill moves on the ball (see Skills.cs).
@@ -39,7 +43,9 @@ namespace FootballSim
         Roll,
         Drag,
         Spin,
-        FakeShot
+        FakeShot,
+        // Pushes the ball a long way ahead to run after it.
+        Knock
     }
 
     public enum Touch
@@ -115,10 +121,13 @@ namespace FootballSim
         public Trick Trick;
         // Right stick: side of a skill move, or the direction in which to look for the next player to control.
         public V Look;
-        // Held in defence: contain the carrier, send a second man to press, and call the keeper out.
-        public bool Contain, Press, Rush;
+        // Held in defence: contain the carrier, send a second man to press, call the keeper out, and hold on to the carrier's
+        // shirt. Press held by whom a pass is meant for lets it run through his legs.
+        public bool Contain, Press, Rush, Pull;
         // A pass and move: the passer runs on for the return ball.
         public bool GiveGo;
+        // Orders to the whole side (see Coaching.cs).
+        public Call Call;
         // Cut a stoppage short. It ends once everyone at the controls has asked for it.
         public bool Skip;
     }
@@ -294,8 +303,9 @@ namespace FootballSim
         }
 
         // Launch at a horizontal speed so that the flight, with the spin already set, passes through a point. Returns the
-        // flight time. Each round flies the ball and corrects the direction and the lift by what it missed.
-        public float Launch(V target, float height, float speed)
+        // flight time. Each round flies the ball and corrects the direction and the lift by what it missed. Aimed straight, it
+        // sets off towards the point and the spin carries it away from there.
+        public float Launch(V target, float height, float speed, bool straight = false)
         {
             V to = target - P;
             float d = Max(.5f, Len(to)), time = d / (speed * .92f), turn = 0;
@@ -316,7 +326,7 @@ namespace FootballSim
                     along = V.Dot(b.P - P, axis);
                 }
                 time = Max(.05f, (ticks - Math.Clamp((along - d) / Max(.001f, along - before), 0, 1)) * Dt);
-                turn -= Cross2(axis, b.P - P) / Max(d, along);
+                if (!straight) turn -= Cross2(axis, b.P - P) / Max(d, along);
                 lift += (height - b.H) / time;
             }
             Velocity = Rotate(axis, turn) * speed;
@@ -342,6 +352,8 @@ namespace FootballSim
         public int Id, Cooldown, LastAction, Decision;
         // Tick of the latest tackle attempt, whether or not it reached the ball (read by presentation).
         public int TackleTick = -1000, DiveTick = -1000;
+        // The latest jump in a wall (see Match.Rise).
+        public int LeapTick = -1000;
         // Ticks left in a slide tackle or keeper dive (steering locked while > 0).
         public int Slide, Down, Bookings, FallTick = -999;
         public bool SentOff => Bookings >= 2;
@@ -392,8 +404,25 @@ namespace FootballSim
         // Standing tackle lunge and its foot.
         public int LungeTick = -1000, LungeFoot = 1;
         // A collision stagger (presentation) and the tick a run was requested until.
-        public int StumbleTick = -1000, RunUntil = -1;
-        public V RunTarget, StumbleDir;
+        public int StumbleTick = -1000;
+        public V StumbleDir;
+        // A run off the ball, in one or two parts: until RunTurn he goes to RunTarget, then to RunNext. Before the ball is played he
+        // goes no further than Early metres beyond the last defender but one.
+        public int RunUntil = -1, RunTurn = -1;
+        public V RunTarget, RunNext;
+        public float Early;
+
+        public void Dart(V target, int until, float early = -.3f)
+        {
+            RunTarget = RunNext = target;
+            (RunUntil, RunTurn, Early) = (until, -1, early);
+        }
+
+        // A long touch he has been asked for: until when, and which way.
+        public int PushUntil = -1;
+        public V PushWay;
+        // Ticks he has been holding on to an opponent.
+        public int Grip;
         // Direction of the strike chosen at wind-up (the body turns toward it).
         public V KickDir;
         // A pressed action waiting for the ball (one-touch passes, volleys, headers).
@@ -420,7 +449,8 @@ namespace FootballSim
         {
             // Fatigue trims sprint speed and acceleration gradually; a spent player is slower, never unusable.
             float fit = .88f + .12f * Stamina;
-            float top = input.Jockey ? 3.6f : input.Sprint ? Pace * fit : Jog;
+            // With both triggers he keeps facing the ball, or the man in front of him, at a run.
+            float top = input.Jockey ? input.Sprint ? 5 : 3.6f : input.Sprint ? Pace * fit : Jog;
             if (carrying) top *= input.Jockey ? .8f : input.Sprint ? .92f : .9f;
             V desired = Limit(input.Move, 1) * top;
             // Getting up after a slide or dive: slow, heavy first steps.
@@ -453,8 +483,8 @@ namespace FootballSim
         public void Travel()
         {
             P += Velocity * Dt;
-            P.X = Math.Clamp(P.X, -End - 1.5f, End + 1.5f);
-            P.Y = Math.Clamp(P.Y, -Side - 1.5f, Side + 1.5f);
+            P.X = Math.Clamp(P.X, -End - 2.5f, End + 2.5f);
+            P.Y = Math.Clamp(P.Y, -Side - 2.5f, Side + 2.5f);
         }
 
         // Advance the gait phase from ground speed so footfalls match the distance covered (two steps per cycle).

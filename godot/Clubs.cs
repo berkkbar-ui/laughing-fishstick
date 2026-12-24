@@ -23,11 +23,12 @@ internal sealed record Club(string Name, string Short, Color Shirt, Color Shorts
 // What the two sides agree on before a match.
 internal sealed class Fixture
 {
-    public static readonly int[] HalfMinutes = [3, 5, 10, 45];
+    public static readonly int[] HalfMinutes = [3, 4, 5, 6];
     public static readonly string[] Shapes = ["4-3-3", "4-4-2", "3-5-2"], Levels = ["Beginner", "Amateur", "Professional", "World Class"];
     public readonly int[] Clubs = [0, 1], Shape = [0, 0];
     public bool TwoPlayers;
-    public int Half, Level = 2;
+    // Hour: when the match is played, see Stadium.HourNames.
+    public int Half, Level = 2, Hour = 2;
     public Club Club(int team) => global::Club.All[Clubs[team]];
     public string Player(int id) => Club(id / 11).Squad[id % 11];
 

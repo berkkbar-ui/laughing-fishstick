@@ -18,6 +18,8 @@ internal sealed class Hud
     private string clock = "00:00", minute = "", scoreline = "";
     private int clockSeconds = -1;
     private readonly int[] reds = new int[2];
+    // The latest word to the side at each controller, and when it was given.
+    private readonly (int Mentality, Call Plan, string Text, int At)[] told = new (int, Call, string, int)[2];
 
     // What is on screen besides the match itself.
     public bool Shown { get => paint.Board.Visible; set => paint.Board.Visible = value; }
@@ -36,12 +38,15 @@ internal sealed class Hud
         newsAt = -10000;
         clockSeconds = -1;
         Array.Clear(reds);
+        Array.Fill(told, (0, Call.None, "", -10000));
         m.Happened += Hear;
     }
 
     private void Hear(Incident e)
     {
         if (e.Kind == FootballSim.Moment.Red) reds[e.Player / 11]++;
+        // The row of kicks tells the story of a shootout.
+        if (match.State == Phase.Shootout) return;
         if (e.Kind is not (FootballSim.Moment.Goal or FootballSim.Moment.Yellow or FootballSim.Moment.Red or FootballSim.Moment.Offside or FootballSim.Moment.Penalty)) return;
         news = e;
         newsAt = tape.Now;
@@ -56,7 +61,41 @@ internal sealed class Hud
         ahead = fraction;
         bool panel = match.State is Phase.Interval or Phase.Finished && director.Now == Director.View.Ground;
         reveal = panel ? Mathf.Clamp((director.Shown + fraction) / 60, 0, 1) : 0;
+        for (int t = 0; t < 2; t++) if (Playing(t)) Listen(t);
         paint.Board.QueueRedraw();
+    }
+
+    private bool Playing(int team) => team == 0 || fixture.TwoPlayers;
+
+    private static readonly string[] Mentalities = ["Ultra defensive", "Defensive", "Balanced", "Attacking", "Ultra attacking"];
+    private static readonly Call[] Orders = [Call.Trap, Call.Hunt, Call.Swap, Call.Join];
+    private readonly bool[,] inForce = new bool[2, 4];
+
+    private static string Name(Call call) => call switch
+    {
+        Call.Counter => "Counter-attack",
+        Call.Pressure => "High pressure",
+        Call.Possession => "Possession",
+        Call.LongBall => "Long ball",
+        Call.Trap => "Offside trap",
+        Call.Hunt => "Team press",
+        Call.Swap => "Swap wings",
+        Call.Join => "Centre-back forward",
+        _ => "Normal game plan"
+    };
+
+    // Notice a change of mentality, plan or order, to show it for a moment.
+    private void Listen(int t)
+    {
+        var (mentality, plan) = (match.Mentality(t), match.Strategy(t));
+        if (mentality != told[t].Mentality) told[t] = (mentality, plan, Mentalities[mentality + Match.Boldest], tape.Now);
+        else if (plan != told[t].Plan) told[t] = (mentality, plan, Name(plan), tape.Now);
+        for (int i = 0; i < Orders.Length; i++)
+        {
+            bool on = match.InForce(t, Orders[i]);
+            if (on && !inForce[t, i]) told[t] = (mentality, plan, Name(Orders[i]), tape.Now);
+            inForce[t, i] = on;
+        }
     }
 
     private static float Ease(double t) => Mathf.SmoothStep(0, 1, Mathf.Clamp((float)t, 0, 1));
@@ -74,12 +113,14 @@ internal sealed class Hud
         else
         {
             ScoreBug();
-            if (director.Now is Director.View.Play or Director.View.Taker && match.State != Phase.Goal)
+            if (director.Now is Director.View.Play or Director.View.Taker or Director.View.Box && match.State != Phase.Goal)
             {
-                Radar();
+                // Behind a dead ball the radar would only hide it.
+                if (director.Now == Director.View.Play) Radar();
                 PlayerCard(0, 40);
                 PlayerCard(1, 1240);
-                if (director.Now == Director.View.Taker && match.State != Phase.Play) SetPieceHint();
+                for (int t = 0; t < 2; t++) if (Playing(t)) Tactics(t, t == 0 ? 40 : 1240);
+                DeadBall();
             }
         }
         if (reveal > 0) Statistics(reveal);
@@ -155,7 +196,7 @@ internal sealed class Hud
             var s = match.Teams[t];
             paint.Text(Painter.Number(s.Penalties), 206, y + 24, 23, Painter.Accent, 0, Painter.Bold);
             for (int i = 0; i < Math.Max(5, s.Kicks); i++)
-                if (i < 7) paint.Dot(112 + i * 13, y + 15, 4.5f, i < s.Kicks ? Painter.Ice : new Color("3a4870"));
+                if (i < 7) paint.Dot(112 + i * 13, y + 15, 4.5f, i >= s.Kicks + (match.Taken(t) ? 1 : 0) ? new Color("3a4870") : (s.Converted >> i & 1) != 0 ? Painter.Accent : Painter.Warning);
         }
     }
 
@@ -223,18 +264,75 @@ internal sealed class Hud
         paint.Slant(x - 1, y + 53, w, 7, new Color("0b143099"));
         paint.Slant(x - 1, y + 53, w * player.Stamina, 7, player.Stamina > .3f ? Painter.Accent : Painter.Warning);
         // Power of the kick being held.
-        float power = t == 0 || fixture.TwoPlayers ? controls[t].Power : 0;
+        float power = Playing(t) ? controls[t].Power : 0;
         if (power <= 0) return;
         paint.Slant(x, y - 24, w, 14, new Color("0b1430d0"));
         paint.Slant(x + 2, y - 22, (w - 4) * power, 10, power > .82f ? Painter.Warning : power > .6f ? Painter.Yellow : Painter.Accent);
     }
 
-    private void SetPieceHint()
+    // The quick tactics on offer, laid out like the D-pad, or else the latest order.
+    private void Tactics(int t, float x)
     {
-        int t = match.Last / 11;
-        if (t == 1 && !fixture.TwoPlayers) return;
-        paint.Slant(560, 806, 480, 44, Painter.Panel);
-        paint.Text("Aim with the stick, hold Shoot for power", 560, 837, 25, Painter.Ice, 488);
+        if (controls[t].Offer is Call[] offer)
+        {
+            paint.Box(x, 628, 320, 132, Painter.Panel, 8);
+            for (int i = 0; i < 4; i++)
+            {
+                // Up, left, down, right.
+                float left = i switch { 1 => x, 3 => x + 160, _ => x + 80 }, line = 628 + (i switch { 0 => 38, 2 => 112, _ => 75 });
+                paint.Text(Name(offer[i]), left, line, 24, match.InForce(t, offer[i]) ? Painter.Accent : Painter.Ice, 160);
+            }
+            return;
+        }
+        float age = (tape.Now + ahead - told[t].At) / 120;
+        if (age > 2.6f) return;
+        float open = Ease(age * 6) * Ease((2.6f - age) * 4), y = 736;
+        paint.Slant(x, y, 320 * open, 38, Painter.Panel);
+        if (open < .9f) return;
+        paint.Text(told[t].Text, x + 18, y + 28, 26, Painter.Ice, 0, Painter.Semi);
+        for (int i = 0; i < Mentalities.Length; i++)
+            paint.Slant(x + 222 + i * 17, y + 14, 13, 11, i <= told[t].Mentality + Match.Boldest ? Painter.Accent : new Color("3a4870"));
+    }
+
+    private static readonly (string Key, string What)[]
+        AtGoal = [("L", "Aim"), ("R", "Run-up"), ("B", "Curl"), ("LB+B", "Drive"), ("X", "Cross"), ("A", "Pass")],
+        IntoBox = [("L", "Aim"), ("X", "Cross"), ("A", "Short"), ("LT", "Call a man short"), ("LB", "Take over a man")],
+        InWall = [("Y", "Jump"), ("LT / RT", "Move across"), ("RB", "Creep forward"), ("A", "Charge")],
+        FromSpot = [("R", "Run-up"), ("L up", "Start"), ("L", "Aim"), ("B", "Height and power"), ("LT / RT", "Slow / fast")],
+        OnLine = [("L", "Move"), ("R", "Dive")],
+        ByLine = [("L", "Walk, aim"), ("A", "Short"), ("X", "Long"), ("LB", "Take over a man")];
+
+    // What the buttons do while the ball is dead, for whoever has a say in it.
+    private void DeadBall()
+    {
+        int side = match.State is Phase.Penalty or Phase.Shootout ? match.PenaltyTeam : match.Last / 11;
+        bool ours = Playing(side);
+        var keys = match.State switch
+        {
+            Phase.Penalty or Phase.Shootout => ours ? FromSpot : OnLine,
+            Phase.Throw => ours ? ByLine : null,
+            Phase.Corner or Phase.FreeKick => Free(),
+            Phase.Play when match.Placed => match.Throwing ? ours ? ByLine : null : Free(),
+            _ => null
+        };
+        if (keys == null) return;
+        float w = 24;
+        foreach (var (key, what) in keys) w += Wide(key) + Painter.Width(what, 24) + 34;
+        float x = 800 - w * .5f;
+        float y = director.Now == Director.View.Play ? 676 : 814;
+        paint.Box(x, y, w, 44, Painter.Panel, 8);
+        x += 20;
+        foreach (var (key, what) in keys)
+        {
+            float wide = Wide(key);
+            paint.Box(x, y + 9, wide, 26, Painter.Ice, 13);
+            paint.Text(key, x, y + 29, 20, Painter.Ink, wide, Painter.Bold);
+            paint.Text(what, x + wide + 8, y + 31, 24, Painter.Ice);
+            x += wide + Painter.Width(what, 24) + 34;
+        }
+
+        (string, string)[]? Free() => match.Shooting ? ours ? AtGoal : InWall : match.Crossing && ours ? IntoBox : null;
+        static float Wide(string key) => Math.Max(26, Painter.Width(key, 20, Painter.Bold) + 16);
     }
 
     private void Hint(string key, string what)
