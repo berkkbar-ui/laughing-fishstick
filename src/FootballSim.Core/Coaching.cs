@@ -67,7 +67,7 @@ namespace FootballSim
             float minute = Minute;
             side.Mentality = lead < 0 ? minute > 75 ? 2 : minute > 55 ? 1 : 0
                 : lead > 0 ? minute > 82 ? -2 : minute > 65 ? -1 : 0 : 0;
-            side.Plan = lead < 0 && minute > 80 ? Call.LongBall : lead < 0 && minute > 60 ? Call.Pressure : lead > 0 && minute > 70 ? Call.Counter : Call.None;
+            side.Plan = lead < 0 && minute > 80 ? Call.LongBall : lead < 0 && minute > 60 ? Call.Pressure : lead > 0 && minute > 70 ? Call.Counter : Lineup(team).Plan;
             // The last throw of the dice.
             side.Joined = lead == -1 && minute > 86;
         }

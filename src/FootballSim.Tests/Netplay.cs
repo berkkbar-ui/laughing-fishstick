@@ -41,7 +41,7 @@ public class NetplayTests
         }
     }
 
-    private static readonly MatchSetup Setup = new(77, Shape.FourThreeThree, Shape.FourFourTwo, 60, false, 2, 2);
+    private static readonly MatchSetup Setup = new(77, Lineup.Of(0), Lineup.Of(1), 60, false, 2, 2);
 
     [Theory]
     [InlineData(0, 0, 0)]
@@ -57,13 +57,13 @@ public class NetplayTests
         Command left = default, right = default;
         int stalls = 0, compared = 0;
         // The guest's program started later and its clock runs one part in two hundred fast.
-        for (; wan.Now < 60000 && !(host.Settled!.State == Phase.Finished && guest.Settled?.State == Phase.Finished); wan.Now++)
+        for (; wan.Now < 60000 && !(host.Settled?.State == Phase.Finished && guest.Settled?.State == Phase.Finished); wan.Now++)
         {
             if (!host.Advance(Scenes.Hands(a, ref left)) && host.Link == Link.Playing) stalls++;
             if (wan.Now < 50) continue;
             guest.Advance(Scenes.Hands(b, ref right));
             if (wan.Now % 200 == 0) guest.Advance(Scenes.Hands(b, ref right));
-            if (host.Settled.Tick != guest.Settled!.Tick) continue;
+            if (host.Settled == null || host.Settled.Tick != guest.Settled?.Tick) continue;
             Assert.Equal(host.Settled.Checksum(), guest.Settled.Checksum());
             compared++;
         }
@@ -122,7 +122,7 @@ public class NetplayTests
             var junk = new byte[dice.Next(1, 200)];
             dice.NextBytes(junk);
             // Leaving and refusing need no contents: everything else does.
-            junk[0] = (byte)(dice.Next(2) == 0 ? 3 : dice.Next(6, 256));
+            junk[0] = (byte)(dice.Next(2) == 0 ? 3 : dice.Next(7, 256));
             wan.End(dice.Next(2)).Send(junk);
             host.Advance(default);
             guest.Advance(default);

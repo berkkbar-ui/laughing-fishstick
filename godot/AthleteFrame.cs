@@ -5,18 +5,26 @@ using System;
 // What an official signals.
 internal enum Gesture { None, Point, YellowCard, RedCard, Flag }
 
-// Everything the rig needs to show one player at one tick. Ages are seconds since an event; negative ages lead up to it.
-internal readonly record struct BodyFrame(Vector3 Position, float Heading, float Speed, float Course,
+// How somebody goes down: flat on his chest, over his shoulder and up again, or backwards on his seat.
+internal enum Tumble { Flat, Roll, Back }
+
+// Everything the rig needs to show one player at one tick. Soon is how fast he will go the same way 0.12 seconds later,
+// and Take is a number that stays the same for a whole action, to choose one of several clips with. Ages are seconds since an event; negative ages lead up to it.
+internal readonly record struct BodyFrame(Vector3 Position, float Heading, float Speed, float Course, float Soon,
     float Stride, float Lean, float Pitch, float Shield, float Brace, bool Carry, bool Alert,
     Touch Contact, Kick Kick, float Age, float Duration, float Power, Style Style, int Foot, Vector3 Target,
     bool Keeper, bool Slide, float Dive, float Altitude, int Hands, float Grip, bool Holding,
     float Gaze, float Nod, float Cheer, float Gloom, float Fall, float Stumble,
     int TouchFoot, float Tap, int TouchKind, Vector3 Dribble, Trick Skill, float SkillAge,
+    float Due, int DueFoot, int DueKind, Vector3 Meet,
+    int Take, Tumble Way,
     Gesture Gesture, bool Hidden)
 {
     // Someone who only stands or walks.
-    public static BodyFrame Standing(Vector3 position, float heading) => new(position, heading, 0, heading, 0, 0, 0, 0, 0, false, false,
+    public static BodyFrame Standing(Vector3 position, float heading) => new(position, heading, 0, heading, 0, 0, 0, 0, 0, 0, false, false,
         Touch.None, Kick.None, 99, 1, 0, Style.Normal, 1, default, false, false, 0, 0, 0, 0, false, 0, 0, -1, -1, 99, 99, 0, 99, 0, default, Trick.None, 99,
+        99, 0, 0, default,
+        0, Tumble.Flat,
         Gesture.None, false);
 
     // The body between two recorded ticks.
@@ -45,6 +53,7 @@ internal readonly record struct BodyFrame(Vector3 Position, float Heading, float
             SkillAge = a.SkillAge + dt,
             Age = a.Age + dt,
             Tap = a.Tap + dt,
+            Due = a.Due > 9 ? a.Due : Math.Max(0, a.Due - dt),
             Grip = Mathf.Lerp(a.Grip, b.Grip, t)
         };
     }
@@ -61,6 +70,7 @@ internal sealed partial class Athlete
     private int actionTick = -1000;
     private bool sliding;
     private float dive, altitude;
+    private Tumble tumble;
 
     private void ResetAction()
     {
@@ -76,6 +86,7 @@ internal sealed partial class Athlete
     public BodyFrame Capture(Player p, Match match, float cheer, float gloom, ContactEvent? hit)
     {
         TrackAction(p, match);
+        if (p.FallTick == match.Tick) tumble = WayDown(p, match);
         if (p.TouchTick == match.Tick) touchPoint = World(match.Ball.P, match.Ball.H);
         if (hit is ContactEvent e && !e.Save)
         {
@@ -115,12 +126,13 @@ internal sealed partial class Athlete
         // Knees bend before a jump in the wall and after it.
         int leap = match.Tick - p.LeapTick;
         bool alert = leap is > -24 and < 0 or > Match.LeapTicks and < Match.LeapTicks + 16 || p.Keeper ? far < 34 && match.Carrier != p.Id : p.Jockeying || p.Rushing && far < 3.5f;
-        return new BodyFrame(World(p.P, Match.Rise(p, match.Tick)), Mathf.Atan2(-face.X, face.Y), speed, speed > .05f ? Mathf.Atan2(-p.Velocity.X, p.Velocity.Y) : Mathf.Atan2(-face.X, face.Y),
+        return new BodyFrame(World(p.P, Match.Rise(p, match.Tick)), Mathf.Atan2(-face.X, face.Y), speed, speed > .05f ? Mathf.Atan2(-p.Velocity.X, p.Velocity.Y) : Mathf.Atan2(-face.X, face.Y), speed,
             p.Stride, Mathf.Atan(across) * .66f, Mathf.Atan(along) * .4f, p.Shield, p.Brace * p.BraceSide, p.Id == match.Carrier, alert,
             action, kick, (match.Tick - actionTick) / 120f, duration, power, style, foot, target,
             p.Keeper, sliding, dive, altitude, hands, grip, p.Holding,
             gaze, nod, cheer, gloom, (match.Tick - p.FallTick) / 120f, (match.Tick - p.StumbleTick) / 120f,
-            p.TouchFoot, (match.Tick - p.TouchTick) / 120f, p.TouchKind, touchPoint, match.Tick - p.TrickTick < 130 ? p.Trick : Trick.None, (match.Tick - p.TrickTick) / 120f,
+            p.TouchFoot, (match.Tick - p.TouchTick) / 120f, p.TouchKind, touchPoint, match.Tick - p.TrickTick < 130 ? p.Trick : Trick.None, (match.Tick - p.TrickTick) / 120f, 99, 0, 0, default,
+            (actionTick & 0xffff) * 5 + p.Id, tumble,
             Gesture.None, p.SentOff && match.State != Phase.Stopped);
     }
 
@@ -184,6 +196,21 @@ internal sealed partial class Athlete
                 }
             }
         }
+    }
+
+    // A runner goes on the way he ran, in one of two ways. A slower man falls away from the one who brought him down.
+    private static Tumble WayDown(Player p, Match match)
+    {
+        float near = 9, ahead = 0;
+        for (int i = (1 - p.Team) * 11; i < (2 - p.Team) * 11; i++)
+        {
+            var to = match.Players[i].P - p.P;
+            if (to.Length() >= near) continue;
+            near = to.Length();
+            ahead = System.Numerics.Vector2.Dot(to, p.Face) / Math.Max(near, .01f);
+        }
+        float pace = System.Numerics.Vector2.Dot(p.Velocity, p.Face);
+        return pace < 2 && ahead > -.3f || ahead > .5f && pace < 4 ? Tumble.Back : pace > 3.5f && (match.Tick + p.Id) % 2 == 0 ? Tumble.Roll : Tumble.Flat;
     }
 
     private void Begin(Touch what, int tick)

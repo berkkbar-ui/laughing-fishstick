@@ -57,9 +57,7 @@ internal sealed class StadiumAudio
         {
             Format = AudioStreamWav.FormatEnum.Format16Bits,
             MixRate = Rate,
-            Data = bytes,
-            LoopMode = hz == 0 ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled,
-            LoopEnd = count
+            Data = bytes
         };
         var voice = new AudioStreamPlayer { Stream = stream, VolumeDb = volume, MaxPolyphony = 3 };
         parent.AddChild(voice);

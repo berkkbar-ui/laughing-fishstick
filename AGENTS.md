@@ -3,9 +3,9 @@
 An 11-a-side football game: a deterministic simulation in C# and a Godot 4.8 .NET front end. It aims at the look, the controls and the flow of a television match in the FIFA tradition, with physics that hold up to measurement. Quality comes before quantity: finish the fundamentals, leave out what does not earn its place, and delete what a change makes redundant.
 
 ## Layout
-- `src/FootballSim.Core`: the match. Metres, seconds, 120 ticks a second. `Match` is one partial class, one file per subject: Match (state and tick), Rules, Physics, Kicking, Contacts, Tackles, Control, Skills, Keeper, Vision, Tactics, Coaching (orders from the touchline), Decisions, Restarts, SetPieces, Penalties, State (setup, copies, checksums). `Netplay` plays a match over a network.
-- `src/FootballSim.Tests`: tests grouped by subject. `Scenes.cs` sets up situations.
-- `godot`: presentation, input, sound. Game runs the stages, Tape records what is shown, Director and BroadcastCamera choose the pictures, Athlete* poses footballers from motion clips, Checks and Scenarios test the running game.
+- `src/FootballSim.Core`: the match. Metres, seconds, 120 ticks a second. `Match` is one partial class, one file per subject: Match (state and tick), Rules, Physics, Kicking, Contacts, Tackles, Control, Skills, Keeper, Vision, Tactics, Coaching (orders from the touchline), Decisions, Restarts, SetPieces, Penalties, State (setup, copies, checksums). `Netplay` plays a match over a network. `Ratings` says what a player is (stats, positions, roles, strengths), `Squads` reads the clubs from `Squads.txt` and holds line-ups. Grep for `Stat.Name` to see what a stat does.
+- `src/FootballSim.Tests`: tests grouped by subject. `Scenes.cs` sets up situations. `new Match(seed)` plays with men who are 75 at everything, so that a test measures the game and not one player.
+- `godot`: presentation, input, sound. Game runs the stages, Tape records what is shown, Director and BroadcastCamera choose the pictures, Athlete* poses footballers from motion clips (AthleteGait the running, AthletePose the rest), Foresight plays a copy of the match a moment ahead so that bodies can prepare, Checks and Scenarios test the running game.
 - `tools/blender`: every model, texture and clip is made by these scripts. `tools/Lab` measures matches. `tools/publish.py` publishes.
 - `docs/multiplayer.md`: the design for online play.
 
@@ -14,10 +14,11 @@ An 11-a-side football game: a deterministic simulation in C# and a Godot 4.8 .NE
 - The same `MatchSetup` and commands must give the same match on every processor: use `DetMath` and `MathGame`, never `MathF.Sin`, `Vector2.Lerp` and the like, and take chance only from the match's own generator. Multiplayer depends on it.
 - A tick allocates nothing. New state in `Match`, `Player`, `TeamState` or `TeamStats` must be copied by `Snapshot` and `Restore`.
 - The computer plays through the same kicks, contacts and limits as a person. Difficulty changes reactions and judgement, not physics.
-- After any change to gameplay, packets or `Command`, raise `Netplay.Protocol`.
+- After any change to gameplay, packets, `Command` or `Squads.txt`, raise `Netplay.Protocol`.
+- At whatever a stat controls 90 clearly beats 60 (`Ratings.cs`), and a team rated 85 scores 60 to 75 % of the goals against one rated 75 (`Lab -- rated 85 75`). The clubs are even to within 45 to 55 % (`Lab -- clubs`).
 
 ## Checks
-While working, run the tests of the subject at hand (`--filter-class "*Tackling"`, seconds). Before merging, run everything: tests two minutes, the game five.
+While working, run the tests of the subject at hand (`--filter-class "*Tackling"`, seconds). Before merging, run everything: tests three minutes, the game one.
 ~~~sh
 dotnet test --project src/FootballSim.Tests -c Release --output Detailed
 dotnet build godot/FootballKickOff.csproj
@@ -25,9 +26,10 @@ godot --headless --path godot --import
 godot --headless --fixed-fps 30 --path godot -- --smoke
 godot --headless --path godot -- --scenarios
 ~~~
-- The scenarios draw every tick. The smoke test draws 30 pictures a second, because motion has to hold at any frame rate.
+- The scenarios draw every tick. `--scenarios=Everyone,Tackles` plays only these (`Scenarios.cs` lists them), so that several processes can share the work. The smoke test draws 30 pictures a second, because motion has to hold at any frame rate.
 - `godot --path godot -- --stills=live:900,goal:200 --seed=5` saves pictures to the user data folder. Look at them after every visual change. `Checks.cs` lists the views, among them `model`, `head`, `legs` and `rear` for one footballer up close, and `--hour` and `--clubs` choose the light and the kits.
-- `dotnet run -c Release --project tools/Lab -- play 200 240` reports goals, shots, passes and more over 200 matches with four-minute halves, and `-- speed` the cost of a tick. Run it before and after a change to gameplay.
+- `--film=shot:1,fall:2,start:3` saves every picture of the first shot, the second fall and the third start of a match (`Checks.cs` lists the moves and options). Judge every change to motion by it, close up and with `--from=television`.
+- `dotnet run -c Release --project tools/Lab -- play 200 240` reports goals, shots, passes and more over 200 matches with four-minute halves, `-- clubs` every pairing of clubs, and `-- speed` the cost of a tick. Run it before and after a change to gameplay. The workflow `lab.yml` does several such runs at once on GitHub's machines.
 - Never loosen or delete an assertion just to pass. When an intended change moves a measured value, measure it anew and say so. A mean over few matches scatters: with 40 matches goals are only good to a fifth. Replace the golden hashes in `Determinism.cs` only for intended changes to gameplay.
 
 ## Assets

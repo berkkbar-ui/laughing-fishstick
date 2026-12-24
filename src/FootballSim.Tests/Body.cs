@@ -10,7 +10,7 @@ public class Body(ITestOutputHelper log)
     private static Player Runner(float speed = 0)
     {
         var p = new Match(3).Players[4];
-        (p.P, p.Velocity, p.Face, p.Pace, p.Stamina) = (new V(-40, 0), V.UnitX * speed, V.UnitX, 8.8f, 1);
+        (p.P, p.Velocity, p.Face, p.Pace, p.Drive, p.Grip, p.Stamina) = (new V(-40, 0), V.UnitX * speed, V.UnitX, 8.8f, MathGame.PushOff, MathGame.Studs, 1);
         return p;
     }
 

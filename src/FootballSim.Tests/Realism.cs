@@ -7,10 +7,10 @@ public class Realism(ITestOutputHelper log)
 
     private static readonly int[] Lengths = [180, 240, 300, 360];
 
-    // Forty matches of each length, played once for all tests that look at them.
+    // Eighty matches of each length, played once for all tests that look at them.
     private static readonly Lazy<Result[][]> Season = new(() =>
-        Lengths.Select((half, k) => Enumerable.Range(0, 40).AsParallel().AsOrdered().Select(i =>
-            Play(new Match((uint)(i * 97 + 5 + k), (Shape)(i % 3), (Shape)(i / 3 % 3), half, false))).ToArray()).ToArray());
+        Lengths.Select((half, k) => Enumerable.Range(0, 80).AsParallel().AsOrdered().Select(i =>
+            Play(new Match((uint)(i * 97 + 5 + k), Lineup.Of(i % 4), Lineup.Of((i / 4 + i) % 4), half, false))).ToArray()).ToArray());
 
     private static Result Play(Match m)
     {
@@ -34,12 +34,12 @@ public class Realism(ITestOutputHelper log)
 
     private static int Goals(Match m) => m.Teams[0].Goals + m.Teams[1].Goals;
 
-    // About one goal for every six minutes of play, whatever the length: 1.00, 1.42, 1.70 and 2.10 over at least 240 matches each.
-    // A mean of forty has a standard error of .15 to .23, and the bands lie more than one below and three above.
+    // About one goal for every six minutes of play, whatever the length: 0.96, 1.34, 1.66 and 2.03 over 2000 matches each.
+    // A mean of eighty has a standard error of .11 to .16, and the bands lie two and a half on either side.
     [Fact]
     public void GoalsGrowWithTheLengthOfTheHalves()
     {
-        double[] low = [.8, .95, 1.35, 1.7], high = [1.65, 1.95, 2.4, 2.9];
+        double[] low = [.69, 1.01, 1.3, 1.62], high = [1.23, 1.67, 2.02, 2.44];
         for (int k = 0; k < 4; k++)
         {
             var goals = Season.Value[k].Select(r => Goals(r.Match)).ToArray();
@@ -115,30 +115,11 @@ public class Realism(ITestOutputHelper log)
         // Neighbours are too close to tell apart in forty matches (58 % of the goals for the better one over four hundred).
         foreach (var (high, low, edge) in new[] { (2, 0, 1.25), (3, 1, 1.25), (3, 0, 2) })
         {
-            var games = Enumerable.Range(0, 40).AsParallel().Select(i =>
+            var games = Enumerable.Range(0, 80).AsParallel().Select(i =>
                 Play(new Match((uint)(i * 131 + 9), halfSeconds: 360, knockout: false) { Level = { [i % 2] = high, [1 - i % 2] = low } }).Match).ToArray();
             double Sum(int level, Func<Stats, double> what) => games.Sum(m => what(m.Teams[m.Level[0] == level ? 0 : 1]));
             log.WriteLine($"level {high} against {low}: goals {Sum(high, t => t.Goals)} - {Sum(low, t => t.Goals)}, on target {Sum(high, t => t.ShotsOnTarget)} - {Sum(low, t => t.ShotsOnTarget)}, xG {Sum(high, t => t.Xg):F1} - {Sum(low, t => t.Xg):F1}");
             Assert.True(Sum(high, t => t.ShotsOnTarget) > Sum(low, t => t.ShotsOnTarget) * edge, $"level {high} hardly beats {low}");
         }
-    }
-
-    [Fact]
-    public void BothTeamsDrawFromTheSamePaceAndSkill()
-    {
-        const int matches = 100;
-        var pace = new double[2];
-        var skill = new double[2];
-        for (uint seed = 1; seed <= matches; seed++)
-            foreach (var p in new Match(seed).Players)
-            {
-                Assert.InRange(p.Pace, 7.2f, 8.2f);
-                Assert.InRange(p.Skill, .79f, .98f);
-                pace[p.Team] += p.Pace / (matches * 11);
-                skill[p.Team] += p.Skill / (matches * 11);
-            }
-        // Four standard errors of the difference between two means of 1100 uniform draws.
-        Assert.InRange(pace[0] - pace[1], -.05, .05);
-        Assert.InRange(skill[0] - skill[1], -.01, .01);
     }
 }

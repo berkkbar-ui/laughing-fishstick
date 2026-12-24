@@ -103,7 +103,7 @@ namespace FootballSim
             float exposed = Dist(bp, carrier.P + carrier.Velocity * soon);
             // From behind in his own box he stays on his feet: a mistimed tackle there is a penalty.
             if (InBox(carrier.P, Direction(carrier.Team)) && V.Dot(p.Face, carrier.Face) > .1f) return c;
-            float rate = .0025f + .0015f * Level[p.Team];
+            float rate = (.0025f + .0015f * Level[p.Team]) * (1 + .7f * p.Is(Stat.Aggression));
             if ((chasing || p.Id == sides[p.Team].Cover) && Dist(p.P + p.Velocity * soon, bp) < 1.2f
                 && (exposed > .6f || carrier.Shield < .2f && V.Dot(p.P - carrier.P, carrier.Face) > .3f)
                 && Rand() < rate * (exposed > .8f ? 6 : 1))
@@ -112,12 +112,12 @@ namespace FootballSim
                 c.Sprint = false;
                 return c;
             }
-            if (Smothers(p, carrier, out V across) && Rand() < .1f + .05f * Level[p.Team]) return Lunging(p, c, across);
+            if (Smothers(p, carrier, out V across) && Rand() < .1f + .05f * Level[p.Team] + .06f * p.Is(Stat.Aggression)) return Lunging(p, c, across);
             // Last-ditch slide: only when the boot will reach the ball's predicted position before the carrier's next touch.
             if (Len(p.Velocity) > 4 && toBall is > 1.8f and < 6f && (exposed > .75f || carrier.TouchKind == 2 && exposed > .6f) && Slide(p, out V aim))
             {
                 bool danger = carrier.P.X * Direction(carrier.Team) > 15 || V.Dot(carrier.P - p.P, new V(-Direction(p.Team), 0)) > 0;
-                if (danger && Rand() < .36f + .12f * Level[p.Team]) return Lunging(p, c, aim);
+                if (danger && Rand() < .36f + .12f * Level[p.Team] + .1f * p.Is(Stat.Aggression)) return Lunging(p, c, aim);
             }
             return c;
         }
@@ -321,7 +321,7 @@ namespace FootballSim
                 near = d;
                 foe = o;
             }
-            if (foe == null || Rand() > .12f + .07f * Level[p.Team] + 1.2f * (p.Skill - .88f)) return;
+            if (foe == null || Rand() > .12f + .07f * Level[p.Team] + .05f * p.Is(Stat.Dribbling) + (p.Has(Talent.Showman) ? .12f : 0)) return;
             V gap = Unit(foe.P - p.P), forward = new V(Direction(p.Team), 0);
             float ahead = V.Dot(gap, p.Face);
             if (ahead > .55f && near > 1.1f)
@@ -356,8 +356,8 @@ namespace FootballSim
             if (off > 4.5f && room is > 3 and < 11 && distance > 9 && Rand() < .55f) return Style.Chip;
             // The foot whose inside bends the ball in from this side.
             bool opens = Abs(Ball.P.Y) > 3 && Ball.P.Y * dir > 0 == (p.Foot == 1);
-            if (distance is > 13 and < 25 && opens && pressure < .5f && Rand() < .6f) return Style.Finesse;
-            if (distance > 21 && pressure < .4f && Rand() < .45f) return Style.Power;
+            if (distance is > 13 and < 25 && opens && pressure < .5f && Rand() < (p.Has(Talent.Curler) ? .85f : .6f)) return Style.Finesse;
+            if (distance > (p.Has(Talent.Hammer) ? 17 : 21) && pressure < .4f && Rand() < (p.Has(Talent.Hammer) ? .75f : .45f)) return Style.Power;
             return distance < 14 && Rand() < .4f ? Style.Low : Style.Normal;
         }
 
@@ -383,10 +383,14 @@ namespace FootballSim
             // Passes to feet, into space ahead of runners, and crosses into the box.
             float line = Line(p.Team);
             bool wide = Abs(Ball.P.Y) > 12 && Ball.P.X * dir > 26;
+            // What he does not see he cannot play. The man next to him he always sees.
+            float blind = Math.Clamp(.2f - .18f * p.Is(Stat.Vision), 0, .6f);
             for (int i = p.Team * 11 + 1; i < p.Team * 11 + 11; i++)
             {
                 var q = Players[i];
                 if (q.SentOff || q.Id == p.Id) continue;
+                bool missed = Rand() < blind;
+                if (missed && V.DistanceSquared(p.P, q.P) > 144) continue;
                 // Never play a ball across the face of your own goal.
                 if (q.P.X * dir < -38 && Abs(q.P.Y) < 22) continue;
                 float d = Dist(Ball.P, q.P + q.Velocity * .5f);
@@ -395,7 +399,7 @@ namespace FootballSim
                 if (restart || q.P.X * dir <= line + 1)
                 {
                     ConsiderPass(ref plan, p, q);
-                    if (!p.Holding) ConsiderThrough(ref plan, p, q);
+                    if (!p.Holding && !missed) ConsiderThrough(ref plan, p, q);
                 }
                 if (wide && !p.Holding) ConsiderCross(ref plan, p, q);
             }
@@ -422,7 +426,7 @@ namespace FootballSim
             int dir = Direction(p.Team);
             float distance = Dist(Ball.P, new V(dir * End, 0));
             if (distance >= 31) return;
-            float xg = Xg(Ball.P, p.Team, p.Skill * (1 - .3f * pressure));
+            float xg = Xg(Ball.P, p.Team, Player.Rate(Marksman(p, Ball.H > .4f ? Kick.Volley : Kick.Shot, distance)) * (1 - .3f * pressure));
             // Inside the box a shot is rarely wrong: the alternatives are crowded and the chance is gone in a moment.
             float value = xg * (InBox(Ball.P, dir) ? 2.8f : 1.3f) * Jitter(p.Team) - (1 - xg) * Loss;
             // A clear chance close in is always taken.

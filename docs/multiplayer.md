@@ -13,9 +13,12 @@ Both machines run the whole match. Only commands travel, eight bytes per tick, s
 6. Every 120 ticks the two compare checksums of the settled match. A difference ends it as `Desynced`.
 7. If the opponent is silent for 6 seconds or leaves, the computer takes over his team.
 
-This works only because the same setup and commands give the same match on every processor. CI checks that with and without AVX2.
+This works only because the same setup and commands give the same match on every processor. CI checks that on x64 and ARM64, with and without AVX2. The Mac workflow, run by hand, checks it on Apple's processors.
 
 The tests in `src/FootballSim.Tests/Netplay.cs` play over a simulated line with delay, jitter, reordering and up to 25 % loss.
+
+## Agreeing on a match
+The guest opens with `Join`: the protocol number and his line-up, which is eleven players with their stats, places and roles. The host answers with `Hello`: seed, half length, levels and both line-ups. The match begins when both have it. A line-up counts only if every player is in this copy's `Squads.txt` with the same stats. Otherwise the match is refused.
 
 ## What the game has to do
 | Part | Local match | Online match |
@@ -31,7 +34,7 @@ The tests in `src/FootballSim.Tests/Netplay.cs` play over a simulated line with 
 
 ## Epic Online Services
 - **Identity**: Connect with a device ID first, Epic account login later. The game stores no password and no personal data.
-- **Lobby**: two members. Attributes hold the protocol number, clubs, formations, half length and the host's seed. Search only for the same `Netplay.Protocol`.
+- **Lobby**: two members. Attributes hold the protocol number and half length. The line-ups follow in the first packets. Search only for the same `Netplay.Protocol`.
 - **Transport**: P2P with unreliable, unordered packets, on one socket. An `EpicChannel` implements `IChannel`: `Send` wraps `SendPacket`, `Receive` wraps `ReceivePacket` and drops packets from anyone but the lobby's other member. Packets stay below 1,170 bytes. Allow relays, which also keep players' addresses private.
 - **Result**: both sides report the settled score with its checksum. A result counts only when they agree.
 - **Keys**: product, sandbox, deployment and client IDs come from the developer portal. They are read from a file that is not in the repository. The client policy grants only lobbies, P2P and Connect.

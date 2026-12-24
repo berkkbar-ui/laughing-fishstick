@@ -266,11 +266,11 @@ namespace FootballSim
             float held = Math.Clamp((p.KickPower - .34f) / .66f, 0, 1), power = p.KickHuman ? held : p.KickPower;
             // With LB (or RB, as in open play) it is driven: hard, with little spin.
             bool driven = p.KickStyle is Style.Power or Style.Chip or Style.Driven;
-            float ideal = .3f + .008f * distance, scatter = distance * (p.KickHuman ? .055f : .1f) * (1.6f - composure);
+            float ideal = .3f + .008f * distance, scatter = distance * (p.KickHuman ? .055f : .1f) * (1.6f - composure) * (1 - .15f * p.Is(Stat.FreeKicks)) * (p.Has(Talent.Specialist) ? .75f : 1);
             float height = Max(.2f, 1.95f + (power - ideal) * (driven ? 6 : 7.5f)) + (Rand() + Rand() - 1) * scatter;
             float across = (Rand() + Rand() + Rand() - 1.5f) * 1.3f * scatter;
             // The wider he comes, the more the inside of the foot wraps round the ball.
-            Ball.Spin = driven ? 10 * routine.Curl : inside * (30 + 16 * Min(1, Abs(routine.Angle))) + 26 * routine.Curl;
+            Ball.Spin = driven ? 10 * routine.Curl : Bend(p) * (inside * (30 + 16 * Min(1, Abs(routine.Angle))) + 26 * routine.Curl);
             Ball.Top = driven ? 0 : 14;
             float speed = driven ? 25 + 7 * power : 17 + 9 * power;
             Ball.Launch(new V(dir * End, routine.Mark.Y + across), Max(R, height), speed, p.KickHuman);
@@ -284,11 +284,11 @@ namespace FootballSim
             int t = p.Team;
             float inside = p.KickFoot == 1 ? 1 : -1, power = p.KickPower;
             V to = routine.Mark - Ball.P;
-            float d = Len(to), scatter = d * (.012f + .11f * (1 - composure));
+            float d = Len(to), scatter = d * (.012f + .11f * Max(0, 1 - composure)) * (p.Has(Talent.Server) ? .7f : 1);
             to += new V((Rand() + Rand() - 1) * scatter, (Rand() + Rand() - 1) * scatter);
             d = Len(to);
             Ball.Top = 0;
-            Ball.Spin = p.KickStyle == Style.Ground ? 0 : inside * 30 + 20 * routine.Curl;
+            Ball.Spin = p.KickStyle == Style.Ground ? 0 : Bend(p) * (inside * 30 + 20 * routine.Curl);
             float flight;
             if (p.KickStyle == Style.Ground)
             {
@@ -367,17 +367,17 @@ namespace FootballSim
         static readonly V[] CornerGuards = { new V(46, 3), new V(17, 1), default, default, default, default, default, default, new V(4.5f, 1.2f), new V(1.6f, 3.6f) };
         static readonly int[] CornerMarks = { -1, -1, 4, 3, 7, 2, 1, 0, -1, -1 };
 
-        int Role(Player p) => 10 - p.Id % 11;
+        int Rank(Player p) => 10 - p.Id % 11;
         // Three or four men, picked from the front, stand in the wall.
         int WallSize => Dist(Ball.P, new V(Direction(Last / 11) * End, 0)) < 24 ? 4 : 3;
-        bool InWall(Player p) => p.Team != Last / 11 && !p.Keeper && Role(p) >= 1 && Role(p) <= WallSize;
+        bool InWall(Player p) => p.Team != Last / 11 && !p.Keeper && Rank(p) >= 1 && Rank(p) <= WallSize;
 
         // Set-piece places. Returns false when the ordinary shape applies.
         bool SetPlace(Player p, bool attack, out V place)
         {
             place = default;
             if (p.Keeper || p.Id == Last) return false;
-            int role = Role(p), dir = Direction(p.Team);
+            int role = Rank(p), dir = Direction(p.Team);
             float side = Ball.P.Y >= 0 ? 1 : -1;
             if (attack && p.Id == routine.Short)
             {
@@ -447,7 +447,7 @@ namespace FootballSim
         // A player at the controls cannot walk through the ten yards either.
         void StandOff(Player p)
         {
-            if (!setPiece || p.Team == Last / 11 || p.Keeper || Shooting && routine.Charge && Role(p) == 1) return;
+            if (!setPiece || p.Team == Last / 11 || p.Keeper || Shooting && routine.Charge && Rank(p) == 1) return;
             V gap = p.P - Ball.P;
             float room = Distance - .1f;
             if (gap.LengthSquared() < room * room && gap.LengthSquared() > .01f) p.P += Unit(gap) * Min(room - Len(gap), 3 * Dt);

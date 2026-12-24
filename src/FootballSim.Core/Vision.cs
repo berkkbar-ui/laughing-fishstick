@@ -195,7 +195,7 @@ namespace FootballSim
                 keep *= 1 - .85f / (1 + Exp(margin * 6));
             }
             if (Abs(point.X) > End - 1 || Abs(point.Y) > Side - 1) keep *= .3f;
-            return keep * (.7f + .3f * p.Skill);
+            return keep * (.7f + .3f * p.Rate(Stat.Dribbling));
         }
 
         // Receiver choice. For humans it is fully deterministic and led by the stick direction

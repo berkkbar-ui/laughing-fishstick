@@ -25,13 +25,19 @@ namespace FootballSim
                 if (p.KickResult == 1)
                 {
                     // Ball won first: the carrier is upended without a foul.
-                    victim.FallTick = Tick;
-                    victim.Velocity *= .3f;
+                    BringDown(victim);
                     continue;
                 }
                 if (Award(p, victim)) return true;
             }
             return false;
+        }
+
+        // The leg that is taken from under him costs a runner some of his pace, the grass takes the rest: see Lie.
+        void BringDown(Player p)
+        {
+            p.FallTick = Tick;
+            p.Velocity *= .75f;
         }
 
         // A standing foul is booked above this speed (m/s) when the boot arrives. Tacklers slow to about 2.4 m/s for a
@@ -61,8 +67,7 @@ namespace FootballSim
                 advantageEnd = Tick + 100; advantageTeam = victim.Team; foulSpot = victim.P;
                 return false;
             }
-            victim.FallTick = Tick;
-            victim.Velocity *= .2f;
+            BringDown(victim);
             Tell(call, p.Id, victim.Id);
             Stop(victim.Team, victim.P, box, call == Moment.Foul ? box ? 300 : 110 : 420);
             return true;

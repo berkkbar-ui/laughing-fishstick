@@ -64,17 +64,17 @@ namespace FootballSim
 
     // A match between two machines. Only commands travel. Each side plays on at once with a guess of what the other is doing;
     // when the real command arrives and differs, the match goes back to that tick and is played again up to the present.
-    // The host is the home side and sends the setup.
+    // The host is the home side. The guest names his team, and the host sends the whole setup back with both.
     public sealed class Netplay
     {
         // Raise this whenever the simulation or a packet changes: two versions cannot play each other.
-        public const int Protocol = 3;
+        public const int Protocol = 4;
         // Local commands take effect a little later, which hides most of the way to the opponent without being felt.
         public const int Delay = 4;
         // The furthest the present may run ahead of what both sides know. Beyond it the match waits.
         public const int Horizon = 48;
         const int Ring = 256, Silence = 720, Audit = 120;
-        const byte Hello = 1, Ready = 2, Input = 3, Bye = 4, Refuse = 5;
+        const byte Hello = 1, Ready = 2, Input = 3, Bye = 4, Refuse = 5, Join = 6;
 
         readonly IChannel channel;
         readonly byte[] packet = new byte[1170];
@@ -82,6 +82,7 @@ namespace FootballSim
         readonly ulong[] mine = new ulong[Ring], theirs = new ulong[Ring], guessed = new ulong[Ring];
         readonly uint[] audits = new uint[8];
         MatchSetup setup;
+        readonly Lineup? wanted;
         Match? truth;
         // The latest tick played, played with both real commands, received without a gap from the other side, and received there.
         int now, settled, heard, acknowledged;
@@ -91,11 +92,13 @@ namespace FootballSim
         // A press made in a tick that did not pass. It counts in the next one.
         Command missed;
 
-        public Netplay(IChannel channel, MatchSetup? host = null)
+        // The host gives a setup. A guest gives his line-up, or none to take the visitors in the host's setup.
+        public Netplay(IChannel channel, MatchSetup? host = null, Lineup? guest = null)
         {
             this.channel = channel;
             Team = host.HasValue ? 0 : 1;
-            if (host.HasValue) Begin(host.Value);
+            wanted = guest;
+            if (host.HasValue) setup = host.Value;
         }
 
         public int Team { get; }
@@ -202,19 +205,22 @@ namespace FootballSim
             BinaryPrimitives.WriteInt32LittleEndian(w[1..], Protocol);
             if (Team == 1)
             {
-                w[0] = Ready;
-                if (World != null) channel.Send(w[..5]);
+                w[0] = World != null ? Ready : Join;
+                if (World == null) wanted?.Write(w[5..]);
+                channel.Send(w[..(World == null && wanted != null ? 5 + Lineup.Size : 5)]);
                 return;
             }
+            // Nothing to agree on before the guest has said which team he brings.
+            if (World == null) return;
             w[0] = Hello;
             BinaryPrimitives.WriteUInt32LittleEndian(w[5..], setup.Seed);
             BinaryPrimitives.WriteInt32LittleEndian(w[9..], setup.HalfSeconds);
-            w[13] = (byte)setup.Home;
-            w[14] = (byte)setup.Away;
-            w[15] = (byte)(setup.Knockout ? 1 : 0);
-            w[16] = (byte)setup.HomeLevel;
-            w[17] = (byte)setup.AwayLevel;
-            channel.Send(w[..18]);
+            w[13] = (byte)(setup.Knockout ? 1 : 0);
+            w[14] = (byte)setup.HomeLevel;
+            w[15] = (byte)setup.AwayLevel;
+            setup.Home.Write(w[16..]);
+            setup.Away.Write(w[(16 + Lineup.Size)..]);
+            channel.Send(w[..HelloSize]);
         }
 
         // All commands the other side has not confirmed, newest last, with what it needs to keep time and to compare notes.
@@ -236,17 +242,30 @@ namespace FootballSim
             channel.Send(w[..at]);
         }
 
-        // Nothing in a packet is trusted: a malformed one is dropped.
+        const int HelloSize = 16 + 2 * Lineup.Size;
+
+        // Nothing in a packet is trusted: a malformed one is dropped, and players better than this copy of the game knows them
+        // are refused.
         void Read(ReadOnlySpan<byte> r)
         {
             switch (r[0])
             {
-                case Hello when Team == 1 && Link == Link.Greeting && r.Length == 18:
+                case Join when Team == 0 && Link == Link.Greeting && World == null && r.Length >= 5:
                     if (BinaryPrimitives.ReadInt32LittleEndian(r[1..]) != Protocol) { Turn(); return; }
-                    if (World != null) return;
+                    // Without a team of his own the guest takes the visitors in the host's setup.
+                    var side = r.Length == 5 ? setup.Away : Lineup.Read(r[5..]);
+                    if (side == null) return;
+                    if (!side.Official) { Turn(); return; }
+                    Begin(setup with { Away = side });
+                    return;
+                case Hello when Team == 1 && Link == Link.Greeting && r.Length >= 5:
+                    if (BinaryPrimitives.ReadInt32LittleEndian(r[1..]) != Protocol) { Turn(); return; }
+                    if (World != null || r.Length != HelloSize) return;
+                    Lineup? home = Lineup.Read(r[16..]), away = Lineup.Read(r[(16 + Lineup.Size)..]);
                     int half = BinaryPrimitives.ReadInt32LittleEndian(r[9..]);
-                    if (half is < 60 or > 3600 || r[13] > (int)Shape.ThreeFiveTwo || r[14] > (int)Shape.ThreeFiveTwo || r[16] > 3 || r[17] > 3) return;
-                    Begin(new MatchSetup(BinaryPrimitives.ReadUInt32LittleEndian(r[5..]), (Shape)r[13], (Shape)r[14], half, r[15] == 1, r[16], r[17]));
+                    if (half is < 60 or > 3600 || home == null || away == null || r[14] > 3 || r[15] > 3) return;
+                    if (!home.Official || !away.Official || wanted != null && !wanted.Equals(away)) { Turn(); return; }
+                    Begin(new MatchSetup(BinaryPrimitives.ReadUInt32LittleEndian(r[5..]), home, away, half, r[13] == 1, r[14], r[15]));
                     polls = 0;
                     return;
                 case Ready when Team == 0 && Link == Link.Greeting && r.Length == 5:

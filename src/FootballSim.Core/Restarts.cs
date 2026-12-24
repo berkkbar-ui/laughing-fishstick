@@ -119,8 +119,9 @@ namespace FootballSim
                 var p = Players[i];
                 if (p.SentOff) continue;
                 float d = state == Phase.KickOff ? Math.Abs(i % 11 - 9) : V.DistanceSquared(p.P, spot) + (p.Grounded(Tick) ? 400 : 0);
-                // A free kick within range goes to the best striker of the ball among those near it.
-                if (state == Phase.FreeKick && InRange(team, spot)) d = 900 + d * .3f - 1800 * p.Skill;
+                // A free kick within range and a corner go to the best at it among those near.
+                if (state == Phase.FreeKick && InRange(team, spot)) d = d * .3f - 300 * p.Is(Stat.FreeKicks);
+                if (state == Phase.Corner) d = d * .5f - 600 * p.Is(Stat.Crossing);
                 if (d < near) { near = d; id = i; }
             }
             return id;
@@ -165,10 +166,11 @@ namespace FootballSim
             if (restartKind == Phase.Throw) taker.Holding = true;
         }
 
-        // Down on the grass: slide to a halt and stay there.
+        // Brought down, he flies on for a moment, then slides and rolls to a stop on the grass and stays there.
         void Lie(Player p)
         {
-            p.Velocity *= 1 - 5 * Dt;
+            float speed = Len(p.Velocity);
+            if (Tick - p.FallTick > 30 && speed > 0) p.Velocity *= Max(0, speed - 8 * Dt) / speed;
             p.Travel();
             p.Cooldown--;
         }

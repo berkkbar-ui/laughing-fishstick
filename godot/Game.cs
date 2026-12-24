@@ -147,7 +147,7 @@ public partial class Game : Node3D
         match.Step(h, a);
         var actor = match.Players[match.Last];
         if (actor.LastAction == match.Tick && actor.Id == match.Selected[actor.Team]) (actor.Team == 0 ? home : away).Played(actor.Contact);
-        tape.Record();
+        tape.Record(h, a);
         audio.Tick(match, before);
         before = match.State;
     }

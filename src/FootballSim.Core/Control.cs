@@ -152,12 +152,15 @@ namespace FootballSim
             (p.PushUntil, p.PushWay) = (Tick + 48, way == default ? p.Face : Unit(way));
         }
 
+        // How far a touch on the run strays.
+        static float Loose(Player p) => Max(.02f, 1 - p.Rate(Stat.Dribbling));
+
         // Past an opponent or into space, to be run after.
         void Push(Player p)
         {
             V way = p.PushWay;
             p.PushUntil = -1;
-            Ball.Velocity = Rotate(way, (1 - p.Skill) * (Rand() - .5f) * .3f) * Math.Clamp(6.5f + .55f * V.Dot(p.Velocity, way), 6.5f, 11);
+            Ball.Velocity = Rotate(way, Loose(p) * (Rand() - .5f) * .3f) * Math.Clamp(6.5f + .55f * V.Dot(p.Velocity, way), 6.5f, 11);
             Ball.Lift = 0;
             p.TouchTick = Tick;
             p.TouchFoot = TapFoot(p, Ball.P - p.P, Len(p.Velocity));
@@ -210,7 +213,7 @@ namespace FootballSim
                 heading = Unit(new V(0, p.P.Y >= 0 ? 1 : -1) + new V(-own * .3f, 0));
             // Under pressure the ball is kept nearer the boot: touches shorten as the nearest opponent closes in.
             float near = Max(0, 1 - (Space(p.Team, p.P) - 1) / 4);
-            float lead = close ? .5f : .55f + .1f * speed * (1 - .7f * near);
+            float lead = (close ? .5f : .55f + .1f * speed * (1 - .7f * near)) * (1 - .08f * p.Is(Stat.Dribbling));
 
             bool behind = V.Dot(rel, heading) < lead * .45f && speed > .6f;
             bool astray = Abs(Cross2(heading, rel)) > .42f;
@@ -228,7 +231,7 @@ namespace FootballSim
             bool turning = moving && along < speed * .5f && speed > 1.5f;
             if (turning) { close = true; knock = false; }
             float pressure = Max(0, 1 - Space(p.Team, p.P) / 3.5f);
-            float sloppy = (1 - p.Skill) * (.6f + pressure) * (order.Sprint ? 1.4f : .8f) * (Rand() - .5f) * .25f;
+            float sloppy = Loose(p) * (.6f + pressure) * (order.Sprint ? 1.4f : .8f) * (Rand() - .5f) * .25f;
             if (turning)
                 // The ball is rolled gently onto the new line for the body to follow.
                 Ball.Velocity = Rotate(heading, sloppy) * Math.Clamp(1.4f + .5f * Max(0, V.Dot(rel, heading)), 1.2f, 2.6f);

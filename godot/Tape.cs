@@ -20,6 +20,7 @@ internal sealed class Tape
     public const int People = 22 + Officials.Count, Lag = 5, Length = 1440;
     private readonly Picture[] frames = new Picture[Length];
     private readonly Officials officials = new();
+    public readonly Foresight Foresight = new();
     private Match match = null!;
     private Athlete[] cast = [];
     private ContactEvent? touch;
@@ -62,7 +63,8 @@ internal sealed class Tape
         return (At(tick), At(Math.Min(tick + 1, Now)), (float)(at - tick));
     }
 
-    public void Record()
+    // home and away: what the people who play have just ordered.
+    public void Record(Command? home = null, Command? away = null)
     {
         Now++;
         var frame = At(Now);
@@ -83,9 +85,22 @@ internal sealed class Tape
             float glad = Gladness(match.Players[i], out float gloom);
             frame.Bodies[i] = cast[i].Capture(match.Players[i], match, glad, gloom, hit?.Player == i ? hit : null);
         }
-        for (int i = 0; i < 22; i++) BackFill(match.Players[i], frame.Bodies[i], hit?.Player == i);
+        Foresight.Look(match, home, away);
+        for (int i = 0; i < 22; i++)
+        {
+            bool now = match.Players[i].TouchTick == match.Tick;
+            if ((now ? Meeting.Of(match.Players[i], match) : Foresight.Next(i, match.Tick)) is Meeting meeting)
+                frame.Bodies[i] = Towards(frame.Bodies[i], meeting, match.Tick);
+            // The pictures still to be shown know it for certain.
+            for (int j = 1; now && j <= Lag; j++) At(Now - j).Bodies[i] = Towards(At(Now - j).Bodies[i], Meeting.Of(match.Players[i], match), match.Tick - j);
+            var pace = match.Players[i].Velocity;
+            if (pace.LengthSquared() > .01f) frame.Bodies[i] = frame.Bodies[i] with { Soon = System.Numerics.Vector2.Dot(Foresight.Pace(i), pace) / pace.Length() };
+            BackFill(match.Players[i], frame.Bodies[i], hit?.Player == i);
+        }
         officials.Step(match, frame.Bodies.AsSpan(22));
     }
+
+    private static BodyFrame Towards(BodyFrame body, Meeting m, int tick) => body with { Due = (m.Tick - tick) / 120f, DueFoot = m.Foot, DueKind = m.Kind, Meet = m.Ball };
 
     // Seconds a player has been celebrating (below 0: he is not) or suffering after a goal or the final whistle.
     private int finished;
@@ -140,12 +155,11 @@ internal sealed class Tape
     private void BackFill(Player p, BodyFrame now, bool hit)
     {
         bool saved = p.SaveTick == match.Tick;
-        if (now.Tap == 0 || saved || hit)
+        if (saved || hit)
             for (int j = 1; j <= Lag; j++)
             {
                 ref var earlier = ref At(Now - j).Bodies[p.Id];
                 float approach = 1 - j / (float)(Lag + 1);
-                if (now.Tap == 0) earlier = earlier with { Tap = -j / 120f, Dribble = now.Dribble, TouchFoot = now.TouchFoot, TouchKind = now.TouchKind };
                 if (saved) earlier = earlier with { Target = now.Target, Grip = approach, Hands = now.Hands };
                 else if (hit && earlier.Age < 0) earlier = earlier with { Target = earlier.Target.Lerp(now.Target, approach) };
             }

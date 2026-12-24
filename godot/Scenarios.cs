@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using V = System.Numerics.Vector2;
 
-// --scenarios: staged situations played through the real match, controls, menus and rig, then measured.
+// --scenarios: staged situations played through the real match, controls, menus and rig, then measured. --scenarios=Runs,Saves plays only these.
 internal sealed class Scenarios(Game game) : Checks(game)
 {
     private readonly List<string> failures = [];
@@ -19,18 +19,9 @@ internal sealed class Scenarios(Game game) : Checks(game)
     public override void Frame()
     {
         Game.audio.Stop();
-        Levels();
-        Menus();
-        Buttons();
-        Run("sprint", 260, 120, t => new Command { Move = V.UnitX, Sprint = true }, 6.5f, .02f);
-        Run("dribble", 360, 60, t => new Command { Move = t < 180 ? V.UnitX : new V(.7f, .7f) }, 4, .4f, true);
-        Everyone();
-        Strikes();
-        Skills();
-        DeadBalls();
-        Tackles();
-        Header();
-        Saves();
+        Action[] all = [Levels, Menus, Buttons, Runs, Everyone, Strikes, Skills, DeadBalls, Tackles, Header, Saves];
+        foreach (var scenario in all)
+            if (Game.Option("--scenarios") is "" or null || Game.Option("--scenarios")!.Split(',').Contains(scenario.Method.Name)) scenario();
         GD.Print(failures.Count == 0 ? "SCENARIOS PASSED" : $"SCENARIOS FAILED ({failures.Count})");
         foreach (string f in failures) GD.Print("  " + f);
         Finish(failures.Count == 0);
@@ -40,6 +31,12 @@ internal sealed class Scenarios(Game game) : Checks(game)
     {
         GD.Print((ok ? "  ok   " : "  FAIL ") + what);
         if (!ok) failures.Add(what);
+    }
+
+    private void Runs()
+    {
+        Run("sprint", 260, 120, t => new Command { Move = V.UnitX, Sprint = true }, 6.5f, .02f);
+        Run("dribble", 360, 60, t => new Command { Move = t < 180 ? V.UnitX : new V(.7f, .7f) }, 4, .4f, true);
     }
 
     // The level is the opponent's. Against the computer the player's own team-mates stay at the baseline.
@@ -109,7 +106,7 @@ internal sealed class Scenarios(Game game) : Checks(game)
         GD.Print($"  slip under a running player {slip / steps:F2} m/s, jumps {jumps / minutes:F1} and snaps of a joint {snaps / minutes:F0} a player and minute");
         Check(slip / steps < .35, "running feet hold the ground");
         Check(jumps / minutes < 4, "bodies move without jumps");
-        Check(snaps / minutes < 60, "joints turn no harder than a human's");
+        Check(snaps / minutes <= 10, "joints turn no harder than a human's");
     }
 
     // Menus driven by real input, saving to a file of their own.
@@ -124,7 +121,8 @@ internal sealed class Scenarios(Game game) : Checks(game)
         var layer = new CanvasLayer();
         Game.AddChild(layer);
         bool started = false, resumed = false;
-        var menu = new Menu(layer, new Fixture(), settings) { Start = () => started = true, Resume = () => resumed = true };
+        var squads = new Fixture();
+        var menu = new Menu(layer, squads, settings) { Start = () => started = true, Resume = () => resumed = true };
         void Pad(JoyButton b) => menu.Input(Key.None, b);
         void Press(Key k) => menu.Input(k, JoyButton.Invalid);
         void Point(string row) { for (int i = 0; i == 0 || menu.RowName != row; i++) menu.Hover(i); }
@@ -132,6 +130,30 @@ internal sealed class Scenarios(Game game) : Checks(game)
         menu.Open(Menu.Page.Setup);
         Pad(JoyButton.A);
         Check(started, "kick off is the first choice");
+        // The squad screen, once with a pad and once with the keyboard: two players change places, and a role changes.
+        foreach (bool pad in new[] { true, false })
+        {
+            void Down() { if (pad) Pad(JoyButton.DpadDown); else Press(Key.Down); }
+            void Choose() { if (pad) Pad(JoyButton.A); else Press(Key.Enter); }
+            menu.Open(Menu.Page.Setup);
+            Point(pad ? "Home squad" : "Away squad");
+            int side = pad ? 0 : 1;
+            var (before, by) = (squads.Teams[side], pad ? "a pad" : "the keyboard");
+            Choose();
+            Check(menu.Now == Menu.Page.Squad, $"the squad opens with {by}");
+            for (int i = 0; i < 8; i++) Down();
+            Choose();
+            Down();
+            Choose();
+            var after = squads.Teams[side];
+            Check(after.Players[8] == before.Players[9] && after.Players[9] == before.Players[8], $"two players change places with {by}");
+            var role = after.Roles[9];
+            if (pad) Pad(JoyButton.DpadRight); else Press(Key.Right);
+            Check(squads.Teams[side].Roles[9] != role, $"a role changes with {by}");
+            if (pad) Pad(JoyButton.B); else Press(Key.Escape);
+            Check(menu.Now == Menu.Page.Setup, $"and back with {by}");
+        }
+
         menu.Open(Menu.Page.Pause);
         Pad(JoyButton.DpadDown);
         Pad(JoyButton.A);
@@ -273,15 +295,15 @@ internal sealed class Scenarios(Game game) : Checks(game)
         foreach (var p in m.Players)
             if (!active.Contains(p.Id)) (p.P, p.Velocity) = (Park(p.Id), default);
         m.Step(home, away);
-        var picture = Show();
+        var picture = Show(home, away);
         if (!m.Players.All(p => float.IsFinite(p.P.X + p.P.Y) && p.Stamina is >= 0 and <= 1) || !float.IsFinite(m.Ball.P.X + m.Ball.P.Y + m.Ball.H))
             throw new InvalidOperationException($"The match broke at tick {m.Tick}");
         return picture.Bodies[watch];
     }
 
-    private Picture Show()
+    private Picture Show(Command? home = null, Command? away = null)
     {
-        tape.Record();
+        tape.Record(home, away);
         var picture = tape.Read(tape.Now - Tape.Lag).A;
         for (int i = 0; i < 22; i++) People[i].Render(picture.Bodies[i], tape.Now / 120f, 0);
         return picture;
@@ -464,7 +486,7 @@ internal sealed class Scenarios(Game game) : Checks(game)
         Picture Pass(Command home, Command? away = null)
         {
             m.Step(home, away);
-            return Show();
+            return Show(home, away);
         }
     }
 

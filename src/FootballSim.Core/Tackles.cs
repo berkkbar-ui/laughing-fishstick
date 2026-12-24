@@ -49,7 +49,7 @@ namespace FootballSim
             V foot = p.P + p.Face * .72f + Left(p.Face) * (p.LungeFoot == 0 ? .14f : -.14f);
             Player? c = Carrier >= 0 ? Players[Carrier] : null;
             if (c != null && c.Team == p.Team) return;
-            if (Ball.H < .6f && Dist(foot, Ball.P) < .6f && (c == null || !c.Holding && Rand() < Duel(p, c)))
+            if (Ball.H < .6f && Dist(foot, Ball.P) < .6f + .04f * p.Is(Stat.StandingTackle) && (c == null || !c.Holding && Rand() < Duel(p, c)))
             {
                 Teams[p.Team].StandingWon++;
                 WinBall(p, c);
@@ -71,21 +71,25 @@ namespace FootballSim
                 Ball.Lift = 0;
                 return;
             }
-            p.Cooldown = 26;
-            p.Down = 18;
+            p.Cooldown = Sooner(p, 26);
+            p.Down = Sooner(p, 18);
             // A boot that misses the ball may find the carrier's leg: usually from behind, seldom from the front.
-            if (c != null && Dist(foot, c.P) < .55f && Rand() < TripRisk * Math.Clamp(.45f + .55f * V.Dot(c.Face, p.Face), .1f, 1))
+            if (c != null && Dist(foot, c.P) < .55f && Rand() < TripRisk * (1 - .2f * p.Is(Stat.StandingTackle)) * Math.Clamp(.45f + .55f * V.Dot(c.Face, p.Face), .1f, 1))
                 Award(p, c);
         }
 
         const float TripRisk = .8f;
 
+        // Ticks until he is ready again after a challenge: fewer the quicker he reacts.
+        static int Sooner(Player p, int ticks) => (int)(ticks * (1 - .15f * p.Is(Stat.Reactions)));
+
         // The chance that a boot which reaches the ball also takes it: better the further the ball is from its carrier and
-        // the more squarely he is met, worse against a body in the way, a stronger man or better feet.
+        // the more squarely he is met and the better the tackler, worse against a body in the way, a stronger man or better feet.
         float Duel(Player p, Player c)
         {
             float exposed = Dist(Ball.P, c.P), front = V.Dot(Unit(p.P - c.P), c.Face);
-            return Math.Clamp(.5f + .8f * (exposed - .55f) + .12f * front - .4f * c.Shield + .5f * (p.Strength - c.Strength) + .9f * (p.Skill - c.Skill), .08f, .92f);
+            return Math.Clamp(.5f + .8f * (exposed - .55f) + .12f * front - (c.Has(Talent.Oak) ? .6f : .4f) * c.Shield
+                + .13f * p.Is(Stat.StandingTackle) - .05f * c.Is(Stat.Dribbling) - .02f * c.Is(Stat.BallControl) + .05f * (p.Is(Stat.Strength) - c.Is(Stat.Strength)), .08f, .92f);
         }
 
         void SlideStep(Player p)
@@ -101,16 +105,18 @@ namespace FootballSim
                 // The leading boot sweeps along the ground ahead of the hip.
                 V leg = p.P + p.Face * .92f;
                 V hip = p.P + p.Face * .3f;
-                if (Dist(leg, Ball.P) < .5f || Dist(hip, Ball.P) < .45f)
+                float sweep = .5f + .07f * p.Is(Stat.SlidingTackle) + (p.Has(Talent.Sweeper) ? .08f : 0);
+                if (Dist(leg, Ball.P) < sweep || Dist(hip, Ball.P) < sweep - .05f)
                 {
                     p.KickResult = 1;
                     Teams[p.Team].SlidesWon++;
                     WinBall(p, Carrier >= 0 && Players[Carrier].Team != p.Team ? Players[Carrier] : null);
-                    Ball.Velocity = p.Face * (Len(p.Velocity) * .65f + 1.5f) + Left(p.Face) * (Rand() - .5f) * 3;
+                    // The best of them come away with it instead of knocking it out of play.
+                    Ball.Velocity = p.Face * (p.Has(Talent.Sweeper) ? Len(p.Velocity) * .5f : Len(p.Velocity) * .65f + 1.5f) + Left(p.Face) * (Rand() - .5f) * 3;
                     Ball.Lift = .5f;
                 }
             }
-            if (p.Slide == 0) { p.Cooldown = 52; p.Down = 46; }
+            if (p.Slide == 0) { p.Cooldown = Sooner(p, 52); p.Down = Sooner(p, 46); }
             else if (p.Cooldown > 0) p.Cooldown--;
         }
 
@@ -119,23 +125,23 @@ namespace FootballSim
         {
             if (p.Keeper || p.Slide <= 0 || SlideTicks - p.Slide < 34) return;
             p.Slide = 0;
-            p.Cooldown = 30;
-            p.Down = 26;
+            p.Cooldown = Sooner(p, 30);
+            p.Down = Sooner(p, 26);
         }
 
         // A hand on the shirt of a carrier who is getting away. It slows them both down, and sooner or later the referee sees it.
         void Grab(Player p)
         {
             var c = Carrier >= 0 ? Players[Carrier] : null;
-            if (c == null || c.Team == p.Team || c.Holding || Dist(c.P, p.P) > 1.25f || V.Dot(c.Face, p.P - c.P) > .35f) { p.Grip = 0; return; }
-            p.Grip++;
-            float hold = .9f * Math.Clamp(1 + 1.2f * (p.Strength - c.Strength), .6f, 1.4f);
+            if (c == null || c.Team == p.Team || c.Holding || Dist(c.P, p.P) > 1.25f || V.Dot(c.Face, p.P - c.P) > .35f) { p.Clutch = 0; return; }
+            p.Clutch++;
+            float hold = .9f * Math.Clamp(1 + .12f * (p.Is(Stat.Strength) - c.Is(Stat.Strength)), .6f, 1.4f);
             if (Len(c.Velocity) > 2.5f) c.Velocity *= 1 - hold * Dt;
             p.Velocity += Limit(c.Velocity - p.Velocity, 4 * Dt);
             p.Brace = c.Brace = 1;
             p.BraceSide = Cross2(p.Face, c.P - p.P) >= 0 ? 1 : -1;
             c.BraceSide = Cross2(c.Face, p.P - c.P) >= 0 ? 1 : -1;
-            if (p.Grip > 36 && Rand() < .011f) Award(p, c);
+            if (p.Clutch > 36 && Rand() < .011f) Award(p, c);
         }
 
         // A tackler's touch takes the ball off its carrier, if it has one, and leaves it loose.
@@ -159,8 +165,9 @@ namespace FootballSim
         }
 
         // How much of a push a player withstands: his strength, more so while he shields the ball with his feet set.
-        // Set for the challenge, a defender pushes harder too.
-        float Might(Player p) => p.Strength * (1 + .7f * p.Shield + (p.Jockeying ? .2f : 0)) * (Tick - p.StumbleTick < 60 || p.Grounded(Tick) ? .5f : 1);
+        // Set for the challenge, a defender pushes harder too, and so does whoever likes a fight.
+        float Might(Player p) => (1 + .21f * p.Is(Stat.Strength) + (p.Id == Carrier ? 0 : .04f * p.Is(Stat.Aggression)))
+            * (1 + (p.Has(Talent.Oak) ? 1.1f : .7f) * p.Shield + (p.Jockeying ? .2f : 0)) * (Tick - p.StumbleTick < 60 || p.Grounded(Tick) ? .5f : 1);
 
         // Bodies cannot overlap: whoever has more might gives less ground. Opponents who meet lean on each other, and a hard
         // knock staggers the one who takes more of it and may shake the ball loose.
@@ -194,11 +201,11 @@ namespace FootballSim
 
         void Knock(Player p, Player by, V push, float impact)
         {
-            if (impact < 1.7f || Tick - p.StumbleTick < 60) return;
+            if (impact < 1.7f * (1 + .2f * p.Is(Stat.Balance)) || Tick - p.StumbleTick < 60) return;
             p.StumbleTick = Tick;
             p.StumbleDir = push;
             p.Velocity *= .7f;
-            if (p.Id != Carrier || p.Holding || Rand() >= .35f) return;
+            if (p.Id != Carrier || p.Holding || Rand() >= .35f * (1 - .4f * p.Is(Stat.Balance))) return;
             Carrier = -1;
             Ball.Velocity += push * 1.5f + by.Velocity * .3f;
         }

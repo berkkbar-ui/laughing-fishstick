@@ -124,6 +124,24 @@ def evaluate(action, rest):
     return g, np.stack([track('pose.bones["Hips"].location', i, 0.) for i in range(3)], -1)
 
 
+def calm(q, rate, limit=1000.):
+    """Quaternions (n, bones, 4) in which no joint speeds up or slows down faster than limit (radians per second squared). Recordings hold
+    such knocks where a boot met a ball or a marker slipped. Every pose at a knock moves towards the middle of its neighbours."""
+    q = q.copy()
+    for _ in range(200):
+        a, b, c = q[:-2], q[1:-1], q[2:]
+        a, c = a * np.sign(np.sum(a * b, -1, keepdims=True)), c * np.sign(np.sum(c * b, -1, keepdims=True))
+        middle = a + c
+        middle /= np.linalg.norm(middle, axis=-1, keepdims=True)
+        # The angle from a pose to the middle of its neighbours is half of what the acceleration adds in one frame.
+        knock = 4 * np.arccos(np.clip(np.abs(np.sum(b * middle, -1, keepdims=True)), 0, 1)) * rate * rate
+        if knock.max() < limit:
+            break
+        b = b + (middle - b) * np.clip(1 - limit * .9 / np.maximum(knock, 1e-6), 0, .5)
+        q[1:-1] = b / np.linalg.norm(b, axis=-1, keepdims=True)
+    return q
+
+
 def export():
     bpy.ops.wm.open_mainfile(filepath=str(BLEND))
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
@@ -141,6 +159,8 @@ def export():
         g, at = evaluate(action, rest)
         turn = np.stack([g[b] @ tpose[b].T for b in (source.get(b, b) for b in motion.MBONES)], 1)
         q = np.stack([quaternions(r) for r in np.moveaxis(motion.local(turn), 1, 0)], 1)
+        if not action["loop"]:
+            q = calm(q, action["rate"])
         at = at @ rest["Hips"].T + head["Hips"]
         # Godot's axes: x right, y up, z back.
         q = np.stack((q[..., 0], q[..., 2], -q[..., 1], q[..., 3]), -1)

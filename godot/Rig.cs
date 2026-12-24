@@ -89,6 +89,7 @@ internal sealed class Rig
     }
 
     // In a gait a foot carries weight while it is low and moves back under the body as fast as the body moves on.
+    // In the first steps from a standstill it does while it is low.
     public void FindSteps(MotionClip clip, Vector3 way)
     {
         if (clip.Weight.Length > 0) return;
@@ -98,7 +99,7 @@ internal sealed class Rig
         Span<float> lowest = [9, 9];
         for (int f = 0; f < clip.Frames; f++)
         {
-            clip.Sample(f / (float)clip.Frames, pose);
+            clip.Sample(clip.Loop ? f / (float)clip.Frames : clip.Start + f / clip.Rate, pose);
             Solve(pose);
             for (int i = 0; i < 2; i++)
             {
@@ -163,31 +164,41 @@ internal sealed class Rig
     // Bring the end of a limb to a target: swing the whole limb towards it, then bend or stretch the hinge in its middle. The end bone keeps
     // its own global rotation. A nearly straight limb shows no plane of bending: there the joint points the way that anatomy lets it, given
     // in the frame of the upper bone.
-    private void Reach(int upper, int lower, int end, Vector3 target, float a, float b, Vector3 hinge)
+    private void Reach(int upper, int lower, int end, Vector3 target, float a, float b, Vector3 hinge, float ease = .03f)
     {
         var root = At[upper];
         var d = target - root;
         if (d.IsZeroApprox()) return;
         // A limb eases into full stretch. If it hit the end of its reach at speed, the knee or elbow would snap straight.
-        float r = Mathf.Max(d.Length(), Mathf.Abs(a - b) + .002f), whole = a + b, soft = whole * .03f;
+        float r = Mathf.Max(d.Length(), Mathf.Abs(a - b) + .002f), whole = a + b, soft = whole * ease;
         if (r > whole - soft) r = whole - soft * Mathf.Exp(-(r - whole + soft) / soft);
         d = d.Normalized();
-        var swing = Between(At[end] - root, d);
+        var tip = At[lower] + G[lower] * offset[end] - root;
+        var swing = Between(tip, d);
         var before = swing * (At[lower] - root);
         var pole = before + swing * (G[upper] * hinge) * .08f;
         pole = (pole - d * d.Dot(pole)).Normalized();
         float x = (a * a - b * b + r * r) / (2 * r);
         var middle = d * x + pole * Mathf.Sqrt(Mathf.Max(0, a * a - x * x));
         G[upper] = (Between(before, middle) * swing * G[upper]).Normalized();
-        G[lower] = (Between(swing * (At[end] - root) - before, d * r - middle) * swing * G[lower]).Normalized();
+        G[lower] = (Between(swing * tip - before, d * r - middle) * swing * G[lower]).Normalized();
         At[lower] = root + middle;
         At[end] = root + d * r;
     }
 
-    public void ReachFoot(int side, Vector3 ankle)
+    // Say where a foot is to be. The leg follows once, in ReachFoot, when everything has had its say: a leg that is solved again and
+    // again near full stretch bends a little more each time.
+    public void Put(int side, Vector3 ankle)
     {
         int foot = Bone.Foot(side);
-        Reach(Bone.Thigh(side), Bone.Leg(side), foot, ankle, Thigh, Shin, Vector3.Forward);
+        At[foot] = ankle;
+        At[foot + 1] = ankle + G[foot] * offset[foot + 1];
+    }
+
+    public void ReachFoot(int side, Vector3 ankle, float ease)
+    {
+        int foot = Bone.Foot(side);
+        Reach(Bone.Thigh(side), Bone.Leg(side), foot, ankle, Thigh, Shin, Vector3.Forward, ease);
         At[foot + 1] = At[foot] + G[foot] * offset[foot + 1];
     }
 
