@@ -2,52 +2,57 @@ name: Windows Kick Off
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: kickoff-windows-release
-  cancel-in-progress: false
+  group: kickoff-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  release:
+  simulation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+      - name: Test the simulation and the publishing tool
+        run: |
+          dotnet build tools/Lab -c Release
+          dotnet test --project src/FootballSim.Tests -c Release --output Detailed
+          python3 tools/test_publish.py
+      - name: Check that seeded matches do not depend on AVX2 or FMA
+        run: dotnet test --project src/FootballSim.Tests -c Release --no-build --filter-class "*Determinism"
+        env:
+          DOTNET_EnableAVX2: "0"
+
+  game:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # Mono image published by abarichello/godot-ci on Docker Hub.
     container: barichello/godot-ci:mono-4.8
     env:
       GODOT_SILENCE_ROOT_WARNING: "1"
-
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 11.0.x
-      - name: Configure Godot Mono templates
-        run: |
-          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config"
-          templates=4.8.stable.mono
-          if [ ! -d "$HOME/.local/share/godot/export_templates/$templates" ]; then
-            ln -s "/root/.local/share/godot/export_templates/$templates" "$HOME/.local/share/godot/export_templates/$templates"
-          fi
-          test -s "$HOME/.local/share/godot/export_templates/$templates/windows_release_x86_64.exe"
-          godot --version
-      - name: Verify match contracts and launch the game
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+      - name: Build, import and play the game
         run: |
           version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' godot/project.godot)
-          test -n "$version"
           grep -F "## $version" CHANGELOG.md
-          dotnet build -c Release
-          dotnet test -c Release --no-build
-          dotnet build godot/FootballKickOff.csproj -c Debug
+          dotnet build godot/FootballKickOff.csproj
           godot --headless --path godot --import
           godot --headless --path godot -- --smoke
           godot --headless --path godot -- --scenarios
       - name: Export the complete Windows distribution
         run: |
-          mkdir -p build/windows
+          # The image keeps its templates in root's home, and Actions sets another one.
+          mkdir -p "$HOME/.local/share/godot/export_templates" build/windows
+          templates="$HOME/.local/share/godot/export_templates/4.8.stable.mono"
+          [ -d "$templates" ] || ln -s /root/.local/share/godot/export_templates/4.8.stable.mono "$templates"
           godot --headless --path godot --export-release "Windows Desktop" ../build/windows/FootballKickOff.exe
           cd build/windows
           test -s FootballKickOff.exe
@@ -55,17 +60,20 @@ jobs:
           for f in FootballSim.Core.dll FootballKickOff.dll GodotSharp.dll coreclr.dll hostfxr.dll hostpolicy.dll System.Private.CoreLib.dll; do
             test -s "data_FootballKickOff_windows_x86_64/$f"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-distribution
           path: build/windows
           include-hidden-files: true
+          retention-days: 1
+
   package:
-    needs: release
+    needs: [simulation, game]
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: windows-distribution
           path: build/windows
@@ -79,7 +87,7 @@ jobs:
           Expand-Archive "build/FootballKickOff-$v-win64.zip" build/test
           $p=Start-Process build/test/FootballKickOff.exe -ArgumentList '--headless --fixed-fps 60 -- --smoke' -PassThru
           if (!$p.WaitForExit(90000) -or $p.ExitCode -ne 0) {throw 'Smoke test failed'}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: FootballKickOff-${{ env.VERSION }}-win64
           path: build/*.zip

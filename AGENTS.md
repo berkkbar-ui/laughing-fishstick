@@ -3,7 +3,7 @@
 An 11-a-side football game: a deterministic simulation in C# and a Godot 4.8 .NET front end. It aims at the look, the controls and the flow of a television match in the FIFA tradition, with physics that hold up to measurement. Quality comes before quantity: finish the fundamentals, leave out what does not earn its place, and delete what a change makes redundant.
 
 ## Layout
-- `src/FootballSim.Core`: the match. Metres, seconds, 120 ticks a second. `Match` is one partial class, one file per subject: Match (state and tick), Rules, Physics, Kicking, Contacts, Tackles, Control, Keeper, Vision, Tactics, Decisions, State (setup, copies, checksums). `Netplay` plays a match over a network.
+- `src/FootballSim.Core`: the match. Metres, seconds, 120 ticks a second. `Match` is one partial class, one file per subject: Match (state and tick), Rules, Physics, Kicking, Contacts, Tackles, Control, Skills, Keeper, Vision, Tactics, Coaching (orders from the touchline), Decisions, Restarts, SetPieces, Penalties, State (setup, copies, checksums). `Netplay` plays a match over a network.
 - `src/FootballSim.Tests`: tests grouped by subject. `Scenes.cs` sets up situations.
 - `godot`: presentation, input, sound. Game runs the stages, Tape records what is shown, Director and BroadcastCamera choose the pictures, Athlete* poses footballers from motion clips, Checks and Scenarios test the running game.
 - `tools/blender`: every model, texture and clip is made by these scripts. `tools/Lab` measures matches. `tools/publish.py` publishes.
@@ -17,17 +17,17 @@ An 11-a-side football game: a deterministic simulation in C# and a Godot 4.8 .NE
 - After any change to gameplay, packets or `Command`, raise `Netplay.Protocol`.
 
 ## Checks
+While working, run the tests of the subject at hand (`--filter-class "*Tackling"`, seconds). Before merging, run everything: tests two minutes, the game five.
 ~~~sh
-dotnet build -c Release
-dotnet test -c Release --logger "console;verbosity=detailed"
+dotnet test --project src/FootballSim.Tests -c Release --output Detailed
 dotnet build godot/FootballKickOff.csproj
 godot --headless --path godot --import
 godot --headless --path godot -- --smoke
 godot --headless --path godot -- --scenarios
 ~~~
 - `godot --path godot -- --stills=live:900,goal:200 --seed=5` saves pictures to the user data folder. Look at them after every visual change. `Checks.cs` lists the views, among them `model`, `head`, `legs` and `rear` for one footballer up close, and `--hour` and `--clubs` choose the light and the kits.
-- `dotnet run -c Release --project tools/Lab -- play 30 2700` reports goals, shots, passes and more over 30 full matches. Run it before and after a change to gameplay.
-- Never loosen or delete an assertion just to pass. When an intended change moves a measured value, measure it anew and say so. Replace the golden hashes in `Determinism.cs` only for intended changes to gameplay.
+- `dotnet run -c Release --project tools/Lab -- play 200 240` reports goals, shots, passes and more over 200 matches with four-minute halves, and `-- speed` the cost of a tick. Run it before and after a change to gameplay.
+- Never loosen or delete an assertion just to pass. When an intended change moves a measured value, measure it anew and say so. A mean over few matches scatters: with 40 matches goals are only good to a fifth. Replace the golden hashes in `Determinism.cs` only for intended changes to gameplay.
 
 ## Assets
 Run `python tools/blender/sources.py` once, then the script of the asset (Python 3.13 with `bpy`, `numpy` and `pillow`). Each script's docstring says what it writes. The footballers depend on each other in this order: `textures.py`, `folds.py`, `footballer.py`. `kit.py` holds the layout of the kit sheet, which `cloth.gdshader` repeats. Instance uniforms share one table for all materials of a mesh, so give each name its own `instance_index`. Edit clips in `Motions.blend` and run `motions.py -- export`. Commit the `.import` and `.uid` files, not `.godot`, `.build` or `build`. Clubs, players, sponsors and badges are invented: never use real ones. Every outside source goes in CREDITS.txt.

@@ -13,12 +13,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The same build, tests and Godot checks as a pull request, on the commit that will be tagged.
-  verify:
-    if: github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/ci.yml
+  # publish.py takes the Windows ZIP only from a run of Windows Kick Off that passed on the tested commit, and refuses to publish if anything
+  # but release files has changed since.
   publish:
-    needs: verify
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: write
@@ -26,7 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false

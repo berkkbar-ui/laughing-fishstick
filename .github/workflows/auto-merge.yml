@@ -1,10 +1,9 @@
 name: Auto-merge pull requests
 
-# Runs after CI finishes. Merges the pull request only when CI succeeded, then starts the
-# release explicitly: merges made with GITHUB_TOKEN do not trigger push workflows.
+# Merges a pull request once its build has passed, then starts the build of main explicitly: merges made with GITHUB_TOKEN do not trigger push workflows.
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [Windows Kick Off]
     types: [completed]
 
 permissions:

@@ -131,7 +131,7 @@ class Publish(unittest.TestCase):
 
     def test_publish_refuses_a_run_that_is_not_the_targets_build(self):
         self.staged()
-        for key, bad in (("conclusion", "failure"), ("head_sha", "0"*40), ("path", ".github/workflows/ci.yml"),
+        for key, bad in (("conclusion", "failure"), ("head_sha", "0"*40), ("path", ".github/workflows/publish.yml"),
                 ("head_repository", dict(full_name="fork/game"))):
             with self.subTest(key):
                 good, self.state["run"][key] = self.state["run"][key], bad

@@ -1,5 +1,3 @@
-using Xunit.Abstractions;
-
 namespace FootballSim.Tests;
 
 // Whole matches between computer teams, at the half lengths the menu offers: scoring, fairness, variety, shape and difficulty.

@@ -1,4 +1,3 @@
-using Xunit.Abstractions;
 using static FootballSim.Tests.Scenes;
 using V = System.Numerics.Vector2;
 
