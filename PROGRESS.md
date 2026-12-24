@@ -4,17 +4,17 @@ What has been asked for, with its exact targets, and where each item stands. An 
 target. Targets are never lowered and their measurement never changed. If an approach fails twice, find out why and try a
 different one. Stop only for something that cannot be done without the owner, and then say exactly what is needed.
 
-Order of work: **R1 → S (stats) → P1-P3 exports → O online → A, F, V, C, T → L, release**. No balance work before S is finished.
+Order of work: **S (stats) → P1-P3 exports → O online → A, F, V, C, T → L, release**. No balance work before S is finished.
 
 ## Checklist
 
 ### R Research
-- [ ] R1 `docs/fifa18.md`, before any change to gameplay or animation. Short, with sources (official manual, EA's articles and patch notes,
+- [x] R1 `docs/fifa18.md`, before any change to gameplay or animation. Short, with sources (official manual, EA's articles and patch notes,
   reviews, guides). Covers animation, gameplay and its patches, AI, controls with skill moves and set pieces, presentation, criticism.
   Each point: what FIFA 18 does, what ours does, whether closing the gap is worth it. Gaps ranked by how much a player notices,
   with measurable numbers where possible, and what could not be confirmed.
 - [ ] R2 Work through that ranking from the top.
-- [ ] R3 One page on how EA Sports FC 27 handles stats, positions, overalls and roles, with sources (official pages and guides). Before S1.
+- [x] R3 One page on how EA Sports FC 27 handles stats, positions, overalls and roles, with sources (official pages and guides). Before S1.
 
 ### S Permanent stats, overalls and positions (next; before any balance work)
 Copy how the system works, not EA's names, branding, card designs or real players.
@@ -36,6 +36,7 @@ Done when:
 - [ ] S13 goals per match stay within 10% of the baseline below at every half length (3, 4, 5, 6 minutes)
 - [ ] S14 online matches still agree on every platform, and all tests pass
 - [ ] S15 pictures sent: line-up, squad screen, one full player profile
+- [ ] S16 when every point is met: report to the owner, then go on with the rest of this list without waiting
 
 ### A Animation (first priority of what players see)
 - [ ] A1 Joint jerks from about 43 to **10 or fewer** per player per minute, measured as `Scenarios.Everyone()` does today, by fixing the causes
@@ -118,7 +119,6 @@ Tensions inside the newest requests, and how they are read:
 - "Marker to the shooter only" against "hidden from both": the second is the exception for two players on one screen.
 - FIFA 18 stays the benchmark for play, animation and presentation; FC 27 is the model for the stats only.
 - Windows and Mac matches cost up to ten times the free minutes once the repo is private, so the long runs are done while it is public.
-- The message about stats arrived cut off after "When every point". Whatever followed is not in this list.
 
 ## Baseline (69a3a76, before any change to gameplay)
 400 matches with 4-minute halves: goals 1.35, xG 0.96, shots 9.86, on target 49%, corners 1.45, passes 79% of 165, fouls 1.53,
@@ -129,7 +129,6 @@ Goals by half length, 2000 matches each: being measured.
 - Determinism proven bit for bit on x64 Linux and Windows and on ARM64 Linux and Windows, with people's commands, penalties and netplay.
   The two macOS jobs were queued at the last look (run 51649586515).
 
-- Read for R1: FIFA 18 manual, patch notes, EA's talk on motion matching, reviews and guides. The document is being written.
 
 ## Blocked, needs the owner
 - Epic developer portal: product, sandbox, deployment and a client, for O2 and O3. The credentials go into the repo's Actions secrets.
