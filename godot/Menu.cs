@@ -56,6 +56,7 @@ internal sealed class Menu
         Listening = false;
         Notice = "";
         moving = -1;
+        if (page == Page.Settings) side = 0;
         Build();
         Cursor = page == Page.Setup ? rows.Count - 1 : 0;
         paint.Board.Visible = page != Page.None;
