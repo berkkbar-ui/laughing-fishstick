@@ -125,7 +125,7 @@ namespace FootballSim
 
     public static class MathGame
     {
-        public const float Dt = 1f / 120, R = .11f, End = 52.5f, Side = 34, Post = 3.66f, Bar = 2.44f;
+        public const float Dt = 1f / 120, Jog = 5.4f, R = .11f, End = 52.5f, Side = 34, Post = 3.66f, Bar = 2.44f;
         // FIFA posts and bar are 12 cm tubes; centres sit one radius outside the 7.32 x 2.44 m mouth.
         public const float Tube = .06f, Gravity = 9.81f, Drag = .0105f, RollDecel = 1.28f;
         public static float Len(V v) => Sqrt(v.X * v.X + v.Y * v.Y);
@@ -349,6 +349,8 @@ namespace FootballSim
         public bool Keeper => Id % 11 == 0;
 
         public V P, Velocity, Face, Lean, Target;
+        // The target as last planned, how far that plan moved it, and how far it moves in a tick until the next one.
+        public V Planned, Shift, Drift;
         // Strength decides shoulder contests. Brace is 1 while leaning on an opponent and fades, BraceSide is where he is (+1 left).
         public float Pace, Skill, Strength = 1, Balance = 1, Brace, BraceSide;
         public Touch Contact;
@@ -418,18 +420,20 @@ namespace FootballSim
         {
             // Fatigue trims sprint speed and acceleration gradually; a spent player is slower, never unusable.
             float fit = .88f + .12f * Stamina;
-            float top = input.Jockey ? 3.6f : input.Sprint ? Pace * fit : 5.4f;
+            float top = input.Jockey ? 3.6f : input.Sprint ? Pace * fit : Jog;
             if (carrying) top *= input.Jockey ? .8f : input.Sprint ? .92f : .9f;
             V desired = Limit(input.Move, 1) * top;
             // Getting up after a slide or dive: slow, heavy first steps.
             if (Down > 0) { Down--; desired *= .3f; }
-            V turn = input.Jockey && !carrying ? ball - P : desired;
+            // Who only adjusts his position keeps his body open to the ball; who runs turns to where he runs.
+            float run = carrying ? 1 : input.Jockey ? 0 : Math.Clamp((Len(desired) - 1.6f) / 1.6f, 0, 1);
+            V turn = Unit(desired) * run + Unit(ball - P) * (1 - run);
             float angle = turn.LengthSquared() < .01f ? 0 : Atan2(Face.X * turn.Y - Face.Y * turn.X, V.Dot(Face, turn));
             bool pivot = carrying && !input.Sprint;
             float rate = Dt * (pivot ? 14f : Max(4.2f, 12 - .9f * Len(Velocity)));
-            Face = Unit(Rotate(Face, Math.Clamp(angle, -rate, rate)));
+            Face = Unit(Rotate(Face, Math.Clamp(angle * 18 * Dt, -rate, rate)));
             float brake = V.Dot(Velocity, desired - Velocity) < 0 ? (pivot ? 20 : 15) : 9.5f;
-            V acc = Limit((desired - Velocity) * 8, brake * Balance * (.9f + .1f * Stamina));
+            V acc = Limit((desired - Velocity) * 12, brake * Balance * (.9f + .1f * Stamina));
             // Running speed is tied to where the body faces: a player cannot sprint sideways or backwards.
             Lean += (acc * .016f - Lean) * Dt * 10;
             Balance += Dt * 4 * (1 - .22f * Abs(Sin(angle)) * Len(Velocity) / 8 - Balance);

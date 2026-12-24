@@ -124,7 +124,7 @@ namespace FootballSim
 
         // Short matches compress a game's events into minutes, as arcade football does. From halves of five minutes (1) to
         // forty-five (0) the sides take more time on the ball and wait longer for the right moment.
-        float Tempo => Sqrt(Math.Clamp((300f * 120 / half - .11f) / .89f, 0, 1));
+        float Tempo => Math.Clamp(540f * 120 / half - .24f, 0, 1);
 
         // Every physical contact with the ball (boot, head, hands) as it happens: tests and the presentation
         // use it to check and to synchronise contact. Not part of the simulation state.
@@ -191,12 +191,9 @@ namespace FootballSim
             if (setPiece && Carrier < 0) setPiece = false;
             Teams[Last / 11].Possession++;
             if (Carrier >= 0 && Carrier / 11 != holders) (holders, turnover) = (Carrier / 11, Tick);
-            if (Tick % 10 == 0 || pause == 0)
-            {
-                Think(0);
-                Think(1);
-                pause = -1;
-            }
+            if (Tick % 10 == 0 || pause == 0) PlanTeams();
+            else
+                foreach (var p in Players) p.Target += p.Drift;
 
             Switch(0, home);
             Switch(1, away);
@@ -212,6 +209,25 @@ namespace FootballSim
             if (Foul() || !ResolveTouches()) return;
             MoveBall();
             if (State == Phase.Play) CheckLines();
+        }
+
+        // Both teams think. Between two plans a target that moves steadily moves on, so that nobody runs in jerks.
+        void PlanTeams()
+        {
+            Span<V> before = stackalloc V[22];
+            for (int i = 0; i < 22; i++) before[i] = Players[i].Target;
+            Think(0);
+            Think(1);
+            pause = -1;
+            for (int i = 0; i < 22; i++)
+            {
+                var p = Players[i];
+                V step = p.Target == before[i] ? default : p.Target - p.Planned;
+                // A new idea is a jump, not movement.
+                p.Drift = (step - p.Shift).LengthSquared() < .04f ? step / 10 : default;
+                p.Shift = step;
+                p.Planned = p.Target;
+            }
         }
 
         void Switch(int team, Command? input)

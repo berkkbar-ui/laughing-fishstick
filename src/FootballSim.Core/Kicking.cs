@@ -292,7 +292,8 @@ namespace FootballSim
             Ball.Spin = shot.Spin;
             Ball.Top = shot.Top;
             Ball.Launch(new V(dir * End, Ball.P.Y + toGoal.Y + aim + error * shot.Error), Max(R, height), shot.Speed);
-            Ball.Velocity += p.Velocity * .1f;
+            // The run-up adds a little, up to what the hardest strikers reach: about 120 km/h.
+            Ball.Velocity = Limit(Ball.Velocity + p.Velocity * .1f, 33.5f);
             if (OnTarget(dir)) stats.ShotsOnTarget++;
         }
 
@@ -399,7 +400,7 @@ namespace FootballSim
             const float widest = 1.3f;
             bool boot = kind is not (Kick.Throw or Kick.Punt) && delta.LengthSquared() > .01f;
             if (boot && Abs(Turn(p.Face, delta)) > widest) composure *= .8f;
-            float err = (Rand() + Rand() - 1) * (.1f + .6f * (1 - composure)) * (human ? .45f : 1) * (air ? 1.8f : 1);
+            float err = (Rand() + Rand() - 1) * (.13f + .6f * (1 - composure)) * (human ? .45f : 1) * (air ? 1.8f : 1);
             if (p.KickStyle == Style.Driven) err *= 1.35f;
             V aimed = Rotate(delta, err);
             float off = Turn(p.Face, aimed);

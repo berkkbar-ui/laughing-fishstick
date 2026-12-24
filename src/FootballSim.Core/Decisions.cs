@@ -15,11 +15,7 @@ namespace FootballSim
         {
             V delta = p.Target - p.P;
             bool attack = PossessionTeam == p.Team, chasing = p.Id == sides[p.Team].Chaser;
-            var c = new Command
-            {
-                Move = Limit(delta * 1.5f, 1),
-                Sprint = delta.LengthSquared() > 25 || chasing && !attack || p.Keeper || p.RunUntil > Tick
-            };
+            var c = Go(p, delta, chasing && !attack || p.Keeper || p.RunUntil > Tick, p.Keeper ? 6 : 4);
             if (p.Id == Carrier) return Carry(p, c);
             bool pending = p.IntentUntil >= Tick;
             // Ball chasers and receivers run to the earliest point where they can meet the ball.
@@ -28,8 +24,7 @@ namespace FootballSim
                 // A through ball is run onto: the receiver keeps going and meets it ahead of him, not by coming back.
                 V meet = Intercept(p, out float when, p.Id == Receiver && through && attack ? Direction(p.Team) : 0);
                 V to = meet - p.P;
-                c.Move = to.LengthSquared() < .0004f ? default : Limit(to * 4, 1);
-                c.Sprint = Len(to) > 2.5f || when > .6f || !attack;
+                c = Go(p, to, Len(to) > 2.5f || when > .6f || !attack, 16);
                 if (!pending && (!attack || p.Id != Receiver)) return c;
             }
             if (pending)
@@ -42,6 +37,14 @@ namespace FootballSim
             if (attack) return Carrier < 0 && Receiver == p.Id ? MeetCross(p, c) : c;
             if (Carrier >= 0) return p.Cooldown <= 0 && p.Slide == 0 ? Challenge(p, c, Players[Carrier]) : c;
             return chasing ? ChaseDown(p, c) : c;
+        }
+
+        // Run to a point and stop on it: speed falls with the distance left, so that the legs brake without overshoot. Going
+        // for the ball he brakes late. Without hurry a player jogs, and opens up to a sprint as the way gets longer.
+        static Command Go(Player p, V way, bool hurry, float brake = 4)
+        {
+            float far = Len(way), most = hurry ? p.Pace : Jog + (p.Pace - Jog) * Math.Clamp((far - 4) / 3, 0, 1);
+            return new Command { Move = far < .02f ? default : way / far * (Min(brake * far, most) / p.Pace), Sprint = true };
         }
 
         // A ball in the air is attacked in the box and headed on when an opponent is there too. With time, it is brought down.
@@ -395,7 +398,7 @@ namespace FootballSim
             if (distance >= 31) return;
             float xg = Xg(Ball.P, p.Team, p.Skill * (1 - .3f * pressure));
             // Inside the box a shot is rarely wrong: the alternatives are crowded and the chance is gone in a moment.
-            float value = xg * (InBox(Ball.P, dir) ? 1.8f + .8f * Tempo : 1.05f + .15f * Tempo) * Jitter(p.Team) - (1 - xg) * Loss;
+            float value = xg * (InBox(Ball.P, dir) ? 2.25f + .55f * Tempo : 1.3f) * Jitter(p.Team) - (1 - xg) * Loss;
             // A clear chance close in is always taken, whatever the tempo.
             if (xg > .3f) value = Max(value, xg * 2f);
             // Recycle a screened speculative attempt if the defenders have closed the lane.
@@ -406,8 +409,8 @@ namespace FootballSim
         // What giving the ball away costs beyond the ground lost: the rest of the move. A long match can afford patience.
         float Loss => .01f - .005f * Tempo;
 
-        // In a short match there is no time to build up patiently: ground gained counts for itself.
-        float Gain(int team, V dest) => .0022f * Tempo * (dest.X - Ball.P.X) * Direction(team);
+        // Ground gained counts for itself, and more in a short match, which leaves no time to build up patiently.
+        float Gain(int team, V dest) => (.0015f + .0014f * Tempo) * (dest.X - Ball.P.X) * Direction(team);
 
         // The gain if the ball arrives, less what the other side gains if it does not.
         float PassValue(int team, V dest, float safe, float risk) =>
