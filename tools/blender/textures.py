@@ -195,7 +195,7 @@ def kits():
         s.both(0, line + [(x, z + .010 + .0016 * i) for x, z in reversed(line)], 120)
     for side in (-1, 1):
         s.both(1, [(side * .19, .90), (side * .40, .90), (side * .40, 1.30), (side * .235, 1.30)], 255)
-    common(s, 0, "HARBOUR")
+    common(s, 0, "HARBOUR", .044)
     s.save("kit0.png")
     # Atlas: a broad sash.
     s = Sheet()
@@ -217,7 +217,7 @@ def kits():
         z = 1.40 - k * .075
         s.both(0, [(-.42, z), (.42, z), (.42, z - .040 + k * .0035), (-.42, z - .040 + k * .0035)], 255 - k * 26)
     s.sleeves(0, .05, .09)
-    common(s, 3, "ROVERS")
+    common(s, 3, "ROVERS", .048)
     s.save("kit3.png")
     # Goalkeepers: a faceted fade from the shoulders.
     s = Sheet()
@@ -226,7 +226,7 @@ def kits():
         for col in range(-8, 9):
             z, x = 1.56 - row * .045, col * .052 + (row % 2) * .026
             s.both(0, [(x, z), (x + .052, z), (x + .026, z - .045)], int(max(0, 235 - row * 19 - rng.integers(0, 50))))
-    common(s, 4, "KICK OFF", .050)
+    common(s, 4, "KICK OFF", .042)
     s.save("kit4.png")
 
 

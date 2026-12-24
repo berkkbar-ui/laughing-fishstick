@@ -1,4 +1,5 @@
 using Godot;
+using FootballSim;
 
 // A club: its colours and its eleven. The index in All is also the number of its kit sheet (tools/blender/textures.py).
 // All clubs and names are invented.
@@ -30,12 +31,7 @@ internal sealed class Fixture
     public Club Club(int team) => global::Club.All[Clubs[team]];
     public string Player(int id) => Club(id / 11).Squad[id % 11];
 
-    public FootballSim.Match Kickoff(uint seed)
-    {
-        var match = new FootballSim.Match(seed, (FootballSim.Shape)Shape[0], (FootballSim.Shape)Shape[1], HalfMinutes[Half] * 60);
-        // The level is the opponent's. Against the CPU the player's own team-mates stay at the baseline.
-        match.Level[0] = TwoPlayers ? Level : 2;
-        match.Level[1] = Level;
-        return match;
-    }
+    // The level is the opponent's. Against the CPU the player's own team-mates stay at Professional.
+    public Match Kickoff(uint seed) =>
+        new MatchSetup(seed, (Shape)Shape[0], (Shape)Shape[1], HalfMinutes[Half] * 60, true, TwoPlayers ? Level : 2, Level).Kickoff();
 }

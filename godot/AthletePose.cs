@@ -72,6 +72,7 @@ internal sealed partial class Athlete
         Smooth(now, dt, jump);
         rig.Solve(pose);
         LeanBody(p);
+        Shoulder(p);
         rig.Move(shift);
         ReachBall(p);
         Signal(p, dt, jump);
@@ -380,6 +381,20 @@ internal sealed partial class Athlete
         // The trunk returns half of the way upright and the head stays level.
         rig.Turn(Bone.Chest, new Quaternion(Vector3.Back, roll * .35f));
         rig.Turn(Bone.Neck, new Quaternion(Vector3.Back, roll * .5f));
+    }
+
+    // Shoulder to shoulder: the weight goes into the opponent and the arm on his side comes up between the two.
+    private void Shoulder(BodyFrame p)
+    {
+        float push = p.Brace * (1 - busy), w = Mathf.Abs(push);
+        if (w < .02f) return;
+        var tilt = new Quaternion(Vector3.Back, push * .15f);
+        rig.Move(tilt * rig.At[0] - rig.At[0]);
+        rig.Turn(Bone.Hips, tilt);
+        rig.Turn(Bone.Neck, new Quaternion(Vector3.Back, push * -.1f));
+        int side = push > 0 ? 0 : 1;
+        rig.Turn(Bone.Arm(side), new Quaternion(Vector3.Back, -.55f * push));
+        rig.Turn(Bone.Fore(side), new Quaternion(Vector3.Right, .5f * w));
     }
 
     private void ReachBall(BodyFrame p)

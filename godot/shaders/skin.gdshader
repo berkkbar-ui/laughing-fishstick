@@ -7,9 +7,16 @@ uniform vec3 hair : source_color = vec3(.05, .03, .02);
 uniform float crop = .8;
 uniform float beard = 0.;
 
+float noise(vec2 p) {
+	return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453);
+}
+
 void fragment() {
 	vec3 skin = texture(tone, UV).rgb;
 	vec3 m = texture(masks, UV).rgb;
+	// The hairline is ragged: single hairs reach past it and gaps open behind it.
+	float edge = m.r * (1. - m.r) * 4.;
+	m.r = clamp(m.r * m.r + edge * (noise(UV * vec2(900., 260.)) - .6) * .7, 0., 1.);
 	float cover = clamp(m.r * crop + m.g * beard, 0., .96);
 	// Cloth, hair and the jaw shade what lies under them. Lips are smoother than cheeks.
 	ALBEDO = mix(skin, hair * (.6 + .5 * dot(skin, vec3(.33))), cover);

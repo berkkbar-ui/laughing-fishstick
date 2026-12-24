@@ -6,7 +6,6 @@ using System.Collections.Generic;
 internal static class Bone
 {
     public const int Hips = 0, Spine = 1, Ribs = 2, Chest = 3, Neck = 4, Head = 5, Count = 22;
-    public static int Clav(int side) => 6 + 8 * side;
     public static int Arm(int side) => 7 + 8 * side;
     public static int Fore(int side) => 8 + 8 * side;
     public static int Hand(int side) => 9 + 8 * side;

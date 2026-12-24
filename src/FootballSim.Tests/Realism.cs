@@ -52,10 +52,11 @@ public class Realism(ITestOutputHelper log)
         return m;
     }).ToArray();
 
+    // Goals scatter by about 1.8 a match, so it takes sixty matches to place their mean within a quarter of a goal.
     [Fact]
-    public void ThirtyMatchesStayRealistic()
+    public void MatchesStayRealistic()
     {
-        var results = Enumerable.Range(1, 30).AsParallel().AsOrdered().Select(i => Play((uint)(i * 97 + 5), (Shape)(i % 3), (Shape)(i / 3 % 3))).ToArray();
+        var results = Enumerable.Range(1, 60).AsParallel().AsOrdered().Select(i => Play((uint)(i * 97 + 5), (Shape)(i % 3), (Shape)(i / 3 % 3))).ToArray();
         for (int i = 0; i < results.Length; i++)
         {
             var r = results[i];
@@ -70,7 +71,7 @@ public class Realism(ITestOutputHelper log)
         log.WriteLine($"goal distribution: {string.Join(' ', results.GroupBy(r => r.Goals).OrderBy(g => g.Key).Select(g => $"{g.Key}:{g.Count()}"))}");
         Assert.InRange(goals, 2.2, 3.0);
         Assert.InRange(sd, .9, 2.4);
-        Assert.True(results.Count(r => r.Goals == 0) <= 4, "too many goalless matches");
+        Assert.True(results.Count(r => r.Goals == 0) <= 8, "too many goalless matches");
         Assert.True(results.All(r => r.Goals <= 9), "no absurd scorelines");
         Assert.InRange(results.Average(r => r.Depth), 22, 50);
         Assert.InRange(results.Average(r => r.Width), 38, 62);

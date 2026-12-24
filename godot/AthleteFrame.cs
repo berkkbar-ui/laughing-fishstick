@@ -7,7 +7,7 @@ internal enum Gesture { None, Point, YellowCard, RedCard, Flag }
 
 // Everything the rig needs to show one player at one tick. Ages are seconds since an event; negative ages lead up to it.
 internal readonly record struct BodyFrame(Vector3 Position, float Heading, float Speed, float Course,
-    float Stride, float Lean, float Pitch, float Shield, bool Carry, bool Alert,
+    float Stride, float Lean, float Pitch, float Shield, float Brace, bool Carry, bool Alert,
     Touch Contact, Kick Kick, float Age, float Duration, float Power, Style Style, int Foot, Vector3 Target,
     bool Keeper, bool Slide, float Dive, float Altitude, int Hands, float Grip, bool Holding,
     float Gaze, float Nod, float Cheer, float Gloom, float Fall, float Stumble,
@@ -15,7 +15,7 @@ internal readonly record struct BodyFrame(Vector3 Position, float Heading, float
     Gesture Gesture, bool Hidden)
 {
     // Someone who only stands or walks.
-    public static BodyFrame Standing(Vector3 position, float heading) => new(position, heading, 0, heading, 0, 0, 0, 0, false, false,
+    public static BodyFrame Standing(Vector3 position, float heading) => new(position, heading, 0, heading, 0, 0, 0, 0, 0, false, false,
         Touch.None, Kick.None, 99, 1, 0, Style.Normal, 1, default, false, false, 0, 0, 0, 0, false, 0, 0, -1, -1, 99, 99, 0, 99, 0, default, Trick.None, 99,
         Gesture.None, false);
 
@@ -34,6 +34,7 @@ internal readonly record struct BodyFrame(Vector3 Position, float Heading, float
             Stride = Mathf.PosMod(a.Stride + d * t, Mathf.Tau),
             Lean = Mathf.Lerp(a.Lean, b.Lean, t),
             Pitch = Mathf.Lerp(a.Pitch, b.Pitch, t),
+            Brace = Mathf.Lerp(a.Brace, b.Brace, t),
             Course = Mathf.LerpAngle(a.Course, b.Course, t),
             Gaze = Mathf.Lerp(a.Gaze, b.Gaze, t),
             Nod = Mathf.Lerp(a.Nod, b.Nod, t),
@@ -112,7 +113,7 @@ internal sealed partial class Athlete
         }
         bool alert = p.Keeper ? far < 34 && match.Carrier != p.Id : p.Jockeying || p.Rushing && far < 3.5f;
         return new BodyFrame(World(p.P, 0), Mathf.Atan2(-face.X, face.Y), speed, speed > .05f ? Mathf.Atan2(-p.Velocity.X, p.Velocity.Y) : Mathf.Atan2(-face.X, face.Y),
-            p.Stride, Mathf.Atan(across) * .66f, Mathf.Atan(along) * .4f, p.Shield, p.Id == match.Carrier, alert,
+            p.Stride, Mathf.Atan(across) * .66f, Mathf.Atan(along) * .4f, p.Shield, p.Brace * p.BraceSide, p.Id == match.Carrier, alert,
             action, kick, (match.Tick - actionTick) / 120f, duration, power, style, foot, target,
             p.Keeper, sliding, dive, altitude, hands, grip, p.Holding,
             gaze, nod, cheer, gloom, (match.Tick - p.FallTick) / 120f, (match.Tick - p.StumbleTick) / 120f,

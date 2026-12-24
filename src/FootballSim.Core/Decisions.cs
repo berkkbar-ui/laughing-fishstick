@@ -349,7 +349,7 @@ namespace FootballSim
             if (distance >= 34) return;
             float xg = Xg(Ball.P, p.Team, p.Skill * (1 - .3f * pressure));
             // Inside the box a shot is rarely wrong: the alternatives are crowded and the chance is gone in a moment.
-            float value = xg * (InBox(Ball.P, dir) ? (Quick ? 2.3f : 1.3f) : (Quick ? 1.35f : 1.0f)) * Jitter(p.Team);
+            float value = xg * (InBox(Ball.P, dir) ? (Quick ? 2.3f : 1.2f) : (Quick ? 1.35f : 1.0f)) * Jitter(p.Team);
             // A clear chance close in is always taken, whatever the tempo.
             if (xg > .3f) value = Max(value, xg * 2f);
             // Recycle a screened speculative attempt if the defenders have closed the lane.

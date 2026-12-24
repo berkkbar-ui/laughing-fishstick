@@ -14,9 +14,9 @@ namespace FootballSim
         // Hands stay inside these heights: rolling on the turf, and fingertips over the bar.
         const float LowHands = .15f, HighHands = 2.5f, JumpHands = 2.75f;
 
-        // Ticks from the strike to the first movement: 0.18 to 0.3 s by level, longer if he was still moving when it came.
+        // Ticks from the strike to the first movement: 0.16 to 0.28 s by level, longer if he was still moving when it came.
         // Face to face with the striker he does not wait to read it but spreads himself as the foot comes through.
-        int ReactionTicks(int team) => Level[team] switch { 0 => 36, 1 => 30, 2 => 25, _ => 21 } / (keeperGap < 5 ? 2 : 1) + (int)(Min(4, keeperPace) * 2);
+        int ReactionTicks(int team) => Level[team] switch { 0 => 34, 1 => 28, 2 => 23, _ => 19 } / (keeperGap < 5 ? 2 : 1) + (int)(Min(4, keeperPace) * 2);
         // The keeper's speed and his distance from the ball at the latest strike at his goal.
         float keeperPace, keeperGap;
 
@@ -161,7 +161,7 @@ namespace FootballSim
                 return;
             }
             float need = Max(0, Abs(across) - DiveReach(Math.Min(t, 30)) * .55f);
-            float push = Math.Clamp(need / Max(t * Dt, .12f) + .3f, 1.4f, 2.3f) * (.85f + .15f * k.Skill);
+            float push = Math.Clamp(need / Max(t * Dt, .12f) + .35f, 1.5f, 2.5f) * (.85f + .15f * k.Skill);
             k.Velocity = new V(k.Velocity.X * .3f, Sign(across) * push);
             GoDown(k, new V(0, Sign(across)), b.H, DiveTicks);
         }

@@ -1,5 +1,25 @@
 # Football Kick Off changelog
 
+## 0.4.0
+
+### Match play
+- Controls follow the FC and FIFA series: finesse, power, low and chipped shots, driven and lofted through balls, pass and go, fake shots, feints, rolls, stepovers, drag backs and spins, contain, second-man press and calling out the keeper.
+- The ball's drag drops sharply above about 9 to 16 m/s, as measured on real footballs. Spin bends and dips it, and bounces trade spin for pace.
+- Goalkeepers set themselves by the angle, come out to a lone attacker, stand up or go down at his feet, jump on the spot and dive with a reach and speed that fit their build.
+- A tackle is a duel decided by timing, angle, pace and strength. Shoulders push, and hard contact makes players stumble.
+- The computer counter-attacks, presses after losing the ball, takes defenders on, overlaps, shares out marking and varies its shots.
+- Matches are balanced over all pairings of formations.
+
+### Presentation
+- Ten new footballers with their own faces, builds and heights of 1.75 to 1.92 m, moved by motion capture: gaits, kicks, headers, dives, skills and celebrations.
+- New stadium, pitch, kits, ball, nets, crowd, light and sound.
+- Walk-out, line-ups, stadium flyover, replays from several angles, cards, set-piece cameras, half-time and full-time statistics.
+- New menus, scoreboard, radar and settings.
+
+### Engineering
+- Rollback netcode for two machines, tested over simulated lines. The online service and its menus follow in the next major update. See docs/multiplayer.md.
+- Tests are grouped by subject. Every asset can be rebuilt from its sources with one script each.
+
 ## 0.3.2
 
 ### Match play

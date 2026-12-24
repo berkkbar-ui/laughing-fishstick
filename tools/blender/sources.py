@@ -1,0 +1,71 @@
+"""Downloads what the asset scripts read into build/sources: about 450 MB, once.
+
+    python sources.py
+
+Git sources are pinned to a commit and the archive to its SHA-256. Licences are listed in CREDITS.txt.
+"""
+import hashlib
+import io
+import shutil
+import sys
+import tarfile
+import urllib.request
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+MPFB = "30c159e4632ce72a6c0c6ec9650987cf432608cc"
+CMU = "09a07f54f3bbb58797325f009282d0b2048a2871"
+PACK = ("https://github.com/Makehuman-2/MH2_Asset_Repository_CCO/releases/download/CC0/legacy-mh_system_CC0.zip",
+        "d38970b0a2a06dbcb2d3f55aa3d673c45bc88e7bd1f4afa0368a0782938d55bc")
+TAKES = "02_03 09_01 10_02 10_06 11_01 35_01 74_05 78_12 78_13 78_29 118_20 141_33".split()
+
+
+def fetch(url):
+    print(url)
+    with urllib.request.urlopen(url) as answer:
+        return answer.read()
+
+
+def fill(folder, write):
+    """Runs write on a temporary folder, so that a broken download never looks like a finished one."""
+    if folder.exists():
+        return
+    part = folder.with_name(folder.name + ".part")
+    shutil.rmtree(part, ignore_errors=True)
+    part.mkdir(parents=True)
+    write(part)
+    part.rename(folder)
+
+
+def body(folder):
+    """MPFB's base mesh, morph targets and weights."""
+    inside = f"mpfb2-{MPFB}/src/mpfb/data/"
+    with tarfile.open(fileobj=io.BytesIO(fetch(f"https://codeload.github.com/makehumancommunity/mpfb2/tar.gz/{MPFB}"))) as tar:
+        for member in tar.getmembers():
+            if member.isfile() and member.name.startswith(inside):
+                member.name = member.name[len(inside):]
+                tar.extract(member, folder, filter="data")
+
+
+def pack(folder):
+    """MakeHuman's own skins, eyes, hair and clothes."""
+    data = fetch(PACK[0])
+    if hashlib.sha256(data).hexdigest() != PACK[1]:
+        sys.exit("The MakeHuman pack is not the expected file")
+    zipfile.ZipFile(io.BytesIO(data)).extractall(folder)
+
+
+def takes(folder):
+    """The motion capture that moves.py cuts its clips from."""
+    for take in TAKES:
+        subject = int(take.split("_")[0])
+        url = f"https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/{CMU}/data/{subject:03d}/{take}.bvh"
+        (folder / f"{take}.bvh").write_bytes(fetch(url))
+
+
+if __name__ == "__main__":
+    home = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "build" / "sources"
+    fill(home / "mpfb", body)
+    fill(home / "makehuman", pack)
+    fill(home / "cmu", takes)

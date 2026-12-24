@@ -73,10 +73,12 @@ namespace FootballSim
             }
             p.Cooldown = 26;
             p.Down = 18;
-            // Clipping the carrier's standing leg from behind is a foul; from the front it is a fair miss.
-            if (c != null && Dist(foot, c.P) < .4f && V.Dot(c.Face, p.Face) > .5f && Rand() < .4f)
+            // A boot that misses the ball may find the carrier's leg: usually from behind, seldom from the front.
+            if (c != null && Dist(foot, c.P) < .55f && Rand() < TripRisk * Math.Clamp(.45f + .55f * V.Dot(c.Face, p.Face), .1f, 1))
                 Award(p, c);
         }
+
+        const float TripRisk = .4f;
 
         // The chance that a boot which reaches the ball also takes it: better the further the ball is from its carrier and
         // the more squarely he is met, worse against a body in the way, a stronger man or better feet.

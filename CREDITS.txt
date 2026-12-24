@@ -4,3 +4,22 @@ Work With Sounds / Torsten Nilsson, 8 September 2014
 https://commons.wikimedia.org/wiki/File:WWS_FootballAustriavs.Sweden.ogg
 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 Original recording used with looping, layering, pitch and level adjustments.
+
+Bodies, faces, hair, eyes and spectators' clothes
+MakeHuman base mesh, targets and system assets, and the weights of MPFB. The MakeHuman community
+https://github.com/makehumancommunity/mpfb2
+https://github.com/Makehuman-2/MH2_Asset_Repository_CCO
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+Morphed, fitted, reduced, repainted and rigged for this game.
+
+Motion capture
+The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.
+BVH conversion: https://github.com/una-dinosauria/cmu-mocap
+Free to use, also in products. The data itself may not be resold, even converted.
+Cut, looped, retargeted and combined with hand-made key poses.
+
+Typeface
+Barlow Condensed. Copyright 2017 The Barlow Project Authors
+https://github.com/jpt/barlow
+SIL Open Font License 1.1, in godot/fonts/OFL.txt

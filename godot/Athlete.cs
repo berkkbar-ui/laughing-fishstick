@@ -182,7 +182,7 @@ internal sealed partial class Athlete
                     m.SetShaderParameter("tone", Shaders.Picture($"skin{tone}.jpg"));
                     m.SetShaderParameter("masks", Shaders.Picture("skin_masks.png"));
                     m.SetShaderParameter("hair", hair);
-                    m.SetShaderParameter("crop", HairStyle[face] == "" ? id % 3 == 0 ? .25f : .86f : .8f);
+                    m.SetShaderParameter("crop", HairStyle[face] == "" ? id % 3 == 0 ? .25f : .86f : .55f);
                     m.SetShaderParameter("beard", (id * 5 + 3) % 7 switch { 0 or 1 => .72f, 2 or 3 => .3f, 4 => .16f, _ => 0 });
                     return m;
                 }

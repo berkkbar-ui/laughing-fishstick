@@ -1,7 +1,36 @@
 # Kick Off
-Run `dotnet build -c Release` and `dotnet test -c Release --logger "console;verbosity=detailed"` at the root with .NET SDK 11.0.101. Keep the 120 Hz rules, seeded randomness and metre/second math in src/FootballSim.Core independent of Godot. Preserve src/FootballSim.Tests contracts. Directory.Build.targets stages GLB fixtures under .build. The network contract lives in tools/network.
 
-Use Godot 4.8 .NET. Keep presentation, camera, HUD, device input and audio in godot/. Run `dotnet build godot/FootballKickOff.csproj`, `godot --headless --path godot --import` and `godot --headless --path godot -- --smoke` and `godot --headless --path godot -- --scenarios` (deterministic gameplay-driven animation checks in godot/Scenarios.cs). Verify the Windows export separately. Rebuild venue GLBs with `blender --background --python tools/blender/generate_all.py`. Rebuild the five skinned footballers, Blender files and godot/Moves.cs with `blender --background --factory-startup --python tools/blender/footballer.py -- squad`. Commit Godot import settings and UID files, exclude .godot caches and build outputs. Keep automated release cleanup restricted to this workflow's own releases. Keep Core and Godot code simple: prefer indexed loops and cached strings or buffers over per-tick or per-frame allocations, without changing 120 Hz feel or determinism.
+An 11-a-side football game: a deterministic simulation in C# and a Godot 4.8 .NET front end. It aims at the look, the controls and the flow of a television match in the FIFA tradition, with physics that hold up to measurement. Quality comes before quantity: finish the fundamentals, leave out what does not earn its place, and delete what a change makes redundant.
+
+## Layout
+- `src/FootballSim.Core`: the match. Metres, seconds, 120 ticks a second. `Match` is one partial class, one file per subject: Match (state and tick), Rules, Physics, Kicking, Contacts, Tackles, Control, Keeper, Vision, Tactics, Decisions, State (setup, copies, checksums). `Netplay` plays a match over a network.
+- `src/FootballSim.Tests`: tests grouped by subject. `Scenes.cs` sets up situations.
+- `godot`: presentation, input, sound. Game runs the stages, Tape records what is shown, Director and BroadcastCamera choose the pictures, Athlete* poses footballers from motion clips, Checks and Scenarios test the running game.
+- `tools/blender`: every model, texture and clip is made by these scripts. `tools/Lab` measures matches. `tools/publish.py` publishes.
+- `docs/multiplayer.md`: the design for online play.
+
+## Rules of the simulation
+- Core never refers to Godot. Presentation reads a match and never writes to it, except through `Command`.
+- The same `MatchSetup` and commands must give the same match on every processor: use `DetMath` and `MathGame`, never `MathF.Sin`, `Vector2.Lerp` and the like, and take chance only from the match's own generator. Multiplayer depends on it.
+- A tick allocates nothing. New state in `Match`, `Player`, `TeamState` or `TeamStats` must be copied by `Snapshot` and `Restore`.
+- The computer plays through the same kicks, contacts and limits as a person. Difficulty changes reactions and judgement, not physics.
+- After any change to gameplay, packets or `Command`, raise `Netplay.Protocol`.
+
+## Checks
+~~~sh
+dotnet build -c Release
+dotnet test -c Release --logger "console;verbosity=detailed"
+dotnet build godot/FootballKickOff.csproj
+godot --headless --path godot --import
+godot --headless --path godot -- --smoke
+godot --headless --path godot -- --scenarios
+~~~
+- `godot --path godot -- --stills=live:900,goal:200 --seed=5` saves pictures to the user data folder. Look at them after every visual change. `Checks.cs` lists the views.
+- `dotnet run -c Release --project tools/Lab -- play 30 2700` reports goals, shots, passes and more over 30 full matches. Run it before and after a change to gameplay.
+- Never loosen or delete an assertion just to pass. When an intended change moves a measured value, measure it anew and say so. Replace the golden hashes in `Determinism.cs` only for intended changes to gameplay.
+
+## Assets
+Run `python tools/blender/sources.py` once, then the script of the asset (Python 3.13 with `bpy`, `numpy` and `pillow`). Each script's docstring says what it writes. Edit clips in `Motions.blend` and run `motions.py -- export`. Commit the `.import` and `.uid` files, not `.godot`, `.build` or `build`. Clubs, players, sponsors and badges are invented: never use real ones. Every outside source goes in CREDITS.txt.
 
 ## Main branch
-Merge finished work into main locally and push main directly. Do not open a pull request unless the user asks for one.
+Merge finished work into main locally and push main directly. Do not open a pull request unless the user asks for one. README.md describes how to release.
