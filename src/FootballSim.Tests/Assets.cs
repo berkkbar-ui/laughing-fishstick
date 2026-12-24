@@ -29,6 +29,45 @@ public class Assets
         Assert.InRange(span, width - .002, width + .002);
     }
 
+    // A lost marker in a recording once flipped the passing foot over at the moment of the strike.
+    [Fact]
+    public void ClipsStayWithinWhatAJointCanDo()
+    {
+        using var reader = new BinaryReader(File.OpenRead(Path.Combine(FixtureRoot().FullName, "motion", "Motions.bin")));
+        Assert.Equal("FKM1", new string(reader.ReadChars(4)));
+        int count = reader.ReadInt32(), bones = reader.ReadInt32();
+        reader.ReadBytes(8);
+        var faults = new List<string>();
+        for (int c = 0; c < count; c++)
+        {
+            string name = new(reader.ReadChars(reader.ReadByte()));
+            int frames = reader.ReadInt32();
+            float rate = reader.ReadSingle();
+            reader.ReadBytes(13 + 12 * frames);
+            var q = new System.Numerics.Quaternion[frames * bones];
+            for (int i = 0; i < q.Length; i++)
+                q[i] = System.Numerics.Quaternion.Normalize(new(reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16()));
+            for (int f = 0; f < frames; f++)
+            {
+                // Toes point along -z at rest. An ankle bends about 60 degrees up when loaded and 75 down.
+                foreach (int foot in new[] { 12, 20 })
+                {
+                    var toes = System.Numerics.Vector3.Transform(-System.Numerics.Vector3.UnitZ, q[f * bones + foot]);
+                    double up = Math.Asin(Math.Clamp(toes.Y, -1, 1)) * 180 / Math.PI;
+                    if (up is > 60 or < -75 || toes.Z > 0) faults.Add($"{name} frame {f}: ankle {foot} at {up:F0} degrees");
+                }
+                // The fastest joint in football, the kicking knee, turns at about 2,200 degrees a second.
+                for (int b = 0; b < bones && f > 0; b++)
+                {
+                    double turn = 2 * Math.Acos(Math.Min(1, Math.Abs(System.Numerics.Quaternion.Dot(q[f * bones + b], q[(f - 1) * bones + b])))) * 180 / Math.PI * rate;
+                    if (turn > 3000) faults.Add($"{name} frame {f}: bone {b} turns at {turn:F0} degrees a second");
+                }
+            }
+        }
+        Assert.Equal(reader.BaseStream.Length, reader.BaseStream.Position);
+        Assert.True(faults.Count == 0, string.Join('\n', faults));
+    }
+
     [Theory]
     [InlineData("Footballer")]
     [InlineData("Footballer1")]

@@ -1,7 +1,8 @@
 <Project>
-  <!-- Stage GLB fixtures next to the test binary so AssetContract can read metre-scale exports. -->
+  <!-- Stage the exported models and clips next to the test binary for Assets.cs. -->
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'FootballSim.Tests'">
     <None Include="$(MSBuildThisFileDirectory)FootballSim.sln" Link="FootballSim.sln" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(MSBuildThisFileDirectory)godot/motion/Motions.bin" Link="motion/Motions.bin" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(MSBuildThisFileDirectory)godot/models/*.glb" Link="models/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

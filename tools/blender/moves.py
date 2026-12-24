@@ -15,7 +15,25 @@ RATE = 30
 
 
 def recording(name, ref, step=4):
-    return retarget(name, bvh.Recording((human.SOURCES / "cmu" / (name + ".bvh")).read_text(), 1, None, step), ref)
+    return mend_ankles(retarget(name, bvh.Recording((human.SOURCES / "cmu" / (name + ".bvh")).read_text(), 1, None, step), ref))
+
+
+def mend_ankles(clip, limit=50):
+    """Where a foot marker was lost, the recorded foot flips over. No ankle turns further than limit degrees from rest:
+    carry the foot across such frames from the last good one to the next."""
+    r = local(clip.rotation)
+    for b in (INDEX["Foot0"], INDEX["Foot1"]):
+        bad = np.degrees(np.linalg.norm(rotvec(r[:, b]), axis=-1)) > limit
+        # The frames next to a flip are on their way into it.
+        bad = np.convolve(bad, np.ones(3), "same") > 0
+        good = np.flatnonzero(~bad)
+        for f in np.flatnonzero(bad):
+            after = np.searchsorted(good, f)
+            a, c = good[max(after - 1, 0)], good[min(after, len(good) - 1)]
+            turn = rotvec(r[a, b].T @ r[c, b])
+            r[f, b] = r[a, b] @ from_rotvec(turn * ((f - a) / (c - a) if c > a else 0))
+    clip.rotation = world(r)
+    return clip
 
 
 def soften_feet(clip):
