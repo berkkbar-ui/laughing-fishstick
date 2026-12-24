@@ -76,6 +76,22 @@ public static class Scenes
         return m;
     }
 
+    // Somebody who runs about, passes, shoots, tackles and tries things.
+    public static Command Hands(Random dice, ref Command held)
+    {
+        if (dice.Next(20) == 0) held.Move = MathGame.Limit(new V(dice.NextSingle() * 2 - 1, dice.NextSingle() * 2 - 1), 1);
+        if (dice.Next(40) == 0) held.Sprint = !held.Sprint;
+        if (dice.Next(90) == 0) held.Contain = !held.Contain;
+        var c = held;
+        if (dice.Next(45) == 0) (c.Action, c.Power) = ((Act)dice.Next(1, 10), dice.NextSingle());
+        if (dice.Next(200) == 0) (c.Trick, c.Look) = ((Trick)dice.Next(1, 8), MathGame.Unit(new V(dice.NextSingle() - .5f, dice.NextSingle() - .5f)));
+        if (dice.Next(400) == 0) c.Call = (Call)dice.Next(1, (int)Call.Join + 1);
+        if (dice.Next(3) == 0) c.Style = (Style)dice.Next(0, 8);
+        (c.GiveGo, c.Press, c.Pull, c.Rush, c.Jockey) = (dice.Next(9) == 0, dice.Next(9) == 0, dice.Next(40) == 0, dice.Next(60) == 0, dice.Next(9) == 0);
+        c.Skip = dice.Next(60) == 0;
+        return c;
+    }
+
     public static void Invoke(Match m, string name, params object[] args) =>
         typeof(Match).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(m, args);
 }

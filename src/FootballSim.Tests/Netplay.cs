@@ -43,19 +43,6 @@ public class NetplayTests
 
     private static readonly MatchSetup Setup = new(77, Shape.FourThreeThree, Shape.FourFourTwo, 60, false, 2, 2);
 
-    // Somebody who runs about, passes, shoots, tackles and tries things.
-    private static Command Hands(Random dice, ref Command held)
-    {
-        if (dice.Next(20) == 0) held.Move = MathGame.Limit(new V(dice.NextSingle() * 2 - 1, dice.NextSingle() * 2 - 1), 1);
-        if (dice.Next(40) == 0) held.Sprint = !held.Sprint;
-        if (dice.Next(90) == 0) held.Contain = !held.Contain;
-        var c = held;
-        if (dice.Next(45) == 0) (c.Action, c.Power) = ((Act)dice.Next(1, 9), dice.NextSingle());
-        if (dice.Next(200) == 0) (c.Trick, c.Look) = ((Trick)dice.Next(1, 7), new V(0, 1));
-        c.Skip = dice.Next(60) == 0;
-        return c;
-    }
-
     [Theory]
     [InlineData(0, 0, 0)]
     [InlineData(4, 2, .02)]
@@ -72,10 +59,10 @@ public class NetplayTests
         // The guest's program started later and its clock runs one part in two hundred fast.
         for (; wan.Now < 60000 && !(host.Settled!.State == Phase.Finished && guest.Settled?.State == Phase.Finished); wan.Now++)
         {
-            if (!host.Advance(Hands(a, ref left)) && host.Link == Link.Playing) stalls++;
+            if (!host.Advance(Scenes.Hands(a, ref left)) && host.Link == Link.Playing) stalls++;
             if (wan.Now < 50) continue;
-            guest.Advance(Hands(b, ref right));
-            if (wan.Now % 200 == 0) guest.Advance(Hands(b, ref right));
+            guest.Advance(Scenes.Hands(b, ref right));
+            if (wan.Now % 200 == 0) guest.Advance(Scenes.Hands(b, ref right));
             if (host.Settled.Tick != guest.Settled!.Tick) continue;
             Assert.Equal(host.Settled.Checksum(), guest.Settled.Checksum());
             compared++;
@@ -98,7 +85,7 @@ public class NetplayTests
         var guest = new Netplay(wan.End(1));
         Random a = new(1), b = new(2);
         Command left = default, right = default;
-        for (; wan.Now < 3000; wan.Now++) { host.Advance(Hands(a, ref left)); guest.Advance(Hands(b, ref right)); }
+        for (; wan.Now < 3000; wan.Now++) { host.Advance(Scenes.Hands(a, ref left)); guest.Advance(Scenes.Hands(b, ref right)); }
         Assert.Equal((0, 0), (host.Rollbacks, guest.Rollbacks));
         Assert.InRange(host.Ahead, 0, 4);
     }

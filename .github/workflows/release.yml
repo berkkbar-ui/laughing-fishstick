@@ -29,6 +29,19 @@ jobs:
         env:
           DOTNET_EnableAVX2: "0"
 
+  # A match between two machines sends only commands, so every processor must play the same match.
+  processors:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, macos-15, windows-11-arm, windows-2025, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+      - run: dotnet test --project src/FootballSim.Tests -c Release --output Detailed --filter-class "*Determinism" --filter-class "*NetplayTests"
+
   game:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
