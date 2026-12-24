@@ -312,7 +312,7 @@ namespace FootballSim
         static float Marksman(Player p, Kick kind, float distance) => kind switch
         {
             Kick.Volley => 1.6f * p.Is(Stat.Volleys),
-            Kick.Header => p.Is(Stat.Heading),
+            Kick.Header => 1.25f * p.Is(Stat.Heading),
             _ => 1.4f * p.Is(Stat.Finishing) + (p.Is(Stat.LongShots) - 1.4f * p.Is(Stat.Finishing)) * Math.Clamp((distance - 15) / 5, 0, 1)
         };
 

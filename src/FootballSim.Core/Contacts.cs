@@ -14,7 +14,7 @@ namespace FootballSim
         bool TooSoon(Player p) => Last >= 0 && p.Team != Last / 11 && Tick - Players[Last].LastAction < Reflex && Players[Last].Contact is Touch.Instep or Touch.Laces or Touch.Header;
 
         // How much further than others a man gets a foot to a pass that is not meant for him.
-        static float Steal(Player p) => .11f * p.Is(Stat.Interceptions) + (p.Has(Talent.Reader) ? .1f : 0);
+        static float Steal(Player p) => .18f * p.Is(Stat.Interceptions) + (p.Has(Talent.Reader) ? .1f : 0);
 
         // Loose ball: the nearest player who can legally play it brings it under control, heads, chests or blocks it.
         void Loose()

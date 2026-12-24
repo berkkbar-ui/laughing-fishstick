@@ -119,7 +119,7 @@ namespace FootballSim
                         if (p.SentOff || p.Cooldown > 20 || p.Slide > 0) continue;
                         // Nobody runs faster than ten metres a second: most are ruled out without the exact sum.
                         if (Dist(p.P, b.P) * .1f > first + .06f) continue;
-                        float there = Arrive(p, b.P, .6f, Max(0, .12f - .12f * p.Is(Stat.Interceptions) - (p.Has(Talent.Reader) ? .06f : 0)) + .3f * p.Strange);
+                        float there = Arrive(p, b.P, .6f + .25f * p.Is(Stat.Interceptions), Max(0, .12f - .12f * p.Is(Stat.Interceptions) - (p.Has(Talent.Reader) ? .06f : 0)) + .3f * p.Strange);
                         if (there < first) { first = there; best = i; }
                     }
                     if (best >= 0)
@@ -322,10 +322,10 @@ namespace FootballSim
             var mark = Players[marked];
             // Goal-side and a step off: tight near goal or on a runner, zonal in midfield.
             float own = mark.P.X * dir;
-            float gap = (own < -30 ? 1.4f : own < -15 ? 2.1f : hunting ? 2.2f : 3.4f) * (1 - .4f * p.Is(Stat.Marking)) * (Plays(p, Role.StepsOut) ? .65f : 1);
+            float gap = (own < -30 ? 1.4f : own < -15 ? 2.1f : hunting ? 2.2f : 3.4f) * (1 - .5f * p.Is(Stat.Marking)) * (Plays(p, Role.StepsOut) ? .65f : 1);
             V goalSide = mark.P + mark.Velocity * (.25f + .15f * p.Is(Stat.Marking)) + Unit(goal - mark.P) * gap + Unit(b - mark.P) * .6f;
             float w = Bursting(mark) ? .84f : own < -30 ? .8f : own < -10 ? .7f : .4f;
-            w += .13f * p.Is(Stat.Marking) - .35f * p.Strange + (Plays(p, Role.StepsOut) ? .15f : 0);
+            w += .24f * p.Is(Stat.Marking) - .35f * p.Strange + (Plays(p, Role.StepsOut) ? .15f : 0);
             if (Dist(mark.P, b) > 30) w *= .4f;
             return Lerp(zone, goalSide, Math.Clamp(w + .04f * (Level[team] - 2), 0, .9f));
         }
