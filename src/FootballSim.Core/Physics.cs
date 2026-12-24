@@ -66,7 +66,6 @@ namespace FootballSim
         Shot,
         Volley,
         Header,
-        Clear,
         Throw,
         Punt
     }
@@ -142,6 +141,10 @@ namespace FootballSim
         public static V Reflect(V v, V n) => v - 2 * V.Dot(v, n) * n;
         // Closed form for dv/dt = -a - k v². Clamp at rest.
         public static float Launch(float d, float residual) => Sqrt((residual * residual + RollDecel / Drag) * Exp(2 * Drag * d) - RollDecel / Drag);
+        // Forward speed of a lofted pass over a distance: it leaves the boot at about 32 degrees and hangs over the opponents
+        // in between. Whipped crosses and driven balls fly flatter.
+        public static float Loft(float d) => Max(10, Sqrt(d * 7.8f));
+        public static float Whip(float d) => Max(11, Sqrt(d * 12));
         public static float Roll(float s, float t)
         {
             float u = Atan(s * Sqrt(Drag / RollDecel));
@@ -165,7 +168,7 @@ namespace FootballSim
         public const float KickReach = .34f, KickSide = .11f, PlantSide = .19f;
         public static V ContactPoint(V p, V face, int foot, Kick kind)
         {
-            float reach = kind switch { Kick.Header => .16f, Kick.Volley => .52f, Kick.Throw => .3f, Kick.Punt => .45f, Kick.Clear => .4f, _ => KickReach };
+            float reach = kind switch { Kick.Header => .16f, Kick.Volley => .52f, Kick.Throw => .3f, Kick.Punt => .45f, _ => KickReach };
             float side = kind is Kick.Header or Kick.Throw ? 0 : kind == Kick.Volley ? .2f : KickSide;
             return p + face * reach + Left(face) * (foot == 0 ? side : -side);
         }
@@ -183,7 +186,6 @@ namespace FootballSim
             Kick.Shot => 25 + (int)(7 * power),
             Kick.Volley => 18,
             Kick.Header => 14,
-            Kick.Clear => 24,
             Kick.Throw => 36,
             Kick.Punt => 44,
             _ => 20
@@ -351,6 +353,8 @@ namespace FootballSim
         public float Pace, Skill, Strength = 1, Balance = 1, Brace, BraceSide;
         public Touch Contact;
         public bool Rushing;
+        // A CPU carrier keeping the ball until something better turns up.
+        public bool Holds;
         public float Stride, Shield, Stamina = 1;
         // Preferred foot: 0 left, 1 right. WeakFoot scales accuracy with the other foot (0..1).
         public int Foot = 1;

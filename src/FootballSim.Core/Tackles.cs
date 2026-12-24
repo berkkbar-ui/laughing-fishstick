@@ -78,14 +78,14 @@ namespace FootballSim
                 Award(p, c);
         }
 
-        const float TripRisk = .4f;
+        const float TripRisk = .8f;
 
         // The chance that a boot which reaches the ball also takes it: better the further the ball is from its carrier and
         // the more squarely he is met, worse against a body in the way, a stronger man or better feet.
         float Duel(Player p, Player c)
         {
             float exposed = Dist(Ball.P, c.P), front = V.Dot(Unit(p.P - c.P), c.Face);
-            return Math.Clamp(.46f + .8f * (exposed - .55f) + .12f * front - .4f * c.Shield + .5f * (p.Strength - c.Strength) + .9f * (p.Skill - c.Skill), .08f, .92f);
+            return Math.Clamp(.5f + .8f * (exposed - .55f) + .12f * front - .4f * c.Shield + .5f * (p.Strength - c.Strength) + .9f * (p.Skill - c.Skill), .08f, .92f);
         }
 
         void SlideStep(Player p)
@@ -128,7 +128,7 @@ namespace FootballSim
                     Teams[loser.Team].Dispossessed++;
                 }
             }
-            Carrier = passer = shooter = Receiver = -1;
+            Carrier = passer = shooter = striker = Receiver = -1;
             Last = p.Id;
             p.LastAction = Tick;
             p.Contact = Touch.Tackle;

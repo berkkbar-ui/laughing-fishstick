@@ -34,7 +34,7 @@ namespace FootballSim
             float dist = Dist(goal, b), depth = End + b.X * dir;
             k.Rushing = false;
             var foe = Carrier >= 0 && Carrier / 11 != team ? Players[Carrier] : null;
-            if (!attack && shooter >= 0 && Tick - shotTick < 240)
+            if (shooter >= 0 && b.X * dir < 0 && Ball.Velocity.X * dir < 0 && Tick - shotTick < 240)
             {
                 // Hold until the shot has been read. After that KeeperReact has the say.
                 if (Tick - shotTick < ReactionTicks(team)) k.Target = k.P;
@@ -71,9 +71,11 @@ namespace FootballSim
             }
             else if (foe != null && dist < 23 && Alone(foe, goal))
             {
-                // Close him down, then stand tall two strides away and make him decide.
-                k.Rushing = Dist(k.P, b) > 3.4f;
-                k.Target = k.Rushing ? b + Unit(goal - b) * 2.4f : k.P;
+                // Close him down and stand tall two strides away, but no further out than he can still guard the goal from:
+                // nearer the line when the attacker has a team-mate to square it to.
+                float brave = Min(dist - 2.4f, Outlet(foe, goal) ? 4.5f : 9);
+                k.Rushing = Dist(k.P, goal) < brave - 1;
+                k.Target = Dist(k.P, b) > 2.4f ? goal + Unit(b - goal) * brave : k.P;
             }
         }
 
@@ -102,6 +104,17 @@ namespace FootballSim
             return false;
         }
 
+        // Somebody else near the goal who is free to finish.
+        bool Outlet(Player foe, V goal)
+        {
+            for (int i = foe.Team * 11 + 1; i < foe.Team * 11 + 11; i++)
+            {
+                var q = Players[i];
+                if (i != foe.Id && !q.SentOff && Dist(q.P, goal) < 20 && Abs(q.P.Y) < 14 && Space(foe.Team, q.P) > 1.8f) return true;
+            }
+            return false;
+        }
+
         // Clean through: no defender is in the way or about to be.
         bool Alone(Player foe, V goal)
         {
@@ -122,12 +135,20 @@ namespace FootballSim
         void KeeperReact(Player k)
         {
             int g = -Direction(k.Team);
+            if (shooter < 0 && Carrier < 0 && Tick % 4 == 0 && Goalbound(g))
+            {
+                // A deflection or a stray touch is as good as a shot.
+                shooter = Last;
+                shotTick = Tick;
+                keeperPace = Len(k.Velocity);
+                keeperGap = Dist(k.P, Ball.P);
+            }
             if (shooter < 0)
             {
                 Smother(k);
                 return;
             }
-            if (Players[shooter].Team == k.Team || Last != shooter || k.DiveFor == shotTick || Tick - shotTick < ReactionTicks(k.Team)) return;
+            if (Ball.Velocity.X * g < 0 || Last != shooter || k.DiveFor == shotTick || Tick - shotTick < ReactionTicks(k.Team)) return;
             // Where the ball passes him.
             var b = Ball;
             int t = 0;
@@ -164,6 +185,21 @@ namespace FootballSim
             float push = Math.Clamp(need / Max(t * Dt, .12f) + .35f, 1.5f, 2.5f) * (.85f + .15f * k.Skill);
             k.Velocity = new V(k.Velocity.X * .3f, Sign(across) * push);
             GoDown(k, new V(0, Sign(across)), b.H, DiveTicks);
+        }
+
+        // Whether a loose ball left alone goes into the goal at this end within a second and a half.
+        bool Goalbound(int end)
+        {
+            if (Ball.Velocity.X * end < 3 || Ball.P.X * end < 25) return false;
+            // A team-mate's pass is his to take with his feet.
+            if (Direction(Last / 11) != end && Players[Last].Contact == Touch.Instep) return false;
+            var b = Ball;
+            for (int i = 0; i < 180; i++)
+            {
+                b.Step();
+                if (b.P.X * end >= End) return b.InMouth || Abs(b.P.Y) < Post && b.H < Bar;
+            }
+            return false;
         }
 
         // Spread himself at the feet of an attacker whose ball has run a little too far.
@@ -204,7 +240,7 @@ namespace FootballSim
             k.P.X = Math.Clamp(k.P.X, -End - 1, End + 1);
             k.P.Y = Math.Clamp(k.P.Y, -Side, Side);
             if (k.Slide == 0) { k.Cooldown = jump ? 6 : 30; k.Down = jump ? 0 : 40; return; }
-            if (State is not (Phase.Play or Phase.Penalty or Phase.Shootout) || Last / 11 == k.Team || Carrier >= 0 && Carrier / 11 == k.Team || Carrier >= 0 && Players[Carrier].Holding) return;
+            if (State is not (Phase.Play or Phase.Penalty or Phase.Shootout) || Last == k.Id || Carrier >= 0 && Carrier / 11 == k.Team || Carrier >= 0 && Players[Carrier].Holding) return;
             V hands = DiveHands(k, age);
             float height = DiveHandHeight(k, age);
             bool reached = V.DistanceSquared(hands, Ball.P) < .28f * .28f && Abs(Ball.H - height) < .45f;

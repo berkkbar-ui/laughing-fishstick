@@ -20,7 +20,7 @@ namespace FootballSim
 
         static Touch TouchFor(Kick k) => k switch
         {
-            Kick.Shot or Kick.Volley or Kick.Punt or Kick.Clear => Touch.Laces,
+            Kick.Shot or Kick.Volley or Kick.Punt => Touch.Laces,
             Kick.Header => Touch.Header,
             _ => Touch.Instep
         };
@@ -41,7 +41,7 @@ namespace FootballSim
             if (kind is Kick.Shot or Kick.Volley || (kind == Kick.Header && cmd.Action == Act.Shoot))
                 return Unit(new V(dir * End, human ? cmd.Move.Y * 2.5f : 0) - Ball.P);
             if (!human && p.PlanTarget >= 0) return Unit(p.PlanDest - Ball.P);
-            if (kind is Kick.Clear or Kick.Punt) return Unit(new V(dir, 0));
+            if (kind == Kick.Punt) return Unit(new V(dir, 0));
             if (human)
             {
                 int id = Choose(p, cmd.Move, true, cmd.Power);
@@ -97,7 +97,7 @@ namespace FootballSim
                 // Don't commit to a ball that would require reversing momentum faster
                 // than the 22 m/s² acceleration used by KickMotion.
                 // The body turns toward the strike direction at the wind-up turn rate (see KickMotion).
-                float turnAngle = Atan2(Cross2(p.Face, aimDir), V.Dot(p.Face, aimDir));
+                float turnAngle = Turn(p.Face, aimDir);
                 V face = Unit(Rotate(p.Face, Math.Clamp(turnAngle, -8 * Dt * k, 8 * Dt * k)));
                 int foot = ChooseFoot(p, p.Face, Ball.P - p.P, aimDir);
                 V need = b.P - ContactPoint(default, face, foot, at);
@@ -146,7 +146,7 @@ namespace FootballSim
                 p.Move(order, Ball.P);
                 return;
             }
-            float angle = Atan2(Cross2(p.Face, p.KickDir), V.Dot(p.Face, p.KickDir));
+            float angle = Turn(p.Face, p.KickDir);
             float turn = Dt * (own ? 11f : 8f);
             p.Face = Unit(Rotate(p.Face, Math.Clamp(angle, -turn, turn)));
             if (own)
@@ -175,7 +175,7 @@ namespace FootballSim
         {
             if (p.Holding) { HoldBall(p); return; }
             int k = Math.Max(1, p.KickStrike - Tick);
-            float angle = Atan2(Cross2(p.Face, p.KickDir), V.Dot(p.Face, p.KickDir));
+            float angle = Turn(p.Face, p.KickDir);
             V face = Unit(Rotate(p.Face, Math.Clamp(angle, -9 * Dt * k, 9 * Dt * k)));
             V contact = ContactPoint(p.P + p.Velocity * (k * Dt), face, p.KickFoot, p.KickKind);
             V v = (contact - Ball.P) / (k * Dt);
@@ -236,7 +236,8 @@ namespace FootballSim
             if (passer >= 0 && passer != p.Id && passer / 11 == t) stats.Completed++;
             Carrier = -1;
             Last = p.Id;
-            Receiver = passer = shooter = -1;
+            Receiver = passer = shooter = striker = -1;
+            if (p.Keeper && kind is Kick.Throw or Kick.Punt) released = Tick + Reflex;
             offside = 0;
             var origin = restartKind;
             restartKind = Phase.Play;
@@ -273,14 +274,14 @@ namespace FootballSim
             if (distance > 20) stats.LongShots++;
             if (kind == Kick.Header) stats.Headers++;
             if (kind == Kick.Volley) stats.Volleys++;
-            shooter = p.Id;
+            shooter = striker = p.Id;
             shotTick = Tick;
             keeperPace = Len(Players[(1 - t) * 11].Velocity);
             keeperGap = Dist(Players[(1 - t) * 11].P, Ball.P);
 
             float aim = ShotAim(p, kind, toGoal, distance);
             float spread = (2.0f + distance * .2f) * (1.65f - composure)
-                * (human ? .43f : Level[t] switch { 0 => .72f, 1 => .55f, 2 => .43f, _ => .36f });
+                * (human ? .43f : Level[t] switch { 0 => .8f, 1 => .62f, 2 => .5f, _ => .43f });
             float error = Math.Clamp((Rand() + Rand() + Rand() - 1.5f) * 2 * spread, -Post * 2.2f, Post * 2.2f);
             error *= Min(1.3f, distance / Max(1, Abs(toGoal.X)));
             float power = human ? p.KickPower : Math.Clamp(.45f + .3f * composure + Max(0, distance - 14) * .02f, 0, 1);
@@ -311,7 +312,7 @@ namespace FootballSim
             // The inside of the right foot bends the ball to the left, that of the left foot to the right.
             float inside = p.KickFoot == 1 ? 1 : -1;
             float corner = .35f + 1.45f * Rand();
-            if (kind == Kick.Header) return new ShotShape(12 + 6 * power, .3f + 1.5f * Rand(), 0, 0, 1);
+            if (kind == Kick.Header) return new ShotShape(12 + 6 * power, .3f + 1.5f * Rand(), 0, 0, 2.2f);
             if (kind == Kick.Volley) return new ShotShape(18 + 10 * power + 3 * composure, corner, 6 * inside, 12, 1.1f);
             return p.KickStyle switch
             {
@@ -371,7 +372,10 @@ namespace FootballSim
             return false;
         }
 
-        static bool Airborne(Kick kind) => kind is Kick.Loft or Kick.Cross or Kick.Punt or Kick.Clear;
+        // The angle from one direction to another, left positive.
+        static float Turn(V from, V to) => Atan2(Cross2(from, to), V.Dot(from, to));
+
+        static bool Airborne(Kick kind) => kind is Kick.Loft or Kick.Cross or Kick.Punt;
 
         // The passing family: destination, technique and pace.
         void Send(Player p, Kick kind, float composure, Phase origin)
@@ -387,18 +391,19 @@ namespace FootballSim
             {
                 Kick.Throw => Max(7, Sqrt(d * Gravity * .9f)),
                 Kick.Punt => Max(18, Sqrt(d * 10.5f)),
-                _ when air => Max(11, Sqrt(d * 12)),
+                Kick.Loft when p.KickStyle != Style.Driven => Loft(d),
+                _ when air => Whip(d),
                 _ => Launch(d, residual)
             };
             // The boot can only send the ball within about 75 degrees of where the body faces (inside or outside of the foot).
-            if (kind is not (Kick.Throw or Kick.Punt) && delta.LengthSquared() > .01f)
-            {
-                float off = Atan2(Cross2(p.Face, delta), V.Dot(p.Face, delta));
-                if (Abs(off) > 1.3f) { delta = Rotate(p.Face, Sign(off) * 1.3f) * Len(delta); composure *= .8f; }
-            }
-            float err = (Rand() - .5f) * (.04f + .17f * (1 - composure)) * (human ? .45f : 1);
+            const float widest = 1.3f;
+            bool boot = kind is not (Kick.Throw or Kick.Punt) && delta.LengthSquared() > .01f;
+            if (boot && Abs(Turn(p.Face, delta)) > widest) composure *= .8f;
+            float err = (Rand() + Rand() - 1) * (.1f + .6f * (1 - composure)) * (human ? .45f : 1) * (air ? 1.8f : 1);
             if (p.KickStyle == Style.Driven) err *= 1.35f;
             V aimed = Rotate(delta, err);
+            float off = Turn(p.Face, aimed);
+            if (boot && Abs(off) > widest) aimed = Rotate(p.Face, Sign(off) * widest) * d;
             float reach = Len(aimed);
             Ball.Spin = Ball.Top = 0;
             if (kind == Kick.Throw || kind == Kick.Punt || air)
@@ -437,12 +442,12 @@ namespace FootballSim
             if (!human && p.PlanTarget >= 0 && p.PlanTarget / 11 == t && !Players[p.PlanTarget].SentOff)
             {
                 id = p.PlanTarget;
-                if (p.PlanAct == Act.Through || kind == Kick.Cross) return p.PlanDest;
+                if (p.PlanAct == Act.Through || kind == Kick.Cross || Players[id].Keeper) return p.PlanDest;
                 // Lead a moving receiver by the flight time.
                 float flight = Dist(Ball.P, p.PlanDest) / (air ? 18 : 15);
                 return Lerp(p.PlanDest, Players[id].P + Players[id].Velocity * flight, .6f);
             }
-            if (!human && kind is Kick.Clear or Kick.Punt)
+            if (!human && kind == Kick.Punt)
             {
                 id = Choose(p, new V(dir, 0), false);
                 return id >= 0 ? Players[id].P + new V(dir * 6, 0) : Ball.P + new V(dir * 45, 0);

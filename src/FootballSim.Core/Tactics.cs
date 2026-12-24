@@ -19,7 +19,7 @@ namespace FootballSim
             float line = Line(team), speed = Len(Ball.Velocity);
             float urgency = Period % 2 == 1 && Remaining < half * .3f ? Sign(Teams[1 - team].Goals - Teams[team].Goals) * 4 : 0;
             V lead = b + Unit(Ball.Velocity) * Roll(speed, .38f);
-            float first = PickPressers(team, lead, speed);
+            PickPressers(team, lead, speed);
             if (!attack && Tick >= sides[team].ManualUntil && Dist(Players[Selected[team]].P, b) > 15)
                 Selected[team] = sides[team].Chaser;
             var carrier = Carrier >= 0 ? Players[Carrier] : Dead ? Players[Last] : null;
@@ -46,8 +46,8 @@ namespace FootballSim
             }
         }
 
-        // The two outfield players nearest the ball become chaser and cover. Returns the chaser's squared distance.
-        float PickPressers(int team, V lead, float speed)
+        // The two outfield players nearest the ball become chaser and cover. 
+        void PickPressers(int team, V lead, float speed)
         {
             float first = 99999, second = 99999;
             for (int i = team * 11 + 1; i < team * 11 + 11; i++)
@@ -70,7 +70,38 @@ namespace FootballSim
                     sides[team].Cover = i;
                 }
             }
-            return first;
+            if (Carrier < 0 && !Dead && Receiver >= 0 && Receiver / 11 != team && Tick - Players[Last].LastAction >= 28 - 5 * Level[team]) StepIn(team);
+        }
+
+        // Reading a pass: the defender who can get to its path before the receiver does steps in and goes for it.
+        void StepIn(int team)
+        {
+            const int stride = 6;
+            var b = Ball;
+            var to = Players[Receiver];
+            for (int k = 0; k < 26; k++)
+            {
+                float t = k * stride * Dt;
+                if (b.H < 1.3f)
+                {
+                    int best = -1;
+                    float first = t;
+                    for (int i = team * 11 + 1; i < team * 11 + 11; i++)
+                    {
+                        var p = Players[i];
+                        if (p.SentOff || p.Cooldown > 20 || p.Slide > 0) continue;
+                        float there = Arrive(p, b.P, .6f, 0);
+                        if (there < first) { first = there; best = i; }
+                    }
+                    if (best >= 0)
+                    {
+                        if (best != sides[team].Chaser) { sides[team].Cover = sides[team].Chaser; sides[team].Chaser = best; }
+                        return;
+                    }
+                    if (Arrive(to, b.P, .8f, 0) <= t) return;
+                }
+                for (int i = 0; i < stride; i++) b.Step();
+            }
         }
 
         // Plan one run in behind per think when the carrier can play forward.
@@ -180,8 +211,10 @@ namespace FootballSim
             float bx = b.X * dir;
             if (p.Id == sides[team].Chaser)
             {
+                // A keeper with the ball in his hands is left alone.
+                if (carrier is { Holding: true, Keeper: true }) return carrier.P + new V(-dir * 11, 0);
                 V threat = carrier != null ? carrier.P + carrier.Velocity * .3f : lead;
-                return threat + Unit(goal - threat) * (carrier == null ? 0 : bx < -22 || Hunting(team) ? 1.4f : 1.9f);
+                return threat + Unit(goal - threat) * (carrier == null ? 0 : (bx < -22 || Hunting(team) ? 1 : 1.35f));
             }
             bool hunting = Hunting(team);
             if (p.Id == sides[team].Cover && bx < 25)
@@ -196,9 +229,9 @@ namespace FootballSim
             var mark = Players[marked];
             // Goal-side and a step off: tight near goal or on a runner, zonal in midfield.
             float own = mark.P.X * dir;
-            float gap = own < -30 ? 1.8f : own < -15 ? 2.6f : hunting ? 2.8f : 4.2f;
+            float gap = own < -30 ? 1.4f : own < -15 ? 2.1f : hunting ? 2.2f : 3.4f;
             V goalSide = mark.P + mark.Velocity * .25f + Unit(goal - mark.P) * gap + Unit(b - mark.P) * .6f;
-            float w = Bursting(mark) ? .7f : own < -30 ? .48f : own < -15 ? .4f : .3f;
+            float w = Bursting(mark) ? .84f : own < -30 ? .58f : own < -15 ? .48f : .36f;
             if (Dist(mark.P, b) > 30) w *= .4f;
             return Lerp(zone, goalSide, Math.Clamp(w + .04f * (Level[team] - 2), 0, .9f));
         }

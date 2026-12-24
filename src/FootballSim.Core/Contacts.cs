@@ -8,6 +8,11 @@ namespace FootballSim
     // Ball reception: who reaches a loose ball, and what the first contact does to it.
     public sealed partial class Match
     {
+        // Nobody reacts to a ball within a fifth of a second of the strike: until then it can only run into an opponent's body.
+        const int Reflex = 24;
+        const float Body = .36f;
+        bool TooSoon(Player p) => Last >= 0 && p.Team != Last / 11 && Tick - Players[Last].LastAction < Reflex && Players[Last].Contact is Touch.Instep or Touch.Laces or Touch.Header;
+
         // Loose ball: the nearest player who can legally play it brings it under control, heads, chests or blocks it.
         void Loose()
         {
@@ -16,13 +21,15 @@ namespace FootballSim
             for (int i = 0; i < 22; i++)
             {
                 var p = Players[i];
-                if (p.SentOff || p.Cooldown > 0 || p.Slide > 0 || p.Kicking(Tick)) continue;
+                if (p.SentOff || p.Cooldown > 0 || p.Slide > 0 || p.Kicking(Tick) || Tick < released && p.Team != Last / 11) continue;
                 if (p.Id == Last && Tick - p.LastAction < 30 && p.Contact != Touch.Control && p.Contact != Touch.Chest) continue;
                 float d = V.DistanceSquared(p.P, Ball.P);
                 bool hands = Hands(p);
                 // Standing hands: generous for slow balls, tight for a struck shot the keeper has to react to.
-                float reach = hands ? (p.Rushing ? 1.3f : Len(Ball.Velocity) > 16 ? .45f : 1.0f) : p.Id == Receiver ? .85f : .68f;
+                float reach = hands ? (p.Rushing ? 1.3f : Len(Ball.Velocity) > 16 ? .45f : 1.0f) : p.Id == Receiver ? .85f : TooSoon(p) ? Body : .68f;
                 float top = hands ? 2.15f : 1.95f;
+                // With nobody near him, the receiver lets a high ball drop to chest or foot.
+                if (p.Id == Receiver && !hands && Ball.Lift < 0 && Space(p.Team, p.P) > 2) top = 1.45f;
                 if (Ball.H > top || d > reach * reach || d >= best) continue;
                 best = d;
                 hit = p.Id;
@@ -43,7 +50,7 @@ namespace FootballSim
             }
             var stats = Teams[t];
             float speed = Len(Ball.Velocity);
-            bool hands = Hands(p) && Last / 11 != t;
+            bool hands = Hands(p) && (Last / 11 != t || shooter >= 0);
             offside = 0;
             restartKind = Phase.Play;
             Selected[t] = p.Id;
@@ -53,15 +60,15 @@ namespace FootballSim
                 Gather(p, speed);
                 return;
             }
-            bool fresh = Last != p.Id, shot = shooter >= 0;
+            bool fresh = Last != p.Id, shot = shooter >= 0, struck = TooSoon(p);
             if (passer >= 0 && passer != p.Id && passer / 11 == t) stats.Completed++;
             else if (passer >= 0 && passer / 11 != t) stats.Interceptions++;
             Last = p.Id;
             Receiver = passer = shooter = -1;
             p.LastAction = Tick;
             // Time on the ball: a receiver in space settles and looks up before choosing; a pressed one acts quickly.
-            if (fresh) p.Decision = Tick + (human ? 0 : (int)((14 + 10 * (3 - Level[t])) + Rand() * 22 + Math.Min(Space(t, p.P), 8) * 7 + (Quick ? 0 : 60 + Rand() * 90)));
-            if (speed > 18 && fresh) Block(p, shot);
+            if (fresh) p.Decision = Tick + (human ? 0 : (int)((14 + 10 * (3 - Level[t])) + Rand() * 22 + Math.Min(Space(t, p.P), 8) * 7 + (1 - Tempo) * (60 + Rand() * 90)));
+            if (fresh && (struck && speed > 6 || speed > 18)) Block(p, shot);
             else if (Ball.H > 1.55f) NodOn(p, speed);
             else Cushion(p, cmd, human, speed);
         }

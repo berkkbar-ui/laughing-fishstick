@@ -257,7 +257,6 @@ internal sealed partial class Athlete
     {
         Kick.Volley or Kick.Punt => p.Target.Y > .45f ? Volley : Shot,
         Kick.Shot => p.Style switch { Style.Finesse => Drive, Style.Chip => Lob, _ => Shot },
-        Kick.Clear => Shot,
         Kick.Cross => Drive,
         Kick.Loft => Lob,
         _ => p.Power > .72f ? Drive : Pass

@@ -111,6 +111,10 @@ namespace FootballSim
         bool Hunting(int team) => holders != team && Level[team] > 0 && Tick - turnover < 420 + 60 * Level[team] && Ball.P.X * Direction(team) > -5;
         // The tick of the latest shot strike and the team that took it (for keepers and statistics).
         int shotTick = -1000;
+        // Who gets the goal when his shot goes in off somebody.
+        int striker = -1;
+        // Nobody may interfere with a keeper letting go of the ball: opponents cannot touch it before this tick.
+        int released = -1000;
 
         float Rand()
         {
@@ -118,9 +122,9 @@ namespace FootballSim
             return (seed >> 8) / 16777216f;
         }
 
-        // Short matches compress a game's events into minutes, as arcade football does; a regulation-length match
-        // plays at a patient, real-football tempo: longer on the ball, fewer speculative shots.
-        public bool Quick => half <= 120 * 300;
+        // Short matches compress a game's events into minutes, as arcade football does. From halves of five minutes (1) to
+        // forty-five (0) the sides take more time on the ball and wait longer for the right moment.
+        float Tempo => Sqrt(Math.Clamp((300f * 120 / half - .11f) / .89f, 0, 1));
 
         // Every physical contact with the ball (boot, head, hands) as it happens: tests and the presentation
         // use it to check and to synchronise contact. Not part of the simulation state.
@@ -354,6 +358,7 @@ namespace FootballSim
         {
             Teams[team].Goals++;
             conceding = 1 - team;
+            if (striker >= 0 && striker / 11 == team && Players[Last].Contact is Touch.Save or Touch.Block) Last = striker;
             State = Phase.Goal;
             pause = GoalBreak;
             Tell(Moment.Goal, Last);

@@ -77,13 +77,13 @@ namespace FootballSim
             nextSpot = spot;
             nextPenalty = penalty;
             advantageEnd = 0;
-            Carrier = Receiver = passer = shooter = -1;
+            Carrier = Receiver = passer = shooter = striker = -1;
             if (penalty) Tell(Moment.Penalty, team * 11 + 9);
         }
 
         void Restart(Phase state, int team, V spot)
         {
-            Carrier = Receiver = passer = shooter = -1;
+            Carrier = Receiver = passer = shooter = striker = -1;
             State = restartKind = state;
             pause = state switch { Phase.KickOff => 260, Phase.Throw => 130, Phase.FreeKick => 200, _ => 240 };
             Ball = new Ball { P = spot, H = R };

@@ -110,7 +110,7 @@ namespace FootballSim
         }
 
         // A receiver closed down on arrival rarely gets to use the position: discount by the space around it.
-        float Room(V dest, int team) => Math.Clamp(.4f + Space(team, dest) / 7f, .5f, 1);
+        float Room(V dest, int team) => Math.Clamp(.7f + Space(team, dest) / 14, .8f, 1);
 
         // Probability a pass from the ball to dest arrives: each opponent races the ball to points along its path.
         float PassSafety(Player p, V dest, float launch, bool air, int receiver)
@@ -126,6 +126,10 @@ namespace FootballSim
                 var o = Players[n];
                 if (o.SentOff || o.Team == p.Team) continue;
                 if (o.Keeper && !InBox(dest, dir) && !air) continue;
+                // A body right in front of the boot blocks the ball before anyone can react.
+                V rel = o.P - from;
+                float along = V.Dot(rel, path) / d, wide = Abs(Cross2(path, rel)) / d;
+                if (along is > 0 and < 2.4f && wide < .75f) safe *= wide < Body + .1f ? .15f : .6f;
                 float worst = 0;
                 for (int i = 1; i <= 6; i++)
                 {
@@ -144,6 +148,8 @@ namespace FootballSim
                 }
                 safe *= 1 - worst;
             }
+            // The longer it hangs, the less exact it is and the longer the receiver has to wait for it.
+            if (air) safe *= 1 - .006f * d;
             if (receiver >= 0)
             {
                 var q = Players[receiver];

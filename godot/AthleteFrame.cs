@@ -131,7 +131,7 @@ internal sealed partial class Athlete
             {
                 Kick.Header => Touch.Header,
                 Kick.Throw => Touch.Control,
-                Kick.Shot or Kick.Volley or Kick.Clear or Kick.Punt => Touch.Laces,
+                Kick.Shot or Kick.Volley or Kick.Punt => Touch.Laces,
                 _ => Touch.Instep
             };
             kick = p.KickKind;
