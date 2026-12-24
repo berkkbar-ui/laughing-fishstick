@@ -19,11 +19,19 @@ internal sealed class Foresight
     // Ticks looked ahead, and ticks from one look to the next.
     private const int Ahead = 14, Every = 2;
     private readonly Meeting[] next = new Meeting[22];
+    private readonly System.Numerics.Vector2[] pace = new System.Numerics.Vector2[22];
     private Match? copy;
+    // Looking ahead takes most of the time of a tick, which a check that only searches a match can save.
+    public bool Blind;
 
     public void Look(Match match, Command? home, Command? away)
     {
-        if (match.State != Phase.Play) { Array.Clear(next); return; }
+        if (match.State != Phase.Play || Blind)
+        {
+            Array.Clear(next);
+            foreach (var p in match.Players) pace[p.Id] = p.Velocity;
+            return;
+        }
         if (match.Tick % Every != 0) return;
         if (copy == null) copy = match.Snapshot(); else copy.Restore(match);
         Array.Clear(next);
@@ -34,10 +42,14 @@ internal sealed class Foresight
             foreach (var p in copy.Players)
                 if (p.TouchTick == copy.Tick && next[p.Id].Tick == 0) next[p.Id] = Meeting.Of(p, copy);
         }
+        foreach (var p in copy.Players) pace[p.Id] = p.Velocity;
     }
 
     // The first touch after a tick, if one is in sight.
     public Meeting? Next(int player, int tick) => next[player].Tick > tick ? next[player] : null;
+
+    // His velocity as far ahead as this looks.
+    public System.Numerics.Vector2 Pace(int player) => pace[player];
 
     // What somebody goes on doing: the sticks and the held buttons, but no press again.
     private static Command? Held(Command? given) => given is Command c ? Wire.Unpack(Wire.Held(Wire.Pack(c))) : null;

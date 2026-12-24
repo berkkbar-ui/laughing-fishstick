@@ -99,7 +99,7 @@ internal sealed class Stadium
     public static readonly string[] HourNames = ["Afternoon", "Evening", "Night"];
 
     // Shadows of the bowl itself fall in the sun only: the floodlights hang above everything that could be in their way.
-    private const uint Bowl = 2;
+    internal const uint Bowl = 2;
     private int hour = -1, detail = 2;
 
     public int Time

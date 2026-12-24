@@ -20,7 +20,7 @@ internal sealed class Tape
     public const int People = 22 + Officials.Count, Lag = 5, Length = 1440;
     private readonly Picture[] frames = new Picture[Length];
     private readonly Officials officials = new();
-    private readonly Foresight foresight = new();
+    public readonly Foresight Foresight = new();
     private Match match = null!;
     private Athlete[] cast = [];
     private ContactEvent? touch;
@@ -85,14 +85,16 @@ internal sealed class Tape
             float glad = Gladness(match.Players[i], out float gloom);
             frame.Bodies[i] = cast[i].Capture(match.Players[i], match, glad, gloom, hit?.Player == i ? hit : null);
         }
-        foresight.Look(match, home, away);
+        Foresight.Look(match, home, away);
         for (int i = 0; i < 22; i++)
         {
             bool now = match.Players[i].TouchTick == match.Tick;
-            if ((now ? Meeting.Of(match.Players[i], match) : foresight.Next(i, match.Tick)) is Meeting meeting)
+            if ((now ? Meeting.Of(match.Players[i], match) : Foresight.Next(i, match.Tick)) is Meeting meeting)
                 frame.Bodies[i] = Towards(frame.Bodies[i], meeting, match.Tick);
             // The pictures still to be shown know it for certain.
             for (int j = 1; now && j <= Lag; j++) At(Now - j).Bodies[i] = Towards(At(Now - j).Bodies[i], Meeting.Of(match.Players[i], match), match.Tick - j);
+            var pace = match.Players[i].Velocity;
+            if (pace.LengthSquared() > .01f) frame.Bodies[i] = frame.Bodies[i] with { Soon = System.Numerics.Vector2.Dot(Foresight.Pace(i), pace) / pace.Length() };
             BackFill(match.Players[i], frame.Bodies[i], hit?.Player == i);
         }
         officials.Step(match, frame.Bodies.AsSpan(22));

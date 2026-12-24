@@ -45,6 +45,7 @@ internal sealed partial class Athlete
         FindFace();
         rig = new Rig(model);
         foreach (var gait in Gaits) rig.FindSteps(gait, Vector3.Forward);
+        foreach (var gait in new[] { Upright, Driving, Bend, Launch }) rig.FindSteps(gait, Vector3.Forward);
         rig.FindSteps(WalkBack, Vector3.Back);
         rig.FindSteps(JogBack, Vector3.Back);
         rig.FindSteps(StepRight, Vector3.Right);

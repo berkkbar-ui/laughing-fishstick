@@ -89,6 +89,7 @@ internal sealed class Rig
     }
 
     // In a gait a foot carries weight while it is low and moves back under the body as fast as the body moves on.
+    // In the first steps from a standstill it does while it is low.
     public void FindSteps(MotionClip clip, Vector3 way)
     {
         if (clip.Weight.Length > 0) return;
@@ -98,7 +99,7 @@ internal sealed class Rig
         Span<float> lowest = [9, 9];
         for (int f = 0; f < clip.Frames; f++)
         {
-            clip.Sample(f / (float)clip.Frames, pose);
+            clip.Sample(clip.Loop ? f / (float)clip.Frames : clip.Start + f / clip.Rate, pose);
             Solve(pose);
             for (int i = 0; i < 2; i++)
             {

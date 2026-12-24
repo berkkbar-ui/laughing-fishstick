@@ -326,7 +326,7 @@ namespace FootballSim
             CountShot(p, kind, composure);
             float aim = ShotAim(p, kind, toGoal, distance);
             // From long range a shot at full pace gives accuracy away: about one in three is on target from 25 m.
-            float beyond = Max(0, distance - 16), spread = (2.0f + distance * .2f + .035f * beyond * beyond) * (1.65f - composure) * (1 - .12f * eye)
+            float beyond = Max(0, distance - 16), spread = (1.88f + distance * .188f + .033f * beyond * beyond) * (1.65f - composure) * (1 - .12f * eye)
                 * (human ? .43f : Level[t] switch { 0 => .8f, 1 => .62f, 2 => .5f, _ => .43f });
             float error = Math.Clamp((Rand() + Rand() + Rand() - 1.5f) * 2 * spread, -Post * 2.2f, Post * 2.2f);
             error *= Min(1.3f, distance / Max(1, Abs(toGoal.X)));

@@ -1,0 +1,42 @@
+name: Lab
+# Measures matches on GitHub's machines, several runs at once. Start it by hand with the arguments of tools/Lab, runs separated by |:
+#   gh api -X POST repos/OWNER/REPO/actions/workflows/lab.yml/dispatches -f ref=BRANCH -f "inputs[runs]=clubs 400 300|rated 85 75"
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Lab arguments, several runs separated by |
+        required: true
+        default: clubs 400 300|rated 85 75|speed
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      runs: ${{ steps.split.outputs.runs }}
+    steps:
+      - id: split
+        run: echo "runs=$(jq -cn --arg runs "$RUNS" '$runs | split("|")')" >> "$GITHUB_OUTPUT"
+        env:
+          RUNS: ${{ inputs.runs }}
+
+  measure:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(needs.plan.outputs.runs) }}
+    name: ${{ matrix.run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+      - run: dotnet build tools/Lab -c Release
+      # Split into words on purpose: these are the arguments.
+      - run: dotnet run -c Release --no-build --project tools/Lab -- $RUN
+        env:
+          RUN: ${{ matrix.run }}

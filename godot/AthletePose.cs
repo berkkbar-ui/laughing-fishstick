@@ -8,14 +8,19 @@ internal sealed partial class Athlete
 {
     private static readonly MotionClip Stand = Motions.Get("Stand"), Ready = Motions.Get("Ready"), Hold = Motions.Get("Hold"),
         Walk = Motions.Get("Walk"), Jog = Motions.Get("Jog"), Run = Motions.Get("Run"), Fast = Motions.Get("Fast"), Sprint = Motions.Get("Sprint"),
+        Upright = Motions.Get("Upright"), Driving = Motions.Get("Driving"),
+        Launch = Motions.Get("Start"), Stop = Motions.Get("Stop"), Skid = Motions.Get("Skid"), Bend = Motions.Get("Bend"),
         WalkBack = Motions.Get("WalkBack"), JogBack = Motions.Get("JogBack"), StepRight = Motions.Get("StepRight"), Shuffle = Motions.Get("Shuffle"),
-        Shot = Motions.Get("Shot"), Drive = Motions.Get("Drive"), Lob = Motions.Get("Lob"), Pass = Motions.Get("Pass"), Volley = Motions.Get("Volley"),
+        Shot = Motions.Get("Shot"), Shot2 = Motions.Get("Shot2"), Shot3 = Motions.Get("Shot3"), Snap = Motions.Get("Snap"), Drive = Motions.Get("Drive"), Lob = Motions.Get("Lob"), Pass = Motions.Get("Pass"), Volley = Motions.Get("Volley"),
         Header = Motions.Get("Header"), Nod = Motions.Get("Nod"), Chest = Motions.Get("Chest"), Trap = Motions.Get("Trap"),
-        Stab = Motions.Get("Stab"), Slide = Motions.Get("Slide"), Fall = Motions.Get("Fall"), Stumble = Motions.Get("Stumble"),
+        Stab = Motions.Get("Stab"), Lunge = Motions.Get("Lunge"), Block = Motions.Get("Block"), Slide = Motions.Get("Slide"), Hook = Motions.Get("Hook"),
+        Fall = Motions.Get("Fall"), Tumbling = Motions.Get("Tumble"), Topple = Motions.Get("Topple"), Stumble = Motions.Get("Stumble"),
         DiveLow = Motions.Get("DiveLow"), DiveMid = Motions.Get("DiveMid"), DiveHigh = Motions.Get("DiveHigh"),
         Catch = Motions.Get("Catch"), Gather = Motions.Get("Gather"), Roll = Motions.Get("Roll"), Throw = Motions.Get("Throw"),
         Stepover = Motions.Get("Stepover"), Feint = Motions.Get("Feint"), Drag = Motions.Get("Drag"), Spin = Motions.Get("Spin"),
         Joy = Motions.Get("Joy"), Wings = Motions.Get("Wings"), Knees = Motions.Get("Knees"), Despair = Motions.Get("Despair"), Clap = Motions.Get("Clap");
+    // Forward gaits are recorded at these speeds; between them the two neighbours are blended.
+    private static readonly MotionClip[] Gaits = [Walk, Jog, Run, Fast, Sprint];
     // Ticks from a keeper's push to full stretch, from Keeper.DiveStep.
     private const float Stretch = 24 / 120f;
     // How many seconds before a touch the boot sets out for the ball.
@@ -103,6 +108,7 @@ internal sealed partial class Athlete
 
     private BodyFrame Settle(BodyFrame p, float dt, bool jump)
     {
+        ChangePace(p, dt, jump);
         var go = new Vector2(Mathf.Sin(p.Course), Mathf.Cos(p.Course)) * p.Speed;
         float set = p.Alert && !p.Holding ? 1 : 0;
         if (jump) (lean, leanRate, pitch, pitchRate, brace, ready, travel, gaze, gazeRate, nod, nodRate) = (p.Lean, 0, p.Pitch, 0, p.Brace, set, go, p.Gaze, 0, p.Nod, 0);
@@ -161,56 +167,6 @@ internal sealed partial class Athlete
         nextRing.Visible = mark == 2;
         ring.Position = nextRing.Position = body.Position with { Y = .03f };
         chevron.Position = body.Position + Vector3.Up * (2.25f + .04f * Mathf.Sin(time * 5));
-    }
-
-    // Forward gaits are recorded at these speeds; between them the two neighbours are blended.
-    private static readonly MotionClip[] Gaits = [Walk, Jog, Run, Fast, Sprint];
-
-    private void SampleForward(float speed, float phase, Pose into)
-    {
-        int i = 0;
-        while (i < Gaits.Length - 2 && speed > Gaits[i + 1].Speed) i++;
-        Gaits[i].Sample(phase, into);
-        float w = Mathf.Clamp((speed - Gaits[i].Speed) / (Gaits[i + 1].Speed - Gaits[i].Speed), 0, 1);
-        if (w <= 0) return;
-        Gaits[i + 1].Sample(phase, other);
-        into.Blend(other, w);
-    }
-
-    // Legs follow the direction of travel: forward, backward and sideways cycles share the simulation's stride phase.
-    private void Gait(BodyFrame p, float time)
-    {
-        float beat = time + id * 1.37f, set = Ease(0, 1, ready);
-        Stand.Sample(beat / Stand.Duration, pose, id % 2 == 0);
-        if (set > 0)
-        {
-            Ready.Sample(beat / Ready.Duration, other, id % 2 == 0);
-            pose.Blend(other, set);
-        }
-        float moving = Ease(.12f, .95f, p.Speed);
-        if (moving <= 0) return;
-        float phase = p.Stride / Mathf.Tau, angle = Mathf.AngleDifference(heading, p.Course);
-        float along = Mathf.Cos(angle), across = Mathf.Sin(angle);
-        // Runners at speed cross their legs over instead of stepping sideways.
-        float side = Ease(.08f, .8f, across * across) * (1 - Ease(3.6f, 5.2f, p.Speed) * Ease(0, .5f, along));
-        if (along >= 0) SampleForward(p.Speed, phase, layer);
-        else
-        {
-            WalkBack.Sample(phase, layer);
-            JogBack.Sample(phase, other);
-            layer.Blend(other, Ease(1.3f, 2.9f, p.Speed));
-        }
-        // Around exactly sideways the forward and backward legs would cancel out, so sideways steps take over completely.
-        if (side > 0)
-        {
-            StepRight.Sample(phase, sideways, across > 0);
-            Shuffle.Sample(phase, other, across > 0);
-            sideways.Blend(other, Ease(1.3f, 2.6f, p.Speed));
-            layer.Blend(sideways, side);
-        }
-        // A set defender or keeper keeps the low stance of the trunk and arms while the legs move.
-        if (set > 0) layer.BlendUpper(pose, .6f * set * (1 - Ease(2.5f, 5, p.Speed)));
-        pose.Blend(layer, moving);
     }
 
     private void Emotion(BodyFrame p, float time)
@@ -293,10 +249,10 @@ internal sealed partial class Athlete
                 Play(Chest, t, id % 2 == 0, Window(-.05f, .02f, .25f, .5f, t));
                 break;
             case Touch.Tackle or Touch.Block when !p.Slide:
-                Play(Stab, t - .075f, left, Window(-.05f, .01f, .28f, .5f, t), .5f);
+                Play(p.Contact == Touch.Block ? Block : p.Take % 2 == 0 ? Lunge : Stab, t - .075f, left, Window(-.05f, .01f, .28f, .5f, t), .5f);
                 break;
             case Touch.Tackle:
-                Play(Slide, t, left, Window(-.05f, .03f, .92f, 1.12f, t));
+                Play(p.Take % 2 == 0 ? Hook : Slide, t, left, Window(-.05f, .03f, .92f, 1.12f, t));
                 if (t is > 0 and < .62f) footless = 1;
                 break;
             case Touch.Save:
@@ -304,10 +260,15 @@ internal sealed partial class Athlete
                 break;
         }
         if (p.Stumble is >= 0 and < .5f)
-            Play(Stumble, p.Stumble, id % 2 == 0, .85f * Window(0, .12f, .28f, .5f, p.Stumble), .5f);
+        {
+            // Bumped in the middle of a kick, his legs finish it.
+            float knock = .85f * Window(0, .12f, .28f, .5f, p.Stumble), swing = p.Contact is Touch.Instep or Touch.Laces ? Window(-p.Duration - .05f, -.12f, .12f, .35f, t) : 0;
+            Play(Stumble, p.Stumble, id % 2 == 0, knock * (1 - swing), .5f);
+            pose.BlendUpper(layer, .4f * knock * swing);
+        }
         if (p.Fall is >= -.04f and < 1.95f)
         {
-            Play(Fall, p.Fall, id % 2 == 0, Window(-.04f, .06f, 1.72f, 1.92f, p.Fall));
+            Play(p.Way switch { Tumble.Roll => Tumbling, Tumble.Back => Topple, _ => Fall }, p.Fall, id % 2 == 0, Window(-.04f, .06f, 1.72f, 1.92f, p.Fall));
             if (p.Fall < 1.4f) footless = 1;
         }
     }
@@ -330,7 +291,7 @@ internal sealed partial class Athlete
     private static MotionClip KickClip(BodyFrame p) => p.Kick switch
     {
         Kick.Volley or Kick.Punt => p.Target.Y > .45f ? Volley : Shot,
-        Kick.Shot => p.Style switch { Style.Finesse or Style.LowFinesse => Drive, Style.Chip => Lob, _ => Shot },
+        Kick.Shot => p.Style switch { Style.Finesse or Style.LowFinesse => Drive, Style.Chip => Lob, _ => p.Take % 4 == 0 ? Snap : p.Take % 4 == 1 ? Shot3 : p.Take % 4 == 2 ? Shot2 : Shot },
         Kick.Cross => Drive,
         Kick.Loft => Lob,
         _ => p.Power > .72f ? Drive : Pass
@@ -480,7 +441,8 @@ internal sealed partial class Athlete
     private void LeanBody(BodyFrame p)
     {
         float free = 1 - busy;
-        float roll = Mathf.Clamp(p.Lean, -.42f, .42f) * free, pitch = Mathf.Clamp(p.Pitch, -.30f, .22f) * free;
+        // A clip of a bend leans by itself.
+        float roll = Mathf.Clamp(p.Lean, -.42f, .42f) * free * (1 - .5f * bend), pitch = Mathf.Clamp(p.Pitch, -.30f, .22f) * free;
         if (Mathf.Abs(roll) + Mathf.Abs(pitch) < .002f) return;
         TiltHips(new Quaternion(Vector3.Back, -roll) * new Quaternion(Vector3.Right, -pitch));
         // The trunk returns half of the way upright and the head stays level.
@@ -662,7 +624,7 @@ internal sealed partial class Athlete
             ballWas[i] = ground;
             // The gait knows which foot carries the weight. In a one-off move it is the low and slow one.
             bool loaded = busy < .3f ? pose.Weight[i] > (locked[i] ? .35f : .6f)
-                : ankle.Y < rig.AnkleHeight + LockHeight && sole < .03f && pace < LockSpeed + (locked[i] ? 1.2f : 0) + p.Speed * .12f;
+                : ankle.Y < rig.AnkleHeight + LockHeight && sole < .03f && pace < LockSpeed + (locked[i] ? 1.2f : 0) + p.Speed * .12f + 3 * braking;
             if (jump || footless > 0 || reaching[i] > 0) loaded = false;
             if (!loaded || drift[i].Length() < .05f) stepping[i] = false;
             if (loaded && !locked[i] && !stepping[i]) foothold[i] = ground + drift[i];
@@ -671,7 +633,7 @@ internal sealed partial class Athlete
             locked[i] = loaded && !stepping[i];
             // A standing foot touches the grass, a moving one clears it, and boots never cut into the pitch. All of this eases in and out:
             // a foot that is held or let go at once would jerk the knee.
-            float clear = stepping[i] ? .06f : .02f * (1 - Ease(0, .3f, busy));
+            float clear = stepping[i] ? .06f : Mathf.Max(.02f * (1 - Ease(0, .3f, busy)), .045f * Ease(0, .25f, braking));
             if (jump) (drift[i], driftRate[i], hold[i], holdRate[i], clearance[i], clearRate[i]) = (Vector3.Zero, Vector3.Zero, 0, 0, clear, 0);
             else
             {

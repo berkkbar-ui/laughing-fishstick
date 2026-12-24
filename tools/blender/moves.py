@@ -137,6 +137,42 @@ def closed(clip, a, b, name, speed):
     return Clip(name, one.rotation, one.hips, SAMPLES / duration, loop=True, speed=speed, duration=duration)
 
 
+def alongside(clip, path):
+    """The clip as somebody sees it who moves and turns along its path. The simulation supplies that path, bends included."""
+    h, k = clip.hips[:, :2], int(path * clip.rate)
+    window = np.hanning(2 * k + 3)[1:-1]
+    window /= window.sum()
+    ends = np.concatenate((h[0] + np.arange(-k, 0)[:, None] * (h[1] - h[0]), h, h[-1] + np.arange(1, k + 1)[:, None] * (h[-1] - h[-2])))
+    way = np.stack([np.convolve(ends[:, i], window, "valid") for i in (0, 1)], 1)
+    step = np.gradient(way, axis=0) * clip.rate
+    # Somebody who hardly moves has no course: he keeps the last one.
+    course, moving = np.unwrap(np.arctan2(step[:, 0], step[:, 1])), np.linalg.norm(step, axis=1) > .8
+    course = np.interp(np.arange(len(h)), np.flatnonzero(moving), course[moving])
+    out = clip.turned(course, np.concatenate((way, np.zeros((len(h), 1))), 1))
+    out.hips[:, :2] -= way
+    return out
+
+
+def timed(clip, marks, rate, path=.12):
+    """A clip whose times run through the given pairs of time and recorded frame."""
+    times, frames = np.array(marks, float).T
+    at = np.interp(times[0] + np.arange(int(round((times[-1] - times[0]) * rate)) + 1) / rate, times, frames) if len(marks) < 3 else \
+        pchip(times, frames[:, None], times[0] + np.arange(int(round((times[-1] - times[0]) * rate)) + 1) / rate)[:, 0]
+    out = alongside(clip, path).sample(at)
+    out.rate, out.info = rate, dict(start=times[0])
+    return out
+
+
+def rounded(clip, harmonics=7):
+    """A loop without the knock of its seam: only the first harmonics of every curve are kept."""
+    def low(x):
+        c = np.fft.rfft(x, axis=0)
+        c[harmonics + 1:] = 0
+        return np.fft.irfft(c, len(x), axis=0)
+    clip.rotation, clip.hips = orthonormal(low(clip.rotation)), low(clip.hips)
+    return clip
+
+
 def facing(clip, frames):
     """Turn the clip so that the player faces +y on average over the given frames."""
     return clip.turned(-np.mean(clip.heading()[frames]), clip.hips[0])
@@ -207,22 +243,104 @@ def slide(ref):
         (1.12, STAND)])
 
 
+def hook(ref):
+    """Slide tackle on the left hip and hand: the right leg sweeps across in front."""
+    return keyed("Hook", ref, [
+        (-.06, RUN),
+        (.07, dict(hips=(-.04, -.02, .62), body=(-8, -16, 0), bend=(16, -6, 0), head=(4, 6, 0), foot1=(.30, .52, .16), foot0=(-.08, -.20, .14), knee0=(-.6, 1, 0),
+                   hand0=(-.40, -.04, -.34), hand1=(.40, .26, -.06), toe1=(10, -10), flat1=(.4,), flat0=(.3,), toe0=(30, 0))),
+        (.20, dict(hips=(-.10, -.10, .19), body=(-30, -46, 0), bend=(26, 14, 0), head=(12, 16, 0), foot1=(.30, .74, .13), foot0=(-.02, .06, .11), knee0=(-1, .2, .05), knee1=(.4, .3, 1),
+                   hand0=(-.42, -.08, -.24), elbow0=(-.8, -.5, .4), hand1=(.42, .26, .14), flat1=(0,), toe1=(-4, -20), flat0=(0,), toe0=(40, 0), wrist0=(40, 0, 0))),
+        (.40, dict(foot1=(-.12, .80, .13), hips=(-.10, -.12, .18), body=(-32, -48, 0), hand1=(.30, .40, .10))),
+        (.58, dict(hips=(-.08, -.08, .24), body=(-14, -34, 0), bend=(28, 8, 0), head=(4, 8, 0), foot1=(-.02, .56, .10), foot0=(-.10, -.10, .11), hand1=(.24, .36, -.12))),
+        (.78, dict(hips=(-.02, .04, .50), body=(20, -12, 0), bend=(24, 0, 0), head=(-16, 0, 0), foot1=(.12, .34, .092), flat1=(1,), toe1=(0, -4), knee1=(.2, 1, 0),
+                   foot0=(-.12, -.30, .20), knee0=(-.15, 1, -.2), toe0=(70, 0), hand0=(-.22, .20, -.44), hand1=(.18, .30, -.30), wrist0=(0, 0, 0))),
+        (.95, dict(hips=(0, .02, .83), body=(14, 0, 0), bend=(10, 0, 0), foot1=(.13, .10, .092), foot0=(-.12, -.22, .14), flat0=(1,), toe0=(24, 4), hand0=(-.16, .10, -.42), hand1=(.16, .18, -.38))),
+        (1.12, STAND)])
+
+
+def spine_way(clip, ref, f):
+    """Where somebody who lies points with his head, as a turn from straight ahead."""
+    q = clip.joints(ref)[f]
+    d = q[INDEX["Neck"]] - q[0]
+    return np.arctan2(-d[0], d[1])
+
+
+def rest_on_grass(clip, ref, loose=.0):
+    """Lift or lower every frame until the lowest part of the body touches the grass. loose: seconds at the start in which he may fly."""
+    thick = dict(Hips=.12, Spine=.11, Ribs=.11, Chest=.12, Neck=.07, Head=.10, Clav=.06, Arm=.06, Fore=.05, Hand=.035, Thigh=.10, Leg=.065, Foot=ref["ankle"], Toe=.03)
+    q = clip.joints(ref)
+    need = np.max([thick[b.rstrip("01")] - q[:, i, 2] for i, b in enumerate(MBONES)], 0)
+    fly = np.arange(len(clip)) < loose * clip.rate
+    need[fly] = np.maximum(need[fly], 0)
+    k = max(1, int(.06 * clip.rate))
+    window = np.hanning(2 * k + 3)[1:-1]
+    clip.hips[:, 2] += np.convolve(np.pad(need, k, "edge"), window / window.sum(), "valid")
+    return clip
+
+
+def up_again(down, up, ref, overlap):
+    """Somebody who went down in one clip gets up in another. Both lie on the same side, so he keeps the way his head points. While he gets
+    up he turns to face ahead, and he ends where he fell from."""
+    turn = spine_way(down, ref, len(down) - overlap) - spine_way(up, ref, 0)
+    up = up.turned(turn, up.hips[0])
+    up.hips[:, :2] += down.hips[-overlap, :2] - up.hips[0, :2]
+    t = np.linspace(0, 1, overlap + 2)[1:-1]
+    middle = mix(down.cut(len(down) - overlap, len(down)), up.cut(0, overlap), t * t * (3 - 2 * t))
+    r = np.concatenate((down.rotation[:-overlap], middle.rotation, up.rotation[overlap:]))
+    h = np.concatenate((down.hips[:-overlap], middle.hips, up.hips[overlap:]))
+    out = Clip(down.name, r, h, down.rate, **down.info)
+    n, a = len(out), len(down) - overlap
+    w = np.clip((np.arange(n) - a) / (n - a - 1), 0, 1)
+    w = w * w * (3 - 2 * w)
+    last = np.angle(np.exp(1j * out.heading()[-1]))
+    out = out.turned(-last * w, np.concatenate((out.hips[:, :2], np.zeros((n, 1))), 1))
+    out.hips[:, :2] -= w[:, None] * out.hips[-1, :2]
+    return out
+
+
+def paced(clip, *marks):
+    """The clip at 60 poses a second, with each (seconds, frame) reached on time."""
+    times, frames = np.array(marks, float).T
+    t = times[0] + np.arange(int(round((times[-1] - times[0]) * 60)) + 1) / 60
+    out = clip.sample(pchip(times, frames[:, None], t)[:, 0])
+    out.rate, out.info = 60, dict(start=times[0])
+    return out
+
+
+def stay(clip, frames=1):
+    """The clip where it began: only its first frame's place is taken out, for a man whom the simulation has stopped."""
+    out = clip.copy()
+    out.hips[:, :2] -= out.hips[:frames, :2].mean(0)
+    return out
+
+
 def fall(ref):
-    """Brought down while running: a trip, hands out, a roll onto the shoulder, and back up."""
-    return keyed("Fall", ref, [
+    """Brought down while running: a trip and hands out, flat on the chest, and up again over hands and knees."""
+    a = keyed("Fall", ref, [
         (-.04, RUN),
         (.10, dict(hips=(0, .08, .82), body=(30, 4, 0), bend=(14, 0, 0), head=(-20, 0, 0), foot0=(-.10, -.34, .34), foot1=(.10, -.30, .20), toe0=(50, 0), toe1=(40, 0),
                    hand0=(-.20, .38, -.12), hand1=(.20, .40, -.10), wrist0=(35, 0, 0), wrist1=(35, 0, 0), elbow0=(-1, -.3, -.3), elbow1=(1, -.3, -.3))),
         (.26, dict(hips=(.02, .16, .46), body=(62, 8, 0), bend=(-8, 0, 0), head=(-34, 0, 0), foot0=(-.10, -.46, .30), foot1=(.12, -.52, .22), knee0=(-.2, .6, -1), knee1=(.2, .6, -1), **{**LYING, "toe0": (35, 0), "toe1": (35, 0)},
                    hand0=(-.24, .40, -.02), hand1=(.24, .38, .06))),
-        (.42, dict(hips=(.06, .22, .20), body=(82, 24, 0), bend=(-10, 0, 0), head=(-24, 0, 0), foot0=(-.06, -.48, .42), foot1=(.14, -.60, .24), hand0=(-.26, .30, .10), hand1=(.22, .20, .24))),
-        (.66, dict(hips=(.14, .24, .17), body=(84, 74, 0), bend=(20, 0, 0), head=(4, 0, 0), foot0=(.02, -.32, .30), foot1=(.10, -.44, .12), knee0=(1, .5, .2), knee1=(1, .5, 0), hand0=(.06, .34, -.04), hand1=(.16, .30, .14))),
-        (.96, dict(hips=(.12, .20, .19), body=(80, 62, 0), foot0=(.10, -.20, .22), hand0=(-.02, .36, -.10))),
-        (1.24, dict(hips=(.04, .10, .40), body=(56, 14, 0), bend=(8, 0, 0), head=(-26, 0, 0), foot0=(-.12, -.34, .16), foot1=(.12, -.38, .16), knee0=(-.2, 1, -.4), knee1=(.2, 1, -.4), toe0=(60, 0), toe1=(60, 0), flat0=(1,), flat1=(1,),
-                    hand0=(-.12, .46, -.16), hand1=(.12, .46, -.16))),
-        (1.48, dict(hips=(0, .04, .56), body=(32, 0, 0), bend=(16, 0, 0), foot1=(.14, .22, .092), toe1=(0, -4), foot0=(-.12, -.30, .18), hand0=(-.18, .22, -.38), hand1=(.14, .30, -.30), knee1=(.2, 1, 0), wrist0=(0, 0, 0), wrist1=(0, 0, 0))),
-        (1.70, dict(hips=(0, 0, .86), body=(12, 0, 0), bend=(8, 0, 0), head=(-6, 0, 0), foot0=(-.12, -.10, .11), toe0=(16, 4), foot1=(.13, .08, .092))),
-        (1.92, STAND)])
+        (.42, dict(hips=(.04, .22, .17), body=(84, 6, 0), bend=(-14, 0, 0), head=(-30, 0, 0), foot0=(-.08, -.58, .34), foot1=(.14, -.64, .22), hand0=(-.26, .20, .16), hand1=(.24, .18, .20), wrist0=(70, 0, 0), wrist1=(70, 0, 0))),
+        (.62, dict(hips=(.04, .26, .14), body=(88, 0, 0), bend=(-6, 0, 0), head=(-16, 0, 0), foot0=(-.10, -.62, .12), foot1=(.12, -.64, .10)))], rate=60)
+    b = paced(recording("139_16", ref, 2), (0, 100), (.35, 134), (.75, 172), (1.02, 198), (1.38, 226))
+    return rest_on_grass(up_again(a, b, ref, 12), ref, .3)
+
+
+def tumble(ref):
+    """Tripped at a run: over one shoulder, and out of the roll onto the feet."""
+    c = alongside(facing(recording("127_23", ref, 2), range(8, 20)), .5)
+    return rest_on_grass(paced(c, (-.04, 20), (.55, 57), (1.0, 92), (1.45, 122), (1.92, 150)), ref, .5)
+
+
+def topple(ref):
+    """Knocked over backwards: the feet go, he lands on his seat and rolls up again over one hand."""
+    a = facing(recording("90_18", ref, 2), range(20, 36))
+    b = recording("140_09", ref, 2)
+    a, b = paced(stay(a), (-.04, 40), (.42, 66), (.72, 80)), paced(b, (0, 128), (.35, 178), (.85, 238), (1.3, 292))
+    return rest_on_grass(up_again(a, b, ref, 14), ref, .3)
 
 
 def library(ref):
@@ -239,18 +357,32 @@ def library(ref):
     easy, fast = cycle(recording("09_01", ref), ref), cycle(recording("78_12", ref), ref)
     put("Walk", walk), put("Jog", jog), put("Run", easy), put("Fast", fast)
     put("Sprint", sprint(easy, fast))
+    # Two other runners: one upright with his arms close, one low and driving. Every footballer runs a little like one of them.
+    put("Upright", cycle(recording("35_22", ref), ref)), put("Driving", cycle(recording("127_07", ref), ref))
     put("WalkBack", backwards(walk, "")), put("JogBack", backwards(jog, ""))
     # Sideways steps to the right.
     c = recording("141_33", ref)
     put("StepRight", closed(facing(c, range(57, 95)), 57, 94, "", 1.35))
     c = recording("78_29", ref)
     put("Shuffle", closed(facing(c, range(19, 34)), 19, 34, "", 3.0))
+    # Changes of pace. The time of a start is the stride phase: the right foot lands at .5 and the left one at 1. The time of a stop is what is
+    # left of the way to a standstill, when the studs brake at 9 m/s2: the recorded speed at t is -9 t.
+    put("Start", timed(recording("127_17", ref, 2), [(0, 138), (.5, 161), (1, 185), (1.125, 190)], SAMPLES))
+    put("Stop", timed(recording("143_02", ref, 2), [(-.56, 26), (-.40, 37), (-.17, 48), (-.03, 62), (.35, 88)], 60))
+    put("Skid", compact(timed(recording("127_05", ref, 2), [(-.42, 32), (-.27, 47), (-.17, 60), (-.05, 73), (.12, 88), (.62, 122)], 60), ("Arm1", "Fore1"), .55))
+    # Through a bend to the left. The right foot, on the outside, lands wide.
+    c = alongside(recording("127_15", ref, 2), .12)
+    c = c.sample(pchip([0, .5, 1], np.array([[20.], [41.], [58.]]), np.arange(SAMPLES + 1) / SAMPLES)[:, 0])
+    bend = closed(c, 0, SAMPLES, "", 3.4)
+    bend.rotation, bend.hips = np.roll(bend.rotation, SAMPLES // 2, 0), np.roll(bend.hips, SAMPLES // 2, 0)
+    put("Bend", rounded(bend))
     # Standing.
     put("Stand", keyed("", ref, [(0, {}), (1.0, dict(hips=(.012, 0, .964), bend=(3, 0, 1), hand0=(-.13, .10, -.465))), (2.1, dict(hips=(-.014, .004, .961), body=(0, -.6, 0), bend=(5, .5, -1))), (3.2, {**STAND})]), loop=True)
     put("Ready", keyed("", ref, [(0, CROUCH), (.55, dict(hips=(.02, -.075, .85), hand0=(-.24, .31, -.25))), (1.1, dict(hips=(-.02, -.08, .838), hand1=(.24, .31, -.25))), (1.6, CROUCH)], start={**STAND, **CROUCH}), loop=True)
 
     # Kicks with the right foot, time 0 at contact.
-    put("Shot", kick("", "11_01", ref, .45, .60)), put("Drive", kick("", "10_02", ref, .45, .55))
+    put("Shot", kick("", "11_01", ref, .45, .60)), put("Shot2", kick("", "10_01", ref, .45, .60)), put("Shot3", kick("", "10_05", ref, .45, .55))
+    put("Snap", kick("", "74_04", ref, .36, .50)), put("Drive", kick("", "10_02", ref, .45, .55))
     put("Lob", kick("", "10_06", ref, .45, .55)), put("Pass", compact(kick("", "74_05", ref, .36, .45), ("Thigh1", "Leg1", "Foot1", "Toe1"), .6))
     # Volley: the shot, hit waist high with the trunk falling away.
     v = kick("", "11_01", ref, .45, .60)
@@ -283,7 +415,16 @@ def library(ref):
         (-.16, dict(hips=(0, 0, .88), body=(10, 0, 0), bend=(10, 0, 0), head=(-6, 0, 0), foot0=(-.16, .02, .092), foot1=(.16, -.14, .12), toe1=(20, 0), hand0=(-.30, .20, -.24), hand1=(.30, .10, -.28))),
         (-.02, dict(hips=(.02, .16, .76), body=(4, -4, 0), bend=(20, 0, 0), foot0=(-.14, -.10, .11), toe0=(18, 0), foot1=(.14, .74, .13), toe1=(-8, -30), knee1=(.3, 1, 0), hand0=(-.36, .26, -.16), hand1=(.36, -.10, -.24))),
         (.08, dict(hips=(.02, .20, .74), foot1=(.14, .78, .11))), (.24, dict(hips=(0, .06, .84), foot1=(.15, .32, .11), foot0=(-.14, -.16, .11), bend=(12, 0, 0))), (.44, STAND)], rate=60))
-    put("Slide", slide(ref)), put("Fall", fall(ref))
+    # A long lunge with the back knee near the grass, and a square block with the inside of the foot.
+    put("Lunge", keyed("", ref, [
+        (-.16, dict(hips=(0, 0, .86), body=(12, 0, 0), bend=(12, 0, 0), head=(-8, 0, 0), foot0=(-.14, .04, .092), foot1=(.14, -.20, .14), toe1=(28, 0), hand0=(-.30, .24, -.22), hand1=(.30, -.02, -.30))),
+        (-.02, dict(hips=(0, .24, .68), body=(12, -8, 0), bend=(24, -4, 0), head=(-14, 4, 0), foot0=(-.13, -.30, .15), toe0=(52, 0), knee0=(-.1, 1, -.5), foot1=(.10, .88, .12), toe1=(-6, -16), knee1=(.2, 1, 0), hand0=(-.34, .34, -.10), hand1=(.40, -.20, -.18))),
+        (.08, dict(hips=(0, .28, .66), foot1=(.10, .92, .11))), (.26, dict(hips=(0, .14, .74), body=(16, -2, 0), foot1=(.13, .50, .092), toe1=(0, -4), foot0=(-.13, -.26, .15), hand1=(.34, .06, -.26))), (.48, STAND)], rate=60))
+    put("Block", keyed("", ref, [
+        (-.16, dict(hips=(-.02, 0, .84), body=(12, 0, 0), bend=(14, 0, 0), head=(-8, 0, 0), foot0=(-.20, .04, .092), toe0=(0, 14), foot1=(.18, -.10, .12), toe1=(16, -20), hand0=(-.40, .20, -.20), hand1=(.40, .16, -.22))),
+        (-.02, dict(hips=(-.08, .08, .76), body=(8, -8, 0), bend=(20, -4, 0), head=(-6, 4, 0), foot0=(-.22, .0, .092), foot1=(.12, .52, .13), toe1=(-6, -66), knee1=(.9, .8, 0), hand0=(-.46, .20, -.08), hand1=(.46, .04, -.14))),
+        (.08, dict(hips=(-.06, .10, .76), foot1=(.10, .56, .12))), (.24, dict(hips=(-.02, .04, .84), foot1=(.16, .24, .11), toe1=(0, -20), knee1=(.4, 1, 0), bend=(12, 0, 0))), (.44, STAND)], rate=60))
+    put("Slide", slide(ref)), put("Hook", hook(ref)), put("Fall", fall(ref)), put("Tumble", tumble(ref)), put("Topple", topple(ref))
     put("Stumble", keyed("", ref, [
         (0, RUN), (.10, dict(hips=(.04, .06, .86), body=(20, 12, 0), bend=(16, 6, 0), head=(-16, 0, 0), foot1=(.18, .30, .13), foot0=(-.10, -.30, .22), toe0=(40, 0), hand0=(-.46, .16, -.04), hand1=(.40, .22, -.10))),
         (.26, dict(hips=(.02, .04, .88), body=(16, -4, 0), bend=(14, -4, 0), foot0=(-.16, .28, .12), toe0=(0, 0), foot1=(.14, -.26, .18), toe1=(36, 0), hand0=(-.36, .20, -.20), hand1=(.40, .06, -.16))), (.5, RUN)], rate=60))

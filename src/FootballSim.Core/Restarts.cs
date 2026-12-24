@@ -166,10 +166,11 @@ namespace FootballSim
             if (restartKind == Phase.Throw) taker.Holding = true;
         }
 
-        // Down on the grass: slide to a halt and stay there.
+        // Brought down, he flies on for a moment, then slides and rolls to a stop on the grass and stays there.
         void Lie(Player p)
         {
-            p.Velocity *= 1 - 5 * Dt;
+            float speed = Len(p.Velocity);
+            if (Tick - p.FallTick > 30 && speed > 0) p.Velocity *= Max(0, speed - 8 * Dt) / speed;
             p.Travel();
             p.Cooldown--;
         }
