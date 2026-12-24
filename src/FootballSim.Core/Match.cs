@@ -115,8 +115,8 @@ namespace FootballSim
         int holders, turnover = -10000;
         // For a few seconds after winning the ball a team breaks forward, and after losing it high up a team hunts to win it back.
         bool Breaking(int team) => holders == team && Tick - turnover < (sides[team].Plan switch { Call.Counter => 960, Call.Possession => 240, _ => 600 }) && Ball.P.X * Direction(team) < 25;
-        bool Hunting(int team) => holders != team && (InForce(team, Call.Hunt) || sides[team].Plan == Call.Pressure && Ball.P.X * Direction(team) > -20
-            || Level[team] > 0 && sides[team].Plan != Call.Counter && Tick - turnover < 420 + 60 * Level[team] && Ball.P.X * Direction(team) > -5);
+        bool Hunting(int team) => holders != team && (InForce(team, Call.Hunt) || sides[team].Plan == Call.Pressure && Ball.P.X * Direction(team) > -10
+            || Level[team] > 0 && Tick - turnover < (420 + 60 * Level[team]) * (sides[team].Plan == Call.Counter ? .5f : 1) && Ball.P.X * Direction(team) > -5);
         // The tick of the latest shot strike and the team that took it (for keepers and statistics).
         int shotTick = -1000;
         public int ShotTick => shotTick;

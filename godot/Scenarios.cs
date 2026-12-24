@@ -124,7 +124,8 @@ internal sealed class Scenarios(Game game) : Checks(game)
         var layer = new CanvasLayer();
         Game.AddChild(layer);
         bool started = false, resumed = false;
-        var menu = new Menu(layer, new Fixture(), settings) { Start = () => started = true, Resume = () => resumed = true };
+        var squads = new Fixture();
+        var menu = new Menu(layer, squads, settings) { Start = () => started = true, Resume = () => resumed = true };
         void Pad(JoyButton b) => menu.Input(Key.None, b);
         void Press(Key k) => menu.Input(k, JoyButton.Invalid);
         void Point(string row) { for (int i = 0; i == 0 || menu.RowName != row; i++) menu.Hover(i); }
@@ -132,6 +133,30 @@ internal sealed class Scenarios(Game game) : Checks(game)
         menu.Open(Menu.Page.Setup);
         Pad(JoyButton.A);
         Check(started, "kick off is the first choice");
+        // The squad screen, once with a pad and once with the keyboard: two players change places, and a role changes.
+        foreach (bool pad in new[] { true, false })
+        {
+            void Down() { if (pad) Pad(JoyButton.DpadDown); else Press(Key.Down); }
+            void Choose() { if (pad) Pad(JoyButton.A); else Press(Key.Enter); }
+            menu.Open(Menu.Page.Setup);
+            Point(pad ? "Home squad" : "Away squad");
+            int side = pad ? 0 : 1;
+            var (before, by) = (squads.Teams[side], pad ? "a pad" : "the keyboard");
+            Choose();
+            Check(menu.Now == Menu.Page.Squad, $"the squad opens with {by}");
+            for (int i = 0; i < 8; i++) Down();
+            Choose();
+            Down();
+            Choose();
+            var after = squads.Teams[side];
+            Check(after.Players[8] == before.Players[9] && after.Players[9] == before.Players[8], $"two players change places with {by}");
+            var role = after.Roles[9];
+            if (pad) Pad(JoyButton.DpadRight); else Press(Key.Right);
+            Check(squads.Teams[side].Roles[9] != role, $"a role changes with {by}");
+            if (pad) Pad(JoyButton.B); else Press(Key.Escape);
+            Check(menu.Now == Menu.Page.Setup, $"and back with {by}");
+        }
+
         menu.Open(Menu.Page.Pause);
         Pad(JoyButton.DpadDown);
         Pad(JoyButton.A);

@@ -13,7 +13,7 @@ public class Keeping(ITestOutputHelper log)
     public void KeepersDiveBothWaysAndOnlyWhenTheShotNeedsIt(int side)
     {
         int dives = 0, saved = 0;
-        for (uint seed = 1; seed <= 20; seed++)
+        for (uint seed = 1; seed <= 200; seed++)
         {
             var m = UnderWay(seed * 977 + 5);
             foreach (var q in m.Players) if (!q.Keeper) { q.P = new V(q.Id * 2 - 22, q.Id < 11 ? 31 : -31); q.Velocity = default; }
@@ -35,8 +35,8 @@ public class Keeping(ITestOutputHelper log)
                 if (m.Teams[1].Saves > 0) saved++;
             }
         }
-        log.WriteLine($"side {side}: {dives} dives, {saved} saves in 20 shots");
-        Assert.True(dives >= 8, "keeper should dive at shots that beat his standing reach");
+        log.WriteLine($"side {side}: {dives} dives, {saved} saves in 200 shots");
+        Assert.True(dives >= 80, "keeper should dive at shots that beat his standing reach");
         Assert.InRange(saved, 1, dives - 1);
     }
 

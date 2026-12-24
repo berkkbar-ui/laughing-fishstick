@@ -5,6 +5,7 @@
 ### Match play
 - Controls follow the FC and FIFA series: finesse, power, low and chipped shots, driven and lofted through balls, pass and go, fake shots, feints, rolls, stepovers, drag backs and spins, contain, second-man press and calling out the keeper.
 - Halves last 3, 4, 5 or 6 minutes, with about 1.0, 1.4, 1.7 and 2.1 goals a match between two computer sides at Professional.
+- Players keep their stats from match to match. Each has 29 detailed stats, or 12 for a goalkeeper, a rating for each position, a role and up to two special strengths, and the four clubs play four kinds of football. They used to get random abilities at every kick-off.
 - Free kicks, corners and penalties have an aim, a run-up and a chosen flight. The wall jumps or creeps, a marker shows where a cross lands, and the taker can call a man short.
 - The D-pad sets the mentality and quick tactics: offside trap, team press, swapped wings, a centre-back forward, counter-attack, possession, high pressure and long ball. The computer uses them by score and minute.
 - New on the ball: long touches, dummies, a team-mate called short, fake crosses, and driven, threaded, bouncing and early balls. New without it: pulling a shirt and getting up early from a slide.
@@ -22,6 +23,7 @@
 - Faces with eyes that follow the ball, blinking, effort, joy and grief. Kits with crests, numbers and names, draped shorts, knitted socks, sweat and grass stains. Matches in the afternoon, the evening or under floodlights.
 - New stadium, pitch, kits, ball, nets, crowd, light and sound.
 - Walk-out, line-ups, stadium flyover, replays from several angles, cards, set-piece cameras, half-time and full-time statistics.
+- A squad screen with every stat of every player, where players change places and roles. The line-ups show positions and ratings.
 - New menus, scoreboard, radar and settings, with three levels of picture quality, vertical sync and a frame rate display.
 
 ### Engineering

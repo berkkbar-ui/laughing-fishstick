@@ -54,6 +54,12 @@ D-pad up offers the offside trap, wingers swapping sides, a team press and a cen
 
 A skips scenes and replays. Start or Escape pauses. With one gamepad in a two-player match, player 2 holds it. The number pad needs Num Lock.
 
+## Players
+
+Every player has the same stats in every match: 29 of them from 1 to 99 behind six main ones, or 12 for a goalkeeper, one to three positions with an overall for each, a role and up to two special strengths. The squad screen, reached from the menu, shows them all. Enter or A picks two players who change places, and left and right change a role. Out of position a player is worth less and strays from where he should be. Stats set how far, how fast and how exactly he does things. They never decide the outcome of a duel by themselves.
+
+The clubs are in src/FootballSim.Core/Squads.txt, which explains itself.
+
 ## Development
 
 You need the .NET SDK 11.0.101, Godot 4.8 .NET and, to export, its Mono templates.

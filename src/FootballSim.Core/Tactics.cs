@@ -161,7 +161,7 @@ namespace FootballSim
             }
             if (runner == null) return;
             Send(runner, new V(dir * Min(End - 7, line + 10), across * .85f), breaking);
-            sides[team].NextRun = Tick + (int)((breaking ? 90 : 240) * (1 - .15f * sides[team].Mentality) * (sides[team].Plan switch { Call.Possession => 1.6f, Call.LongBall => .6f, _ => 1 }));
+            sides[team].NextRun = Tick + (int)((breaking ? 90 : 240) * (1 - .15f * sides[team].Mentality) * (sides[team].Plan switch { Call.Possession => 1.6f, Call.LongBall => .75f, _ => 1 }));
             Teams[team].Runs++;
         }
 
@@ -263,7 +263,7 @@ namespace FootballSim
                 else if (row == 2) target = new V(dir * Min(line - .3f, 46), -s * 3.5f);
                 else if (row == 1 && Abs(slot.Y) < 15 && !Plays(p, Role.Holds)) target = Plays(p, Role.Attacks) ? new V(dir * Min(line - .3f, 41), -s) : new V(dir * Min(line - .3f, 36), s * 4);
             }
-            else if (carrier != null && (row >= 1 ? supports < (plan == Call.Possession ? 3 : plan == Call.LongBall ? 1 : 2) && Dist(p.P, b) < 22 : supports < 1 && Dist(p.P, b) < 18))
+            else if (carrier != null && (row >= 1 ? supports < (plan == Call.Possession ? 3 : 2) && Dist(p.P, b) < 22 : supports < 1 && Dist(p.P, b) < 18))
             {
                 target = Support(p, carrier, line, target);
                 supports++;
@@ -341,7 +341,8 @@ namespace FootballSim
             V slot = Station(p);
             var side = sides[p.Team];
             float bx = Ball.P.X * dir, step = 1.8f * side.Mentality + (Hunting(p.Team) ? 5 : 0);
-            if (side.Plan == Call.Counter) step -= 4;
+            // A side that counters lets the others come as far as the middle.
+            if (side.Plan == Call.Counter) step -= 4 * Math.Clamp(bx / 25, 0, 1);
             // The line steps up together, to leave whoever is behind it offside.
             if (InForce(p.Team, Call.Trap) && Row(p) == 0) step += 9;
             if (Row(p) == 2 && Abs(slot.Y) > 12) slot.X -= 5 * Math.Clamp((18 - bx) / 18, 0, 1);
