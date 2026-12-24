@@ -81,7 +81,7 @@ namespace FootballSim
         const float TripRisk = .8f;
 
         // Ticks until he is ready again after a challenge: fewer the quicker he reacts.
-        static int Sooner(Player p, int ticks) => (int)(ticks * (1 - .25f * p.Is(Stat.Reactions)));
+        static int Sooner(Player p, int ticks) => (int)(ticks * (1 - .15f * p.Is(Stat.Reactions)));
 
         // The chance that a boot which reaches the ball also takes it: better the further the ball is from its carrier and
         // the more squarely he is met and the better the tackler, worse against a body in the way, a stronger man or better feet.
@@ -89,7 +89,7 @@ namespace FootballSim
         {
             float exposed = Dist(Ball.P, c.P), front = V.Dot(Unit(p.P - c.P), c.Face);
             return Math.Clamp(.5f + .8f * (exposed - .55f) + .12f * front - (c.Has(Talent.Oak) ? .6f : .4f) * c.Shield
-                + .13f * p.Is(Stat.StandingTackle) - .07f * c.Is(Stat.Dribbling) - .04f * c.Is(Stat.BallControl) + .05f * (p.Is(Stat.Strength) - c.Is(Stat.Strength)), .08f, .92f);
+                + .13f * p.Is(Stat.StandingTackle) - .05f * c.Is(Stat.Dribbling) - .02f * c.Is(Stat.BallControl) + .05f * (p.Is(Stat.Strength) - c.Is(Stat.Strength)), .08f, .92f);
         }
 
         void SlideStep(Player p)

@@ -321,7 +321,7 @@ namespace FootballSim
                 near = d;
                 foe = o;
             }
-            if (foe == null || Rand() > .12f + .07f * Level[p.Team] + .11f * p.Is(Stat.Dribbling) + (p.Has(Talent.Showman) ? .12f : 0)) return;
+            if (foe == null || Rand() > .12f + .07f * Level[p.Team] + .05f * p.Is(Stat.Dribbling) + (p.Has(Talent.Showman) ? .12f : 0)) return;
             V gap = Unit(foe.P - p.P), forward = new V(Direction(p.Team), 0);
             float ahead = V.Dot(gap, p.Face);
             if (ahead > .55f && near > 1.1f)

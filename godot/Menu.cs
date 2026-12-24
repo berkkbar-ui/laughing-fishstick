@@ -288,11 +288,11 @@ internal sealed class Menu
                     paint.Box(x, 170, 400, 494, Painter.Panel, 10);
                     paint.Box(x, 170, 400, 7, club.Shirt, 3);
                     paint.Crest(club, x + 200, 296, 1.75f);
-                    paint.Text(club.Name.ToUpperInvariant(), x, 448, 58, Painter.Ice, 400, Painter.Bold);
+                    paint.Text(club.Name.ToUpperInvariant(), x, 442, 58, Painter.Ice, 400, Painter.Bold);
+                    paint.Text($"rated {fixture.Teams[t].Rating}", x, 472, 24, Painter.Accent, 400, Painter.Bold);
                     paint.Text(t == 0 ? "HOME" : "AWAY", x + 18, 206, 22, Painter.Muted);
                     paint.Text(t == 0 ? "PLAYER 1" : fixture.TwoPlayers ? "PLAYER 2" : "COMPUTER", x + 382, 206, 22, Painter.Accent, -1);
                     paint.Box(x, 680, 400, 154, Painter.Panel, 10);
-                    paint.Text($"RATED {fixture.Teams[t].Rating}", x, 206, 22, Painter.Ice, 400, Painter.Bold);
                 }
                 paint.Box(620, 792, 360, 50, Painter.Panel, 10);
                 Keys(868);

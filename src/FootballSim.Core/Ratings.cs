@@ -61,9 +61,9 @@ namespace FootballSim
     {
         public const int Outfield = 29, All = 41, Size = Outfield + 7;
         readonly byte[] stats = new byte[All];
-        // How far each stat is from 75. The step sets how much stats count altogether: with this one a team rated 85 scores about
-        // seventy per cent of the goals against one rated 75.
-        const float Step = 22;
+        // How far each stat is from 75, about two thirds at 60 and 90. Small differences show less than their share, so that a team
+        // rated 85 scores about seventy per cent of the goals against one rated 75, and not nine in ten.
+        static float Scaled(float steps) => .68f * steps * (Math.Abs(steps) < 1 ? .4f + .6f * steps * steps : 1);
         readonly float[] scale = new float[All];
         // Shirt number, from 1.
         public byte Number { get; }
@@ -101,7 +101,7 @@ namespace FootballSim
                 own.CopyTo(stats);
                 stats.AsSpan(Outfield).Fill(20);
             }
-            for (int i = 0; i < All; i++) scale[i] = (stats[i] - 75) / Step;
+            for (int i = 0; i < All; i++) scale[i] = Scaled((stats[i] - 75) / 15f);
         }
 
         public int this[Stat stat] => stats[(int)stat];

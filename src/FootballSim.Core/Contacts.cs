@@ -84,7 +84,7 @@ namespace FootballSim
             Receiver = passer = shooter = -1;
             p.LastAction = Tick;
             // Time on the ball: a receiver in space settles and looks up before choosing; a pressed one acts quickly.
-            if (fresh) p.Decision = Tick + (human ? 0 : (int)((14 + 10 * (3 - Level[t]) + Rand() * 22) * (1 - .35f * p.Is(Stat.Reactions)) + Math.Min(Space(t, p.P), 8) * 7));
+            if (fresh) p.Decision = Tick + (human ? 0 : (int)((14 + 10 * (3 - Level[t]) + Rand() * 22) * (1 - .15f * p.Is(Stat.Reactions)) + Math.Min(Space(t, p.P), 8) * 7));
             if (fresh && (struck && speed > 6 || speed > (shot ? 12 : 18))) Block(p, shot);
             else if (Ball.H > 1.55f) NodOn(p, speed);
             else Cushion(p, cmd, human, speed);
@@ -131,7 +131,7 @@ namespace FootballSim
             V roll = (aim - Ball.P) / time;
             float sloppy = (1 - quality) * (Rand() - .5f) * 1.6f;
             // Off a poorer foot than most the ball springs back.
-            V spring = -Unit(Ball.Velocity - p.Velocity) * (speed * Max(0, -.12f * p.Is(Stat.BallControl)) * Rand());
+            V spring = -Unit(Ball.Velocity - p.Velocity) * (speed * Max(0, -.06f * p.Is(Stat.BallControl)) * Rand());
             Ball.Velocity = Limit(Rotate(roll, sloppy) * (1 + (1 - quality) * (Rand() - .3f)) + spring, 12);
             p.Contact = Ball.H > .84f ? Touch.Chest : Touch.Control;
             if (Ball.H > R) { Ball.Lift = -1.5f; Ball.H = Min(Ball.H, .9f); } else Ball.Lift = 0;
