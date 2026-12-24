@@ -273,9 +273,13 @@ internal sealed class Director
         camera.Fov = Mathf.Lerp(fromFov, camera.Fov, t);
     }
 
+    // Metres to a close subject, 0 for a wide picture.
+    public float Subject { get; private set; }
+
     // Blur what lies well behind a close subject. 0 keeps everything sharp.
     public void SetFocus(float distance)
     {
+        Subject = distance;
         lens.DofBlurFarEnabled = Focus && distance > 0;
         if (distance <= 0) return;
         lens.DofBlurFarDistance = distance * 1.5f + .6f;

@@ -81,6 +81,7 @@ internal sealed class Smoke : Checks
 }
 
 // --stills=VIEW:TICK[,VIEW:TICK...]: pictures of a CPU match, saved to the user data folder as still-VIEW-TICK.png.
+// The views model, head and rear show one person alone, chosen by the tick: 0 to 24. --clubs=2,3 picks the clubs.
 // --hour=0, 1 or 2 plays it in the afternoon, evening or at night.
 //   menu, settings, pause: the menus     intro: TICK is hundredths of a second into the opening scenes
 //   live: the television picture         cam: the same without graphics
@@ -100,6 +101,9 @@ internal sealed class Stills : Checks
             var pair = part.Split(':');
             views.Add((pair[0], pair.Length > 1 ? int.Parse(pair[1]) : 0));
         }
+        if (int.TryParse(Game.Option("--hour"), out int hour)) game.fixture.Hour = hour;
+        if (Game.Option("--clubs") is string clubs) (game.fixture.Clubs[0], game.fixture.Clubs[1]) = (clubs[0] - '0', clubs[2] - '0');
+        game.Prepare();
         game.audio.Stop();
     }
 
@@ -123,23 +127,25 @@ internal sealed class Stills : Checks
             var (view, tick) = views[now++];
             string path = System.IO.Path.Combine(OS.GetUserDataDir(), $"still-{view}-{tick}.png");
             Game.GetViewport().GetTexture().GetImage().SavePng(path);
-            GD.Print($"{path}  tick {Game.match.Tick}  {Game.match.State}  {Game.director.Now}  {RenderingServer.GetVideoAdapterName()}");
+            ulong triangles = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame), draws = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame);
+            GD.Print($"{path}  tick {Game.match.Tick}  {Game.match.State}  {Game.director.Now}  {triangles / 1e6:0.00} million triangles in {draws} draws");
         }
         if (settle > 0) Show(views[now].View, views[now].Tick);
     }
 
     private void Arrange(string view, int tick)
     {
+        if (view is "model" or "head" or "rear" or "legs")
+        {
+            // tick is the number of the person here: 0 to 10 at home, 11 to 21 away, then the officials.
+            Game.Enter(Game.Stage.Live);
+            return;
+        }
         if (view is "menu" or "settings")
         {
             Game.Enter(Game.Stage.Menu);
             if (view == "settings") Game.menu.Open(Menu.Page.Settings);
             return;
-        }
-        if (int.TryParse(Game.Option("--hour"), out int hour) && hour != Game.fixture.Hour)
-        {
-            Game.fixture.Hour = hour;
-            Game.Prepare();
         }
         Game.Enter(view == "intro" ? Game.Stage.Intro : Game.Stage.Live);
         if (view == "intro") return;
@@ -175,6 +181,18 @@ internal sealed class Stills : Checks
 
     private void Show(string view, int tick)
     {
+        if (view is "model" or "head" or "rear" or "legs")
+        {
+            Game.hud.Shown = false;
+            Game.director.SetFocus(view == "head" ? 1.1f : view == "legs" ? 2 : 4.2f);
+            Game.stadium.Near(Game.director.Subject);
+            var hidden = BodyFrame.Standing(new(0, 0, 300), 0) with { Hidden = true };
+            Game.cast.Stage(i => i == tick ? BodyFrame.Standing(Vector3.Zero, Mathf.Pi - .35f + (view == "rear" ? Mathf.Pi : 0)) : hidden, new(-.5f, .11f, .1f), .5f);
+            Game.camera.Position = view switch { "head" => new(0, 1.70f, 1.05f), "legs" => new(0, .75f, 2), _ => new(0, 1.15f, 4.2f) };
+            Game.camera.LookAt(new Vector3(0, view == "head" ? 1.665f : view == "legs" ? .55f : .95f, 0));
+            Game.camera.Fov = view == "head" ? 24 : 29;
+            return;
+        }
         if (view == "intro") Game.StageTime = tick / 100.0;
         if (view is not "pause") Game.Picture(view is "menu" or "intro" ? 0 : 1e-5f, 0);
         if (view is not ("body" or "face" or "back" or "side" or "keeper"))

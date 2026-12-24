@@ -65,6 +65,7 @@ internal sealed partial class Athlete
         if (p.Hidden) return;
         float dt = time - lastTime;
         bool jump = dt < 0 || dt > .1f || p.Position.DistanceSquaredTo(lastPlace) > 1;
+        Trail(jump ? Vector3.Zero : (p.Position - lastPlace) / Mathf.Max(dt, 1e-4f), dt, jump);
         lastTime = time;
         lastPlace = p.Position;
         p = Settle(p, dt, jump);
@@ -87,8 +88,9 @@ internal sealed partial class Athlete
         Signal(p, dt, jump);
         Plant(p, dt, jump);
         Look(p);
+        Face(p, time, dt, jump);
         bool gloves = p.Keeper && p.Grip > 0;
-        rig.Write(gloves ? .18f + .35f * p.Grip * (p.Holding ? 1 : 0) : Mathf.Lerp(.42f, .75f, Ease(3, 8, p.Speed)), gloves ? 1 : .15f,
+        rig.Write(gloves ? .18f + .35f * p.Grip * (p.Holding ? 1 : 0) : Mathf.Lerp(.62f, .82f, Ease(3, 8, p.Speed)), gloves ? 1 : .08f,
             p.Cheer >= 0 ? .22f : p.Contact == Touch.Header ? .1f * Window(-.1f, 0, .1f, .3f, p.Age) : .02f + .05f * Ease(5, 8, p.Speed));
     }
 
@@ -114,6 +116,20 @@ internal sealed partial class Athlete
     {
         rate += (stiff * stiff * (to - at) - 2 * stiff * rate) * dt;
         at += rate * dt;
+    }
+
+    // Loose cloth trails behind the body and swings past it when he stops or turns.
+    private void Trail(Vector3 velocity, float dt, bool jump)
+    {
+        if (jump) (trail, trailRate) = (Vector3.Zero, Vector3.Zero);
+        else if (dt > 0)
+        {
+            const float stiff = 15, damping = .4f;
+            var pull = (velocity * -.0042f).LimitLength(.034f) - trail;
+            trailRate += (stiff * stiff * pull - 2 * damping * stiff * trailRate) * Mathf.Min(dt, .02f);
+            trail += trailRate * Mathf.Min(dt, .02f);
+        }
+        mesh.SetInstanceShaderParameter("sway", body.Basis.Inverse() * trail);
     }
 
     private void PlaceBody(BodyFrame p, float time, float dt, bool jump, int mark)

@@ -26,6 +26,12 @@ internal sealed class Cast
 
     public Vector3 Ball => ball.Position;
 
+    // share: how much of the match has been played.
+    public void Soil(float share)
+    {
+        foreach (var who in People) who.Soil(share);
+    }
+
     public void Dress(Fixture fixture)
     {
         shirts.Print(fixture);

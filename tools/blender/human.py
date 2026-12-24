@@ -61,11 +61,13 @@ def spread(value, low, middle, high):
     return {middle: 2 - 2 * value, high: 2 * value - 1}
 
 
-def macro(muscle=.5, weight=.5, height=.5, proportions=.5, race=None, sex="male"):
-    """Weighted macro targets of a young adult. race maps african, asian and caucasian to shares that sum to 1."""
+def macro(muscle=.5, weight=.5, height=.5, proportions=.5, race=None, sex="male", age=0):
+    """Weighted macro targets of an adult. race maps african, asian and caucasian to shares that sum to 1. age 0 is 25 years, 1 is 90."""
     out = {}
     for name, share in (race or dict(caucasian=1)).items():
-        out[f"macrodetails/{name}-{sex}-young"] = share
+        out[f"macrodetails/{name}-{sex}-young"] = share * (1 - age)
+        if age:
+            out[f"macrodetails/{name}-{sex}-old"] = share * age
     m = spread(muscle, "minmuscle", "averagemuscle", "maxmuscle")
     w = spread(weight, "minweight", "averageweight", "maxweight")
     for (mn, mv), (wn, wv) in itertools.product(m.items(), w.items()):

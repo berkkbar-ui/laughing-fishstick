@@ -253,7 +253,7 @@ internal sealed class Rig
                     int finger = name[^1] - '0', hand = name[^2] - '0';
                     float sign = hand == 0 ? 1 : -1, bend = kinds[b] == 'B' ? 1.9f : 1;
                     // The little finger curls more than the index, and the middle joint nearly as much again as the knuckle.
-                    turn *= finger == 0 ? new Quaternion(Vector3.Up, sign * (.25f - spread * .5f)) * new Quaternion(Vector3.Back, sign * curl * .4f * bend)
+                    turn *= finger == 0 ? new Quaternion(Vector3.Up, sign * (.42f - spread * .6f)) * new Quaternion(Vector3.Back, sign * curl * .4f * bend)
                         : new Quaternion(Vector3.Back, sign * curl * (.6f + .12f * finger) * bend) * new Quaternion(Vector3.Up, sign * (2.5f - finger) * spread * .22f);
                     break;
                 }

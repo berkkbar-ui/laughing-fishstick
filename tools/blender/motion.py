@@ -25,7 +25,7 @@ MIRROR = np.diag([-1., 1, 1])
 def reference():
     """T-pose bone offsets of the first footballer, and the bone positions they come from."""
     import footballer
-    _, p = footballer.build(0)
+    _, p = footballer.build(0, fine=False)
     r = rig.tpose(p)
     offset = np.zeros((len(MBONES), 3))
     for b in MBONES:

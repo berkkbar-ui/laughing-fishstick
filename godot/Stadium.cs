@@ -15,7 +15,7 @@ internal sealed class Stadium
     private readonly StandardMaterial3D lamps = new() { AlbedoColor = new Color("f4f7ff"), EmissionEnabled = true, Emission = new Color("eaf1ff"), Roughness = .3f };
     private readonly Label score;
     private readonly SubViewport screen;
-    private float mood;
+    private float mood, near;
 
     public Stadium(Node3D root)
     {
@@ -60,6 +60,16 @@ internal sealed class Stadium
         if (score.Text == text) return;
         score.Text = text;
         screen.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+    }
+
+    // Spend the first quarter of the shadow map on a close subject. subject: metres to it, 0 for a wide picture.
+    public void Near(float subject)
+    {
+        float reach = subject <= 0 || subject > 9 ? 0 : subject < 2.5f ? 4 : 12;
+        if (reach == near) return;
+        near = reach;
+        sun.DirectionalShadowSplit1 = reach == 0 ? .16f : reach / sun.DirectionalShadowMaxDistance;
+        foreach (var flood in floods) flood.DirectionalShadowSplit1 = reach == 0 ? .4f : reach / flood.DirectionalShadowMaxDistance;
     }
 
     // excitement: 0 quiet, 1 a goal. impact and age: where and how long ago the ball met the net.

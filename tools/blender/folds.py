@@ -17,8 +17,8 @@ import human
 import rig
 
 OUT = Path(__file__).resolve().parents[2] / "godot" / "textures"
-SIZE, FRAMES = 1024, 56
-DENSE = {"Shirt": 1, "Shorts": 2}
+SIZE, FRAMES = 2048, 56
+DENSE = {"Shirt": 2, "Shorts": 3}
 
 
 def posed(v, w, p, amount):
@@ -67,6 +67,10 @@ def drape(part, body, faces, p):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.frame_end = FRAMES
+    # Collar and turned edges have no folds of their own.
+    own = [i for i, uv in enumerate(part.uv) if tuple(uv[0]) != footballer.PLAIN]
+    part.faces, part.uv = [part.faces[i] for i in own], [part.uv[i] for i in own]
+    footballer.compact(part)
     start = part.v
     shirt = part.slot == "Shirt"
     cloth = dense(add("Cloth", start, part.faces, part.uv), DENSE[part.slot])
@@ -81,24 +85,11 @@ def drape(part, body, faces, p):
             if frame <= 36:
                 key.value = value
                 key.keyframe_insert("value", frame=frame)
-    collider.modifiers.new("Collision", "COLLISION")
-    c = collider.collision
-    c.thickness_outer, c.thickness_inner, c.cloth_friction = .003, .02, 12
-    m = cloth.modifiers.new("Cloth", "CLOTH")
-    s, hit = m.settings, m.collision_settings
-    s.quality, s.mass, s.air_damping = 5, .18, 3
-    s.tension_stiffness = s.compression_stiffness = 12
-    s.shear_stiffness, s.bending_stiffness = 4, .06
-    s.tension_damping = s.compression_damping = 8
-    s.shrink_min = -.055 if shirt else -.045
-    hit.distance_min, hit.collision_quality, hit.use_self_collision = .003, 2, False
-    group = cloth.vertex_groups.new(name="Pin")
+    footballer.solid(collider)
     at = vertices(cloth.data)
     # The waistband holds the shorts; the neckband holds the shirt.
     held = np.where(at[:, 2] > (p["Neck"][2] + .005 if shirt else at[:, 2].max() - .035))[0]
-    if len(held):
-        group.add(held.tolist(), 1, "REPLACE")
-        s.vertex_group_mass = "Pin"
+    m = footballer.fabric(cloth, held, -.035 if shirt else -.03)
     m.point_cache.frame_end = FRAMES
     for frame in range(1, FRAMES + 1):
         scene.frame_set(frame)
@@ -201,7 +192,9 @@ def compose(path):
     suit = human.PACK / "clothes" / "male_casualsuit06"
     seams = np.asarray(Image.open(suit / "male_casualsuit06_normal.png").convert("RGB").resize((SIZE, SIZE), Image.LANCZOS), float) / 255
     shade = np.asarray(Image.open(suit / "male_casualsuit06_ao.png").convert("L").resize((SIZE, SIZE), Image.LANCZOS), float) / 255
-    slope = (value[..., :2] - .5) * 2 * 1.15 + (seams[..., :2] - .5) * 2 * .55
+    # Only the cloth itself: the suit's picture carries a signature beside it.
+    slope = (value[..., :2] - .5) * 2 * 1.15 + (seams[..., :2] - .5) * 2 * .55 * (weight > .5)
+    shade = np.where(weight[..., 0] > .5, shade, 1)
     length = np.linalg.norm(slope, axis=-1, keepdims=True)
     slope *= np.minimum(1, .93 / np.maximum(length, 1e-6))
     crease = np.clip(1 - np.maximum(value[..., 2] - .5, 0) * 1.1, .35, 1) * (.35 + .65 * shade)
@@ -210,7 +203,11 @@ def compose(path):
 
 
 def main():
-    parts, p = footballer.build(3)
+    # "compose" alone paints the last simulation again.
+    if sys.argv[-1] == "compose":
+        compose(human.SOURCES / "folds_raw.png")
+        return
+    parts, p = footballer.build(3, fine=False)
     chosen = {q.slot: q for q in parts}
     base = human.base()
     raw = human.morph(footballer.targets(footballer.FACES[3]))

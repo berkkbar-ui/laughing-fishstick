@@ -5,7 +5,7 @@ https://commons.wikimedia.org/wiki/File:WWS_FootballAustriavs.Sweden.ogg
 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 Original recording used with looping, layering, pitch and level adjustments.
 
-Bodies, faces, hair, eyes and spectators' clothes
+Bodies, faces, expressions, eyebrows, lashes, skin and clothes
 MakeHuman base mesh, targets and system assets, and the weights of MPFB. The MakeHuman community
 https://github.com/makehumancommunity/mpfb2
 https://github.com/Makehuman-2/MH2_Asset_Repository_CCO

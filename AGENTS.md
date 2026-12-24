@@ -25,12 +25,12 @@ godot --headless --path godot --import
 godot --headless --path godot -- --smoke
 godot --headless --path godot -- --scenarios
 ~~~
-- `godot --path godot -- --stills=live:900,goal:200 --seed=5` saves pictures to the user data folder. Look at them after every visual change. `Checks.cs` lists the views.
+- `godot --path godot -- --stills=live:900,goal:200 --seed=5` saves pictures to the user data folder. Look at them after every visual change. `Checks.cs` lists the views, among them `model`, `head`, `legs` and `rear` for one footballer up close, and `--hour` and `--clubs` choose the light and the kits.
 - `dotnet run -c Release --project tools/Lab -- play 30 2700` reports goals, shots, passes and more over 30 full matches. Run it before and after a change to gameplay.
 - Never loosen or delete an assertion just to pass. When an intended change moves a measured value, measure it anew and say so. Replace the golden hashes in `Determinism.cs` only for intended changes to gameplay.
 
 ## Assets
-Run `python tools/blender/sources.py` once, then the script of the asset (Python 3.13 with `bpy`, `numpy` and `pillow`). Each script's docstring says what it writes. Edit clips in `Motions.blend` and run `motions.py -- export`. Commit the `.import` and `.uid` files, not `.godot`, `.build` or `build`. Clubs, players, sponsors and badges are invented: never use real ones. Every outside source goes in CREDITS.txt.
+Run `python tools/blender/sources.py` once, then the script of the asset (Python 3.13 with `bpy`, `numpy` and `pillow`). Each script's docstring says what it writes. The footballers depend on each other in this order: `textures.py`, `folds.py`, `footballer.py`. `kit.py` holds the layout of the kit sheet, which `cloth.gdshader` repeats. Instance uniforms share one table for all materials of a mesh, so give each name its own `instance_index`. Edit clips in `Motions.blend` and run `motions.py -- export`. Commit the `.import` and `.uid` files, not `.godot`, `.build` or `build`. Clubs, players, sponsors and badges are invented: never use real ones. Every outside source goes in CREDITS.txt.
 
 ## Main branch
 Merge finished work into main locally and push main directly. Do not open a pull request unless the user asks for one. README.md describes how to release.

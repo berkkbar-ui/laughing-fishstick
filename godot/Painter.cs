@@ -15,7 +15,7 @@ internal sealed class Painter
     private readonly Vector2[] quad = new Vector2[4], outline = new Vector2[Shield.Length];
     public readonly Control Board = new() { Size = new(1600, 900), MouseFilter = Control.MouseFilterEnum.Ignore };
 
-    public Painter(CanvasLayer layer, Action draw)
+    public Painter(Node layer, Action draw)
     {
         layer.AddChild(Board);
         Board.Draw += draw;

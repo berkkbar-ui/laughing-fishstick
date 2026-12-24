@@ -15,7 +15,7 @@ public partial class Game : Node3D
     internal Tape tape = null!;
     internal Cast cast = null!;
     internal Director director = null!;
-    private Stadium stadium = null!;
+    internal Stadium stadium = null!;
     internal StadiumAudio audio = null!;
     internal Hud hud = null!;
     internal Menu menu = null!;
@@ -177,6 +177,7 @@ public partial class Game : Node3D
             cast.Stage(Parade.Captains, new(0, MathGame.R, .75f), (float)StageTime);
             Parade.FilmMenu(camera, (float)StageTime);
             director.SetFocus(4.9f);
+            stadium.Near(director.Subject);
             stadium.Update(dt, .25f, default, 9);
             return;
         }
@@ -195,10 +196,12 @@ public partial class Game : Node3D
         cast.Show(a, b, t, director.Moment, dt, director.Rate, marks, receiver);
         cast.Mark(match.Crossing && director.Now == Director.View.Box && Ours(match.Last / 11) ? match.Routine.Mark : null);
         director.Film(dt, cast, a.Ball, a.Impact);
+        cast.Soil(Mathf.Min(match.Minute / 90, 1));
         cast.StepAside(camera.Position);
         var score = (match.Teams[0].Goals, match.Teams[1].Goals);
         if (score != shown) stadium.Show($"{fixture.Club(0).Short}  {score.Item1} - {score.Item2}  {fixture.Club(1).Short}");
         shown = score;
+        stadium.Near(director.Subject);
         stadium.Update(dt, Tension(), a.Impact, a.Ripple);
         hud.Update(ahead);
     }
@@ -214,6 +217,7 @@ public partial class Game : Node3D
         float walk = t - Parade.Flyover;
         cast.Stage(walk < 0 ? i => Parade.Walk(i, 0) : walk < Parade.Walkout ? i => Parade.Walk(i, walk) : i => Parade.LineUp(i, t), new(0, MathGame.R, 0), t);
         director.SetFocus(Parade.Film(camera, t));
+        stadium.Near(director.Subject);
         stadium.Update(dt, .55f, default, 9);
         hud.IntroTime = t;
         hud.Update(0);
