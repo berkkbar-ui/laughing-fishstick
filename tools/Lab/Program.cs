@@ -5,6 +5,7 @@
 //   dotnet run -c Release --project tools/Lab -- players          every player's main stats and overalls
 //   dotnet run -c Release --project tools/Lab -- trace SEED TICKS     every CPU decision, missed kick and incident
 //   dotnet run -c Release --project tools/Lab -- speed                cost of a tick and of a snapshot
+//   dotnet run -c Release --project tools/Lab -- replay FILE          an online match that came apart (desync-*.match), and who went wrong
 using System.Diagnostics;
 using FootballSim;
 
@@ -26,12 +27,33 @@ switch (args.Length > 0 ? args[0] : "play")
     case "players":
         Players();
         break;
+    case "replay":
+        Replay(Recording.Load(args[1]));
+        break;
     case "speed":
         Speed();
         break;
     default:
         Play(Arg(1, 60), Arg(2, 180), Arg(3, 2), Arg(4, 2), Arg(5, 1));
         break;
+}
+
+static void Replay(Recording r)
+{
+    Console.WriteLine($"Recorded by the {(r.Team == 0 ? "home" : "away")} side on {r.Machine}, protocol {r.Protocol}");
+    Console.WriteLine($"Seed {r.Setup.Seed}, {Squads.Clubs[r.Setup.Home.Club].Name} against {Squads.Clubs[r.Setup.Away.Club].Name}, levels {r.Setup.HomeLevel} and {r.Setup.AwayLevel}, halves of {r.Setup.HalfSeconds} s, {r.Commands.Count} ticks");
+    if (r.Protocol != Netplay.Protocol) Console.WriteLine($"This is protocol {Netplay.Protocol}, which plays differently: check out the version that recorded it.");
+    int first = 0;
+    foreach (var m in r.Replay())
+    {
+        if (m.Tick % Netplay.Audit != 0) continue;
+        uint here = m.Checksum(), ours = r.Checksums[m.Tick / Netplay.Audit - 1];
+        if (here != ours && first == 0) first = m.Tick;
+        if (m.Tick != r.Tick) continue;
+        Console.WriteLine($"Tick {r.Tick}: {here:x8} here, {ours:x8} on the machine that recorded it, {r.Theirs:x8} on the other one");
+        Console.WriteLine(here == ours ? "The other machine went wrong." : here == r.Theirs ? "The machine that recorded it went wrong." : "Neither agrees with this machine.");
+    }
+    Console.WriteLine(first == 0 ? "All checksums of the recording are the same here." : $"The recording departs from this machine between tick {first - Netplay.Audit} and tick {first}.");
 }
 
 static Match Finish(Match m)

@@ -10,7 +10,7 @@ Both machines run the whole match. Only commands travel, eight bytes per tick, s
 3. If the real command differs, the match returns to the last tick both sides know and plays forward to the present again, within the same frame. At about 9 µs a tick, the longest replay of 48 ticks costs less than half a millisecond.
 4. Every packet repeats all commands the other side has not confirmed. Lost and reordered packets need no other handling.
 5. Whoever runs ahead skips the odd tick, so that both guess equally far.
-6. Every 120 ticks the two compare checksums of the settled match. A difference ends it as `Desynced`.
+6. Every 120 ticks the two compare checksums of the settled match. A difference ends it as `Desynced` on both sides, and each saves a `Recording`: seed, line-ups, all commands, its checksums and the tick. The game puts it in its data folder as `desync-*.match`, and `dotnet run -c Release --project tools/Lab -- replay FILE` plays the match again and says which machine went wrong.
 7. If the opponent is silent for 6 seconds or leaves, the computer takes over his team.
 
 This works only because the same setup and commands give the same match on every processor. CI checks that on x64 and ARM64, with and without AVX2. The Mac workflow, run by hand, checks it on Apple's processors.
@@ -33,16 +33,18 @@ The guest opens with `Join`: the protocol number and his line-up, which is eleve
 
 When the match goes back to a tick, `Netplay.Returned` says so, and `Netplay.Played` follows for every tick played again. `Tape.Rewind` then puts the recorder back to what it knew after that tick, and it records the ticks anew. The scenario `Networked` checks that the tape ends up the same, picture for picture, as that of a match without corrections.
 
+Whoever cancels can start again at once, while the service is still busy with what was called off. `Lobby` in the Core therefore numbers its attempts: an answer to an older one changes nothing, and a lobby that it brings is given back. `SlowLobbies` is a service for tests that answers late and in any order.
+
 `Online` in the Godot project leads from the menu to the match: it signs in, opens or looks for a lobby and starts the netplay once both are there. After the match the same two can play again without a new code.
 
 ## Epic Online Services
 - **Identity**: a device ID that Epic makes up. No account, no name, no personal data.
 - **Lobby**: two members, found by the code and by `Netplay.Protocol`, so that two versions never meet. The line-ups follow in the first packets.
-- **Transport**: P2P with unreliable, unordered packets of at most 1,170 bytes on one socket, always over Epic's relays, which keep the players' addresses from each other. `EpicPlayer.Channel` drops packets from anyone but the other member.
+- **Transport**: P2P with unreliable, unordered packets of at most 1,170 bytes on one socket, always over Epic's relays, which keep the players' addresses from each other. The line from `EpicPlayer` drops packets from anyone but the other member.
 - **Keys**: a build takes the five EOS values from the environment (`src/FootballSim.Online/FootballSim.Online.csproj`). They are inside the game that ships, as Epic intends, but never in the repository. The client uses the policy Peer2Peer, which allows no more than a player needs.
 - **SDK**: `tools/sdk.py` fetches it from a private repository to `build/eos`. Its licence allows it only inside the finished game. Without it everything else still builds, and the menu says that there is no online play.
 
-The workflow `epic.yml` checks all this between two runners: with `matches=0` that they meet and send data, otherwise that they play so many whole matches, every fourth on a poor line, and that the host plays on when the guest vanishes.
+The workflow `epic.yml` checks all this between two runners: with `matches=0` that they meet, send data and can call a match off at any moment, otherwise that they play so many whole matches, every fourth on a poor line, and that the host plays on when the guest vanishes.
 
 ## Limits
 - Each machine knows the whole match, so a changed client could read it. It cannot change it without a desync.

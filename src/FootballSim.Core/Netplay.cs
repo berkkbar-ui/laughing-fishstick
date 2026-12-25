@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using V = System.Numerics.Vector2;
 
 namespace FootballSim
@@ -11,26 +12,6 @@ namespace FootballSim
         void Send(ReadOnlySpan<byte> packet);
         // The length of the next packet, copied to the buffer, or 0 when there is none.
         int Receive(Span<byte> buffer);
-    }
-
-    // How far a lobby has come: signing in, signed in, opening one, waiting in it, looking for one, joining it, both there.
-    public enum LobbyStage { Idle, SigningIn, Ready, Opening, Waiting, Searching, Joining, Together, Failed }
-
-    // Where two players meet by a code, whoever provides it. Nothing here waits: call Tick often and look at the stage.
-    public interface ILobby : IDisposable
-    {
-        LobbyStage Stage { get; }
-        // Why the stage is Failed, or why it is Ready again after looking for a code.
-        string Trouble { get; }
-        // Whether the other member has left again.
-        bool Alone { get; }
-        // The line to the other member once both are there.
-        IChannel? Channel { get; }
-        void Tick();
-        void SignIn();
-        void Open(string code);
-        void Join(string code);
-        void Leave();
     }
 
     // A command as it travels: eight bytes. Both machines play the unpacked form, also of their own input, so that neither
@@ -93,14 +74,18 @@ namespace FootballSim
         public const int Delay = 4;
         // The furthest the present may run ahead of what both sides know. Beyond it the match waits.
         public const int Horizon = 48;
-        const int Ring = 256, Patience = 720, Audit = 120;
-        const byte Hello = 1, Ready = 2, Input = 3, Bye = 4, Refuse = 5, Join = 6;
+        const int Ring = 256, Patience = 720;
+        // Ticks from one comparison of checksums to the next.
+        public const int Audit = 120;
+        const byte Hello = 1, Ready = 2, Input = 3, Bye = 4, Refuse = 5, Join = 6, Differ = 7;
 
         readonly IChannel channel;
         readonly byte[] packet = new byte[1170];
         // Commands by tick, this side's and the other's, and the guesses the present was played with.
         readonly ulong[] mine = new ulong[Ring], theirs = new ulong[Ring], guessed = new ulong[Ring];
-        readonly uint[] audits = new uint[8];
+        // Everything that was settled: both commands of each tick, and the checksum after every Audit ticks.
+        List<(ulong Home, ulong Away)> commands = [];
+        List<uint> audits = [];
         MatchSetup setup;
         readonly Lineup? wanted;
         Match? truth;
@@ -133,6 +118,8 @@ namespace FootballSim
         // Going back and playing up to the present again happen within one Advance.
         public Action<int>? Returned;
         public Action<Command?, Command?>? Played;
+        // What is needed to find out why the two came apart. Only a match that is Desynced has it.
+        public Recording? Evidence { get; private set; }
         public int Ahead => now - settled;
         // Whether the match stands still because nothing has been heard from the other side for too long.
         public bool Waiting => Link == Link.Playing && Ahead >= Horizon;
@@ -147,6 +134,9 @@ namespace FootballSim
             setup = agreed;
             truth = agreed.Kickoff();
             World = agreed.Kickoff();
+            // Room for both halves with stoppages, so that nothing has to grow during the match.
+            commands = new(agreed.HalfSeconds * 3 * 120);
+            audits = new(commands.Capacity / Audit);
         }
 
         // Call once for each tick of real time. Returns whether the match moved on: not while greeting, nor for the odd
@@ -229,8 +219,10 @@ namespace FootballSim
             while (settled < until)
             {
                 settled++;
-                Play(truth!, mine[settled % Ring], theirs[settled % Ring]);
-                if (settled % Audit == 0) audits[settled / Audit % audits.Length] = truth!.Checksum();
+                ulong own = mine[settled % Ring], other = theirs[settled % Ring];
+                Play(truth!, own, other);
+                commands.Add(Team == 0 ? (own, other) : (other, own));
+                if (settled % Audit == 0) audits.Add(truth!.Checksum());
             }
         }
 
@@ -276,7 +268,7 @@ namespace FootballSim
             BinaryPrimitives.WriteInt32LittleEndian(w[5..], heard);
             BinaryPrimitives.WriteInt32LittleEndian(w[9..], now);
             BinaryPrimitives.WriteInt32LittleEndian(w[13..], audit);
-            BinaryPrimitives.WriteUInt32LittleEndian(w[17..], audits[audit % audits.Length]);
+            BinaryPrimitives.WriteUInt32LittleEndian(w[17..], audit > 0 ? audits[audit - 1] : 0);
             w[21] = (byte)(sbyte)Math.Clamp(lead * 2, -100, 100);
             w[22] = (byte)(last - first + 1);
             int at = 23;
@@ -321,6 +313,11 @@ namespace FootballSim
                 case Refuse when Link == Link.Greeting:
                     Link = Link.Refused;
                     return;
+                case Differ when World != null && Link == Link.Playing && r.Length == 9:
+                    // The other side has noticed it first.
+                    int seen = BinaryPrimitives.ReadInt32LittleEndian(r[1..]);
+                    if (seen > 0 && Math.Abs(seen - settled / Audit) < 8) Part(seen, BinaryPrimitives.ReadUInt32LittleEndian(r[5..]));
+                    return;
                 case Input when World != null && Link is Link.Greeting or Link.Playing:
                     Hear(r);
                     return;
@@ -357,8 +354,21 @@ namespace FootballSim
                 heard = at;
             }
             if (tick > latest) (latest, lead, theirLead) = (tick, lead + (now - tick - lead) * .05f, (sbyte)r[21] * .5f);
-            bool comparable = audit > 0 && audit * Audit <= settled && audit > settled / Audit - audits.Length;
-            if (comparable && audits[audit % audits.Length] != BinaryPrimitives.ReadUInt32LittleEndian(r[17..])) Link = Link.Desynced;
+            uint sum = BinaryPrimitives.ReadUInt32LittleEndian(r[17..]);
+            if (audit <= 0 || audit > audits.Count || audits[audit - 1] == sum) return;
+            Span<byte> differ = stackalloc byte[9];
+            differ[0] = Differ;
+            BinaryPrimitives.WriteInt32LittleEndian(differ[1..], audit);
+            BinaryPrimitives.WriteUInt32LittleEndian(differ[5..], audits[audit - 1]);
+            for (int i = 0; i < 3; i++) channel.Send(differ);
+            Part(audit, sum);
+        }
+
+        // The two machines no longer play the same match. That must never happen, so everything is kept that can explain it.
+        void Part(int audit, uint sum)
+        {
+            Link = Link.Desynced;
+            Evidence = new Recording { Setup = setup, Team = Team, Commands = commands, Checksums = audits, Tick = audit * Audit, Theirs = sum };
         }
     }
 }

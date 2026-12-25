@@ -17,13 +17,13 @@ internal sealed class Online(Fixture fixture)
 
     private enum Wish { None, Open, Join }
 
-    private ILobby? lobby;
+    private Lobby? lobby;
     private Wish wish;
     private bool hosting, again;
     private int waited;
 
     // Where to meet. Null when this build has no online play.
-    public Func<ILobby?> Reach = Epic;
+    public Func<Lobby?> Reach = Epic;
     // The two have agreed on a match.
     public Action<Netplay> Agreed = _ => { };
     public Netplay? Line { get; private set; }
@@ -43,11 +43,11 @@ internal sealed class Online(Fixture fixture)
         _ => "Connecting to the other player"
     };
 
-    private static ILobby? Epic()
+    private static Lobby? Epic()
     {
 #if EPIC
         var keys = Keys.Shipped;
-        return keys.Complete ? new EpicPlayer(keys, "Player", System.IO.Path.Combine(OS.GetUserDataDir(), "epic")) : null;
+        return keys.Complete ? new Lobby(new EpicPlayer(keys, "Player", System.IO.Path.Combine(OS.GetUserDataDir(), "epic"))) : null;
 #else
         return null;
 #endif

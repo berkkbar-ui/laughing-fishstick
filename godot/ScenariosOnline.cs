@@ -5,53 +5,59 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 
-// A match against somebody on another machine, played through the real menus and the real game. Only the lobby and the line are made up: the
-// opponent sits in this process and presses buttons at random, 75 to 125 ms away, and one packet in twenty is lost.
+// A match against somebody on another machine, played through the real menus and the real game. Only the service and the line are made up: the
+// opponent sits in this process and presses buttons at random, 75 to 125 ms away, and one packet in twenty is lost. The service takes up to
+// half a second over every answer.
 internal sealed partial class Scenarios
 {
-    private sealed class Room : ILobby
+    private sealed class Opponent
     {
-        public const string Known = "KRT47";
         public readonly Wan Wan = new(9, 6, .05, 5);
-        public Netplay? Foe;
-        public bool Open, Gone;
+        public readonly SlowLobbies Service = new(12, 18, 7);
+        public readonly Lobby Lobby;
+        public Lineup Team = Lineup.Of(2);
         private readonly Monkey hands = new(4);
-        private Lineup? team;
+        private Netplay? line;
 
-        public LobbyStage Stage { get; private set; }
-        public string Trouble { get; private set; } = "";
-        public bool Alone => Gone;
-        public IChannel? Channel { get; private set; }
-
-        public void SignIn() => Stage = LobbyStage.SigningIn;
-        void ILobby.Open(string code) => (Stage, Open) = (LobbyStage.Waiting, true);
-        public void Join(string code) => (Stage, Trouble) = (code == Known ? LobbyStage.Searching : LobbyStage.Ready, "no such match");
-        public void Leave() => (Stage, Channel, Foe, Gone) = (LobbyStage.Ready, null, null, false);
-        public void Dispose() { }
-
-        // Somebody comes in: as a guest with his team, or as the host of a match of two minutes.
-        public void Enter(Lineup side, bool host)
+        public Opponent()
         {
-            (Stage, Channel, team) = (LobbyStage.Together, Wan.End(0), side);
-            Start(host);
+            Lobby = new(Service.Player("opponent", Wan.End(1)));
+            Lobby.SignIn();
         }
 
-        public void Start(bool host) => Foe = host ? new Netplay(Wan.End(1), new MatchSetup(8, team!, Lineup.Of(1), 60, false, 2, 2)) : new Netplay(Wan.End(1), guest: team);
+        // Once more with the same player. As the host he offers a match of two minutes.
+        public void Again() => line = Lobby.Hosting ? new Netplay(Lobby.Channel!, new MatchSetup(8, Team, Lineup.Of(1), 60, false, 2, 2)) : new Netplay(Lobby.Channel!, guest: Team);
+
+        // He goes without a word to the match.
+        public void Leave()
+        {
+            line = null;
+            Lobby.Leave();
+        }
 
         public void Tick()
         {
-            if (Stage == LobbyStage.SigningIn) Stage = LobbyStage.Ready;
-            Wan.Now++;
-            Foe?.Advance(hands.Next());
+            (Wan.Now, Service.Now) = (Wan.Now + 1, Service.Now + 1);
+            Lobby.Tick();
+            if (Lobby.Channel == null) line = null; else if (line == null) Again();
+            line?.Advance(hands.Next());
         }
+    }
+
+    private readonly Opponent foe = new();
+
+    // Once a tick for both.
+    private void Both()
+    {
+        foe.Tick();
+        Game.online.Tick();
     }
 
     private void Networked()
     {
         GD.Print("Online");
-        var room = new Room();
         var online = Game.online;
-        online.Reach = () => room;
+        online.Reach = () => new Lobby(foe.Service.Player("we", foe.Wan.End(0)));
         void Press(Key k) => Game.menu.Input(k, JoyButton.Invalid);
         void Point(string row) { for (int i = 0; i == 0 || Game.menu.RowName != row; i++) Game.menu.Hover(i); }
         // Real time outside a match, until something has happened.
@@ -59,7 +65,7 @@ internal sealed partial class Scenarios
         {
             for (int i = 0; i < ticks && !done(); i++)
             {
-                online.Tick();
+                Both();
                 Game.menu.Refresh();
             }
             return done();
@@ -74,16 +80,25 @@ internal sealed partial class Scenarios
         Check(Wait(() => online.Waiting) && online.Code.Length == Online.Length, $"a match is open under a code: {online.Code}. {online.Status}");
         Press(Key.Escape);
         Check(!online.Busy && Game.menu.Now == Menu.Page.Online, "it can be called off");
+        // Several times in haste, while the service has not even answered.
+        foreach (int patience in new[] { 1, 20, 45, 70 })
+        {
+            Press(Key.Enter);
+            Wait(() => false, patience);
+            Press(Key.Escape);
+        }
         Press(Key.Enter);
         Wait(() => online.Waiting);
-        room.Enter(Lineup.Of(2), host: false);
+        Wait(() => false, 200);
+        Check(foe.Service.Codes.SequenceEqual([online.Code]) && online.Waiting, $"only the last match can be found: {string.Join(", ", foe.Service.Codes)}");
+        foe.Lobby.Join(online.Code);
         Check(Wait(() => Game.stage == Game.Stage.Live) && Game.playing.Seat == 0, "the match begins when the other one is there");
         Check(!Game.playing.Club(0).Shirt.IsEqualApprox(Game.playing.Club(1).Shirt) && Game.playing.Club(0).Name == Game.playing.Club(1).Name, "visitors of the same club wear other colours");
-        Correct(room);
+        Correct(foe.Wan);
 
         // His line dies. The match waits, then the computer plays on for him.
         var line = online.Line!;
-        room.Wan.Cut = true;
+        foe.Wan.Cut = true;
         Drive(100);
         Check(line.Waiting && Game.hud.Notice.StartsWith("Waiting"), $"a dead line stops the match: {Game.hud.Notice}");
         Drive(800);
@@ -99,10 +114,17 @@ internal sealed partial class Scenarios
         Point("Leave");
         Press(Key.Enter);
         Check(Game.stage == Game.Stage.Menu && Game.menu.Now == Menu.Page.Online && online.Line == null, "and leaving leads back to the menu");
-        room.Wan.Cut = false;
+        foe.Wan.Cut = false;
+        foe.Leave();
+        Wait(() => false, 200);
+        Check(!foe.Service.Codes.Any(), "no lobby is left behind");
 
         // We join somebody else's match, by a code typed first wrong and then right.
-        foreach (string code in new[] { "BBBBB", Room.Known })
+        const string Known = "KRT47";
+        foe.Team = Lineup.Of(0);
+        foe.Lobby.Open(Known);
+        Wait(() => foe.Lobby.Stage == LobbyStage.Waiting);
+        foreach (string code in new[] { "BBBBB", Known })
         {
             Point("Open a match");
             Press(Key.Down);
@@ -111,19 +133,25 @@ internal sealed partial class Scenarios
             Check(Game.menu.Typing, "the code is typed into its row");
             foreach (char c in code) Press((Key)c);
             Press(Key.Enter);
-            Wait(() => !online.Busy || room.Stage == LobbyStage.Searching);
-            if (code != Room.Known) Check(!online.Busy && online.Status.StartsWith("No open match"), $"a wrong code: {online.Status}");
+            if (code == Known) break;
+            Wait(() => !online.Busy);
+            Check(!online.Busy && online.Status.StartsWith("No open match"), $"a wrong code: {online.Status}");
         }
         Check(!Game.menu.Paste("no code") && online.Busy, "nothing else than a code can be pasted");
-        room.Enter(Lineup.Of(0), host: true);
         Check(Wait(() => Game.stage == Game.Stage.Live) && Game.playing is { Seat: 1, Teams: [_, { Club: 2 }] }, "we are the visitors with our own team");
         // The first player's keys move the visitors.
         line = online.Line!;
         while (Game.match.State != Phase.Play || Game.match.Carrier >= 0 && Game.match.Carrier < 11) Drive(1, default(Command));
         int me = Game.match.Selected[1];
         Hold(Game.home, [Button.Left, Button.Sprint]);
-        for (int i = 0; i < 90 && Game.match.Selected[1] == me; i++) Drive(1, Game.home.Read(false, Game.match));
-        Check(Game.match.Players[Game.match.Selected[1]].Velocity.X < -3, $"our keys steer them: {Game.match.Players[Game.match.Selected[1]].Velocity.X:F1} m/s");
+        // Three quarters of a second with the same man, whoever that is in the end.
+        for (int i = 0, held = 0; i < 1200 && held < 90; i++)
+        {
+            Drive(1, Game.home.Read(false, Game.match));
+            held = Game.match.Selected[1] == me ? held + 1 : 0;
+            me = Game.match.Selected[1];
+        }
+        Check(Game.match.Players[me].Velocity.X < -3, $"our keys steer them: {Game.match.Players[me].Velocity.X:F1} m/s");
         Hold(Game.home, []);
 
         // To the last whistle, and once more.
@@ -134,11 +162,10 @@ internal sealed partial class Scenarios
         Check(Game.menu.RowName == "Play again", "the two can play again");
         Press(Key.Enter);
         Check(online.Busy && !Wait(() => !online.Busy, 300), $"whoever asks first waits: {online.Status}");
-        room.Start(host: true);
+        foe.Again();
         Check(Wait(() => Game.stage == Game.Stage.Live) && online.Line != line && Game.match.Tick == 0, "and then a new match begins");
         // He leaves the lobby but says nothing.
-        room.Foe = null;
-        room.Gone = true;
+        foe.Leave();
         Drive(200);
         Check(online.Line!.Link == Link.Lost, "whoever has left the lobby is not waited for");
         online.Leave();
@@ -154,7 +181,7 @@ internal sealed partial class Scenarios
     {
         for (int i = 0; i < ticks; i++)
         {
-            Game.online.Tick();
+            Both();
             Game.Advance(Game.online.Line!, order ?? thumbs.Next());
             if (draw && i % 2 == 0) Game.Picture(1 / 60f, 0);
         }
@@ -162,7 +189,7 @@ internal sealed partial class Scenarios
 
     // However often the match corrects itself: what is on the tape in the end is what a match without corrections would have left there, and
     // nobody jumps on the screen while it happens.
-    private void Correct(Room room)
+    private void Correct(Wan wan)
     {
         var line = Game.online.Line!;
         var orders = new List<(Command?, Command?)> { default };
@@ -180,14 +207,14 @@ internal sealed partial class Scenarios
         var clock = new Stopwatch();
         while (Game.match.Tick < Ticks)
         {
-            Game.online.Tick();
+            Both();
             var command = thumbs.Next();
             clock.Restart();
             Game.Advance(line, command);
             double ms = clock.Elapsed.TotalMilliseconds;
             spent += ms;
             longest = Math.Max(longest, Game.match.Tick > 60 ? ms : 0);
-            if (room.Wan.Now % 2 != 0) continue;
+            if (wan.Now % 2 != 0) continue;
             Game.Picture(1 / 60f, 0);
             live = Game.match.State == Phase.Play && Game.director.Now == Director.View.Play ? live + 1 : 0;
             for (int i = 0; i <= Tape.People; i++)

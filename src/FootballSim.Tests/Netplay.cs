@@ -147,6 +147,37 @@ public class NetplayTests
         Assert.Equal((host.World.Tick, host.World.Checksum()), (host.Settled!.Tick, host.Settled.Checksum()));
     }
 
+    // One of the two machines miscalculates. Both must notice, and what each writes down must show from which second on and which of them it was.
+    [Fact]
+    public void AMatchThatCameApartCanBeReplayedAndShowsWhoWentWrong()
+    {
+        var wan = new Wan(9, 6, .1, 5);
+        Netplay host = new(wan.End(0), Setup), guest = new(wan.End(1));
+        Random a = new(1), b = new(2);
+        Command left = default, right = default;
+        for (; wan.Now < 6000 && (host.Link != Link.Desynced || guest.Link != Link.Desynced); wan.Now++)
+        {
+            if (guest.Settled?.Tick is > 1500 and < 1600) guest.Settled.Players[14].P += new V(.001f, 0);
+            host.Advance(Scenes.Hands(a, ref left));
+            guest.Advance(Scenes.Hands(b, ref right));
+        }
+        Assert.Equal((Link.Desynced, Link.Desynced), (host.Link, guest.Link));
+        foreach (var side in new[] { host, guest })
+        {
+            string path = Path.GetTempFileName();
+            side.Evidence!.Save(path);
+            var seen = Recording.Load(path);
+            File.Delete(path);
+            Assert.Equal((Setup.Seed, Setup.HalfSeconds, side.Team, 1560), (seen.Setup.Seed, seen.Setup.HalfSeconds, seen.Team, seen.Tick));
+            Assert.True(seen.Setup.Home.Equals(Setup.Home) && seen.Setup.Away.Equals(Setup.Away));
+            var sums = seen.Replay().Where(m => m.Tick % Netplay.Audit == 0).Select(m => m.Checksum()).ToArray();
+            int own = Enumerable.Range(0, sums.Length).TakeWhile(i => sums[i] == seen.Checksums[i]).Count();
+            // The home side was right all the way, and the visitors only up to tick 1440.
+            if (side == host) Assert.Equal(sums.Length, own); else Assert.Equal(12, own);
+            Assert.Equal(side == guest, sums[seen.Tick / Netplay.Audit - 1] == seen.Theirs);
+        }
+    }
+
     // A field added to the match and forgotten in Restore or Snapshot would split the two sides.
     [Fact]
     public void ARestoredMatchIsCompleteAndPlaysOnAlike()

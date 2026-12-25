@@ -5,7 +5,7 @@ using FootballSim.Online;
 
 // One of two players at Epic Online Services, each on a machine of his own. The keys come from the environment and are never printed.
 //   Online keys                             whether all five are there
-//   Online check host|guest CODE            sign in, share a lobby, send each other data
+//   Online check host|guest CODE            sign in, share a lobby, send each other data, and call matches off before the service has answered
 //   Online play host|guest CODE MATCHES     whole matches with halves of three minutes at four times their speed. Every fourth one is on a poor
 //                                           line at normal speed: a tenth of the packets lost and the others 40 to 100 ms late. In the end the
 //                                           guest vanishes from a match without a word, and the host plays it to the end
@@ -25,10 +25,10 @@ if (args is not ["check", "host" or "guest", _] and not ["play", "host" or "gues
 bool host = args[1] == "host";
 var clock = Stopwatch.StartNew();
 var keys = Keys.FromEnvironment();
-EpicPlayer player;
+Lobby player;
 try
 {
-    player = new EpicPlayer(keys, host ? "Host" : "Guest", Path.Combine(Path.GetTempPath(), "kickoff-epic"), line => Console.WriteLine($"     Epic: {line}"));
+    player = new Lobby(new EpicPlayer(keys, host ? "Host" : "Guest", Path.Combine(Path.GetTempPath(), "kickoff-epic"), line => Console.WriteLine($"     Epic: {line}")));
 }
 catch (Exception e)
 {
@@ -41,8 +41,12 @@ using (player)
     if (!Until(() => player.Stage == LobbyStage.Ready, 60)) return Failed("sign in to Epic with a device ID");
     Passed("signed in to Epic with a device ID");
 
+    // Nobody may find this one: the guest looks for it at the end.
+    string off = args[2] + "-off";
     if (host)
     {
+        player.Open(off);
+        player.Leave();
         player.Open(args[2]);
         if (!Until(() => player.Stage is LobbyStage.Waiting or LobbyStage.Together, 60)) return Failed("create a lobby");
         Passed("created a lobby");
@@ -98,6 +102,41 @@ using (player)
     if (!done || answered < Count * .8 || heard < Count * .8) return Failed($"send data: {heard} of {Count} packets came in, {answered} of {Count} were answered");
     Passed($"sent and received data over P2P: {heard} of {Count} packets came in, {answered} of {Count} were answered, {way / answered * 1000:F0} ms there and back");
     Until(() => false, 2);
+
+    if (host)
+    {
+        // He goes, thinks better of coming back twice, and then does come and says so.
+        if (!Until(() => player.Alone, 60)) return Failed("notice that the other has gone");
+        bool back = Until(() =>
+        {
+            while (player.Channel!.Receive(buffer) > 0) if (buffer[0] == 3) return true;
+            return false;
+        }, 120);
+        if (!back) return Failed("hear from the other after he came back");
+        Passed("the other player went, came back and was heard");
+        Until(() => false, 2);
+        return 0;
+    }
+    player.Leave();
+    Until(() => false, 3);
+    player.Join(off);
+    Until(() => player.Stage != LobbyStage.Searching, 60);
+    if (player.Stage != LobbyStage.Ready) return Failed("a match that was called off can still be found");
+    Passed("a match called off before Epic had answered cannot be found");
+    foreach (var stage in new[] { LobbyStage.Searching, LobbyStage.Joining })
+    {
+        player.Join(args[2]);
+        if (!Until(() => player.Stage == stage, 60)) return Failed($"get as far as {stage}");
+        player.Leave();
+        bool late = Until(() => player.Stage != LobbyStage.Ready || player.Channel != null, 6);
+        if (late) return Failed($"stay away after calling it off while {stage}");
+        Passed($"called off while {stage}, and nothing came of it");
+    }
+    player.Join(args[2]);
+    if (!Until(() => player.Stage == LobbyStage.Together, 60)) return Failed("find room in the lobby again");
+    Passed("there is room in the lobby again");
+    line = player.Channel!;
+    for (int i = 0; i < 20; i++) { Send(3, i); Until(() => false, .1); }
 }
 return 0;
 
@@ -139,6 +178,12 @@ bool Play()
             if (!done || match.Link != Link.Lost || end?.State != Phase.Finished) return Failed($"play on when the other has vanished: {match.Link}, {what}") == 0;
             Passed($"played on against the computer when the other had vanished, to the end: {what}");
             return true;
+        }
+        if (match.Evidence is Recording evidence)
+        {
+            string file = $"desync-{args[1]}-{number}.match";
+            evidence.Save(file);
+            Console.WriteLine($"     the two came apart by tick {evidence.Tick}: Lab -- replay {file}");
         }
         if (!done || match.Link != Link.Playing || end?.State != Phase.Finished) return Failed($"{match.Link}, {what}") == 0;
         Passed(what);

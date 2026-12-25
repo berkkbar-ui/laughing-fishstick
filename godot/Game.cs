@@ -321,6 +321,9 @@ public partial class Game : Node3D
         line.Advance(checks?.Order(match) ?? command);
         if (line.Link == Link.Desynced)
         {
+            string file = System.IO.Path.Combine(OS.GetUserDataDir(), $"desync-{System.DateTime.Now:yyyyMMdd-HHmmss}.match");
+            line.Evidence!.Save(file);
+            GD.PushError($"The two machines came apart by tick {line.Evidence.Tick}. Lab -- replay \"{file}\" plays the match again.");
             Quit("The two machines no longer agreed on the match. It does not count.");
             return;
         }
