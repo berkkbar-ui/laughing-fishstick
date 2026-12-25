@@ -18,9 +18,9 @@ public class Determinism
     }
 
     [Theory]
-    [InlineData(7u, 0x1927cbc4fca54533ul)]
-    [InlineData(99u, 0x453bfdc6c95ec9b4ul)]
-    [InlineData(2024u, 0x6fd27cefa58757b5ul)]
+    [InlineData(7u, 0xa7cba11f6814134aul)]
+    [InlineData(99u, 0xa0539fa1d5e9736eul)]
+    [InlineData(2024u, 0xaff3fe76a804b39ful)]
     public void ComputersPlayTheSameMatch(uint seed, ulong expected)
     {
         var h = new Hash();

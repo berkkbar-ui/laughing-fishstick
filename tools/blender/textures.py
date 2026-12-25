@@ -63,6 +63,9 @@ def skins(size=2048):
     ragged = (ragged - ragged.mean()) / ragged.std() * .0022
     line = np.interp(dy, (0, .02, .045, .062, .076, .088, .097, .104, .112, .118), (.770, .771, .774, .780, .794, .812, .832, .843, .846, .838))
     scalp = np.where(dy < .118, head * (1 - ramp(-.006, .006, x - line + ragged)), scalp)
+    # The painting is thin above the ears. Close the gaps, or the skin shows through short hair.
+    closed = Image.fromarray(np.clip(scalp * 255, 0, 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(41)).filter(ImageFilter.MinFilter(41))
+    scalp = np.where(dy < .118, scalp, np.maximum(scalp, np.asarray(closed, float) / 255))
     lips = ramp(.045, .11, blur((light[..., 0] - light[..., 1]) - blur(light[..., 0] - light[..., 1], 80), 3)) * (np.hypot((x - .912) / .024, dy / .034) < 1)
     # The face lies sideways: mouth at (.912, .516), ears at .14 to each side, chin towards the right edge.
     cheek = np.interp(dy, (0, .03, .045, .075, .105, .12), (.930, .925, .900, .885, .850, .835))

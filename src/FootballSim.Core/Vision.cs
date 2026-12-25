@@ -49,7 +49,7 @@ namespace FootballSim
         }
 
         // Expected-goal model of an unobstructed strike from (distance to goal line, lateral offset).
-        // Calibrated on whole matches: chances add up to the goals that are scored. An open shot from the penalty spot is ~0.35, from 20 m ~0.11.
+        // An open shot from the penalty spot is ~0.35, from 20 m ~0.11.
         public static float Quality(float distance, float lateral, float composure)
         {
             float x = Max(.01f, distance);

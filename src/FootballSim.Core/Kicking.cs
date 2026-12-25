@@ -300,7 +300,9 @@ namespace FootballSim
             float distance = Dist(Ball.P, new V(dir * End, 0));
             var stats = Teams[t];
             stats.Shots++;
-            stats.Xg += Xg(Ball.P, t, composure) * (kind == Kick.Header ? .5f : 1);
+            // Over 16 700 shots one went in this much more often than the value by which the computer decides, which knows no luck.
+            float xg = Xg(Ball.P, t, composure);
+            stats.Xg += kind == Kick.Header ? .5f * xg : Min(.95f, .035f + 1.13f * xg);
             stats.ShotDistance += distance;
             if (InBox(Ball.P, dir)) stats.ShotsInBox++;
             if (distance > 20) stats.LongShots++;

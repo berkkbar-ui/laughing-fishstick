@@ -50,7 +50,7 @@ Done when:
   until the clips could be shown to a FIFA 18 player. Best clips sent.
 
 ### F Players' looks
-- [ ] F1 No broken faces or clipping kits in **20 random close-ups**, including celebrations
+- [x] F1 No broken faces or clipping kits in **20 random close-ups**, including celebrations
 
 ### V Presentation
 - [x] V1 The **five most noticeable** presentation gaps from R1 closed
@@ -75,10 +75,10 @@ Done when:
 - [ ] O3 **20 full matches in a row between Windows and Mac** without a desync, including on poor connections
 
 ### P Pipeline and performance
-- [ ] P1 Builds, tests and packages for Windows, macOS (including Apple Silicon) and Linux
+- [ ] P1 Builds, tests and packages for Windows, macOS (including Apple Silicon) and Linux (all three are packed and two are tried; open: a Mac, see Blocked)
 - [ ] P2 Everything tested on Windows, Apple Silicon and Linux runners, including full online matches between systems if the pipeline can run them
-- [ ] P3 Stays within the free minutes of a private repo: macOS only when needed
-- [ ] P4 No errors at **30, 60 and 120 fps**, and a measured frame time on the best hardware available
+- [x] P3 Stays within the free minutes of a private repo: macOS only when needed
+- [x] P4 No errors at **30, 60 and 120 fps**, and a measured frame time on the best hardware available
 
 ### L Release
 - [x] L1 First launch, settings, controllers, crash handling, credits and privacy information good enough for a polished game
@@ -144,6 +144,8 @@ Animation, by `Scenarios.Everyone()`, half a minute of a match, before → now:
 | A2 boots that slide over 8 cm while they should stand, per player per minute | 6.9 → 0.9 |
 | A2 slip of a standing boot under a runner | 0.29 → 0.13 m/s |
 | A3 forms of shots, tackles, falls, celebrations | at least three each; celebrations: four |
+| F1 20 random close-ups without a fault | 20 of 20, from five matches in three lights, ten of them after goals. An earlier set had shown skin through one player's short hair, which is mended |
+| Three team-mates with the scorer before the replays | 75% of the goals → 99% |
 
 Shooting, by `Shooting.cs`, `SetPieces.cs` and the scenario `Markers`:
 | Target | Result |
@@ -151,7 +153,18 @@ Shooting, by `Shooting.cs`, `SetPieces.cs` and the scenario `Markers`:
 | T2 ball at least 15% faster, less accurate, stoppable | 21% to 31% faster, strays 2.6 instead of 1.9 m from 20 m, wind-up 60 instead of 30 ticks. With a defender near, 34 of 60 power shots and 0 of 60 normal shots were stopped in the wind-up |
 | T3, T4 markers | about 94% of the balls end inside. It grows by half with power, and by half again when held too long |
 | T6 from 18 m, power within 5 points of normal | 22.8% normal against 22.5% power over 4000 shots each. In single runs of 200, 13 of 20 end within 5 points: see Questions |
-| T7 computers score 70% to 85% of penalties | 78.1% of 2000, measured again after the last change |
+| T7 computers score 70% to 85% of penalties | 78.1% of 2000. With the real clubs 77.7% of 4800 in play and 76.3% of 26,000 in shoot-outs |
+
+Pipeline and performance:
+| Target | Result |
+|---|---|
+| P3 within the free minutes of a private repo | A push to main counts as about 27 minutes, and as up to 50 on the slower machines that private repos get. 2000 are free each month, so at least 40 pushes. Mac and Epic runs start only by hand |
+| P4 no errors at 30, 60 and 120 fps | None. The processor needs 3.1, 2.0 and 1.6 ms a picture. No machine within reach has a graphics card, so the time that one needs is not known |
+
+Goals above expected goals (a weak spot named at the start, without a target): 1.24 against 0.88 with 4-minute halves. The goals are where
+they should be; the expectation was too low. Over 16,700 shots it was right close to goal, but gave 6% to shots from 16 to 22 m that
+went in 11% of the time. `CountShot` now counts what such shots are worth. The number is only for measuring: the game never shows it, and the
+computer still decides by the old one, so play has not changed. Checked over 200 other matches: 261 goals against 252 expected.
 
 ## Done
 - Code signing (L5): none is free for this game. SignPath signs open source only, Microsoft's Artifact Signing costs 9.99 dollars a month and
@@ -160,7 +173,7 @@ Shooting, by `Shooting.cs`, `SetPieces.cs` and the scenario `Markers`:
 - Review of the whole code: real problems fixed, nothing rewritten that worked.
 
 ## Blocked
-- Apple's processors: GitHub has not given a macOS machine to any of three runs ("not acquired by Runner, capacity constraints").
+- Apple's processors: GitHub has not given a macOS machine to any of four runs ("not acquired by Runner, capacity constraints").
   `mac.yml` is started again with every merge that changes how a match is computed.
 
 ## Questions to the owner

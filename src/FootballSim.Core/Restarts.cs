@@ -270,11 +270,11 @@ namespace FootballSim
                 bool glad = p.Team == scorers;
                 V gap = to - p.P;
                 float far = Len(gap);
-                // He runs around the others.
+                // He runs around the others, and an opponent leaves the scorer to his team-mates.
                 V way = Unit(gap);
                 foreach (var o in Players)
-                    if (o != p && o != hero && !o.SentOff) way += Unit(p.P - o.P) * (1.5f * Max(0, 1 - Dist(o.P, p.P) / 1.6f));
-                float hurry = p == hero ? far > 1 ? age < 240 ? 1 : .3f : 0 : glad ? Math.Clamp((far - .1f) / 2, 0, 1) : age < 150 ? 0 : .3f;
+                    if (o != p && !o.SentOff && !(glad && o == hero)) way += Unit(p.P - o.P) * ((o == hero ? 3 : 1.5f) * Max(0, 1 - Dist(o.P, p.P) / (o == hero ? 6 : 1.6f)));
+                float hurry = p == hero ? far > 1 ? age < 240 ? 1 : .3f : 0 : glad ? Math.Clamp((far - .1f) / 2, 0, 1) : Dist(p.P, hero.P) < 5 ? .7f : age < 150 ? 0 : .3f;
                 p.Move(new Command { Move = far < .3f && Len(way) < 1.2f ? default : Unit(way) * hurry, Sprint = glad && far > 3 }, hero.P);
             }
             Separate();
