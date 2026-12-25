@@ -34,6 +34,7 @@
 - New stadium, pitch, kits, ball, nets, crowd, light and sound.
 - Walk-out, line-ups, stadium flyover, replays from several angles, cards, set-piece cameras, half-time and full-time statistics.
 - A commentator speaks about goals, saves, misses, cards and the score, names the players on the ball and never says the same thing twice in a match. His voice is made by a computer.
+- The pitch shows tufts and thin places from the stand too, and its mowing bands turn light and dark with the side one looks from.
 - The stands sing for their club, groan, jeer, applaud and roar, each at its own reason. Those near a scorer jump up and crowd towards him, and his team-mates run to him from all sides and reach him before the replays begin. Opponents make way.
 - Team-mates put their hands on each other's shoulders around the scorer instead of reaching through him.
 - Four cameras, television, close, high and behind the goal, each with its height and zoom.

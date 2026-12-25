@@ -51,15 +51,23 @@ void fragment() {
 	float mean = dot(plain, vec3(.33));
 	// From far away only the colour is left of the blades.
 	vec3 grass = mix(fine, plain, smoothstep(.02, .07, px) * .8);
+	// Tufts and thin places, a hand to a stride wide. They are what the stand still sees of the blades.
+	vec3 tufts = texture(noise, p * .41 + .1).rgb;
+	float clumps = texture(noise, mat2(vec2(.8, .6), vec2(-.6, .8)) * p * 1.13 + .6).r;    // turned, so that the two never line up
+	float rough = (tufts.r - .5) * .9 + (clumps - .5) * .7;
+	grass *= 1. + .36 * rough;
+	grass *= mix(vec3(1.), vec3(1.14, 1.02, .80), clamp((tufts.b - .5) * 2.2, 0., 1.));
 
 	// Mowing bands lie towards or away from the viewer: 5.25 m along the pitch, with a fainter cut across it.
 	float edge = (patchy.b - .5) * .10;
 	float along = sin((p.x + edge) * 3.14159 / 5.25), across = sin((p.y + edge) * 3.14159 / 5.6667 + 1.5708);
 	float w = px * .6;
 	float band = clamp(along / (w + .02), -1., 1.) * step(abs(p.x), HALF.x + 3.), cross_band = clamp(across / (w + .02), -1., 1.);
-	grass *= 1. + .135 * band + .035 * cross_band;
+	// Which bands stand out depends on where one looks from: along the way they were mown.
+	vec2 look = normalize(p - CAMERA_POSITION_WORLD.xz + .001);
+	grass *= 1. - .17 * band * look.y + .13 * cross_band * look.x;
 	// A cool, watered green; the band lying away from the viewer is darker and bluer.
-	grass *= vec3(.345, .575, .48) * vec3(1. + .05 * band, 1., 1. - .05 * band);
+	grass *= vec3(.345, .575, .48) * vec3(1. - .05 * band * look.y, 1., 1. + .05 * band * look.y);
 	grass *= .86 + .28 * broad.r;
 	grass = mix(grass, grass * vec3(1.16, 1.02, .86), smoothstep(.55, .85, patchy.r) * .35);
 
