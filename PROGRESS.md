@@ -55,7 +55,12 @@ distributed. Compare 20 close-ups and 10 full bodies, day and night, with 904f03
 - [ ] Y16 The tests of the simulation, `tools/Lab` and the scripts looked through once for shortcuts
 
 **Bugs**
-- [ ] When somebody waits 15 seconds on a penalty and the computer takes it, its aim seems to be pulled back to the middle (reported by the owner)
+- [x] A penalty taken by the computer for somebody who waits 15 seconds kept none of its aim: the idle stick pulled it back to the middle. Mended, with a test
+- [ ] **With W:** the last replay of every goal does not show the goal. `Tape` keeps 1440 ticks, `LowReplay` starts some 1610 after the goal and goes back to 97 before it, and the
+  second half of `ShotReplay` is missing too. Keep the pictures of the goal, or record long enough, whichever is simpler without much more memory. It has to work online and for
+  goals from penalties and free kicks. A small test that every replay really has its pictures. Then a clip of one goal with all three replays for the owner
+- [ ] **With W:** measure what coaches and substitutes cost on Medium and High, and show fewer if it is too much
+- [ ] Raise `Netplay.Protocol` once before the final build: the penalty changes matches
 
 **L Release**
 - [ ] L3 Releases, a short README and the credits in the public repository
