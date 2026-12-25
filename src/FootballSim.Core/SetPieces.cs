@@ -18,6 +18,8 @@ namespace FootballSim
         public float Curl;
         // At a penalty: seconds for which the button has been held on at full power. It costs him his aim.
         public float Late;
+        // At a penalty: the computer has chosen, for its own man or for somebody who waited too long. The stick no longer counts.
+        public bool Planned;
         // The team-mate taken over by the taker's controller, who calls for the ball himself, and the one asked to come short.
         public int Caller, Short;
 

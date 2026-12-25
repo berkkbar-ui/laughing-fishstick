@@ -109,8 +109,9 @@ namespace FootballSim
                     return;
                 case Duel11.RunUp:
                     Hold(keeper, dive);
-                    if (shot is Command d) Steer(d);
-                    Approach(taker, shot.HasValue);
+                    bool aims = shot.HasValue && !routine.Planned;
+                    if (aims) Steer(shot!.Value);
+                    Approach(taker, aims);
                     if (taker.KickKind == Kick.None || Tick < taker.KickStrike) return;
                     StrikePenalty(taker);
                     duel = Duel11.Flight;
@@ -176,6 +177,7 @@ namespace FootballSim
         void PlanPenalty(Player taker)
         {
             duel = Duel11.RunUp;
+            routine.Planned = true;
             float side = Rand() < .5f ? -1 : 1, nerve = Rand();
             routine.Mark.Y = nerve > .93f ? 0 : side * (3.15f - (1.45f - .4f * taker.Is(Stat.Penalties)) * Rand());
             routine.Order = new Command

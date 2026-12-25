@@ -227,6 +227,7 @@ internal sealed class Meet : Checks
 // --stills=VIEW:TICK[,VIEW:TICK...]: pictures of a CPU match, saved to the user data folder as still-VIEW-TICK.png.
 // --flat leaves the stadium out, so that menus and graphics are there in a second. --studio leaves only the stands and the goals out. --pad names the buttons of a gamepad.
 // The views model, legs, hands, head, front, profile, eyes, joy (the head with a cheering face) and rear show one person alone, chosen by the tick: 0 to 24. --clubs=2,3 picks the clubs.
+// --look=-30,20,0 turns their eyes and head so many degrees to the right and up, and a 1 at the end shuts the lids.
 // --hour=0, 1 or 2 plays it in the afternoon, evening or at night. --camera=0 to 3 chooses the camera that follows play.
 //   home, menu, settings, keys, credits, online, pause, ask: the menus     room: the break before an online match, TICK is a step from 0 to 7
 //      squad: the home squad with player TICK chosen     intro: TICK is hundredths of a second into the opening scenes
@@ -427,13 +428,16 @@ internal sealed class Stills : Checks
             var hidden = BodyFrame.Standing(new(0, 0, 300), 0) with { Hidden = true };
             // The scorer's face, while his arms stay out of the way.
             float cheer = view == "joy" ? 2 : -1;
-            Game.cast.Stage(i => i == tick ? BodyFrame.Standing(Vector3.Zero, Mathf.Pi + view switch { "rear" => Mathf.Pi - .35f, "profile" => -1.40f, "front" or "eyes" => 0, _ => -.55f }) with { Cheer = cheer, Speed = cheer > 0 ? 1.6f : 0 } : hidden, new(-.5f, .11f, .1f), .5f);
+            // Eyes and head to the right and up, and lids shut as when heading.
+            float[] look = [.. (Game.Option("--look") ?? "0,0,0").Split(',').Select(a => Mathf.DegToRad(float.Parse(a)))];
+            Game.cast.Stage(i => i == tick ? BodyFrame.Standing(Vector3.Zero, Mathf.Pi + view switch { "rear" => Mathf.Pi - .35f, "profile" => -1.40f, "front" or "eyes" => 0, _ => -.55f }) with { Cheer = cheer, Speed = cheer > 0 ? 1.6f : 0, Gaze = look[0], Nod = look[1], Contact = look[2] > 0 ? Touch.Header : Touch.None, Age = .02f } : hidden, new(-.5f, .11f, .1f), .5f);
             if (face)
             {
-                // Level with his eyes, however tall he is.
-                var eyes = Game.cast.People[tick].Head + Vector3.Up * .055f;
-                Game.camera.Position = new(0, eyes.Y - (view == "eyes" ? .015f : 0), 1.15f);
-                Game.camera.LookAt(new Vector3(0, eyes.Y - .015f, 0));
+                // Level with his eyes, however tall he is, and in front of the middle of his head.
+                var man = Game.cast.People[tick];
+                var middle = man.Head + man.Forward * (view == "eyes" ? .08f : .03f) + Vector3.Up * .04f;
+                Game.camera.Position = middle + Vector3.Back * 1.15f;
+                Game.camera.LookAt(middle);
                 Game.camera.Fov = view == "eyes" ? 3.6f : 20;
                 return;
             }

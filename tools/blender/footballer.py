@@ -97,7 +97,7 @@ POINTS = dict(
     nape=[((0, -140, -66), (42, 28, 24), (0, 1, 0))],
     slope=[((0, 6, 62), (44, 22, 20), (0, -1, 0))],
     brow=[((25, 10, 17), (15, 14, 6.5), (.2, 1, 0)), ((0, 24, 15), (9, 12, 7), (0, .8, 0))],
-    cheek=[((50, -10, -21), (15, 17, 8.5), (.7, .75, 0))],
+    cheek=[((50, -10, -23), (18, 20, 13), (.7, .75, 0))],
     hollow=[((49, -16, -52), (13, 19, 14), (-1, -.35, 0))],
     jaw=[((58, -56, -62), (22, 34, 17), (1, 0, 0))],
     corner=[((52, -52, -96), (20, 26, 13), (1, 0, -.35))],
@@ -110,8 +110,9 @@ POINTS = dict(
     thick=[((8, 22, -16), (5, 9, 14), (1, 0, 0))],
     wings=[((17, 26, -47), (6.5, 9, 8), (1, 0, 0)), ((8, 42, -42), (6, 8, 7), (.5, 0, 0))],
     nose=[((0, 42, -46), (17, 17, 11), (0, .35, -1))],
-    wide=[((26, 18, -72), (9, 10, 8), (1, -.25, 0))])
-BONES = dict(temple=3.5, side=3, back=4, nape=4, crown=2, slope=0, brow=1, cheek=1.6, jaw=3, corner=-1, angle=2.5, under=3.5, chin=1.4, bridge=1.6)
+    wide=[((26, 18, -72), (9, 10, 8), (1, -.25, 0))],
+    smile=[((27, 16, -72), (9, 10, 8), (0, 0, 1))])
+BONES = dict(temple=3.5, side=3, back=4, nape=4, crown=2, slope=0, brow=1, cheek=1.6, jaw=3, corner=-1, angle=2.5, under=3.5, chin=1.4, bridge=1.6, smile=1.6)
 # What a face may say of its eyes, from -1 to 1, and the shapes of MakeHuman for more and for less of it: how large they are, how far apart, how high
 # the inner and the outer corner lie, how long the slit is and how wide it opens, how high the fold of the upper lid runs and how far the skin over it
 # hangs, and the bag under it. deep is in millimetres: how much further forward the eyes stand.
@@ -129,7 +130,7 @@ BROW_HIGH = .0075
 ATHLETE = {"legs/*-upperleg-muscle-incr": .6, "legs/*-lowerleg-muscle-incr": .55, "arms/*-upperarm-shoulder-muscle-incr": .3, "arms/*-lowerarm-muscle-incr": .3,
            "stomach/stomach-tone-incr": .5, "neck/neck-scale-horiz-incr": .22, "neck/neck-scale-vert-decr": .35,
            # The lids of the plain head open 8 mm and cut the iris off above and below. Real ones open 10 to 11 mm: see also LEVEL.
-           "eyes/*-eye-height1-incr": .35, "mouth/mouth-angles-up": .42}
+           "eyes/*-eye-height1-incr": .35, "mouth/mouth-angles-up": 0}
 # The brow of the plain head stands 10 mm in front of the eyes. This far, in decimetres, they come forward with their lids.
 EYES = .028
 # Distance between the shoulder joints as a share of the height. With the muscle around them it makes a man 27 % as wide as

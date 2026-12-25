@@ -10,6 +10,6 @@ void fragment() {
 	ALBEDO = lash ? vec3(.012, .009, .008) : tint;
 	// Between the painted hairs lie finer ones: a blurred copy of the picture stands for them.
 	float hairs = texture(sheet, at).r, soft = textureLod(sheet, at, 2.6).r;
-	ALPHA = lash ? hairs * .62 : clamp(max(hairs * 1.35, smoothstep(.04, .55, soft) * .62), 0., 1.);
+	ALPHA = lash ? hairs * .62 : clamp(max(hairs * 1.35, smoothstep(.04, .55, soft) * .72), 0., 1.);
 	ROUGHNESS = .8;
 }

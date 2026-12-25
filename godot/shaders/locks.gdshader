@@ -1,9 +1,9 @@
 shader_type spatial;
 // Straight hair in flat locks (footballer.py, locks). UV runs across a lock and from its tip to its root, UV2 holds its own number and how
-// close to the hairline it grows. Every lock is a dozen strands that thin out towards the tip.
+// close to the hairline it grows. Every lock is some fifteen strands that thin out towards the tip.
 render_mode cull_disabled, alpha_to_coverage, diffuse_burley, specular_schlick_ggx;
 uniform vec3 tint : source_color = vec3(.08, .05, .03);
-const float STRANDS = 11.;
+const float STRANDS = 17.;
 
 vec3 hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973));
@@ -22,8 +22,8 @@ void fragment() {
 	x = (x - .5) * mix(1., 1.5, along * along) * (1. + .5 * smoothstep(.2, 0., along)) + .5;
 	float cell = floor(x * STRANDS);
 	vec3 h = hash(vec2(cell, own));
-	float reach = mix(.55, 1., h.x), left = 1. - along / reach;
-	float off = abs(fract(x * STRANDS) - .5 + (h.y - .5) * .3), half_ = mix(.10, .52, smoothstep(0., .55, left));
+	float reach = mix(.45, 1., h.x), left = 1. - along / reach;
+	float off = abs(fract(x * STRANDS) - .5 + (h.y - .5) * .3), half_ = mix(.03, .50, smoothstep(0., .70, left));
 	float strand = smoothstep(half_ + .10, half_ - .06, off) * step(0., left) * step(abs(x - .5), .5) * step(h.z * .16, along);
 	// Too small to see: the share that is covered instead.
 	float dense = smoothstep(1.02, .45, along) * smoothstep(-.06, .14, along) * smoothstep(.55, .38, abs(x - .5));

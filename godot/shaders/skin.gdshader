@@ -25,7 +25,7 @@ float noise(vec2 p) {
 }
 
 // The share of the skin that hairs cover: single ones from close by, their mean from afar.
-float grown(float hairs, float share, float near) { return mix(share, smoothstep(1.06 - share, 1.20 - share, hairs + .10 * share), near); }
+float grown(float hairs, float share, float near) { return mix(share, smoothstep(1.06 - share, 1.20 - share, hairs + .10 * share) * smoothstep(.02, .14, share), near); }
 
 // Where the sheet shows neither the head nor hands and feet.
 bool clothed(vec2 uv) { return suited && (uv.x < .635 && uv.y < .865 || uv.y < .20); }

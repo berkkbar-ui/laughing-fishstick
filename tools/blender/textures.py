@@ -58,10 +58,12 @@ def skins(size=2048):
     head = ramp(.62, .64, x) * ramp(.16, .19, y) * (1 - ramp(.846, .85, y))
     dy = np.abs(y - .516)
     scalp = head * (1 - ramp(.10, .21, blur(dark.mean(2), 4))) * np.clip(ramp(.10, .125, dy) + 1 - ramp(.785, .80, x), 0, 1)
-    # The painted hairline leaves the temples bare. Draw one across the forehead, down the temples and in front of the ears.
+    # The painted hairline leaves the temples bare. Draw one straight across the forehead, 66 mm above the eyes, with corners at the temples, and from there
+    # down in front of the ears.
     noise = np.random.default_rng(5).random((size, size))
     ragged = sum((a - a.mean()) / a.std() * far for a, far in ((soft(noise, 5), .0014), (soft(noise, 20), .0030)))
-    line = np.interp(dy, (0, .02, .045, .062, .076, .088, .097, .104, .112, .118), (.777, .777, .779, .783, .792, .808, .828, .841, .846, .838))
+    line = np.interp(dy, (0, .02, .035, .05, .06, .07, .078, .085, .091, .097, .104, .112, .118),
+                     (.778, .775, .772, .768, .768, .773, .783, .796, .812, .832, .843, .846, .838))
     scalp = np.where(dy < .118, head * (1 - ramp(-.006, .006, x - line + ragged)), scalp)
     # The painting is thin above the ears. Close the gaps, or the skin shows through short hair.
     closed = Image.fromarray(np.clip(scalp * 255, 0, 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(41)).filter(ImageFilter.MinFilter(41))
@@ -166,7 +168,7 @@ def hairs(size=512):
 
 # The eyebrows of each face: half their height in millimetres near the nose and at the arch, how much they arch, how thick the hair stands, how upright the
 # first hairs grow, in degrees, and over what share of the brow it begins.
-BROWS = [(2.4, 2.1, .3, .80, 62, .16), (2.6, 2.2, .4, 1.0, 40, .10), (2.6, 2.2, .1, 1.0, 50, .18), (2.8, 2.5, 0, 1.1, 34, .12), (2.0, 2.0, .2, .85, 70, .22), (2.1, 1.8, .6, .75, 45, .20),
+BROWS = [(2.4, 2.1, .3, .80, 62, .16), (2.7, 2.3, .4, 1.2, 40, .10), (2.6, 2.2, .1, 1.0, 50, .18), (2.9, 2.6, 0, 1.3, 34, .12), (2.0, 2.0, .2, .85, 70, .22), (2.1, 1.8, .6, .75, 45, .20),
          (1.9, 1.8, .2, .60, 30, .26), (2.8, 2.0, .3, .9, 55, .14), (1.7, 1.7, .4, .62, 25, .18), (2.3, 2.3, .2, .8, 60, .24), (2.3, 1.9, 0, .72, 38, .15), (2.8, 2.4, .4, 1.1, 66, .20)]
 
 

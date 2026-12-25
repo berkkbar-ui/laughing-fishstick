@@ -182,6 +182,28 @@ public class SetPieces(ITestOutputHelper log)
     }
 
     [Fact]
+    public void APenaltyTheComputerTakesForSomebodyWhoWaitsGoesWhereItWouldForItsOwnMan()
+    {
+        float Wide(Command? home)
+        {
+            float wide = 0;
+            for (uint seed = 1; seed <= 24; seed++)
+            {
+                var m = UnderWay(seed);
+                m.Stage(Phase.Penalty, 0, default);
+                int taker = m.Last;
+                for (int i = 0; i < 2800 && m.Players[taker].LastAction != m.Tick; i++) m.Step(home, new Command());
+                Assert.Equal(m.Tick, m.Players[taker].LastAction);
+                wide += Math.Abs(AtGoal(m.Ball).Y) / 24;
+            }
+            return wide;
+        }
+        float own = Wide(null), idle = Wide(new Command());
+        log.WriteLine($"{own:F2} m from the middle for its own man, {idle:F2} m for somebody who waits");
+        Assert.InRange(idle, own - .4f, own + .4f);
+    }
+
+    [Fact]
     public void AKeeperAtTheControlsDivesWhereHeIsTold()
     {
         int right = 0, wrong = 0;
