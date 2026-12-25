@@ -30,6 +30,9 @@ Written so that a fresh session can go on from this file and AGENTS.md alone. Ta
   Last round for the faces: shorter, faded sides and different haircuts, thicker and slightly lower brows, upper lids a little lower (face 1 above all), a wider beard that
   fades out on the cheeks and joins the sideburns, no lumps on the ginger player's cheek and no dark specks at his mouth, none rugged. If nothing is clearly broken
   in the match pictures after that, the faces are finished.
+  **Very last points for the faces** (then match pictures: normal camera, replay close-up, night, and they are finished): thicker, darker brows in the own hair's
+  colour, never reddish on black hair; the lean of jaw and mouth halved and to different sides; no smudges under the hairline of face 10; dark beards that stay dark to the
+  chin (7, 11, 9); no dark specks at the mouth, no white ones under the eyes; thinner lips on four.
 - **W** Built, but never looked at or tested: coaches and substitutes beside the pitch, supporters who react, goals and replays told differently, facts during play.
   To do: pictures, smoke test, scenarios, cost, clips of before and after.
 
