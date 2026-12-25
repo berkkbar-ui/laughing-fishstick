@@ -1,12 +1,11 @@
 shader_type spatial;
 // Curls as layers over the scalp: every layer shows only the hair that is long enough to reach it (footballer.py, curls).
-// UV spreads the scalp around the crown over half a metre, UV2 is the skin's unwrap, COLOR the layer, the length there and how thick a beard is.
+// UV spreads the scalp around the crown over half a metre, UV2 is the skin's unwrap, COLOR the layer and the length there.
 render_mode cull_disabled, alpha_to_coverage, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D masks : hint_default_black, filter_linear_mipmap;
 uniform vec3 tint : source_color = vec3(.08, .05, .03);
 // 0 cropped close, 1 tight curls.
 uniform float curl = 0.;
-uniform bool beard = false;
 
 vec3 hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973));
@@ -24,8 +23,7 @@ float noise(vec2 p) {
 float tufts(vec2 at) { return smoothstep(.22, .78, noise(at * 150.) * .6 + noise(at * 330. + 5.7) * .4); }
 
 void fragment() {
-	// A beard lies on the unwrap of the skin, a metre wide, and its hairs are half as thick.
-	vec2 at = UV * (beard ? 2. : .5);
+	vec2 at = UV * .5;
 	float layer = COLOR.r, metres = COLOR.g * .05, big = smoothstep(.004, .014, metres);
 	float lock = tufts(at);
 	// Strands run into their tuft on the way up.
@@ -39,8 +37,7 @@ void fragment() {
 	float blurred = smoothstep(1.02, .84, layer / top);
 	float cover = mix(strand, blurred, smoothstep(.45, 1.3, length(fwidth(grid))));
 	// Towards the hairline there are fewer hairs, until single ones stand on the skin.
-	// A beard is painted on the skin. Up close single hairs stand on it, most where it is full.
-	float line = beard ? smoothstep(.30, 1., textureLod(masks, UV2, 2.).g) * COLOR.b * .8 : texture(masks, UV2).r;
+	float line = texture(masks, UV2).r;
 	cover *= mix(step(h.z, smoothstep(.10, .85, line)), smoothstep(.10, .85, line), smoothstep(.45, 1.3, length(fwidth(grid))));
 	ALPHA = clamp(cover, 0., 1.);
 	ALPHA_SCISSOR_THRESHOLD = .45;

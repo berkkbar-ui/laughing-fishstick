@@ -13,8 +13,8 @@ internal sealed partial class Athlete
     private static readonly int[][] Tones = [[1, 2], [5, 4], [1, 0], [0, 1], [0, 1], [3, 4], [0, 1], [4, 5], [0, 0], [5, 4], [2, 3], [1, 2]];
     private static readonly int[][] Hair = [[1, 0], [0, 0], [0, 0], [2, 1], [1, 2], [1, 0], [3, 2], [0, 0], [4, 3], [0, 0], [0, 1], [0, 1]];
     private static readonly float[] Curl = [0, .8f, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0];
-    private static readonly float[] Stubble = [.26f, 0, 0, .72f, .18f, 0, .10f, .72f, .14f, .66f, .20f, .70f];
-    private static readonly Color[] HairColors = [new("17110d"), new("241710"), new("3a2618"), new("523a25"), new("86704f")];
+    private static readonly float[] Stubble = [.30f, 0, 0, .90f, .20f, 0, .12f, .90f, .16f, .80f, .24f, .90f];
+    private static readonly Color[] HairColors = [new("17110d"), new("241710"), new("3a2618"), new("523a25"), new("7a6040")];
     private static readonly Color[] EyeColors = [new("2b180d"), new("3d2614"), new("4b4227"), new("3d5668"), new("46564f")];
     private readonly Node3D body;
     private readonly Rig rig;
@@ -166,10 +166,9 @@ internal sealed partial class Athlete
                     m.SetShaderParameter("seed", id * .37f);
                     return m;
                 }
-                case "Hair" or "Beard":
+                case "Hair":
                 {
                     var m = Shaders.Material("hair");
-                    m.SetShaderParameter("beard", slot == "Beard");
                     m.SetShaderParameter("masks", Shaders.Picture("skin_masks.png"));
                     m.SetShaderParameter("curl", Mathf.Max(Curl[face], 0));
                     m.SetShaderParameter("tint", hair);
