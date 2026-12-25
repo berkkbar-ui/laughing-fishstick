@@ -203,10 +203,13 @@ RUN = dict(hips=(0, 0, .93), body=(8, 0, 0), bend=(8, 0, 0), head=(-10, 0, 0), f
            hand0=(-.10, -.18, -.38), hand1=(.06, .34, -.18), elbow0=(-.4, -1, .1), elbow1=(.5, -1, -.4))
 
 
-def dive(name, ref, hips, roll, reach, feet):
-    """A save to the keeper's right. Time 0 is full stretch."""
+def dive(name, ref, hips, roll):
+    """A save to the keeper's right. Time 0 is full stretch, and from there he falls freely."""
     x, z = hips
     low = z < .5
+    land = (-.8 + (.64 + 2 * 9.81 * (z - .2)) ** .5) / 9.81
+    fall = lambda t: z - .8 * t - 4.905 * t * t
+    down = min(land + .2, .52)
     return keyed(name, ref, [
         (-.42, CROUCH),
         (-.26, dict(hips=(.16, .02, .70 if not low else .62), body=(16, 22, 0), bend=(12, 6, 0), head=(-18, -8, -16), foot1=(.42, .06, .092), foot0=(-.26, 0, .11), toe0=(20, 10),
@@ -215,15 +218,18 @@ def dive(name, ref, hips, roll, reach, feet):
                     foot0=(-.18, .16, .34), knee0=(.1, 1, .5), flat0=(.3,), hand0=(.10, .34, .26), hand1=(.12, .24, .36), elbow0=(-1, .4, 0), elbow1=(1, .1, -.4))),
         (0, dict(hips=(x, .04, z), body=(4, roll, 0), bend=(-6, 8, 0), head=(0, -14, -14), foot1=(x - .74, -.12, max(.12, z - .34)), foot0=(x - .52, .20, z + .06),
                  knee0=(.6, 1, .2), knee1=(.2, 1, 0), hand0=(.10, .16, .50), hand1=(.02, .10, .55), **LYING)),
-        (.17, dict(hips=(x + .20, .02, .20), body=(2, 88, 0), bend=(0, 4, 0), head=(0, -18, -10), foot1=(x - .58, -.10, .11), foot0=(x - .44, .14, .32),
-                   hand0=(.08, .22, .46), hand1=(.02, .16, .50))),
-        (.42, dict(hips=(x + .26, 0, .17), body=(-2, 92, 0), bend=(8, 2, 0), head=(-4, -14, 0), foot1=(x - .46, .10, .10), foot0=(x - .34, .30, .28),
-                   hand0=(.10, .32, .18), hand1=(-.04, .32, .20))),
-        (.66, dict(hips=(x + .16, -.02, .30), body=(24, 52, 0), bend=(16, -14, 0), head=(-10, -12, 0), foot1=(x - .20, -.24, .12), foot0=(x - .10, .28, .10), flat0=(1,), toe0=(0, 10),
-                   knee0=(-.2, 1, .4), knee1=(.8, .6, 0), hand1=(.16, .22, -.46), hand0=(-.18, .30, -.24), elbow0=(-1, -.6, 0), elbow1=(.8, -.8, 0))),
-        (.88, dict(hips=(x * .6, -.04, .56), body=(30, 16, 0), bend=(20, -4, 0), head=(-26, 0, 0), foot0=(-.16, .20, .092), foot1=(.20, -.34, .16), toe1=(48, 0), flat1=(1,), knee1=(.3, 1, 0),
+        (land * .6, dict(hips=(x + .13, .03, fall(land * .6)), body=(3, roll * .4 + 53, 0), bend=(-2, 0, 0), foot1=(x - .62, -.11, max(.12, fall(land * .6) - .22)),
+                         foot0=(x - .45, .18, fall(land * .6) + .12), hand1=(-.04, .14, .53))),
+        # Hip, side and shoulder take the ground one after the other, with the lower arm in front of him on the grass.
+        (land, dict(hips=(x + .20, .02, .20), body=(2, 86, 0), bend=(0, -8, 0), head=(0, -22, -10), foot1=(x - .58, -.10, .12), foot0=(x - .44, .14, .40),
+                    hand0=(.08, .22, .46), hand1=(-.16, .26, .42))),
+        (down, dict(hips=(x + .26, 0, .18), body=(-2, 90, 0), bend=(8, -10, 0), head=(-4, -18, 0), foot1=(x - .46, .10, .11), foot0=(x - .34, .30, .27),
+                    hand0=(.10, .32, .18), hand1=(-.18, .32, .16))),
+        (.72, dict(hips=(x + .16, -.02, .33), body=(24, 52, 0), bend=(16, -14, 0), head=(-10, -12, 0), foot1=(x - .20, -.24, .12), foot0=(x - .10, .28, .10), flat0=(1,), toe0=(0, 10),
+                   knee0=(-.2, 1, .4), knee1=(.8, .6, .2), hand1=(.10, .28, -.38), hand0=(-.18, .30, -.24), elbow0=(-1, -.6, 0), elbow1=(.8, -.4, .4))),
+        (.92, dict(hips=(x * .6, -.04, .60), body=(30, 16, 0), bend=(20, -4, 0), head=(-26, 0, 0), foot0=(-.16, .20, .092), foot1=(.20, -.34, .16), toe1=(48, 0), flat1=(1,), knee1=(.3, 1, 0),
                    hand1=(.16, .26, -.36), hand0=(-.18, .28, -.28))),
-        (1.12, CROUCH),
+        (1.14, CROUCH),
         (1.36, STAND)], start={**STAND, **CROUCH})
 
 
@@ -429,7 +435,7 @@ def library(ref):
         (0, RUN), (.10, dict(hips=(.04, .06, .86), body=(20, 12, 0), bend=(16, 6, 0), head=(-16, 0, 0), foot1=(.18, .30, .13), foot0=(-.10, -.30, .22), toe0=(40, 0), hand0=(-.46, .16, -.04), hand1=(.40, .22, -.10))),
         (.26, dict(hips=(.02, .04, .88), body=(16, -4, 0), bend=(14, -4, 0), foot0=(-.16, .28, .12), toe0=(0, 0), foot1=(.14, -.26, .18), toe1=(36, 0), hand0=(-.36, .20, -.20), hand1=(.40, .06, -.16))), (.5, RUN)], rate=60))
     # Goalkeeping. Dives go to the right.
-    put("DiveLow", dive("", ref, (.52, .34), 80, 0, 0)), put("DiveMid", dive("", ref, (.56, .78), 72, 0, 0)), put("DiveHigh", dive("", ref, (.48, 1.12), 52, 0, 0))
+    put("DiveLow", dive("", ref, (.52, .34), 80)), put("DiveMid", dive("", ref, (.56, .78), 72)), put("DiveHigh", dive("", ref, (.48, 1.12), 52))
     put("Catch", keyed("", ref, [
         (-.34, CROUCH), (-.08, dict(hips=(0, 0, .94), body=(2, 0, 0), bend=(-4, 0, 0), head=(-8, 0, 0), hand0=(-.02, .36, .20), hand1=(.02, .36, .20), wrist0=(30, 0, 0), wrist1=(30, 0, 0))),
         (0, dict(hand0=(.02, .38, .16), hand1=(-.02, .38, .16))), (.18, dict(hips=(0, -.02, .90), bend=(14, 0, 0), hand0=(.08, .26, -.18), hand1=(-.08, .26, -.18), wrist0=(50, 0, 0), wrist1=(50, 0, 0))), (.6, dict(hips=(0, 0, .95), bend=(6, 0, 0), body=(0, 0, 0)))], start={**STAND, **CROUCH}, rate=60))

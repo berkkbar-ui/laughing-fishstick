@@ -16,7 +16,7 @@ internal sealed partial class Athlete
         Stab = Motions.Get("Stab"), Lunge = Motions.Get("Lunge"), Block = Motions.Get("Block"), Slide = Motions.Get("Slide"), Hook = Motions.Get("Hook"),
         Fall = Motions.Get("Fall"), Tumbling = Motions.Get("Tumble"), Topple = Motions.Get("Topple"), Stumble = Motions.Get("Stumble"),
         DiveLow = Motions.Get("DiveLow"), DiveMid = Motions.Get("DiveMid"), DiveHigh = Motions.Get("DiveHigh"),
-        Catch = Motions.Get("Catch"), Gather = Motions.Get("Gather"), Roll = Motions.Get("Roll"), Throw = Motions.Get("Throw"),
+        Catch = Motions.Get("Catch"), Gather = Motions.Get("Gather"), Punch = Motions.Get("Punch"), Roll = Motions.Get("Roll"), Throw = Motions.Get("Throw"),
         Stepover = Motions.Get("Stepover"), Feint = Motions.Get("Feint"), Drag = Motions.Get("Drag"), Spin = Motions.Get("Spin"),
         Joy = Motions.Get("Joy"), Wings = Motions.Get("Wings"), Knees = Motions.Get("Knees"), Despair = Motions.Get("Despair"), Clap = Motions.Get("Clap");
     // Forward gaits are recorded at these speeds; between them the two neighbours are blended.
@@ -25,6 +25,8 @@ internal sealed partial class Athlete
     private const float Stretch = 24 / 120f;
     // How many seconds before a touch the boot sets out for the ball.
     private const float Notice = .15f;
+    // Seconds in which a keeper brings a caught ball in to his chest.
+    private const float Hug = .28f;
     // In one-off moves a foot stays where it lands while its ankle is this close to standing height and slower than this.
     // A foothold further than LockReach from where the clip has the foot is given up for a new step.
     private const float LockHeight = .055f, LockSpeed = 1.6f, LockReach = .28f;
@@ -246,10 +248,10 @@ internal sealed partial class Athlete
                 Play(p.Keeper ? Roll : Throw, t, false, Window(-.42f, -.25f, .4f, .6f, t));
                 break;
             case Touch.Chest:
-                Play(Chest, t, id % 2 == 0, Window(-.05f, .02f, .25f, .5f, t));
+                Play(Chest, t, id % 2 == 0, Window(-.14f, -.02f, .25f, .5f, t));
                 break;
             case Touch.Tackle or Touch.Block when !p.Slide:
-                Play(p.Contact == Touch.Block ? Block : p.Take % 2 == 0 ? Lunge : Stab, t - .075f, left, Window(-.05f, .01f, .28f, .5f, t), .5f);
+                Play(p.Contact == Touch.Block ? Block : p.Take % 2 == 0 ? Lunge : Stab, t + (p.Contact == Touch.Block ? .1f : -.075f), left, Window(p.Contact == Touch.Block ? -.12f : -.05f, .01f, .28f, .5f, t), .5f);
                 break;
             case Touch.Tackle:
                 Play(p.Take % 2 == 0 ? Hook : Slide, t, left, Window(-.05f, .03f, .92f, 1.12f, t));
@@ -353,33 +355,31 @@ internal sealed partial class Athlete
 
     private void PlaySave(BodyFrame p)
     {
-        float t = p.Age;
-        if (p.Dive == 0 && p.Slide)
-        {
-            // Up with both hands and down again on both feet: free flight around the moment of the catch.
-            float up = t - Stretch, air = Mathf.Max(0, 1 - up * up / (.28f * .28f));
-            shift.Y += Mathf.Clamp(p.Target.Y - 2.1f, 0, .6f) * air;
-            if (air > 0) footless = 1;
-            Play(Catch, up, false, Window(-.2f, -.08f, .55f, .8f, up));
-            return;
-        }
+        // Seconds from the moment his hands are at the ball. A dive or a jump begins earlier, with the push.
+        float t = p.Dive != 0 || p.Slide ? p.Age - Stretch : p.Age;
         if (p.Dive == 0)
         {
-            var clip = p.Target.Y > .75f ? Catch : Gather;
-            Play(clip, t, false, Window(-.045f, .01f, clip.End - .25f, clip.End, t) * (1 - Ease(2, 4, p.Speed)));
+            // Up with both hands and down again on both feet: free flight around the moment of the catch.
+            float air = p.Slide ? Mathf.Max(0, 1 - t * t / (.28f * .28f)) : 0;
+            shift.Y += Mathf.Clamp(p.Target.Y - 2.1f, 0, .6f) * air;
+            // Two fists for a high ball in a crowd. Otherwise the arms stay out behind a ball he could not hold.
+            bool caught = p.Caught || t < 0, fists = !p.Caught && !p.Slide && p.Target.Y > 1.7f;
+            var clip = fists ? Punch : p.Slide || p.Target.Y > .75f ? Catch : Gather;
+            if (air > 0 || fists && Mathf.Abs(t) < .2f) footless = 1;
+            float end = caught ? clip.End : fists ? .5f : .42f;
+            Play(clip, caught || fists ? t : Mathf.Min(t, .03f), false, Window(-.2f, -.06f, end - .28f, end, t) * (1 - Ease(2, 4, p.Speed)));
             return;
         }
         // The rise is a little faster than the keyed clip.
-        float at = t - Stretch;
-        if (at > .3f) at = .3f + (at - .3f) * 1.2f;
-        float weight = Window(-.045f, .02f, 1.16f, 1.34f, at);
+        if (t > .55f) t = .55f + (t - .55f) * 1.25f;
+        float weight = Window(-Stretch - .04f, -Stretch * .5f, 1.16f, 1.34f, t);
         if (weight <= 0) return;
         bool left = p.Dive < 0;
         bool high = p.Altitude > .5f;
-        Play(DiveMid, at, left, weight);
-        (high ? DiveHigh : DiveLow).Sample(at, other, left);
+        Play(DiveMid, t, left, weight);
+        (high ? DiveHigh : DiveLow).Sample(t, other, left);
         pose.Blend(other, weight * Mathf.Abs(p.Altitude - .5f) * 2);
-        if (at is > -.1f and < .62f) footless = 1;
+        if (t is > -.1f and < .62f) footless = 1;
     }
 
     // When the pose leaps, because a clip starts, stops or gives way to another, go on from the old pose at the pace at which the joints were
@@ -498,10 +498,18 @@ internal sealed partial class Athlete
         // In a jump the hands go up before the ball is in them.
         float grip = p.Contact == Touch.Save && p.Dive == 0 && p.Slide ? Mathf.Max(p.Grip, Window(-.17f, -.03f, .06f, .3f, p.Age - Stretch)) : p.Grip;
         int hands = grip > p.Grip ? 3 : p.Hands;
+        Held = null;
         if (grip <= 0 || hands == 0) return;
         var ball = body.ToLocal(p.Target);
+        if (p.Keeper && p.Holding)
+        {
+            // The ball gives way into his arms and stays there, standing or lying, until he sets about releasing it.
+            float mine = Ease(0, Hug, p.Held) * (p.Kick is Kick.Throw or Kick.Punt && p.Age < 0 ? Ease(.1f, .4f, -p.Age) : 1);
+            ball = ball.Lerp((rig.PalmAt(0) + rig.PalmAt(1)) / 2, mine);
+            Held = body.ToGlobal(ball);
+        }
         int near = hands == 1 ? 0 : hands == 2 ? 1 : ball.X < rig.At[0].X ? 0 : 1;
-        if (!p.Holding || p.Contact == Touch.Save && p.Age < .5f)
+        if (!p.Holding || p.Keeper && p.Held < Hug)
         {
             // Carry the body the part of the way that the arms cannot stretch.
             var d = ball - rig.At[Bone.Arm(near)];
@@ -703,6 +711,8 @@ internal sealed partial class Athlete
     public Vector3 AnkleAt(int leg) => body.ToGlobal(rig.At[Bone.Foot(leg)]);
     public Vector3 SoleAt(int leg) => body.ToGlobal(rig.Ball(leg));
     public float SoleHeight(int leg) => rig.Sole(leg) * body.Scale.Y;
+    // Where a keeper has the ball, if it is in his hands.
+    public Vector3? Held { get; private set; }
     public bool Planted(int leg) => locked[leg];
     public float AnkleHeight => rig.AnkleHeight * body.Scale.Y;
     public float GloveGap(Vector3 target) => Mathf.Min(body.ToGlobal(rig.PalmAt(0)).DistanceTo(target), body.ToGlobal(rig.PalmAt(1)).DistanceTo(target));

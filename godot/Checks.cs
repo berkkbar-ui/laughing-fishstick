@@ -231,7 +231,7 @@ internal sealed class Stills : Checks
 }
 
 // --film=MOVE[:N],MOVE[:N]...: every picture of the Nth such move of a CPU match, saved to the user data folder as film-MOVE-N-0001.png and so on.
-// MOVE is a kick (pass, through, loft, cross, shot, clear), header, save, stab, slide, fall, stumble, cheer, start, stop, turn, run or a tick.
+// MOVE is a kick (pass, through, loft, cross, shot, clear), header, save, dive, catch (in a dive), chest, block, stab, slide, fall, stumble, cheer, start, stop, turn, run or a tick.
 // --fps=30, 60 or 120 (60)     --from=side, front, back or television (side)     --before=1.0 --after=1.2 seconds     --alone hides everybody else     --seed, --clubs, --hour as for --stills
 internal sealed class Film : Checks
 {
@@ -287,6 +287,8 @@ internal sealed class Film : Checks
     {
         int first = takes[now].Tick - before;
         if (Game.match.Tick > first - 80) Restart();
+        // The tape needs only the last seconds before it.
+        while (Game.match.Tick < first - 400) Game.match.Step(null, null);
         while (Game.match.Tick < first)
         {
             Game.tape.Foresight.Blind = Game.match.Tick < first - 80;
@@ -312,6 +314,10 @@ internal sealed class Film : Checks
         {
             "header" => now && b.Contact == Touch.Header,
             "save" => now && b.Contact == Touch.Save,
+            "dive" => now && b.Contact == Touch.Save && b.Dive != 0,
+            "catch" => b.Keeper && b.Holding && !just.Holding && b.Dive != 0,
+            "chest" => now && b.Contact == Touch.Chest,
+            "block" => now && b.Contact == Touch.Block,
             "stab" => now && b.Contact is Touch.Tackle or Touch.Block && !b.Slide,
             "slide" => now && b.Contact == Touch.Tackle && b.Slide,
             "fall" => b.Fall < .004f,

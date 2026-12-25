@@ -45,6 +45,8 @@ internal sealed class Cast
             People[i].Render(BodyFrame.Blend(a.Bodies[i], b.Bodies[i], t), (float)(clock / 120), i < 22 ? marks[i] : 0);
         Vector3 from = new(a.Ball.P.X, a.Ball.H, -a.Ball.P.Y), to = new(b.Ball.P.X, b.Ball.H, -b.Ball.P.Y);
         ball.Position = from.DistanceSquaredTo(to) < 25 ? from.Lerp(to, t) : to;
+        foreach (int keeper in new[] { 0, 11 })
+            if (a.Bodies[keeper].Holding && People[keeper].Held is Vector3 held) ball.Position = held;
         var velocity = new Vector3(a.Ball.Velocity.X, 0, -a.Ball.Velocity.Y);
         // Rolling without slipping on the ground; in flight the ball keeps the spin it was struck with.
         var spin = a.Ball.H <= MathGame.R + .01f ? Vector3.Up.Cross(velocity) / MathGame.R

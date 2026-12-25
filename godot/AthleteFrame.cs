@@ -9,20 +9,23 @@ internal enum Gesture { None, Point, YellowCard, RedCard, Flag }
 internal enum Tumble { Flat, Roll, Back }
 
 // Everything the rig needs to show one player at one tick. Soon is how fast he will go the same way 0.12 seconds later,
-// and Take is a number that stays the same for a whole action, to choose one of several clips with. Ages are seconds since an event; negative ages lead up to it.
+// and Take is a number that stays the same for a whole action, to choose one of several clips with. Held counts the seconds a ball has been in his hands
+// and is below 0 without one; Caught says so a moment before. Ages are seconds since an event; negative ages lead up to it.
 internal readonly record struct BodyFrame(Vector3 Position, float Heading, float Speed, float Course, float Soon,
     float Stride, float Lean, float Pitch, float Shield, float Brace, bool Carry, bool Alert,
     Touch Contact, Kick Kick, float Age, float Duration, float Power, Style Style, int Foot, Vector3 Target,
-    bool Keeper, bool Slide, float Dive, float Altitude, int Hands, float Grip, bool Holding,
+    bool Keeper, bool Slide, float Dive, float Altitude, int Hands, float Grip, float Held, bool Caught,
     float Gaze, float Nod, float Cheer, float Gloom, float Fall, float Stumble,
     int TouchFoot, float Tap, int TouchKind, Vector3 Dribble, Trick Skill, float SkillAge,
     float Due, int DueFoot, int DueKind, Vector3 Meet,
     int Take, Tumble Way,
     Gesture Gesture, bool Hidden)
 {
+    public bool Holding => Held >= 0;
+
     // Someone who only stands or walks.
     public static BodyFrame Standing(Vector3 position, float heading) => new(position, heading, 0, heading, 0, 0, 0, 0, 0, 0, false, false,
-        Touch.None, Kick.None, 99, 1, 0, Style.Normal, 1, default, false, false, 0, 0, 0, 0, false, 0, 0, -1, -1, 99, 99, 0, 99, 0, default, Trick.None, 99,
+        Touch.None, Kick.None, 99, 1, 0, Style.Normal, 1, default, false, false, 0, 0, 0, 0, -1, false, 0, 0, -1, -1, 99, 99, 0, 99, 0, default, Trick.None, 99,
         99, 0, 0, default,
         0, Tumble.Flat,
         Gesture.None, false);
@@ -52,6 +55,7 @@ internal readonly record struct BodyFrame(Vector3 Position, float Heading, float
             Stumble = a.Stumble + dt,
             SkillAge = a.SkillAge + dt,
             Age = a.Age + dt,
+            Held = a.Held < 0 ? a.Held : a.Held + dt,
             Tap = a.Tap + dt,
             Due = a.Due > 9 ? a.Due : Math.Max(0, a.Due - dt),
             Grip = Mathf.Lerp(a.Grip, b.Grip, t)
@@ -95,7 +99,8 @@ internal sealed partial class Athlete
         }
         float grip = p.Keeper ? p.Holding ? 1 : 1 - Ease(.015f, .17f, (match.Tick - p.SaveTick) / 120f) : 0;
         int hands = p.Holding ? 3 : p.SaveHands;
-        var target = grip > 0 ? p.Holding && match.Tick > p.SaveTick ? World(match.Ball.P, match.Ball.H) : new Vector3(p.SaveX, p.SaveH, -p.SaveY) : contact;
+        float held = !p.Holding ? -1 : p.Keeper ? (match.Tick - p.HoldTick) / 120f : 9;
+        var target = grip > 0 ? held > Hug || p.HoldTick > p.SaveTick ? World(match.Ball.P, match.Ball.H) : new Vector3(p.SaveX, p.SaveH, -p.SaveY) : contact;
         // A throw-in is held in both hands until it leaves them.
         if (action == Touch.Control && kick == Kick.Throw && match.Tick <= actionTick)
         {
@@ -129,7 +134,7 @@ internal sealed partial class Athlete
         return new BodyFrame(World(p.P, Match.Rise(p, match.Tick)), Mathf.Atan2(-face.X, face.Y), speed, speed > .05f ? Mathf.Atan2(-p.Velocity.X, p.Velocity.Y) : Mathf.Atan2(-face.X, face.Y), speed,
             p.Stride, Mathf.Atan(across) * .66f, Mathf.Atan(along) * .4f, p.Shield, p.Brace * p.BraceSide, p.Id == match.Carrier, alert,
             action, kick, (match.Tick - actionTick) / 120f, duration, power, style, foot, target,
-            p.Keeper, sliding, dive, altitude, hands, grip, p.Holding,
+            p.Keeper, sliding, dive, altitude, hands, grip, held, p.Holding,
             gaze, nod, cheer, gloom, (match.Tick - p.FallTick) / 120f, (match.Tick - p.StumbleTick) / 120f,
             p.TouchFoot, (match.Tick - p.TouchTick) / 120f, p.TouchKind, touchPoint, match.Tick - p.TrickTick < 130 ? p.Trick : Trick.None, (match.Tick - p.TrickTick) / 120f, 99, 0, 0, default,
             (actionTick & 0xffff) * 5 + p.Id, tumble,
@@ -137,6 +142,26 @@ internal sealed partial class Athlete
     }
 
     // The latest strike, tackle, dive or touch, which the pose plays out over the following ticks.
+    // The lead-in to something he does a moment from now.
+    public BodyFrame Prepare(BodyFrame now, Deed deed, int tick)
+    {
+        float left = (deed.Tick - tick) / 120f;
+        bool misjudged = now.Contact == Touch.Save && now.Slide && deed.Ball.Y < Overhead;
+        if (now.Age < .2f && !misjudged || now.Fall < 1.9f) return now;
+        // Whoever has to reach sideways is at full stretch when he meets the ball.
+        float side = (deed.Ball - now.Position).Dot(new Vector3(Mathf.Cos(now.Heading), 0, -Mathf.Sin(now.Heading)));
+        float way = deed.Contact == Touch.Save ? Reach(side) : 0;
+        return now with
+        {
+            Contact = deed.Contact, Kick = Kick.None, Age = (way != 0 ? Stretch : 0) - left, Slide = false, Target = deed.Ball,
+            Dive = way, Altitude = Mathf.Clamp((deed.Ball.Y - .15f) / 1.8f, 0, 1)
+        };
+    }
+
+    // A keeper takes a ball below this height with his feet on the ground.
+    private const float Overhead = 1.7f;
+    private static float Reach(float side) => Mathf.Abs(side) < .55f ? 0 : side < 0 ? -1 : 1;
+
     private void TrackAction(Player p, Match match)
     {
         if (p.Kicking(match.Tick) && match.Tick >= p.SwingStart)
@@ -180,6 +205,8 @@ internal sealed partial class Athlete
         }
         if (p.LastAction == match.Tick && p.Contact is not Touch.Control)
         {
+            // He jumped, but the ball drops into his arms.
+            if (action == Touch.Save && sliding && p.SaveTick == match.Tick && p.SaveH < Overhead) action = Touch.None;
             bool underway = action == p.Contact && (action == Touch.Tackle || action == Touch.Save) && match.Tick - actionTick < 70;
             bool struck = kick != Kick.None && actionTick == match.Tick;
             if (!underway && !struck)
@@ -188,11 +215,10 @@ internal sealed partial class Athlete
                 if (action == Touch.Save)
                 {
                     sliding = false;
-                    float side = Side(p, match.Ball.P);
-                    dive = Mathf.Abs(side) < .55f ? 0 : side < 0 ? -1 : 1;
-                    altitude = Mathf.Clamp((match.Ball.H - .15f) / 1.8f, 0, 1);
+                    dive = Reach(Side(p, new(p.SaveX, p.SaveY)));
+                    altitude = Mathf.Clamp((p.SaveH - .15f) / 1.8f, 0, 1);
                     // The arms are already at the ball: enter the dive at full stretch.
-                    if (dive != 0) actionTick -= 24;
+                    if (dive != 0) actionTick -= (int)(Stretch * 120);
                 }
             }
         }

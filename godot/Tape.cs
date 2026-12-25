@@ -91,6 +91,7 @@ internal sealed class Tape
             bool now = match.Players[i].TouchTick == match.Tick;
             if ((now ? Meeting.Of(match.Players[i], match) : Foresight.Next(i, match.Tick)) is Meeting meeting)
                 frame.Bodies[i] = Towards(frame.Bodies[i], meeting, match.Tick);
+            if (Foresight.Coming(i, match.Tick) is Deed deed) frame.Bodies[i] = cast[i].Prepare(frame.Bodies[i], deed, match.Tick);
             // The pictures still to be shown know it for certain.
             for (int j = 1; now && j <= Lag; j++) At(Now - j).Bodies[i] = Towards(At(Now - j).Bodies[i], Meeting.Of(match.Players[i], match), match.Tick - j);
             var pace = match.Players[i].Velocity;
@@ -160,7 +161,7 @@ internal sealed class Tape
             {
                 ref var earlier = ref At(Now - j).Bodies[p.Id];
                 float approach = 1 - j / (float)(Lag + 1);
-                if (saved) earlier = earlier with { Target = now.Target, Grip = approach, Hands = now.Hands };
+                if (saved) earlier = earlier with { Target = now.Target, Grip = approach, Hands = now.Hands, Caught = now.Holding };
                 else if (hit && earlier.Age < 0) earlier = earlier with { Target = earlier.Target.Lerp(now.Target, approach) };
             }
         if (now.Age != 0 || now.Contact is Touch.None or Touch.Control or Touch.Instep or Touch.Laces) return;
