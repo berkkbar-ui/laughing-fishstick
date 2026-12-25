@@ -34,7 +34,7 @@ FACES = [
          face={"head/head-rectangular": .45, "chin/chin-width-incr": .30, "chin/chin-cleft-incr": .40, "chin/chin-triangle": 0, "nose/nose-width2-decr": 0,
                "nose/nose-width2-incr": .20, "nose/nose-point-width-decr": 0, "nose/nose-volume-decr": 0, "mouth/mouth-upperlip-volume-incr": .05,
                "eyes/*-eye-scale-incr": 0, "eyebrows/eyebrows-trans-down": .5}),
-    dict(tall=1.91, build=(.76, .42, .78, .55), age=.18, race=dict(caucasian=.9, asian=.1), hair="swept", keeper=True,
+    dict(tall=1.88, build=(.76, .42, .78, .55), age=.18, race=dict(caucasian=.9, asian=.1), hair="swept", keeper=True,
          face={"head/head-rectangular": .15, "head/head-scale-vert-incr": .25, "nose/nose-curve-convex": .35, "nose/nose-scale-depth-decr": 0, "chin/chin-height-decr": 0,
                "chin/chin-prominent-incr": .40}),
     dict(tall=1.78, build=(.66, .30, .50, .55), age=.05, race=dict(african=.55, caucasian=.45), hair="afro",

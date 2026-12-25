@@ -79,6 +79,8 @@ public class Assets
     [InlineData("Footballer7")]
     [InlineData("Footballer8")]
     [InlineData("Footballer9")]
+    [InlineData("Footballer10")]
+    [InlineData("Footballer11")]
     public void FootballerIsSkinnedMeterRig(string name)
     {
         var root = FixtureRoot();

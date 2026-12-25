@@ -183,7 +183,9 @@ bool Play()
             {
                 if (!done || match.Link != Link.Playing) return Failed($"vanish in the middle of a match: {match.Link}, {what}") == 0;
                 Console.WriteLine($"     vanishes at tick {match.World?.Tick}");
-                Environment.Exit(0);
+                // Silent for long enough that the other gives him up. Then he closes Epic's service, which may crash if the program ends under it.
+                Thread.Sleep(40000);
+                return true;
             }
             if (!done || match.Link != Link.Lost || end?.State != Phase.Finished) return Failed($"play on when the other has vanished: {match.Link}, {what}") == 0;
             Passed($"played on against the computer when the other had vanished, to the end: {what}");
