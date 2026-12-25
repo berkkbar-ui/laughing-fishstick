@@ -86,7 +86,7 @@ Done when:
 - [ ] L3 Release tool, workflows and links moved to a separate public repo holding only releases, a short README and the credits
 - [x] L4 This repo marked all rights reserved
 - [x] L5 Free, legitimate code signing looked for; otherwise unsigned with clear install steps for the Windows and macOS warnings
-- [ ] L6 Measurements and pictures before and after show clear improvement in gameplay, animation and visuals
+- [x] L6 Measurements and pictures before and after show clear improvement in gameplay, animation and visuals
 - [ ] L7 Owner told that everything is ready for the switch. The owner creates the public repo and makes this one private.
 - [ ] L8 Findings, plan and the decisions and accounts needed, sent in one message
 - [ ] L9 0.4.0 published as a **beta** once every item above is met; the notes say plainly what was never tried on real machines
