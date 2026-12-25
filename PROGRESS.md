@@ -67,8 +67,8 @@ distributed. Compare 20 close-ups and 10 full bodies, day and night, with 904f03
   in the code (`Settings.Tested`, `Controls.Pretended`, `Foresight.Blind`).
 - **X Code review**: late answers from Epic (X1), a file for a match that came apart (X3), pinned images and actions (X5).
 - **Security**: false clocks in packets and a host who sends another match than the agreed one are refused, and whoever does not take a kick within 15 seconds has it taken by
-  the computer, each with a test. The build fails if a token gets into a package. No key or token in the repository, its history or
-  the logs. The game itself holds Epic's client keys, as Epic intends, and they allow no more than a player needs.
+  the computer, each with a test. The build fails if a token gets into a package. No key or token was found in the repository, its
+  history or the logs of the two builds searched. The game itself holds Epic's client keys, as Epic intends, and they allow no more than a player needs.
 - **L**: licences, credits, privacy, first launch, no free code signing to be had.
 
 ## Left out, and why
