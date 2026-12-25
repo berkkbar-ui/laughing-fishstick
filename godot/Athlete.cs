@@ -136,7 +136,7 @@ internal sealed partial class Athlete
         var shorts = club == null ? new Color("15171b") : keeper ? shirt.Darkened(.55f) : club.Shorts;
         var second = plain ? shirt.Lerp(Colors.Black, .45f) : club!.Second;
         var trim = plain ? shirt.Darkened(.72f) : club!.Trim;
-        var print = plain ? new Color("fbfbf6") : club!.Print;
+        var print = !plain ? club!.Print : shirt.Luminance > .42f ? new Color("10141c") : new Color("fbfbf6");
         int sheet = plain ? Club.KeeperSheet : club!.Index;
         for (int s = 0; s < slots.Length; s++) mesh.SetSurfaceOverrideMaterial(s, Dress(slots[s]));
 

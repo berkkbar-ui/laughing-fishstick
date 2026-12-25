@@ -68,9 +68,11 @@ def skins(size=2048):
     scalp = np.where(dy < .118, scalp, np.maximum(scalp, np.asarray(closed, float) / 255))
     # Red says how deep in the hair a place is. Over the forehead it rises within a centimetre, and above the ears and the nape, where a barber
     # tapers it, within four.
+    # Only the head counts: fingers and hips lie right beside it on the sheet, and no hair must grow there.
     sheet, base = Image.new("L", (size, size)), human.base()
-    for face, group in zip(base.face_uv, base.groups):
-        if group == "body":
+    throat = human.joint(base.v, "neck")[1]
+    for corners, face, group in zip(base.faces, base.face_uv, base.groups):
+        if group == "body" and base.v[list(corners), 1].mean() > throat:
             ImageDraw.Draw(sheet).polygon([(base.uv[i][0] * size, (1 - base.uv[i][1]) * size) for i in face], fill=1)
     # What lies beside the skin on the sheet does not count, and the seams of the painting are not to be trusted.
     skin, sure = np.asarray(sheet, float), np.asarray(sheet.filter(ImageFilter.MinFilter(31)), float)
@@ -78,7 +80,7 @@ def skins(size=2048):
     scalp = np.where(sure > 0, scalp, np.where(np.abs(x - .74) < .13, within(scalp, 14, sure), scalp))
     near = lambda r: within(scalp, r, skin)
     brow, taper = near(13), np.clip(near(58) * 1.55 - .55, 0, 1)
-    depth = brow + (np.minimum(taper, brow) - brow) * ramp(.092, .118, dy)
+    depth = (brow + (np.minimum(taper, brow) - brow) * ramp(.092, .118, dy)) * np.asarray(sheet.filter(ImageFilter.MaxFilter(5)), float)
     lips = ramp(.045, .11, blur((light[..., 0] - light[..., 1]) - blur(light[..., 0] - light[..., 1], 80), 3)) * (np.hypot((x - .912) / .024, dy / .034) < 1)
     # The face lies sideways: mouth at (.912, .516), ears at .14 to each side, chin towards the right edge.
     cheek = np.interp(dy, (0, .03, .045, .075, .105, .12), (.930, .925, .900, .885, .850, .835))

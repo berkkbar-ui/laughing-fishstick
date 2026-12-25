@@ -518,6 +518,8 @@ def build(number, fine=True):
     under = np.concatenate((v[trunk], below.v)), np.concatenate((w[trunk], below.w))
     collar = []
     asset("Shirt", suit, top, lambda part: collar.append(shirt(part, p, under, (v[own], outward[own]), unit, keeper)))
+    # What the shirt covers is drawn in, or it comes through as soon as he leans forward.
+    below.v = below.v - normals(below.v, below.faces) * (.014 * ramp(p["Hips"][2] - .130, p["Hips"][2] - .085, below.v[:, 2]))[:, None]
     # Skin just under the collar gives way and ends a little further down, so that it does not come through when the shoulders rise.
     ring, up = collar[0]
     bared, out, below = parts[0], normals(parts[0].v, parts[0].faces), np.zeros(len(parts[0].v))
@@ -836,6 +838,8 @@ def scalp(base, v, body, p, least):
     size, mask = mask.size[0], np.asarray(mask, float) / 255
     depth, keep = np.zeros(len(v)), []
     for i in body:
+        if v[list(base.faces[i]), 2].mean() < p["Neck"][2]:
+            continue
         at = [mask[min(int((1 - b) * size), size - 1), min(int(a * size), size - 1)] for a, b in (base.uv[k] for k in base.face_uv[i])]
         if max(at) > least:
             keep.append(i)
