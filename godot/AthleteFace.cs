@@ -28,6 +28,8 @@ internal sealed partial class Athlete
         var aim = new Vector2(Mathf.Atan2(seen.X, -seen.Z), Mathf.Asin(Mathf.Clamp(seen.Y, -1, 1)));
         // Nobody rolls his eyes at something behind him.
         aim *= 1 - Ease(1.2f, 2.2f, Mathf.Abs(aim.X));
+        // In joy a man looks where he turns his face: with his head thrown back, eyes on the pitch would vanish behind the lids.
+        if (p.Cheer >= 0) aim *= .2f;
         aim = new Vector2(Mathf.Clamp(aim.X + glance.X, -GazeWide, GazeWide), Mathf.Clamp(aim.Y + glance.Y, -GazeDown, GazeUp));
         eyes = jump ? aim : eyes.Lerp(aim, 1 - Mathf.Exp(-dt / .03f));
         if (eyes.DistanceSquaredTo(eyesShown) > 1e-4f) mesh.SetInstanceShaderParameter("gaze", eyesShown = eyes);

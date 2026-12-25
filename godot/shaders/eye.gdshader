@@ -65,10 +65,9 @@ void fragment() {
 		NORMAL_MAP_DEPTH = 1.;
 		ROUGHNESS = mix(.16, .04, inside);
 		SPECULAR = .55;
-		// The bright sky or the floodlights over the stand always leave a glint in a wet eye.
-		vec3 up = (VIEW_MATRIX * vec4(0., 1., 0., 0.)).xyz;
-		vec3 mirror = reflect(-look, normalize(NORMAL + (TANGENT * at.x + BINORMAL * at.y) * .45 * inside));
-		EMISSION = vec3(.55, .58, .62) * smoothstep(.62, .78, dot(mirror, up)) * smoothstep(1., .9, r / IRIS) * .55;
+		// The bright sky or the floodlights over the stand leave a small glint in the upper half of a wet eye.
+		vec3 lamp = normalize((VIEW_MATRIX * vec4(0., .64, 0., 0.)).xyz + .77 * look), dome = normalize(NORMAL + (TANGENT * at.x + BINORMAL * at.y) * .45 * inside);
+		EMISSION = vec3(.55, .58, .62) * smoothstep(.985, .996, dot(dome, normalize(lamp + look))) * smoothstep(1., .9, r / IRIS);
 	}
 }
 
