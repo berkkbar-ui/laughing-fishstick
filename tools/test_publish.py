@@ -1,8 +1,9 @@
-"""Tests publish.py against a fake gh in a temporary repository. Nothing here can reach GitHub."""
+"""Tests publish.py against a fake gh in a temporary repository, and that the workflows pin what they use. Nothing here can reach GitHub."""
 import io
 import json
 import os
 import pathlib
+import re
 import stat
 import subprocess
 import sys
@@ -129,6 +130,17 @@ class Publish(unittest.TestCase):
         self.tool("--publish", error="expected")
         (self.repo / "releases/v0.9.1.md").write_text("## What is new\n")
         self.tool("--publish", error="has no section '## Never tried'")
+
+
+class Workflows(unittest.TestCase):
+    """A tag can be moved to other code, a commit or a digest cannot."""
+
+    def test_pin_what_comes_from_outside(self):
+        files = list((HERE.parent / ".github/workflows").glob("*.yml"))
+        self.assertTrue(files)
+        for file in files:
+            for source, name in re.findall(r"^[ -]*(uses|container|image): *(.+)$", file.read_text(), re.M):
+                self.assertRegex(name, r"^\S+@[0-9a-f]{40} # v\d+$" if source == "uses" else r"^\S+@sha256:[0-9a-f]{64}$", file.name)
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ What has been asked for, with its exact targets, and where each item stands. An 
 target. Targets are never lowered and their measurement never changed. If an approach fails twice, find out why and try a
 different one. Stop only for something that cannot be done without the owner, and then say exactly what is needed.
 
-Order of work: **S (stats) → A (animation) → T (shooting) → O (online) → everything else → L, release**.
+Order of work now: **O (online play) with X1 to X3 → G (player models) → M1 → M3 → M2 → L, release**, with X4 and X5 before the release.
 
 ## Checklist
 
@@ -86,18 +86,61 @@ Like FIFA 18 in structure (tabs, tiles, teams side by side, button hints), with 
 - [x] U2 The two teams, the keepers and good and bad stay apart for people with each kind of colour blindness, and nothing is told by colour alone
 - [x] U3 Every row of every page can be reached with keyboard, controller and mouse
 
-### G Models, textures and animation
-- [x] G1 Faces: straight noses, cheekbones, balanced chins and jaws, mouths that close, drawn eyebrows, eyes that lie less deep, lower hairlines, hair in locks. Neither hard nor childish
-- [ ] G2 Hands, skin, shirts, boots and grass hold up close to the camera
-- [ ] G3 Animation looked at again on film, close up and from the television camera, and its worst three moments mended
+### X Findings of the code review
+Each is confirmed first, gets a test where possible, and is reported as fixed or not a bug with the evidence. X1 to X3 before the 20 matches, X4 and X5 before the release.
+- [x] X1 Leaving while a lobby opens, is looked for or joined: late answers must change nothing, and a lobby they bring is destroyed or left. The made-up lobby of the tests answers late too
+- [ ] X2 Exit code 127 of the Windows guest in run 51807003888: cause found and mended. The packaged game also closes cleanly on Windows after online play
+- [x] X3 On a desync the seed, line-ups, both players' inputs, tick and checksums are saved to a file that `tools/Lab` can replay
+- [ ] X4 `Smothers()` uses the direction of a kick as soon as the wind-up starts. Defenders get a human reaction time and some error in reading it, by level. Goals and club balance measured again against S11, S12 and S13
+- [x] X5 The godot-ci image is pinned by digest and the GitHub actions by commit
 
-### M Modernisation
-"Nothing from before 2026": every tool, library and technique of 2026. Older recordings and drawings are replaced where something free and newer is
-as good, and otherwise listed as exceptions.
-- [ ] M1 The picture: light, shade, stands and tunnel by day, in the evening and at night
-- [ ] M2 The code: `godot` sorted into folders by subject, build settings in one place with warnings as errors, no method longer than a screen or two
-- [ ] M3 Speed: a tick, a picture, the start and the package are measured before and after, and none is slower or larger
-- [ ] M4 The list of exceptions
+Evidence:
+- X1 was a bug. With the old behaviour four of the five new tests in `Lobbies.cs` fail: lobbies are left behind and a search that was called off still leads into a
+  match. The steps now live in `Lobby` (Core), number their attempts and give back what comes too late. The scenario `Networked` goes through the same slow
+  service, and `epic.yml` calls matches off at Epic itself (run 51808382663): none could be found afterwards, and the place in the lobby was free again
+- X2 was a bug. Epic's threads called back into .NET after it had ended ("Attempt to execute managed code after the .NET runtime thread state has been
+  destroyed"). The SDK is now shut down first. The same run ends with exit code 0 on Windows. The packaged game is still to be checked
+- X3 was missing. Both sides now save a `Recording`, and `Lab -- replay FILE` names the machine that went wrong. A test lets one side miscalculate by a
+  millimetre and finds the second and the culprit
+- X5 was so. Pinned to exactly what run 51807231561 had used, and `tools/test_publish.py` fails when something is not pinned
+
+### G Player models: the quality of FIFA 21's generic (unscanned) players on PC
+After the 20 online matches, before M1. First research how those look, and write down the differences from ours, ranked by how noticeable they are.
+None of EA's assets and no real player's face is copied. Only free tools and sources whose licences allow distribution.
+- [ ] G1 Research with sources and the ranked list of differences
+- [ ] G2 Faces: at least **10 clearly different** ones in nose, lips, eye shape, jaw, cheeks, brow and age. **No two starters of a team share one**
+- [ ] G3 Skin: visible pores, colour variation, subsurface scattering, sweat that builds up during the match. No plastic shine
+- [ ] G4 Hair: at least **8 styles**, no flat strokes or scales from the front, side or above. Thicker, lower eyebrows
+- [ ] G5 Eyes and mouth: eyes that look wet, natural blinking and gaze, clearly different neutral, effort, joy and frustration
+- [ ] G6 Bodies: at least **4 builds** with believable muscles, knees and hands
+- [ ] G7 Kits and boots: fabric detail, natural folds that move with the body, clean hems, boots with studs, laces and stitching
+- [ ] G8 What is left of the earlier list: hands, skin, shirts, boots and grass close to the camera; the animation looked at again on film, close up and from the
+  television camera, and its worst three moments mended
+
+Done when:
+- [ ] G9 **20 random close-ups and 10 full-body pictures**, in day and night light, meet every point above
+- [ ] G10 each point is compared side by side with 904f03b and with the notes on FIFA 21, and any remaining gap is named
+- [ ] G11 no errors at **30, 60 and 120 fps**, Low quality no slower than now, High at most **15% slower**
+- [ ] G12 the pictures are sent
+
+### M Modernisation (M1, then M3, then M2)
+- [ ] M1 The picture, with Godot 4.8 used fully. Before the start: today's numbers and a target for each; before and after pictures from the same views.
+  Each of these is tested in the real game, one at a time, with a picture before and after and its cost per frame. It is kept if it clearly looks better,
+  expensive ones only on the higher quality levels, and left out if it does not help. **Low quality must not get slower than it is now.**
+  1. Indirect light: SDFGI, baked lightmaps or SSIL, whichever looks best in the stadium
+  2. Reflection probes for boots, ball, wet-looking grass and the goal frame
+  3. Anti-aliasing: TAA and FSR 2 against today's MSAA + SMAA, with a look for ghosting on the ball and fast players
+  4. Volumetric fog for floodlight beams at night
+  5. Subsurface scattering for skin
+  6. Any other new rendering feature of Godot 4.7 or 4.8 that suits a football game, from the release notes
+
+  Done when all six have a picture, a cost and a decision here, and every one that is kept is in the game with no errors at 30, 60 and 120 fps
+- [ ] M3 Speed: a tick, a picture, the start, the package, the tests and CI. Before the start: today's numbers and a target for each; before and after pictures from
+  the same views
+- [ ] M2 The code: `godot` sorted into folders by subject, build settings in one place with warnings as errors, no method longer than a screen or two. Lines that do several
+  things at once are split, and the important tuning numbers of the computer player get names or explanations. **No value changes: match checksums are
+  identical before and after, and all tests pass**
+- M4 dropped. A voice, font or recording is replaced only if a new one is clearly better side by side and its licence allows free distribution
 
 ### L Release
 - [x] L1 First launch, settings, controllers, crash handling, credits and privacy information good enough for a polished game
@@ -132,6 +175,8 @@ as good, and otherwise listed as exceptions.
 | First work: ARM64, exports, online | The stats come right after the research, ahead of these |
 | Proven on Apple's processors, 20 matches between Windows and Mac | Nothing has to be proven on Apple's processors. The 20 matches are played between Windows and Linux on ARM64 |
 | Work from the top of the FIFA 18 ranking | Nothing that changes the balance before the stats are finished |
+| "Nothing from before 2026", with a list of exceptions | Dropped. The engine is still used to its full potential (M1), and other sources are replaced only when clearly better |
+| Hands, skin, grass and film checks as loose points | The player models are measured against FIFA 21's generic players, with the list under G |
 | Goals 40% above expected goals and 1.4 corners are weak spots (no target given) | Goals stay within 10% of today's, so the gap to expected goals has to close from the chances, not by cutting goals |
 
 Tensions inside the newest requests, and how they are read:
@@ -196,6 +241,4 @@ computer still decides by the old one, so play has not changed. Checked over 200
   fail one run in five. Suggested: count 4000 shots of each kind instead, which measures to within 1 point. Not changed without an answer.
 
 ## Needs the owner
-- Epic: all six secrets are set and the token reads the repo eos-sdk (run 51702866533), but release v1 there is still a draft, which a
-  read-only token cannot see. Publish it: Releases, v1, Edit, "Publish release". Sign-in, lobby and data are checked right after.
 - The public repo for releases, for L3 and L9.

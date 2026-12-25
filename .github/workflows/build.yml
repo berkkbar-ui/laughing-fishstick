@@ -19,8 +19,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
       - name: Test the simulation and the publishing tool
         run: |
           dotnet build tools/Lab -c Release
@@ -41,22 +41,22 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
       - run: dotnet test --project src/FootballSim.Tests -c Release --output Detailed --filter-class "*Determinism" --filter-class "*NetplayTests"
 
   game:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    # Mono image published by abarichello/godot-ci on Docker Hub.
-    container: barichello/godot-ci:mono-4.8
+    # Mono image published by abarichello/godot-ci on Docker Hub, pinned to the one that was tried.
+    container: barichello/godot-ci:mono-4.8@sha256:157ad5673d0aafa2c93e284ba3caa391c6941bc5e696d2b2767b5f8d98ca0ce3
     env:
       GODOT_SILENCE_ROOT_WARNING: "1"
       # A pull request from a fork has no secrets and builds the game without online play.
       EOS_SDK_TOKEN: ${{ secrets.EOS_SDK_TOKEN }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
       - name: Add Python, which the image lacks
         run: command -v python3 || (apt-get update && apt-get install -y --no-install-recommends python3)
       # Without it the game builds all the same. publish.py refuses packages that lack it.
@@ -92,7 +92,7 @@ jobs:
       - name: Seal the packages
         if: env.EOS_SDK_TOKEN != ''
         run: tar c -C build/packages . | openssl enc -aes-256-cbc -pbkdf2 -pass env:EOS_SDK_TOKEN -out packages.sealed
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: env.EOS_SDK_TOKEN != ''
         with:
           name: packages
@@ -111,8 +111,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with: { name: packages }
       - name: Unpack it as a player does and play
         shell: bash
