@@ -535,6 +535,16 @@ internal sealed class Scenarios(Game game) : Checks(game)
             Go(60);
             float quiet = sight.Wide;
             bool shown = sight.Shown;
+            // Along the goal and past both posts.
+            float jump = 0;
+            foreach (var way in new[] { Button.Right, Button.Left })
+                for (int i = 0; i < 260; i++)
+                {
+                    var last = sight.Spot;
+                    Go(1, way);
+                    jump = Mathf.Max(jump, last.DistanceTo(sight.Spot));
+                }
+            Check(jump < .1f, $"free kick: the marker glides, {jump * 100:F0} cm at most from one tick to the next");
             Go(Controls.FullCharge - 4, Button.Shoot);
             Check(shown && sight.Shown && sight.Wide > 1.3f * quiet, $"free kick, {(two ? "two players" : "one player")}: the marker grows from {quiet:F2} to {sight.Wide:F2} m");
             for (int i = 0; i < 300 && match.Placed; i++) Go(1);

@@ -32,6 +32,8 @@ internal sealed class Sight
     public bool Shown => marker.Visible;
     // Half the width of the marker in metres.
     public float Wide { get; private set; }
+    // Its middle on the goal line, across and up.
+    public Vector2 Spot { get; private set; }
 
     public void Hide() => marker.Visible = way.Visible = false;
 
@@ -44,13 +46,18 @@ internal sealed class Sight
         if (match.State is Phase.Penalty or Phase.Shootout) end = Mathf.Sign(match.Routine.Mark.X) * MathGame.End;
         float whole = Mathf.Abs(end - start.X), third = whole / 3;
         int dot = 0;
-        for (int i = 0; i < 480 && Mathf.Abs(ball.P.X - start.X) < whole; i++)
+        // Only until it is close: on the line it could strike a post and come back.
+        for (int i = 0; i < 480 && Mathf.Abs(ball.P.X - start.X) < whole - .4f; i++)
         {
             ball.Step();
             // A dot at every sixteenth of the first third.
             for (; dot < Dots && Mathf.Abs(ball.P.X - start.X) >= third * (dot + 1) / Dots; dot++)
                 way.Multimesh.SetInstanceTransform(dot, new Transform3D(Basis.FromScale(Vector3.One * (1.15f - .5f * dot / Dots)), new Vector3(ball.P.X, ball.H, -ball.P.Y)));
         }
+        float rest = Mathf.Abs(ball.Velocity.X) > 1 ? (end - ball.P.X) / ball.Velocity.X : 0;
+        ball.P += ball.Velocity * rest;
+        ball.H = Mathf.Max(MathGame.R, ball.H + ball.Lift * rest);
+        Spot = new Vector2(-ball.P.Y, ball.H);
         way.Visible = match.Shooting;
         Wide = spread.X;
         var half = new Vector2(spread.X, spread.Y) + Vector2.One * .15f;

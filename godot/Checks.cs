@@ -242,7 +242,7 @@ internal sealed class Stills : Checks
 
 // --film=MOVE[:N],MOVE[:N]...: every picture of the Nth such move of a CPU match, saved to the user data folder as film-MOVE-N-0001.png and so on.
 // MOVE is a kick (pass, through, loft, cross, shot, clear), power (a power shot), header, save, dive, catch (in a dive), chest, block, stab, slide, duel, fall, stumble, cheer, touch, start, stop, turn, run or a tick.
-// Or else one of the kicks that somebody at the keyboard takes, with everything on the screen: freekick or penalty.
+// Or else one of the kicks that somebody at the keyboard takes, with everything on the screen: freekick, penalty or powershot.
 // --fps=30, 60 or 120 (60)     --from=side, front, back or television (side)     --before=1.0 --after=1.2 seconds     --alone hides everybody else     --seed, --clubs, --hour as for --stills
 internal sealed class Film : Checks
 {
@@ -250,12 +250,16 @@ internal sealed class Film : Checks
     {
         public int Found, Tick = int.MaxValue, Who;
         public Vector3 Spot, Ahead;
-        public bool Played => Name is "freekick" or "penalty";
+        public bool Played => Keys.ContainsKey(Name);
     }
 
     // Which keys are held from when to when, in ticks after the taker is ready.
-    private static readonly (int From, int To, Button Key)[] FreeKick = [(30, 118, Button.Down), (150, 183, Button.Shoot), (215, 260, Button.Left)],
-        Penalty = [(60, 104, Button.Shoot), (75, 260, Button.Up)];
+    private static readonly Dictionary<string, (int From, int To, Button Key)[]> Keys = new()
+    {
+        ["freekick"] = [(20, 90, Button.Right), (100, 150, Button.Left), (170, 192, Button.Shoot)],
+        ["penalty"] = [(60, 86, Button.Shoot), (70, 260, Button.Up), (70, 260, Button.Left)],
+        ["powershot"] = [(0, 190, Button.Right), (0, 130, Button.Sprint), (142, 184, Button.Up), (138, 176, Button.Switch), (138, 176, Button.Press), (142, 170, Button.Shoot)]
+    };
     private int ready;
 
     // What the person at the keyboard does at this tick of a take.
@@ -263,8 +267,8 @@ internal sealed class Film : Checks
     {
         var take = takes[now];
         if (!take.Played) return null;
-        if (take.Name == "penalty" || Game.match.Placed) ready++;
-        Hold(Game.home, [.. (take.Name == "penalty" ? Penalty : FreeKick).Where(k => ready >= k.From && ready < k.To).Select(k => k.Key)]);
+        if (take.Name != "freekick" || Game.match.Placed) ready++;
+        Hold(Game.home, [.. Keys[take.Name].Where(k => ready >= k.From && ready < k.To).Select(k => k.Key)]);
         return Game.home.Read(false, Game.match, Game.director.Steer);
     }
 
@@ -316,16 +320,17 @@ internal sealed class Film : Checks
         if (takes[now].Played)
         {
             Restart();
-            while (Game.match.State != Phase.Play) Game.match.Step(null, null);
-            bool spot = takes[now].Name == "penalty";
-            Game.match.Stage(spot ? Phase.Penalty : Phase.FreeKick, 0, spot ? default : new(31, 7));
+            var match = Game.match;
+            while (match.State != Phase.Play) match.Step(null, null);
             ready = 0;
-            while (!spot && !Game.match.Placed)
+            if (takes[now].Name == "powershot") Break(match);
+            else match.Stage(takes[now].Name == "penalty" ? Phase.Penalty : Phase.FreeKick, 0, new(31, 7));
+            for (int i = 0; i < 60 || takes[now].Name == "freekick" && !match.Placed; i++)
             {
                 Game.Step(default(Command), null);
                 Game.Picture(1 / 120f, 0);
             }
-            takes[now].Tick = Game.match.Tick;
+            takes[now].Tick = match.Tick;
             return;
         }
         int first = takes[now].Tick - before;
@@ -338,6 +343,16 @@ internal sealed class Film : Checks
             Game.Step(null, null);
             if (Game.match.Tick > first - 60) Game.Picture(1 / 120f, 0);
         }
+    }
+
+    // A forward away on his own, with everybody but the goalkeeper behind him.
+    private static void Break(Match match)
+    {
+        foreach (var p in match.Players)
+            if (!p.Keeper) (p.P, p.Velocity) = (new(Math.Min(p.P.X, 8), p.P.Y), default);
+        match.Players[9].P = new(22, -3);
+        match.Ball = new Ball { P = new(22.5f, -3), H = MathGame.R };
+        match.GiveBall(9);
     }
 
     public override bool Stepping => false;
@@ -395,8 +410,9 @@ internal sealed class Film : Checks
         Game.Picture(1f / fps, 0);
         saved++;
         Game.hud.Shown = take.Played;
-        if (from == "television" || take.Played) return;
-        // A camera on the grass that follows the player only by turning, so that a sliding foot shows.
+        if (from == "television" || take.Played && take.Name != "powershot") return;
+        if (take.Played) (take.Who, take.Spot, take.Ahead) = (9, Game.cast.People[9].Position, Vector3.Right);
+        // A camera on the grass that follows the player only by turning, so that a sliding foot shows. It runs along with a staged shot.
         var side = take.Ahead.Cross(Vector3.Up);
         var place = take.Spot + (from switch { "front" => take.Ahead * 5, "back" => take.Ahead * -5, _ => side * 5.2f + take.Ahead }) + Vector3.Up * 1.1f;
         Game.director.SetFocus(5);
