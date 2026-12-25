@@ -17,19 +17,19 @@ internal sealed partial class Athlete
         new([2, 1], [1, 0], [1, 2], Beard: .36f, Moles: [new(.893f, .574f, .0015f)]),
         new([5, 5], [0, 0], [0, 1], .8f),
         new([1, 0], [0, 0], [0, 1], Moles: [new(.921f, .478f, .0012f)]),
-        new([0, 1], [2, 3], [4, 2], Beard: .95f),
+        new([0, 1], [2, 3], [4, 2], Beard: .80f),
         new([1, 1], [0, 1], [0, 5], Beard: .20f, Moles: [new(.932f, .562f, .0017f), new(.879f, .449f, .0011f), new(.800f, .540f, .0010f)]),
         new([3, 4], [1, 0], [5, 0], 1, Moles: [new(.899f, .571f, .0014f), new(.868f, .462f, .0011f), new(.946f, .500f, .0012f)]),
         new([0, 0], [5, 3], [3, 4], Freckles: 1),
-        new([4, 5], [0, 0], [1, 0], 1, .90f),
+        new([4, 5], [0, 0], [1, 0], 1, .78f),
         new([0, 0], [6, 4], [6, 3], Beard: .10f, Freckles: .4f),
-        new([4, 4], [0, 0], [5, 2], -1, .85f),
+        new([4, 4], [0, 0], [5, 2], -1, .70f),
         new([2, 3], [0, 1], [2, 0], Beard: .22f, Moles: [new(.905f, .560f, .0013f)]),
-        new([1, 2], [1, 0], [0, 1], Beard: .95f, Goatee: true)
+        new([1, 2], [1, 0], [0, 1], Beard: .80f, Goatee: true)
     ];
     // From black over brown to blond, then red and straw.
     private static readonly Color[] HairColors = [new("17110d"), new("241710"), new("3a2618"), new("523a25"), new("7a6040"), new("5c3521"), new("967c50")];
-    private static readonly Color[] EyeColors = [new("2b180d"), new("3d2614"), new("4b4227"), new("3d5668"), new("46564f"), new("63421f"), new("5d7a8c")];
+    private static readonly Color[] EyeColors = [new("2b180d"), new("3d2614"), new("4b4227"), new("3a4e5c"), new("434f49"), new("4c331b"), new("5d7a8c")];
     private readonly Node3D body;
     private readonly Rig rig;
     private readonly MeshInstance3D mesh;

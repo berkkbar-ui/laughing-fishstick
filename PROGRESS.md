@@ -11,13 +11,24 @@ Written so that a fresh session can go on from this file and AGENTS.md alone. Ta
 - Squads are edited only while a match is set up (Kick Off, or the break online), never from the main menu, and are kept for the club.
 - Commit and push working steps often. **Never run a git command that can discard changes without committing first.**
 - Do not publish until 0.4.0 is finished and the final build has passed everything. Then it may go out as a beta: the public repository and its token are there and checked.
-- Taste in faces: attractive, neither too masculine nor childish, eyes not deep-set, forehead not too bare, eyebrows low and thick, good noses, cheeks, chins and mouths.
+- **Faces:** they should look like FIFA 21's made-up players, from pictures found on the web that never go into the repository. No model or texture of EA, no copy of one face.
+  About half soft and youthful, half balanced, **none rugged**: a gentle brow, a slim jaw, a relaxed mouth, a bit of cheekbone, a clear chin, natural skulls of
+  different length and width, short athletic necks. They differ by eyes, nose, lips, length, skin tone, freckles or moles, brows, hair and beard, not by heavy bones.
+  Eyes: the lower lid touches the iris, the upper covers a little of it, calm whites. Beards of fine hairs over a soft shadow, soft hairlines, brows in the hair's colour.
+- **M1 in this order, with Godot 4.8:** vibration of the controller for shots, tackles, the post and goals, with a setting to turn it off; bounced light; contact shadows under feet
+  and ball; the stadium in the reflections of ball and boots; calmer edges on hair, nets and lines (TAA or FSR 2, no trail behind the ball); sound from where it happens;
+  light beams and haze at night. Add what else brings it closer to FIFA 18, leave out what does not, blurs the ball or costs too much, and say why. Expensive ones only on High,
+  Low no slower, results unchanged. Pictures before and after: match camera, close-up, night.
 
-**Order:** G, M1 and W as one job → M3 → M2 with Y16 → L.
+**Order:** heads (G) → W → M1 → M3 → M2 with Y16 → L.
 
 ## Half done
-- **G** Twelve faces, one for every starter, with builds from slight to broad, new brows, finer hair and beards. Still to look at: skin and sweat up close, night light,
-  faces in play, then the pictures against 904f03b and the cost of a picture on Low and High.
+- **G** Heads are built from bone points (`POINTS` and `BONES` in `footballer.py`) on a softened MakeHuman head, eyes from the opening of the lids, looks of each player
+  in `Looks` (`Athlete.cs`). The eyes' vertical axis was upside down (gaze, shadow of the lids, lower teeth): mended in `eye.gdshader`. Still to do: the new skull shapes on all
+  twelve, long hair up close, gaze at low and high balls and blinking in a match, all twelve in kit, a match picture and a replay close-up for the owner, then a trial of a
+  sharper texture for the face, G3, G5, G7, G8 and the cost of a picture on Low and High.
+- **W** Built, but never looked at or tested: coaches and substitutes beside the pitch, supporters who react, goals and replays told differently, facts during play.
+  To do: pictures, smoke test, scenarios, cost, clips of before and after.
 
 ## Not done
 
@@ -32,8 +43,7 @@ distributed. Compare 20 close-ups and 10 full bodies, day and night, with 904f03
 - [ ] G8 The three worst moments of the animation on film mended
 - [ ] W Watch a few full matches, pick the five things that bring it closest to a real broadcast in FIFA 21, tell the owner which and why, build them, send clips of before
   and after. They do not slow the game, get in the way or change results
-- [ ] M1 Each with one picture before and after, its cost and a decision: indirect light (SDFGI, lightmaps, SSIL), reflection probes, TAA and FSR 2 against MSAA + SMAA,
-  volumetric fog at night, subsurface scattering, anything else new in Godot 4.7 or 4.8
+- [ ] M1 The seven points above, each in the game or with a short reason why not, one picture before and after and its cost
 - [ ] No errors at 30, 60 and 120 fps. **Low no slower than now**, High at most **15% slower**
 
 **M3 and M2, only the biggest wins**

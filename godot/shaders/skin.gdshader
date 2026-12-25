@@ -40,14 +40,14 @@ void fragment() {
 	float light = dot(skin, vec3(.3, .5, .2));
 	skin *= mix(vec3(1.), vec3(.84, .70, .62), smoothstep(.18, .55, light));
 	vec3 m = texture(masks, UV).rgb;
-	// A sheet of a metre holds the whole man.
-	float near = clamp(1.6 - length(fwidth(UV)) * 3200., 0., 1.);
-	vec3 fine = texture(detail, UV * 41.7).rgb, other = texture(detail, UV.yx * vec2(-33., 37.) + .37).rgb;
+	// A sheet of a metre holds the whole man. From further away, where single hairs are too thin to see, tufts of them stand for them.
+	float dot_ = length(fwidth(UV)), near = clamp(1.6 - dot_ * 3200., 0., 1.), middling = clamp(1.6 - dot_ * 900., 0., 1.);
+	vec3 fine = texture(detail, UV * 41.7).rgb, tuft = texture(detail, UV * vec2(12.6, 14.) + .37).rgb;
 	// The scalp begins with short, single hairs and closes over a centimetre and a half behind the hairline.
-	float scalp = smoothstep(.06, .62, m.r) * crop, cropped = grown(max(fine.g, other.g * .8), scalp, near);
-	// The mouth lies at .516 on the sheet.
-	float stubble = m.g * beard * (goatee ? smoothstep(.040, .026, abs(UV.y - .516)) : 1.), whiskers = grown(fine.r, stubble, near);
-	float cover = min(cropped + whiskers, 1.);
+	float scalp = smoothstep(.06, .62, m.r) * crop, cropped = mix(grown(tuft.g, scalp, middling * .6), grown(fine.g, scalp, 1.), near);
+	// A beard is fine, short hairs over their own soft shadow. The mouth lies at .516 on the sheet.
+	float stubble = m.g * beard * (goatee ? smoothstep(.040, .026, abs(UV.y - .516)) : 1.), whiskers = mix(grown(tuft.r, stubble, middling * .7), grown(fine.r, stubble, 1.), near);
+	float cover = min(cropped + whiskers * .85, 1.);
 	// Lips are smoother than cheeks, and a little of the blood shows through them.
 	skin *= mix(vec3(1.), vec3(1.0, .90, .90), m.b * .7);
 	// Blood also lies close under the cheeks and the nose.
@@ -63,7 +63,7 @@ void fragment() {
 	// Pores, which the sheet with its two dots to the millimetre is too coarse for.
 	skin *= 1. - .16 * fine.b * near * (1. - m.b);
 	// Between the hairs it is dark, so that the scalp does not shine through black hair.
-	ALBEDO = mix(skin * (1. - .45 * scalp - .18 * stubble), hair * (.62 + .2 * dot(skin, vec3(.33))), cover);
+	ALBEDO = mix(skin * (1. - .45 * scalp) * mix(vec3(1.), hair * 1.6 + .30, .75 * stubble), hair * (.70 + .5 * dot(skin, vec3(.33))) * mix(1., .75 + .5 * tuft.b, middling), cover);
 	float shine = dot(skin, vec3(.3, .5, .2));
 	// Skin is matt but for a film of sweat, which lies in patches.
 	float film = dirt * smoothstep(.35, .75, noise(UV * 700.) * .3 + texture(tone, UV * 3.).g);

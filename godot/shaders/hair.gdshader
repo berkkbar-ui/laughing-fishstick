@@ -25,6 +25,9 @@ float tufts(vec2 at) { return smoothstep(.22, .78, noise(at * 150.) * .6 + noise
 void fragment() {
 	vec2 at = UV * .5;
 	float layer = COLOR.r, metres = COLOR.g * .05, big = smoothstep(.004, .014, metres);
+	// A curl winds round on its way up, a turn to every eleven millimetres, and no two begin at the same place.
+	float turn = layer * metres * 570. + 6.3 * noise(at * 90. + 2.1);
+	at += vec2(cos(turn), sin(turn)) * .0052 * curl * smoothstep(.0, .012, layer * metres);
 	float lock = tufts(at);
 	// Strands run into their tuft on the way up.
 	at += (vec2(noise(at * 260.), noise(at * 260. + 7.3)) - .5) * mix(.0018, .0040, curl) * layer;

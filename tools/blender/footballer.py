@@ -23,63 +23,63 @@ STUD = .009
 # 4 and 9 are goalkeepers: long sleeves and gloves.
 FACES = [
     # Balanced: a long face with a straight nose and brown eyes whose outer corners hang a little.
-    dict(tall=1.80, build=(.74, .40, .52, .55), age=.08, race=dict(caucasian=.8, african=.2), hair="quiff", soft=.35,
-         bones=dict(long=4, chin=1, bridge=2.5, hump=.5, nose=1.5, cheek=.5),
+    dict(tall=1.80, build=(.74, .40, .52, .55), age=.08, race=dict(caucasian=.8, african=.2), hair="quiff", soft=.30,
+         bones=dict(long=3, broad=-2, chin=1, bridge=2.5, hump=.5, nose=1.5, cheek=.5),
          eyes=dict(apart=-.15, outer=-.45, inner=.2, long=.3, hood=.25, deep=-.3), brow=dict(up=0, tilt=-1.5, arch=.5),
          face={"nose/nose-point-up": .15, "mouth/mouth-scale-horiz-incr": .15}),
     # Balanced: broad cheekbones, a wide nose with a low bridge, full lips, large eyes set wide.
-    dict(tall=1.84, build=(.80, .36, .58, .55), age=.06, race=dict(african=.95, caucasian=.05), hair="fade", soft=.35,
-         bones=dict(cheek=1.5, jaw=1, bridge=-1, wings=2, wide=2, temple=1),
+    dict(tall=1.84, build=(.80, .36, .58, .55), age=.06, race=dict(african=.95, caucasian=.05), hair="fade", soft=.30,
+         bones=dict(cheek=1.5, jaw=1, back=1, bridge=-1, wings=2, wide=2, temple=1),
          eyes=dict(size=.5, apart=.65, open=.1, outer=.2, deep=1.2), brow=dict(up=1.5, tilt=0, arch=1.5),
          face={"mouth/mouth-lowerlip-volume-incr": .50, "mouth/mouth-upperlip-volume-incr": .50}),
     # Soft: a smooth, round face with a short nose and narrow eyes that rise outwards.
-    dict(tall=1.73, build=(.62, .36, .40, .55), age=.03, race=dict(asian=.9, caucasian=.1), hair="parted", soft=.40,
-         bones=dict(long=-2, cheek=2, jaw=.5, bridge=-.5, nose=-2),
+    dict(tall=1.73, build=(.62, .36, .40, .55), age=.03, race=dict(asian=.9, caucasian=.1), hair="parted", soft=.32,
+         bones=dict(long=-2.5, broad=3, cheek=3, jaw=1, chin=1, bridge=-.5, nose=-2),
          eyes=dict(size=-.1, apart=.25, outer=.55, inner=-.3, open=-.3, fold=-.6, deep=.5), brow=dict(up=2, tilt=1, arch=0),
          face={"mouth/mouth-scale-horiz-decr": .15, "head/head-fat-decr": .6}),
     # Balanced: a broad face with a cleft chin, a straight, strong nose and calm, grey eyes under straight brows.
-    dict(tall=1.89, build=(.92, .50, .64, .55), age=.10, race=dict(caucasian=1), hair="crop", soft=.40,
-         bones=dict(jaw=1.5, corner=1, chinwide=1.5, temple=1, hump=1, bridge=1.5, thick=1, wings=1),
+    dict(tall=1.89, build=(.92, .50, .64, .55), age=.10, race=dict(caucasian=1), hair="crop", soft=.33,
+         bones=dict(broad=2, jaw=1.5, corner=2, chinwide=1.5, temple=1, hump=1, bridge=1.5, thick=1, wings=1),
          eyes=dict(size=-.2, open=-.1, hood=.3, deep=-.8), brow=dict(up=-.6, tilt=0, arch=-.5),
          face={"chin/chin-cleft-incr": .35}),
     # Balanced: a keeper with a lean, long face, an aquiline nose and narrow eyes that stand close.
-    dict(tall=1.88, build=(.76, .40, .78, .55), age=.08, race=dict(caucasian=.9, asian=.1), hair="swept", keeper=True, soft=.30,
-         bones=dict(long=5, corner=-1, chin=1.5, hump=2, nose=2, bridge=2, cheek=1.5, hollow=1.5),
+    dict(tall=1.88, build=(.76, .40, .78, .55), age=.08, race=dict(caucasian=.9, asian=.1), hair="swept", keeper=True, soft=.25,
+         bones=dict(long=5, broad=-3, corner=-.5, chin=1.5, hump=2, nose=2, bridge=2, cheek=1.5, hollow=1),
          eyes=dict(apart=-.65, long=.2, open=-.4, outer=.15, deep=-.6), brow=dict(up=-.4, tilt=1.5, arch=.5),
          face={"nose/nose-curve-convex": .15}),
     # Soft: a light, narrow face with a small chin and big, open eyes under arched brows.
-    dict(tall=1.78, build=(.66, .30, .50, .55), age=.02, race=dict(african=.55, caucasian=.45), hair="afro", soft=.45,
-         bones=dict(cheek=1.5, jaw=-1, corner=-1, chinwide=-1, long=1, wide=2),
+    dict(tall=1.78, build=(.66, .30, .50, .55), age=.02, race=dict(african=.55, caucasian=.45), hair="afro", soft=.38,
+         bones=dict(broad=-1.5, back=2, cheek=1.5, jaw=-1, corner=-1, chinwide=-1, wide=2),
          eyes=dict(size=.6, open=.2, outer=.35, long=.2, deep=1), brow=dict(up=2.2, tilt=1, arch=2),
          face={"mouth/mouth-lowerlip-volume-incr": .45, "mouth/mouth-upperlip-volume-incr": .42}),
     # Soft: a boyish face with a short, turned-up nose, ears that stand out and round, blue eyes.
-    dict(tall=1.75, build=(.68, .38, .46, .55), age=.01, race=dict(caucasian=.85, asian=.15), hair="crew", soft=.40,
-         bones=dict(nose=-3, jaw=.5, long=-2, cheek=.5),
+    dict(tall=1.75, build=(.68, .38, .46, .55), age=.01, race=dict(caucasian=.85, asian=.15), hair="crew", soft=.32,
+         bones=dict(nose=-3, broad=1.5, long=-2.5, jaw=1, chin=1.5, cheek=2),
          eyes=dict(size=0, open=.4, long=-.4, apart=.1, outer=-.1, deep=.8), brow=dict(up=1, tilt=-1, arch=1),
          face={"nose/nose-curve-concave": .30, "nose/nose-point-up": .30, "ears/*-ear-wing-incr": .30}),
     # Balanced: a round head with a broad nose, full lips and sleepy lids.
-    dict(tall=1.82, build=(.94, .52, .56, .55), age=.06, race=dict(african=.80, asian=.20), hair="curls", soft=.35,
-         bones=dict(jaw=1.5, wings=3, bridge=-.5, thick=1, temple=2, wide=3, cheek=1),
+    dict(tall=1.82, build=(.94, .52, .56, .55), age=.06, race=dict(african=.80, asian=.20), hair="curls", soft=.30,
+         bones=dict(broad=3, long=-1, jaw=1.5, corner=1, wings=3, bridge=-.5, thick=1, temple=2, wide=3, cheek=1),
          eyes=dict(size=.3, apart=.4, open=-.4, outer=-.3, hood=.6, bag=.2, deep=.4), brow=dict(up=.5, tilt=-1, arch=.5),
          face={"mouth/mouth-upperlip-volume-incr": .45, "mouth/mouth-lowerlip-volume-incr": .45}),
     # Soft: fine features, a thin nose, a narrow chin and pale eyes that stand close.
-    dict(tall=1.85, build=(.60, .30, .60, .55), age=.03, race=dict(caucasian=1), hair="swept", soft=.50,
-         bones=dict(cheek=1.5, corner=-1, chinwide=-1, chin=1, thick=-1, wings=-1, bridge=2, nose=1, long=3),
+    dict(tall=1.85, build=(.60, .30, .60, .55), age=.03, race=dict(caucasian=1), hair="swept", soft=.42,
+         bones=dict(long=3, broad=-2, cheek=1.5, corner=-1, chinwide=-1, chin=1, thick=-1, wings=-1, bridge=2, nose=1),
          eyes=dict(apart=-.4, size=.3, long=.3, outer=-.15, deep=-.4, fold=.5), brow=dict(up=.2, tilt=1, arch=1.2),
          face={}),
     # Balanced: a keeper with high cheekbones, a clear chin and long eyes that rise outwards.
-    dict(tall=1.92, build=(.82, .41, .72, .55), age=.08, race=dict(african=.8, caucasian=.2), hair="none", keeper=True, soft=.35,
-         bones=dict(cheek=2, jaw=1, chin=1.5, chinwide=.5, wings=1.5, bridge=1, long=2),
+    dict(tall=1.92, build=(.82, .41, .72, .55), age=.08, race=dict(african=.8, caucasian=.2), hair="none", keeper=True, soft=.30,
+         bones=dict(broad=1, crown=1, side=1, cheek=2, jaw=1, corner=.5, chin=1.5, chinwide=.5, wings=1.5, bridge=1, long=1.5),
          eyes=dict(long=.8, outer=.55, inner=-.2, open=-.1, apart=.15, deep=0), brow=dict(up=.3, tilt=2, arch=.8),
          face={"mouth/mouth-upperlip-volume-incr": .42}),
     # Soft: eyes set wide with long lids, a small, soft nose and a broad mouth.
-    dict(tall=1.77, build=(.78, .42, .48, .55), age=.03, race=dict(caucasian=.45, asian=.35, african=.2), hair="fringe", soft=.45,
-         bones=dict(cheek=1.5, jaw=.5, wings=1, wide=4, long=-1, nose=-1),
+    dict(tall=1.77, build=(.78, .42, .48, .55), age=.03, race=dict(caucasian=.45, asian=.35, african=.2), hair="fringe", soft=.36,
+         bones=dict(broad=2, long=-2, cheek=2.8, jaw=1, chin=1.5, wings=1, wide=4, nose=-1),
          eyes=dict(apart=.9, long=.6, open=.1, inner=-.4, outer=.15, deep=.7), brow=dict(up=1.2, tilt=0, arch=-.8),
          face={"mouth/mouth-scale-horiz-incr": .10}),
     # Soft: a slender face with a slightly hooked nose and dark, dreamy eyes under full brows.
-    dict(tall=1.83, build=(.72, .34, .56, .55), age=.05, race=dict(caucasian=.7, asian=.2, african=.1), hair="slick", soft=.45,
-         bones=dict(hump=2, bridge=2, nose=1.5, chin=.5, long=3, corner=-.5),
+    dict(tall=1.83, build=(.72, .34, .56, .55), age=.05, race=dict(caucasian=.7, asian=.2, african=.1), hair="slick", soft=.38,
+         bones=dict(broad=-1.5, long=3, hump=2, bridge=2, nose=1.5, chin=.5, corner=-.5, cheek=.5),
          eyes=dict(size=.45, apart=-.3, outer=-.55, inner=.35, bag=.3, hood=.2, deep=-.4), brow=dict(up=-.3, tilt=-.5, arch=1.5),
          face={"nose/nose-point-down": .10}),
 ]
@@ -92,13 +92,17 @@ FEATURES = {"nose/nose-point-up": .10, "head/head-fat-decr": .05, "mouth/mouth-u
 POINTS = dict(
     temple=[((60, -42, 48), (24, 34, 26), (1, 0, 0)), ((46, -22, 76), (22, 26, 18), (.5, .1, 0))],
     crown=[((0, -62, 116), (50, 60, 26), (0, 0, -1))],
+    side=[((66, -88, 40), (26, 38, 27), (1, 0, 0))],
+    back=[((0, -172, 22), (48, 30, 34), (0, -1, 0))],
+    nape=[((0, -140, -66), (42, 28, 24), (0, 1, 0))],
     slope=[((0, 6, 62), (44, 22, 20), (0, -1, 0))],
     brow=[((25, 10, 17), (15, 14, 6.5), (.2, 1, 0)), ((0, 24, 15), (9, 12, 7), (0, .8, 0))],
     cheek=[((50, -10, -21), (15, 17, 8.5), (.7, .75, 0))],
     hollow=[((49, -16, -52), (13, 19, 14), (-1, -.35, 0))],
     jaw=[((58, -56, -62), (22, 34, 17), (1, 0, 0))],
     corner=[((52, -52, -96), (20, 26, 13), (1, 0, -.35))],
-    under=[((34, -44, -122), (26, 32, 11), (-.5, 0, 1))],
+    under=[((34, -44, -122), (26, 32, 11), (-.5, 0, 1)), ((0, -36, -130), (24, 24, 11), (0, -.3, 1))],
+    angle=[((59, -70, -86), (13, 15, 12), (.5, -.5, -.5))],
     chin=[((0, 22, -106), (17, 13, 12), (0, 1, 0))],
     chinwide=[((16, 14, -107), (9, 12, 11), (1, .1, 0))],
     bridge=[((0, 26, -4), (7, 12, 11), (0, 1, 0)), ((0, 34, -22), (7, 12, 9), (0, .6, 0))],
@@ -107,7 +111,7 @@ POINTS = dict(
     wings=[((17, 26, -47), (6.5, 9, 8), (1, 0, 0)), ((8, 42, -42), (6, 8, 7), (.5, 0, 0))],
     nose=[((0, 42, -46), (17, 17, 11), (0, .35, -1))],
     wide=[((26, 18, -72), (9, 10, 8), (1, -.25, 0))])
-BONES = dict(temple=3.5, crown=3, slope=1, brow=.3, cheek=1, jaw=2.5, corner=-1.5, under=3, chin=1, bridge=1.5)
+BONES = dict(temple=3.5, side=3, back=4, nape=4, crown=2, slope=0, brow=1, cheek=1.6, jaw=3, corner=-1, angle=2.5, under=3.5, chin=1.4, bridge=1.6)
 # What a face may say of its eyes, from -1 to 1, and the shapes of MakeHuman for more and for less of it: how large they are, how far apart, how high
 # the inner and the outer corner lie, how long the slit is and how wide it opens, how high the fold of the upper lid runs and how far the skin over it
 # hangs, and the bag under it. deep is in millimetres: how much further forward the eyes stand.
@@ -123,7 +127,7 @@ BROW = np.array([(-.0195, .0085), (-.0090, .0110), (.0030, .0132), (.0140, .0138
 BROW_HIGH = .0075
 # Lean, trained legs and arms on every body.
 ATHLETE = {"legs/*-upperleg-muscle-incr": .6, "legs/*-lowerleg-muscle-incr": .55, "arms/*-upperarm-shoulder-muscle-incr": .3, "arms/*-lowerarm-muscle-incr": .3,
-           "stomach/stomach-tone-incr": .5, "neck/neck-scale-horiz-incr": .10,
+           "stomach/stomach-tone-incr": .5, "neck/neck-scale-horiz-incr": .22, "neck/neck-scale-vert-decr": .35,
            # The lids of the plain head open 8 mm and cut the iris off above and below. Real ones open 10 to 11 mm: see also LEVEL.
            "eyes/*-eye-height1-incr": .35, "mouth/mouth-angles-up": .42}
 # The brow of the plain head stands 10 mm in front of the eyes. This far, in decimetres, they come forward with their lids.
@@ -143,8 +147,8 @@ EXPRESSIONS = dict(
 # Tight curls and hair that is cut short stand on the scalp: their length in metres.
 CURLS = dict(
     fade=lambda h, front: .0012 + .0130 * ramp(.48, .66, h),
-    afro=lambda h, front: .0230 + .0200 * ramp(.1, .8, h),
-    curls=lambda h, front: .0015 + .0320 * ramp(.46, .60, h),
+    afro=lambda h, front: .0170 + .0150 * ramp(.1, .8, h),
+    curls=lambda h, front: .0015 + .0225 * ramp(.46, .62, h),
     crew=lambda h, front: .0030 + .0110 * ramp(.42, .70, h) * (.6 + .4 * front),
     crop=lambda h, front: .0040 + .0050 * ramp(.40, .75, h))
 # Straight hair lies in locks: their length in metres, the way it is combed on top, and how steeply a lock leaves the scalp and ends, in radians.
@@ -187,7 +191,8 @@ def soften(raw, spec):
 
 
 def sculpt(raw, bones, uneven):
-    """Move the points of POINTS by so many millimetres, and the skin around them with them. long: how much further down the chin is.
+    """Move the points of POINTS by so many millimetres, and the skin around them with them. long: how much further down the chin is. broad: how
+    much wider the whole head, in hundredths.
     No face is the same on both sides: uneven draws small differences."""
     v, eyes = human.axes(raw) * 1000, [human.axes(human.joint(raw, s)) * 1000 for s in ("l-eye", "r-eye")]
     at = v - np.mean(eyes, 0)
@@ -197,7 +202,8 @@ def sculpt(raw, bones, uneven):
             for side in (1, -1) if middle[0] else (1,):
                 turn = np.array((side, 1, 1))
                 way += (far + uneven.normal(0, .35)) * np.exp(-.5 * (((at - np.array(middle) * turn) / reach) ** 2).sum(1))[:, None] * np.array(push) * turn
-    way[:, 2] -= bones.get("long", 0) * ramp(-42, -108, at[:, 2]) * ramp(-175, -120, at[:, 2])
+    way[:, 0] += at[:, 0] * bones["broad"] * .01 * ramp(-150, -95, at[:, 2])
+    way[:, 2] -= bones["long"] * ramp(-42, -108, at[:, 2]) * ramp(-175, -120, at[:, 2])
     # The lids stay on the eyes.
     way *= np.min([ramp(11, 24, np.linalg.norm(v - e, axis=1)) for e in eyes], 0)[:, None]
     return raw + np.stack((-way[:, 0], way[:, 2], way[:, 1]), 1) * .01
@@ -214,7 +220,7 @@ def figure(spec):
         raw = middle + (raw - middle) * (1 + (np.minimum(before / np.maximum(out, 1e-6), 1) - 1) * ramp(.22, .165, before))[:, None]
     stand = human.axes(raw[human.group_vertices("body")])[:, 2]
     size = spec["tall"] / (stand.max() - stand.min())
-    raw = sculpt(raw * size, {k: BONES.get(k, 0) + spec["bones"].get(k, 0) for k in POINTS | {"long": 0}}, np.random.default_rng(FACES.index(spec)))
+    raw = sculpt(raw * size, {k: BONES.get(k, 0) + spec["bones"].get(k, 0) for k in POINTS | {"long": 0, "broad": 0}}, np.random.default_rng(FACES.index(spec)))
     for side in ("l-eye", "r-eye"):
         away = np.linalg.norm(raw - human.joint(raw, side), axis=1)
         raw = raw + ramp(.32, .17, away)[:, None] * (0, 0, EYES + spec["eyes"]["deep"] * .01)

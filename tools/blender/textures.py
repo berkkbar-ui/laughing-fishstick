@@ -4,6 +4,7 @@ Needs numpy and Pillow: python tools/blender/textures.py. Writes godot/textures.
 """
 import math
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
@@ -83,7 +84,7 @@ def skins(size=2048):
     lips = ramp(.045, .11, blur((light[..., 0] - light[..., 1]) - blur(light[..., 0] - light[..., 1], 80), 3)) * (np.hypot((x - .912) / .024, dy / .034) < 1)
     # The face lies sideways: mouth at (.912, .516), ears at .14 to each side, chin towards the right edge.
     # The beard's upper edge runs over the lip, round the corner of the mouth and up to the ear in one line, and is softer than the lower one.
-    top = np.interp(dy, (0, .004, .012, .022, .034, .048, .062, .078, .094, .108, .120), (.893, .889, .8875, .891, .898, .902, .899, .890, .874, .852, .825))
+    top = np.interp(dy, (0, .004, .012, .022, .034, .048, .062, .078, .094, .108, .120), (.893, .889, .8875, .891, .898, .902, .899, .890, .870, .836, .810))
     jaw = np.interp(dy, (0, .05, .09, .115, .125), (.966, .956, .928, .885, .84))
     beard = ramp(-.003, .009, x - soft(top, 6) + ragged * .5) * ramp(-.004, .014, jaw - x) * (1 - ramp(.110, .124, dy)) * (1 - np.clip(lips * 2, 0, 1))
     # It is thin in the hollow under the lower lip, on either side of its middle.
@@ -110,7 +111,8 @@ def skins(size=2048):
         for r, share in ((45, far), (12, close)):
             fill = fill + (spread(r, bare) - fill) * share
         return c + (fill - c) * edge[..., None]
-    fair, sallow, golden, deep, brown = (even(c) for c in (first * .7 + older * .3, second, third, dark, dark * .5 + darker * .5))
+    with ThreadPoolExecutor() as pool:
+        fair, sallow, golden, deep, brown = pool.map(even, (first * .7 + older * .3, second, third, dark, dark * .5 + darker * .5))
     for i, (c, mix, gain, warm) in enumerate(((fair, 0, 1.0, 1.0), (sallow, .08, .99, 1.03), (golden, .30, .98, 1.05), (sallow, .55, 1.0, 1.05), (fair, .80, 1.02, 1.03), (deep, 1, 1.05, 1.0))):
         # Mix in linear light, where absorption adds up.
         c = np.exp(np.log(c ** 2.2 + .004) * (1 - mix) + np.log((brown if mix < 1 else deep) ** 2.2 + .004) * mix) ** (1 / 2.2) * gain
