@@ -117,13 +117,14 @@ def skins(size=2048):
     save("skin_normal.jpg", n / np.linalg.norm(n, axis=-1, keepdims=True) * .5 + .5, quality=88)
 
 
-# Eyebrows: half their height in millimetres near the nose and at the arch, how much they arch, and how thick the hair stands.
-BROWS = [(3.6, 3.3, .5, 1.5), (3.2, 3.0, .1, 1.35), (3.0, 2.7, .3, 1.2), (3.9, 3.4, .4, 1.6), (3.5, 3.2, .3, 1.4), (3.2, 2.9, .6, 1.3), (3.0, 3.0, 0, 1.15), (3.8, 3.2, .4, 1.5)]
+# The eyebrows of each face: half their height in millimetres near the nose and at the arch, how much they arch, and how thick the hair stands.
+BROWS = [(2.5, 2.2, .3, .75), (2.7, 2.3, .4, 1.1), (1.9, 1.5, .1, .55), (3.0, 2.8, 0, 1.25), (2.2, 2.1, .2, .85), (2.1, 1.9, .6, .8),
+         (1.8, 1.8, .2, .50), (2.8, 2.2, .3, 1.0), (1.7, 1.7, .4, .60), (2.6, 2.4, .2, 1.0), (2.3, 2.0, 0, .70), (2.9, 2.5, .4, 1.15)]
 
 
 def brows():
-    """Eight eyebrows from the nose outwards, drawn hair by hair on 46 by 13 mm each, and the lashes in the rows below."""
-    sheet, chance = Image.new("L", (1024, 768)), np.random.default_rng(8)
+    """Twelve eyebrows from the nose outwards, drawn hair by hair on 46 by 13 mm each, and the lashes in the rows below."""
+    sheet, chance = Image.new("L", (1024, 1024)), np.random.default_rng(8)
     wide, high, fine = 512, 128, 4
     along, across = wide * fine / 46, high * fine / 13
     for number, (inner, arch, bow, dense) in enumerate(BROWS):
@@ -145,7 +146,7 @@ def brows():
                 x, y = to
                 angle -= math.radians(5)
         sheet.paste(cell.resize((wide, high), Image.LANCZOS), (number % 2 * wide, number // 2 * high))
-    sheet.paste(Image.open(PACK / "eyelashes/eyelashes01/eyelashes01.png").convert("RGBA").getchannel("A").resize((256, 256), Image.LANCZOS), (0, 512))
+    sheet.paste(Image.open(PACK / "eyelashes/eyelashes01/eyelashes01.png").convert("RGBA").getchannel("A").resize((256, 256), Image.LANCZOS), (0, 768))
     sheet.save(OUT / "brows.png")
 
 
