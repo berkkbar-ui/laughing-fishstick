@@ -287,7 +287,7 @@ internal sealed class Cost : Checks
 // --size=480x560 draws smaller pictures, which without a graphics card is much quicker.
 // The views model, legs, hands, head, front, profile, eyes, joy (the head with a cheering face) and rear show one person alone, chosen by the tick: 0 to 24. --clubs=2,3 picks the clubs.
 // --look=-30,20,0 turns their eyes and head so many degrees to the right and up, and a 1 at the end shuts the lids.
-// --hour=0, 1 or 2 plays it in the afternoon, evening or at night. --camera=0 to 3 chooses the camera that follows play.
+// --hour=0, 1 or 2 plays it in the afternoon, evening or at night. --camera=0 to 3 chooses the camera that follows play, --quality=0 to 2 how much is drawn.
 //   home, menu, settings, keys, credits, online, pause, ask: the menus     room: the break before an online match, TICK is a step from 0 to 7
 //      squad: the home squad with player TICK chosen     intro: TICK is hundredths of a second into the opening scenes
 //   live: the television picture         cam: the same without graphics
@@ -325,6 +325,11 @@ internal sealed class Stills : Checks
         if (int.TryParse(Game.Option("--camera"), out int camera))
         {
             game.settings.Camera.Value = camera;
+            game.Apply();
+        }
+        if (int.TryParse(Game.Option("--quality"), out int quality))
+        {
+            game.settings.Quality.Value = quality;
             game.Apply();
         }
         game.audio.Stop();

@@ -16,21 +16,21 @@ internal sealed partial class Athlete
     private sealed record Features(float[] Melanin, int[] Hair, int[] Eyes, float Curl = 0, float Beard = 0, bool Goatee = false, float Freckles = 0, params Vector3[] Moles);
     private static readonly Features[] Looks =
     [
-        new([.075f, .055f], [1, 0], [1, 2], Beard: .36f, Moles: [new(.62f, .43f, 1.1f)]),
+        new([.095f, .070f], [1, 0], [1, 2], Beard: .36f, Moles: [new(.62f, .43f, 1.1f)]),
         new([.340f, .400f], [0, 0], [0, 1], .8f),
-        new([.052f, .064f], [0, 0], [0, 1], Moles: [new(.40f, .47f, .9f)]),
-        new([.040f, .050f], [2, 3], [4, 2], Beard: .58f),
-        new([.045f, .055f], [0, 1], [0, 5], Beard: .20f, Moles: [new(.61f, .50f, 1.2f), new(.37f, .35f, .8f), new(.57f, .18f, .7f)]),
+        new([.068f, .080f], [0, 0], [0, 1], Moles: [new(.40f, .47f, .9f)]),
+        new([.055f, .070f], [2, 3], [4, 2], Beard: .58f),
+        new([.062f, .075f], [0, 1], [0, 5], Beard: .20f, Moles: [new(.61f, .50f, 1.2f), new(.37f, .35f, .8f), new(.57f, .18f, .7f)]),
         new([.150f, .200f], [1, 0], [5, 0], 1, Moles: [new(.62f, .40f, 1), new(.39f, .33f, .8f), new(.46f, .56f, .9f)]),
-        new([.030f, .036f], [5, 3], [3, 4], Freckles: 1),
+        new([.040f, .048f], [5, 3], [3, 4], Freckles: 1),
         new([.240f, .320f], [0, 0], [1, 0], 1, .55f),
-        new([.034f, .042f], [6, 4], [6, 3], Beard: .10f, Freckles: .4f),
+        new([.046f, .058f], [6, 4], [6, 3], Beard: .10f, Freckles: .4f),
         new([.280f, .220f], [0, 0], [5, 2], -1, .50f),
-        new([.095f, .120f], [0, 1], [2, 0], Beard: .22f, Moles: [new(.60f, .39f, .9f)]),
-        new([.058f, .080f], [1, 0], [0, 1], Beard: .62f, Goatee: true)
+        new([.115f, .140f], [0, 1], [2, 0], Beard: .22f, Moles: [new(.60f, .39f, .9f)]),
+        new([.080f, .100f], [1, 0], [0, 1], Beard: .62f, Goatee: true)
     ];
     // Blood takes about a fiftieth of the dermis at rest and more of it in a man who runs (tools/blender/optics.py).
-    private const float Blood = .045f;
+    private const float Blood = .055f;
     // From black over brown to blond, then red and straw.
     private static readonly Color[] HairColors = [new("17110d"), new("241710"), new("3a2618"), new("523a25"), new("7a6040"), new("5c3521"), new("967c50")];
     private static readonly Color[] EyeColors = [new("2b180d"), new("3d2614"), new("4b4227"), new("3a4e5c"), new("434f49"), new("4c331b"), new("5d7a8c")];
@@ -203,7 +203,7 @@ internal sealed partial class Athlete
                 {
                     var m = Shaders.Material("brow");
                     m.SetShaderParameter("sheet", Shaders.Picture("brows.png"));
-                    m.SetShaderParameter("tint", hair.Darkened(.38f));
+                    m.SetShaderParameter("tint", hair.Darkened(.5f));
                     return m;
                 }
                 case "Eye":

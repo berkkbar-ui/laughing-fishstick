@@ -7,7 +7,9 @@ internal sealed class BroadcastCamera(Camera3D camera)
     // For each: its height and distance from the middle of the pitch, metres of picture height at the focus, normally and while the ball travels far
     // or high, and how much of the way along the pitch it travels with the play.
     private static readonly (float Height, float Back, float Frame, float Wide, float Travel)[] Views =
-        [(18.5f, 54.5f, 18.5f, 24.5f, .8f), (12.5f, 50, 13, 17.5f, .92f), (33, 56, 28, 33, .6f), (13.5f, 25, 15, 19, 1)];
+        // Television stands as UEFA asks for its main camera (Regulations of the Champions League 2025/26, E.2.1): exactly on the halfway line, 12 to 15 degrees above
+        // the centre spot. It only turns.
+        [(17, 64, 18.5f, 24.5f, 0), (12.5f, 50, 13, 17.5f, .92f), (33, 56, 28, 33, .6f), (13.5f, 25, 15, 19, 1)];
     // Which of them, and from 0 to 10 how high it stands and how near it shows the play.
     public int View, Height = 5, Zoom = 5;
     // The direction in which the camera behind the goal looks along the pitch.

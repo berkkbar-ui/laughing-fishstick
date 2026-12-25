@@ -49,8 +49,8 @@ def linear(spectrum):
 def pigments():
     """The law of Beer and Lambert for three colours instead of a spectrum: -log(colour) = bare + sqrt(melanin) * a + sqrt(blood) * b (Tsumura et
     al., J. Opt. Soc. Am. A 16 (1999) 2169, take skin apart in the same way). The root, because within a wide band the strongest wavelengths go first. Least
-    squares over the whole range. Returns bare, a, b and the largest error."""
-    grid = [(m, b) for m in (.013, .03, .06, .11, .16, .25, .35, .43) for b in (.002, .01, .02, .04, .07)]
+    squares over the whole range, up to the blood of the lips. Returns bare, a, b and the largest error."""
+    grid = [(m, b) for m in (.013, .03, .06, .11, .16, .25, .35, .43) for b in (.002, .01, .02, .04, .07, .14, .28)]
     colours = np.array([np.clip(linear(reflectance(m, b)), 1e-4, 1) for m, b in grid])
     terms = np.array([(1, np.sqrt(m), np.sqrt(b)) for m, b in grid])
     found = np.linalg.lstsq(terms * np.sqrt(colours.mean(1))[:, None], -np.log(colours) * np.sqrt(colours.mean(1))[:, None], rcond=None)[0]

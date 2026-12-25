@@ -134,7 +134,7 @@ EXPRESSIONS = dict(
     Joy=dict(mouthSmile=.95, cheekSquint=.6, eyeSquint=.35, browOuterUp=.35, browInnerUp=.2, mouthUpperUp=.30, mouthLowerDown=.25, jawOpen=.42),
     Grief=dict(browInnerUp=.9, browDown=.25, mouthFrown=.65, mouthShrugLower=.35, eyeSquint=.15, mouthPress=.2))
 # What a face looks like while nothing happens: nobody alive is quite blank.
-MOODS = dict(easy=dict(mouthSmile=.10, eyeSquint=.05), calm=dict(eyeSquint=.16, mouthPress=.10), open=dict(browOuterUp=.10, mouthSmile=.06), keen=dict(browDown=.16, eyeSquint=.12))
+MOODS = dict(easy=dict(mouthSmile=.10, eyeSquint=.05), calm=dict(eyeSquint=.16, mouthPress=.10), open=dict(browInnerUp=.05, mouthSmile=.08), keen=dict(browDown=.16, eyeSquint=.12))
 
 
 def shift(shares):
@@ -254,7 +254,7 @@ class Head:
         """Two strips on the skin along the brows of the scan, from the nose outwards. Picture number style of brows.png lies on them."""
         from mathutils.bvhtree import BVHTree
         tree = BVHTree.FromPolygons(self.v.tolist(), self.faces)
-        along, across, half = np.linspace(-.06, 1.10, 23), np.linspace(-1, 1, 7), .0075
+        along, across, half = np.linspace(-.06, 1.10, 23), np.linspace(-1, 1, 7), .0086
         left, top, n = style % 2 / 2, 1 - style // 2 / 8, len(across)
         cells = [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(len(along) - 1) for j in range(n - 1)]
         uv = [(left + a / 2, top - (1 - b) / 16) for a in np.linspace(0, 1, len(along)) for b in across]
@@ -262,7 +262,7 @@ class Head:
         for marks in (self.marks[21:16:-1], self.marks[22:27]):
             line = np.stack([np.polyval(np.polyfit(np.linspace(0, 1, 5), marks[:, k], 3), along) for k in range(3)], 1)
             # The landmarks are set along the upper edge of the brow, and men's lie lower over the eye than that.
-            line -= (0, 0, .0045)
+            line -= (0, 0, .0062)
             way = np.gradient(line, axis=0)
             faces += [tuple(len(out) + a for a in f) for f in cells]
             for at, ahead in zip(line, way):
