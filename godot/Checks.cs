@@ -284,6 +284,7 @@ internal sealed class Cost : Checks
 
 // --stills=VIEW:TICK[,VIEW:TICK...]: pictures of a CPU match, saved to the user data folder as still-VIEW-TICK.png.
 // --flat leaves the stadium out, so that menus and graphics are there in a second. --studio leaves only the stands and the goals out. --pad names the buttons of a gamepad.
+// --size=480x560 draws smaller pictures, which without a graphics card is much quicker.
 // The views model, legs, hands, head, front, profile, eyes, joy (the head with a cheering face) and rear show one person alone, chosen by the tick: 0 to 24. --clubs=2,3 picks the clubs.
 // --look=-30,20,0 turns their eyes and head so many degrees to the right and up, and a 1 at the end shuts the lids.
 // --hour=0, 1 or 2 plays it in the afternoon, evening or at night. --camera=0 to 3 chooses the camera that follows play.
@@ -310,6 +311,7 @@ internal sealed class Stills : Checks
         }
         Choose(game);
         game.GetViewport().Disable3D = Game.Option("--flat") != null;
+        if (Game.Option("--size")?.Split('x') is [var wide, var high]) game.GetWindow().Size = new(int.Parse(wide), int.Parse(high));
         if (Game.Option("--studio") != null) game.stadium.Empty();
         if (Game.Option("--pad") != null) Prompts.Pad = true;
         game.Prepare();

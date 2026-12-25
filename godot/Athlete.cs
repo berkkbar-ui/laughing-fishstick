@@ -19,15 +19,15 @@ internal sealed partial class Athlete
         new([.075f, .055f], [1, 0], [1, 2], Beard: .36f, Moles: [new(.62f, .43f, 1.1f)]),
         new([.340f, .400f], [0, 0], [0, 1], .8f),
         new([.052f, .064f], [0, 0], [0, 1], Moles: [new(.40f, .47f, .9f)]),
-        new([.040f, .050f], [2, 3], [4, 2], Beard: .80f),
+        new([.040f, .050f], [2, 3], [4, 2], Beard: .58f),
         new([.045f, .055f], [0, 1], [0, 5], Beard: .20f, Moles: [new(.61f, .50f, 1.2f), new(.37f, .35f, .8f), new(.57f, .18f, .7f)]),
         new([.150f, .200f], [1, 0], [5, 0], 1, Moles: [new(.62f, .40f, 1), new(.39f, .33f, .8f), new(.46f, .56f, .9f)]),
         new([.030f, .036f], [5, 3], [3, 4], Freckles: 1),
-        new([.240f, .320f], [0, 0], [1, 0], 1, .78f),
+        new([.240f, .320f], [0, 0], [1, 0], 1, .55f),
         new([.034f, .042f], [6, 4], [6, 3], Beard: .10f, Freckles: .4f),
-        new([.280f, .220f], [0, 0], [5, 2], -1, .70f),
+        new([.280f, .220f], [0, 0], [5, 2], -1, .50f),
         new([.095f, .120f], [0, 1], [2, 0], Beard: .22f, Moles: [new(.60f, .39f, .9f)]),
-        new([.058f, .080f], [1, 0], [0, 1], Beard: .80f, Goatee: true)
+        new([.058f, .080f], [1, 0], [0, 1], Beard: .62f, Goatee: true)
     ];
     // Blood takes about a fiftieth of the dermis at rest and more of it in a man who runs (tools/blender/optics.py).
     private const float Blood = .045f;

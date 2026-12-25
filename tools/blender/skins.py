@@ -79,7 +79,7 @@ def hair(p, ear):
 
 
 # Where a beard begins on the cheek and ends on the throat, by the angle from straight ahead: from the corner of the mouth up to the sideburn, and below the jaw.
-CHEEK = np.array([(0, -31), (4, -31), (9, -33), (13, -39), (17, -46), (24, -52), (34, -48), (46, -36), (56, -22), (64, -12), (75, -12)])
+CHEEK = np.array([(0, -52), (6, -52), (11, -55), (15, -62), (20, -67), (28, -64), (38, -53), (48, -38), (57, -22), (64, -10), (75, -8)])
 THROAT = np.array([(0, -132), (20, -128), (35, -116), (50, -98), (62, -72), (70, -46), (76, -24)])
 
 
@@ -87,8 +87,8 @@ def growth(p, n, lips):
     """How dense a beard grows, 0 to 1."""
     at = bearing(p)
     top, bottom = np.interp(at, *CHEEK.T), np.interp(at, *THROAT.T)
-    soften = np.interp(at, (0, 14, 26, 60), (2, 3, 9, 6))
-    full = ramp(-1, soften, top - p[..., 1]) * ramp(-4, 14, p[..., 1] - bottom) * (1 - ramp(70, 76, at))
+    soften = np.interp(at, (0, 14, 26, 60), (3, 5, 12, 8))
+    full = ramp(-2, soften, top - p[..., 1]) * ramp(-4, 14, p[..., 1] - bottom) * (1 - ramp(70, 76, at))
     # Not on the red of the lips, thin beside the tuft under the lower one.
     bare = np.exp(-((np.abs(p[..., 0]) - 15) / 6) ** 2 - ((p[..., 1] + 88) / 6) ** 2)
     return full * (1 - np.clip(lips * 3, 0, 1)) * (1 - .6 * bare)
