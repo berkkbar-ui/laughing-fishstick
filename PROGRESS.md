@@ -45,6 +45,17 @@ pictures in the repository, break online sync, change match results without sayi
 **Access.** The owner cannot follow manual steps, only press a button that the app shows. If there is no button, find another allowed way or leave it out and note it here. Never
 get around a refusal, never ask for more than the job needs. The keys for Epic and for publishing are secrets of GitHub Actions; the workflows use them.
 
+**Code standard, for everything touched** (replaces the older M2). Mathematical, scientific, clean, logical. Physics, movement, probabilities and proportions come from a formula or
+measured data, with formula, units and source in one line. Every constant has a name, a unit and a reason; what is tuned for feel says so. Prove it against a known result, a
+measurement or a limit case, with enough samples and the uncertainty. Same input, same output; calculation apart from drawing, input, files and network; one function one thing,
+one fact one place; no dead code, duplicates, special cases that hide a bug, swallowed errors or temporary fixes. The simplest correct solution, comments say why. Clean what is
+touched anyway, then the worst places (`footballer.py`, `AthletePose.cs`, `Checks.cs`, `Decisions.cs`). Cleaning keeps checksums identical and is no slower. A wrong formula whose
+mend changes results is a commit of its own, explained, measured again, with `Netplay.Protocol` raised. Small commits, and the release does not wait for beauty.
+
+**Speed of the work.** Anything in this project that slows development may be changed without asking: code, assets, scripts, tools, workflows, structure, notes, older rules about
+how to work, with the reason in one line. Commit before every larger change or deletion. Tests may get faster or better, never weaker; a wrong test is corrected with the reason
+in the commit. While working run only what a change affects, everything before the release. Keep logs and output short.
+
 **The report at the end:** what is released, the pictures and one goal clip with all three replays, what is still below FIFA 18, what failed, what was skipped, what nobody could
 test.
 
