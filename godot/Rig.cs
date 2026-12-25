@@ -205,6 +205,17 @@ internal sealed class Rig
     public void ReachHand(int side, Vector3 wrist) =>
         Reach(Bone.Arm(side), Bone.Fore(side), Bone.Hand(side), wrist, Upper, Lower, Vector3.Back);
 
+    // The same by a share of the way, 0 to 1. An arm that hangs straight would otherwise take a bend at the first touch.
+    public void ReachHand(int side, Vector3 wrist, float share)
+    {
+        int upper = Bone.Arm(side), lower = Bone.Fore(side), hand = Bone.Hand(side);
+        var (a, b) = (G[upper], G[lower]);
+        ReachHand(side, wrist);
+        (G[upper], G[lower]) = (a.Slerp(G[upper], share), b.Slerp(G[lower], share));
+        At[lower] = At[upper] + G[upper] * offset[lower];
+        At[hand] = At[lower] + G[lower] * offset[hand];
+    }
+
     public Vector3 Toe(int side) => At[Bone.Toe(side)] + G[Bone.Toe(side)] * ToeTip;
     public Vector3 Ball(int side) => At[Bone.Toe(side)];
     public Vector3 PalmAt(int side) => At[Bone.Hand(side)] + G[Bone.Hand(side)] * new Vector3(side == 0 ? -Palm : Palm, -.02f, 0);

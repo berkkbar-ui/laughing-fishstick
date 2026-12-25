@@ -77,11 +77,11 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
             tape.Load(m, People);
             for (int tick = 0; tick < ticks + Match.Celebration; tick++)
             {
-                // After a while the ball goes in.
+                // After a while the ball goes in, from open play and out of nobody's hands.
                 bool party = tick >= ticks;
                 if (tick == ticks)
                 {
-                    m.State = Phase.Play;
+                    for (; m.State != Phase.Play || m.Carrier >= 0; tape.Record()) m.Step();
                     m.Last = 9;
                     m.Ball = new Ball { P = new(MathGame.End - .2f, 1), H = 1, Velocity = new(20, 0) };
                 }

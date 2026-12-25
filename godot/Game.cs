@@ -261,7 +261,14 @@ public partial class Game : Node3D
 
     private bool Closing()
     {
-        if (closing > 0 && Time.GetTicksMsec() >= closing) GetTree().Quit(leaving);
+        if (closing > 0 && Time.GetTicksMsec() >= closing)
+        {
+            // Pictures and materials that nobody uses any more go back to the engine now. .NET would free them whenever it likes, and once the
+            // renderer is gone that can crash.
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GetTree().Quit(leaving);
+        }
         return closing > 0;
     }
 
