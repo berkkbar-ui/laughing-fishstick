@@ -820,7 +820,7 @@ internal sealed partial class Athlete
     // No arm goes through the man beside him: where it would, it gives way to the surface of his trunk, as softly as an arm that is pushed.
     private void MakeRoom(float dt, bool jump)
     {
-        const float thick = .22f;
+        const float thick = .26f;
         bool close = next != null && distance < 1.4f;
         var trunk = close ? next!.Trunk : default;
         Vector3 low = body.ToLocal(trunk.Low), up = body.ToLocal(trunk.High) - low;
