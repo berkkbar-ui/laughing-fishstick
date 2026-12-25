@@ -118,6 +118,8 @@ namespace FootballSim
                 return c;
             }
             float rate = (.0025f + .0015f * Grade(p.Team)) * (1 + .7f * p.Is(Stat.Aggression));
+            // Within shooting range nobody can wait for the swing, because it is over before he has seen it: he goes in on the guess that a shot is coming.
+            rate *= carrier.P.X * Direction(carrier.Team) > 25 ? 6 : 1.6f;
             if ((chasing || p.Id == sides[p.Team].Cover) && Dist(p.P + p.Velocity * soon, bp) < 1.2f
                 && (exposed > .6f || carrier.Shield < .2f && V.Dot(p.P - carrier.P, carrier.Face) > .3f)
                 && Rand() < rate * (exposed > .8f ? 6 : 1))
@@ -217,7 +219,7 @@ namespace FootballSim
                     if (Carrier >= 0)
                     {
                         var c = Players[Carrier];
-                        if (c.Kicking(Tick) && c.KickStrike <= Tick + k + 2) return false;
+                        if (SeesKick(p, c) && c.KickStrike <= Tick + k + 2) return false;
                         V predicted = c.P + c.Velocity * t;
                         if (Dist(predicted, b.P) < .63f) continue;
                         float along = V.Dot(c.P - p.P, Unit(to));
