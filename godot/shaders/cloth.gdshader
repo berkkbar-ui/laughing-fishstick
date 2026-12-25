@@ -27,7 +27,7 @@ const float SPAN = 1.25, FLOOR = .86, BASE = .36, COLLAR = .965, SHOULDER = .345
 
 void vertex() {
 	float v = 1. - UV2.y, loose = 0.;
-	if (part == 0) loose = v < SHOULDER + .003 ? .45 * smoothstep(.12, .28, (SHOULDER - v) * SPAN) : smoothstep(1.32, .90, (v - BASE) * SPAN + FLOOR) * step(v, COLLAR);
+	if (part == 0) loose = v < SHOULDER + .001 ? .45 * smoothstep(.12, .28, (SHOULDER - v) * SPAN) : smoothstep(1.32, .90, (v - BASE) * SPAN + FLOOR) * step(v, COLLAR);
 	else if (part == 1) loose = .7 * smoothstep(.95, .66, v * SPAN + SHORTS);
 	// Cloth is pressed to the body on the side the air comes from and stands off on the other.
 	float speed = length(sway), away = speed > .0001 ? clamp(dot(NORMAL, sway / speed) + .25, 0., 1.) : 0.;

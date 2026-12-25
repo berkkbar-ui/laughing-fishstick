@@ -140,6 +140,11 @@ def ramp(a, b, x):
     return t * t * (3 - 2 * t)
 
 
+def beyond(line, x, within):
+    """x, but never below the line: from `within` above it on, it closes in on the line without reaching it."""
+    return np.where(x < line + within, line + within * np.exp((x - line) / within - 1), x)
+
+
 def rims(faces):
     """Open edges as directed pairs, in the order in which their face runs, grouped into loops."""
     count = {}
@@ -492,6 +497,11 @@ def build(number, fine=True):
         angle = np.where(angle - angle[0] > np.pi, angle - 2 * np.pi, np.where(angle - angle[0] < -np.pi, angle + 2 * np.pi, angle))
         uv.append([(.5 + a / (2 * np.pi), h) for a, h in zip(angle, height[list(f)])])
     socks = compact(Part("Socks", sock, faces, uv, list(uv), w.copy()))
+    # They hold on to the shin alone, so that no corner of the rim goes with a bending thigh.
+    for j in (0, 1):
+        shin, *above = [rig.BONES.index(f"{n}{j}") for n in ("Leg", "Quad", "Thigh")]
+        socks.w[:, shin] += socks.w[:, above].sum(1)
+        socks.w[:, above] = 0
     for loop in rims(socks.faces):
         q = socks.v[loop]
         if q[:, 2].mean() > knee - .16:
@@ -591,7 +601,7 @@ def shirt(part, p, under, skin, unit, keeper):
     for f, piece in zip(part.faces, kind):
         q = v[list(f)]
         if piece < 2:
-            part.sheet.append([kit.torso(x[0] * unit, x[2] * unit, piece == 1) for x in q])
+            part.sheet.append([kit.torso(x[0] * unit, float(beyond(kit.FLOOR - .014, x[2] * unit, .013)), piece == 1) for x in q])
         else:
             part.sheet.append(around(q, p, piece - 2))
     for loop in rims(part.faces):
@@ -623,19 +633,25 @@ def shirt(part, p, under, skin, unit, keeper):
 
 
 def around(q, p, j, long=False):
-    """Sheet places of a sleeve's corners: around the arm, then along it."""
-    a, b = p[f"Arm{j}"], p[f"Fore{j}"]
-    if long and ((q.mean(0) - b) @ (p[f"Hand{j}"] - b)) > 0:
-        done, a, b = np.linalg.norm(b - a), b, p[f"Hand{j}"]
-    else:
-        done = 0
-    along = (b - a) / np.linalg.norm(b - a)
+    """Sheet places of a sleeve's corners: around the arm, then along it. The shader takes whatever lies above the shoulder line for the tail of the
+    shirt, so the round of the shoulder stays below it."""
+    a, b, c = p[f"Arm{j}"], p[f"Fore{j}"], p[f"Hand{j}"]
+    length = np.linalg.norm(b - a)
+    along = (b - a) / length
+    run = (q - a) @ along
+    if long:
+        # Beyond the elbow it goes on along the forearm.
+        lower = (c - b) / np.linalg.norm(c - b)
+        past = (q - b) @ lower
+        run = np.where(past > 0, length + past, np.minimum(run, length))
+        if past.mean() > 0:
+            a, along = b, lower
     side = np.cross(along, (0, 1., 0))
     side = side / np.linalg.norm(side)
     front = np.cross(side, along)
     angle = np.array([np.arctan2((x - a) @ front, (x - a) @ side * (1 if j else -1)) for x in q])
     angle = np.where(angle - angle[0] > np.pi, angle - 2 * np.pi, np.where(angle - angle[0] < -np.pi, angle + 2 * np.pi, angle))
-    return [kit.sleeve(j, t, done + (x - a) @ along, long) for x, t in zip(q, angle)]
+    return [kit.sleeve(j, t, r, long) for t, r in zip(angle, beyond(0, run, .025).tolist())]
 
 
 def long_sleeves(base, v, w, p, outward, keep):
@@ -828,9 +844,10 @@ def pose_from(obj, rotation, hips=None):
     return placed
 
 
-def crease(mesh, slot):
-    """The turned edges of the kit are sharp."""
-    kit_faces = np.isin(slot, [SLOTS.index(x) for x in ("Shirt", "Shorts", "Socks")])
+def crease(mesh, slot, height):
+    """The turned edges of the socks and the collar are sharp. Loose cloth must not be: cloth.gdshader moves it along its normals, and two of them
+    in one place would tear it open there. height is that of each face on the kit sheet."""
+    kit_faces = (slot == SLOTS.index("Socks")) | (slot == SLOTS.index("Shirt")) & (height > kit.COLLAR)
     n = np.empty(len(mesh.polygons) * 3, np.float32)
     mesh.polygons.foreach_get("normal", n)
     n, seen = n.reshape(-1, 3), {}
@@ -868,7 +885,7 @@ def assemble(number):
         mesh.materials.append(bpy.data.materials.new("Glove" if name == "Hand" and FACES[number].get("keeper") else name))
     mesh.polygons.foreach_set("material_index", slot)
     mesh.shade_smooth()
-    crease(mesh, np.array(slot))
+    crease(mesh, np.array(slot), np.array([np.mean([c[1] for c in f]) for q in parts for f in q.sheet]))
     obj = bpy.data.objects.new("Footballer", mesh)
     scene.collection.objects.link(obj)
     obj.shape_key_add(name="Basis", from_mix=False)
