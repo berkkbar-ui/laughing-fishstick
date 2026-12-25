@@ -1,6 +1,7 @@
 using Godot;
 using FootballSim;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 // The game itself: owns the match and passes it between input, simulation, tape, cameras and graphics.
@@ -88,6 +89,13 @@ public partial class Game : Node3D
     }
 
     internal void Apply() => settings.Apply(GetViewport(), stadium, cast.Line, director, hud, audio, commentary);
+
+    // What can be left out of a picture at a quality, for whoever wants to know what it costs. Apply puts it back.
+    internal IEnumerable<(string Name, Action Without)> Parts(int quality)
+    {
+        if (quality > 0) yield return ("the substitutes", () => cast.Line.Full = false);
+        foreach (var part in stadium.Parts(quality)) yield return part;
+    }
 
     // The value of a command-line option after "--", or null.
     internal static string? Option(string name)

@@ -58,6 +58,14 @@ internal sealed class Stadium
         }
     }
 
+    // What a quality adds to the light, each with the way to leave it out.
+    public IEnumerable<(string Name, Action Without)> Parts(int quality)
+    {
+        if (quality == 0) yield break;
+        yield return ("ambient occlusion", () => environment.SsaoEnabled = false);
+        yield return ("glow", () => environment.GlowEnabled = false);
+    }
+
     // Club colours for the supporters, the light ribbon and the screens.
     public void Dress(Color home, Color away)
     {

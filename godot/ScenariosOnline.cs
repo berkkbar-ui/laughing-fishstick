@@ -261,7 +261,7 @@ internal sealed partial class Scenarios
             Game.director.Cue(0);
             witness.Look();
         }
-        Check(witness is { Goals: > 0, Wrong: 0, Missing: "" }, $"the replays show the goals: {witness.Told}");
+        Check(witness is { Goals: > 0, Wrong: 0, Missing: "" }, $"the replays show the goals: {witness.Told}, after {Game.match.Teams[1].Shots} shots, {Game.match.Teams[1].ShotsOnTarget} on target, in {Game.match.Tick} ticks");
         Check(Game.stage == Game.Stage.Result && line.Link == Link.Playing && line.Settled!.State == Phase.Finished,
             $"both reach the end, {line.Settled!.Teams[0].Goals} - {line.Settled.Teams[1].Goals}, after {line.Rollbacks} corrections");
         Check(Game.menu.RowName == "Rematch" && !online.Invited, "the two can play again");
@@ -300,14 +300,17 @@ internal sealed partial class Scenarios
         }
     }
 
-    // Straight to the ball, straight to the goal, and a shot from twenty metres: sooner or later one goes in.
+    // Straight to the ball and straight to the goal, a through ball before he is caught, and a shot from 26 metres. That is good for two goals a match.
     private static Command Attack(Match m, int team)
     {
         var me = m.Players[m.Selected[team]];
-        var goal = new V(m.Direction(team) * MathGame.End, m.Tick / 600 % 2 == 0 ? 2.5f : -2.5f);
         if (m.Carrier != me.Id) return new Command { Move = MathGame.Unit(m.Ball.P - me.P), Sprint = true };
-        bool near = MathGame.Dist(goal, me.P) < 20 && m.Tick % 40 == 0;
-        return new Command { Move = MathGame.Unit(goal - me.P), Sprint = !near, Action = near ? Act.Shoot : Act.None, Power = near ? .5f : 0 };
+        var goal = new V(m.Direction(team) * MathGame.End, m.Tick / 600 % 2 == 0 ? 2.5f : -2.5f);
+        var order = new Command { Move = MathGame.Unit(goal - me.P), Sprint = true };
+        if (m.Tick % 40 != 0) return order;
+        if (MathGame.Dist(goal, me.P) < 26) return order with { Action = Act.Shoot, Power = .65f, Sprint = false };
+        bool caught = m.Players.Any(p => p.Team != team && MathGame.Dist(p.P, me.P) < 5);
+        return caught ? order with { Action = Act.Through, Power = .4f, Sprint = false } : order;
     }
 
     // However often the match corrects itself: what is on the tape in the end is what a match without corrections would have left there, and

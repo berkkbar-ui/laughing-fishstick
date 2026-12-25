@@ -200,7 +200,7 @@ internal sealed partial class Athlete
                 {
                     var m = Shaders.Material("brow");
                     m.SetShaderParameter("sheet", Shaders.Picture("brows.png"));
-                    m.SetShaderParameter("tint", hair.Darkened(.18f));
+                    m.SetShaderParameter("tint", hair.Darkened(.38f));
                     return m;
                 }
                 case "Eye":

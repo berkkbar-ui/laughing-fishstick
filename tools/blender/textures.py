@@ -91,7 +91,7 @@ def skins(size=2048):
     jaw = np.interp(dy, (0, .05, .09, .115, .125), (.966, .957, .932, .892, .85))
     out = ramp(.018, .050, dy)
     beard = ramp(-.003 - .013 * out, .009 + .007 * out, x - soft(top, 6) + ragged * (.5 + .5 * out)) * ramp(-.004, .014, jaw - x) * (1 - ramp(.112, .124, dy))
-    beard *= 1 - np.clip(lips * 2, 0, 1)
+    beard *= 1 - np.clip(lips * 5, 0, 1)
     # It is thin in the hollow under the lower lip, on either side of its middle.
     beard *= 1 - .55 * np.exp(-((x - .932) / .006) ** 2 - ((dy - .017) / .009) ** 2)
     save("skin_masks.png", np.stack((depth, np.clip(beard, 0, 1), np.clip(lips, 0, 1)), -1)[::2, ::2])
@@ -174,8 +174,8 @@ def hairs(size=512):
 
 # The eyebrows of each face: half their height in millimetres near the nose and at the arch, how much they arch, how thick the hair stands, how upright the
 # first hairs grow, in degrees, and over what share of the brow it begins.
-BROWS = [(2.9, 2.5, .3, .92, 62, .16), (3.2, 2.8, .4, 1.38, 40, .1), (3.2, 2.8, .1, 1.35, 40, .12), (3.5, 3.1, 0, 1.49, 34, .12), (2.4, 2.4, .2, .98, 70, .22), (2.5, 2.2, .6, .86, 45, .2),
-         (2.3, 2.2, .2, .85, 30, .26), (3.4, 2.4, .3, 1.03, 55, .14), (2, 2, .4, .85, 25, .18), (2.8, 2.8, .2, .92, 60, .24), (2.8, 2.3, 0, .85, 38, .15), (3.4, 2.9, .4, 1.26, 66, .2)]
+BROWS = [(3.2, 2.8, .3, 1.1, 62, .16), (3.5, 3.2, .4, 1.66, 40, .1), (3.5, 3.2, .1, 1.62, 40, .12), (3.9, 3.5, 0, 1.79, 34, .12), (2.6, 2.7, .2, 1.18, 70, .22), (2.8, 2.5, .6, 1.1, 45, .2),
+         (2.5, 2.5, .2, 1.1, 30, .26), (3.7, 2.7, .3, 1.24, 55, .14), (2.2, 2.3, .4, 1.1, 25, .18), (3.1, 3.2, .2, 1.1, 60, .24), (3.1, 2.6, 0, 1.1, 38, .15), (3.7, 3.3, .4, 1.51, 66, .2)]
 
 
 def brows():

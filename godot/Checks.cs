@@ -19,6 +19,7 @@ internal abstract class Checks(Game game)
     {
         if (Game.Option("--smoke") != null) return new Smoke(game);
         if (Game.Option("--stills") is string views) return new Stills(game, views);
+        if (Game.Option("--cost") is string tick) return new Cost(game, int.Parse(tick));
         if (Game.Option("--film") is string move) return new Film(game, move);
         if (Game.Option("--scenarios") != null) return new Scenarios(game);
         if (Game.Option("--meet") is string who) return new Meet(game, who);
@@ -222,6 +223,63 @@ internal sealed class Meet : Checks
         Game.online.Leave();
         Finish(passed);
     }
+}
+
+// --cost=TICK: how long this machine takes for one picture of the match, at each quality, with everything and without one thing after the other.
+internal sealed class Cost : Checks
+{
+    private const int Warm = 6, Pictures = 12;
+    private readonly List<(int Quality, string Name, Action Without)> runs = [];
+    private readonly List<double> graphics = [], ours = [];
+    private readonly System.Diagnostics.Stopwatch clock = new();
+    private int run, frame;
+
+    public Cost(Game game, int tick) : base(game)
+    {
+        Stills.Choose(game);
+        game.Prepare(5);
+        while (game.match.Tick < tick) game.Step(null, null);
+        game.Enter(Game.Stage.Live);
+        RenderingServer.ViewportSetMeasureRenderTime(game.GetViewport().GetViewportRid(), true);
+        for (int quality = 0; quality < 3; quality++)
+        {
+            runs.Add((quality, "everything", () => { }));
+            foreach (var (name, without) in game.Parts(quality)) runs.Add((quality, "without " + name, without));
+        }
+    }
+
+    public override bool Stepping => false;
+    public override bool Drawing => false;
+
+    public override void Frame()
+    {
+        var view = Game.GetViewport().GetViewportRid();
+        if (frame > Warm) graphics.Add(RenderingServer.ViewportGetMeasuredRenderTimeCpu(view) + RenderingServer.ViewportGetMeasuredRenderTimeGpu(view));
+        if (frame > Warm + Pictures)
+        {
+            GD.Print($"{Settings.Qualities[runs[run].Quality],-7} {runs[run].Name,-28} {Middle(graphics),7:F1} ms, of ours {Middle(ours):F2} ms, "
+                + $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draws, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:F2} million triangles");
+            (frame, run) = (0, run + 1);
+            graphics.Clear();
+            ours.Clear();
+        }
+        if (run == runs.Count)
+        {
+            Finish(true);
+            return;
+        }
+        if (frame++ == 0)
+        {
+            Game.settings.Quality.Value = runs[run].Quality;
+            Game.Apply();
+            runs[run].Without();
+        }
+        clock.Restart();
+        Game.Picture(1 / 60f, 0);
+        ours.Add(clock.Elapsed.TotalMilliseconds);
+    }
+
+    private static double Middle(List<double> values) => values.Order().ElementAt(values.Count / 2);
 }
 
 // --stills=VIEW:TICK[,VIEW:TICK...]: pictures of a CPU match, saved to the user data folder as still-VIEW-TICK.png.

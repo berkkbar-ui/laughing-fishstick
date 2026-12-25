@@ -42,8 +42,9 @@ internal sealed class Setting(string name, string help, string key, int usual, i
 // What the player can change, and where it is kept.
 internal sealed class Settings
 {
+    public static readonly string[] Qualities = ["Low", "Medium", "High"];
     public readonly Setting
-        Quality = Setting.Choice("Picture quality", "Shadows, edges and resolution. Choose a lower one if the picture is not smooth.", "quality", 2, ["Low", "Medium", "High"]),
+        Quality = Setting.Choice("Picture quality", "Shadows, edges and resolution. Choose a lower one if the picture is not smooth.", "quality", 2, Qualities),
         Full = Setting.Switch("Full screen", "Fill the whole screen, or play in a window. F11 changes it at any time.", "full", true),
         Sync = Setting.Switch("Vertical sync", "Wait for the screen before each picture. Without it buttons react a little sooner, but the picture can tear.", "sync", true),
         Meter = Setting.Switch("Show frame rate", "Pictures per second, in the top right corner during a match.", "meter", false),
