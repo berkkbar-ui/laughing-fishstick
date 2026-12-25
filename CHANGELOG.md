@@ -15,6 +15,8 @@
 - A marker shows where a free kick or penalty is heading and how far it may stray. It grows with power and, at a penalty, when the button is held too long. Dots show the first third of a free kick's way.
 - Shots from long range give up accuracy: about 4 % of those from beyond 22 m go in.
 - Goalkeepers set themselves by the angle, come out to a lone attacker, stand up or go down at his feet, jump on the spot and dive with a reach and speed that fit their build.
+- Defenders clear the ball out of the box, and more blocked shots and crosses go behind, so there is about a third more corners.
+- The four levels are even steps: each scores about 60 % of the goals against the one below. After a match won or lost by two goals the game offers the next one.
 - A card is announced even when play goes on for the advantage.
 - A tackle is a duel decided by timing, angle, pace and strength. Shoulders push, and hard contact makes players stumble.
 - The computer counter-attacks, presses after losing the ball, takes defenders on, overlaps, shares out marking and varies its shots.
@@ -33,9 +35,11 @@
 - Walk-out, line-ups, stadium flyover, replays from several angles, cards, set-piece cameras, half-time and full-time statistics.
 - A commentator speaks about goals, saves, misses, cards and the score, names the players on the ball and never says the same thing twice in a match. His voice is made by a computer.
 - The stands sing for their club, groan, jeer, applaud and roar, each at its own reason. Those near a scorer jump up and crowd towards him, and his team-mates reach him before the replays begin.
+- Team-mates put their hands on each other's shoulders around the scorer instead of reaching through him.
 - Four cameras, television, close, high and behind the goal, each with its height and zoom.
 - Close-ups at fouls, offsides, missed chances and saves. Half-time and full time show the best moments again.
 - A squad screen with every stat of every player, where players change places and roles. The line-ups show positions and ratings.
+- Closing the game always ends it. In its first seconds the engine could wait for ever.
 - New menus, scoreboard, radar and settings, with three levels of picture quality, full screen, vertical sync and a frame rate display.
 
 ### Engineering

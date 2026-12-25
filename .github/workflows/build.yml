@@ -118,6 +118,6 @@ jobs:
         shell: bash
         run: |
           game=$(bash tools/unpack.sh)
-          timeout 300 "$game" --headless --fixed-fps 60 -- --smoke
+          for rate in 30 60 120; do timeout 300 "$game" --headless --fixed-fps $rate -- --smoke; done
         env:
           EOS_SDK_TOKEN: ${{ secrets.EOS_SDK_TOKEN }}

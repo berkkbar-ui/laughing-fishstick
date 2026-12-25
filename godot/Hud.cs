@@ -224,7 +224,7 @@ internal sealed class Hud
         }
     }
 
-    // Name and news slide in at the bottom left for a few seconds.
+    // Name and news slide in at the bottom for a few seconds.
     private void Caption()
     {
         float hold = news.Kind == FootballSim.Moment.Goal ? 6.5f : 4;
@@ -241,7 +241,8 @@ internal sealed class Hud
             FootballSim.Moment.Penalty => "PENALTY",
             _ => "OFFSIDE"
         };
-        float x = 500 - (1 - open) * 60, y = 620, w = 600 * open;
+        // As low as it can be, above the radar when that is shown.
+        float x = 500 - (1 - open) * 60, y = director.Now == Director.View.Play && match.State != Phase.Goal ? 620 : 772, w = 600 * open;
         if (w < 40) return;
         paint.Slant(x, y, w, 62, Painter.Panel);
         paint.Slant(x, y, 12, 62, club.Shirt);

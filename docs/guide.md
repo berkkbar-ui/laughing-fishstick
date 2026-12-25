@@ -58,6 +58,12 @@ D-pad up offers the offside trap, wingers swapping sides, a team press and a cen
 
 A skips scenes and replays. Start or Escape pauses. With one gamepad in a two-player match, player 2 holds it. The number pad needs Num Lock.
 
+## Levels, cameras and sound
+
+There are four levels: Beginner, Amateur, Professional and World Class. A higher one reacts sooner and judges better, but runs no faster and kicks no harder. After a match won or lost by two goals the game offers the next level for the rematch.
+
+The settings hold four cameras, each with its height and zoom, three levels of picture quality, and the loudness of the crowd, the commentator, the kicks and the referee.
+
 ## Online
 
 Play online leads to a match against somebody on another machine, whatever system either of you has. Choose your club and squad. Then one opens a match and passes on the code, and the other enters or pastes it. Both need the same version of the game.

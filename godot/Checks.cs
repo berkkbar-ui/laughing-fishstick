@@ -68,6 +68,9 @@ internal sealed class Smoke : Checks
     private Vector3? restLeft, restRight;
     private float stride, lowest = 9;
     private int score;
+    // How long each picture took, in ms. Without a window and at a fixed rate nothing waits, so this is the processor's work alone.
+    private readonly List<double> work = [];
+    private ulong last;
 
     public Smoke(Game game) : base(game)
     {
@@ -98,12 +101,17 @@ internal sealed class Smoke : Checks
         bool ok = match.Teams[0].Attempts > 0 && score > 0 && Game.tape.NetHit && stride > .1f && lowest > .03f && match.State is Phase.Play or Phase.KickOff
             && views.IsSupersetOf([Director.View.Play, Director.View.Scorer, Director.View.HighReplay, Director.View.LowReplay]);
         GD.Print($"Smoke tick {match.Tick}, passes {match.Teams[0].Attempts}, goals {score}, net hit {Game.tape.NetHit}, boot travel {stride:F3} m, lowest ankle {lowest:F3} m, pictures {string.Join(", ", views)}, state {match.State}");
+        work.Sort();
+        GD.Print($"The processor needs {work.Average():F1} ms a picture, {work[work.Count * 99 / 100]:F1} ms for the slowest in a hundred");
         Finish(ok);
     }
 
     public override void Frame()
     {
         views.Add(Game.director.Now);
+        ulong now = Time.GetTicksUsec();
+        if (last > 0) work.Add((now - last) / 1000.0);
+        last = now;
         if (Game.match.Tick is <= 12 or >= Shot) return;
         var runner = Game.cast.People[9];
         Vector3 left = runner.BodyLocal(0), right = runner.BodyLocal(1);

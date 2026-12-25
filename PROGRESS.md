@@ -82,10 +82,10 @@ Done when:
 
 ### L Release
 - [ ] L1 First launch, settings, controllers, crash handling, credits and privacy information good enough for a polished game
-- [ ] L2 Asset licences checked, CMU motion capture above all; only invented clubs, players and brands
+- [x] L2 Asset licences checked, CMU motion capture above all; only invented clubs, players and brands
 - [ ] L3 Release tool, workflows and links moved to a separate public repo holding only releases, a short README and the credits
-- [ ] L4 This repo marked all rights reserved
-- [ ] L5 Free, legitimate code signing looked for; otherwise unsigned with clear install steps for the Windows and macOS warnings
+- [x] L4 This repo marked all rights reserved
+- [x] L5 Free, legitimate code signing looked for; otherwise unsigned with clear install steps for the Windows and macOS warnings
 - [ ] L6 Measurements and pictures before and after show clear improvement in gameplay, animation and visuals
 - [ ] L7 Owner told that everything is ready for the switch. The owner creates the public repo and makes this one private.
 - [ ] L8 Findings, plan and the decisions and accounts needed, sent in one message
@@ -152,6 +152,8 @@ Shooting, by `Shooting.cs`, `SetPieces.cs` and the scenario `Markers`:
 | T7 computers score 70% to 85% of penalties | 78.1% of 2000 |
 
 ## Done
+- Code signing (L5): none is free for this game. SignPath signs open source only, Microsoft's Artifact Signing costs 9.99 dollars a month and
+  Apple's programme has a yearly fee. The packages stay unsigned, and the guide shows the steps past both warnings.
 - Determinism proven bit for bit on x64 Linux and Windows and on ARM64 Linux and Windows, with people's commands, penalties and netplay.
 - Review of the whole code: real problems fixed, nothing rewritten that worked.
 
