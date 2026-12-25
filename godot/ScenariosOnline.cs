@@ -144,8 +144,8 @@ internal sealed partial class Scenarios
         while (Game.match.State != Phase.Play || Game.match.Carrier >= 0 && Game.match.Carrier < 11) Drive(1, default(Command));
         int me = Game.match.Selected[1];
         Hold(Game.home, [Button.Left, Button.Sprint]);
-        // Three quarters of a second with the same man, whoever that is in the end.
-        for (int i = 0, held = 0; i < 1200 && held < 90; i++)
+        // One and a quarter seconds with the same man: he may have been running the other way, and has to stop first.
+        for (int i = 0, held = 0; i < 1200 && held < 150; i++)
         {
             Drive(1, Game.home.Read(false, Game.match));
             held = Game.match.Selected[1] == me ? held + 1 : 0;

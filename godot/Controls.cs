@@ -51,7 +51,7 @@ internal sealed class Controls(bool away)
     private Act charging = Act.None;
     private Style style;
     private float released;
-    private bool go, combined, turning, knocking, alone, spent;
+    private bool go, combined, turning, knocking, alone, spent, fresh;
     private Call[]? page;
     private V look;
     public Assist Assist = Assist.Assisted;
@@ -99,11 +99,10 @@ internal sealed class Controls(bool away)
         buffer.Clear();
         look = default;
         page = null;
-        spent = false;
+        go = turning = knocking = alone = spent = false;
         Gamepad = Prompts.Pad;
-        // A button still down from a menu does not count as pressed.
-        Array.Fill(before, true);
-        Array.Fill(held, true);
+        // A button still down from a menu counts neither as pressed nor, once it is let go, as released.
+        fresh = combined = true;
     }
 
     // The ball has been played: whatever was still pending for it is dropped.
@@ -133,6 +132,8 @@ internal sealed class Controls(bool away)
         if (keys != buttons) Gamepad = buttons;
         held[(int)Button.Sprint] |= Axis(pad, JoyAxis.TriggerRight) > .4f;
         held[(int)Button.Shield] |= Axis(pad, JoyAxis.TriggerLeft) > .4f;
+        if (fresh) held.CopyTo(before, 0);
+        fresh = false;
         float Key(Button b) => Held(b) ? 1 : 0;
         V move = MathGame.Limit(Stick(pad, JoyAxis.LeftX, JoyAxis.LeftY) + new V(Key(Button.Right) - Key(Button.Left), Key(Button.Up) - Key(Button.Down)), 1);
         V right = MathGame.Limit(Stick(pad, JoyAxis.RightX, JoyAxis.RightY)
@@ -298,7 +299,7 @@ internal sealed class Controls(bool away)
         bool lb = Held(Button.Switch), idle = charging == Act.None && buffer.Remaining == 0;
         // RB by itself: tapped it asks for support, held it lets the ball run on.
         order.Press = pressing > 12 && idle && match.Carrier < 0;
-        if (pressing == 1) alone = true;
+        if (Pressed(Button.Press)) alone = true;
         alone &= idle;
         if (Released(Button.Press) && alone && match.Carrier == self.Id) buffer.Queue(Act.Support);
         // LB held at any time during the flick makes it a turn, RT a long touch.

@@ -89,7 +89,9 @@ internal sealed class Settings
     public void Load()
     {
         file.Clear();
-        file.Load(Path);
+        // At the first start there is none.
+        var read = file.Load(Path);
+        if (read is not (Error.Ok or Error.FileNotFound)) GD.PushWarning($"The settings in {Path} could not be read and begin anew: {read}");
         foreach (var setting in all) setting.Read(file);
         for (int side = 0; side < 2; side++)
             for (int i = 0; i < ButtonNames.Length; i++)
@@ -102,7 +104,13 @@ internal sealed class Settings
         for (int side = 0; side < 2; side++)
             for (int i = 0; i < ButtonNames.Length; i++)
                 file.SetValue(Section(side), ((Button)i).ToString(), (long)Side(side).Bindings[i]);
-        file.Save(Path);
+        Keep();
+    }
+
+    private void Keep()
+    {
+        var written = file.Save(Path);
+        if (written != Error.Ok) GD.PushError($"The settings could not be saved in {Path}: {written}");
     }
 
     // Everything but the keys as it was in the beginning.
@@ -171,7 +179,7 @@ internal sealed class Settings
             file.SetValue(side, "players", team.Players.ToArray().Select(p => p.Number).ToArray());
             file.SetValue(side, "roles", team.Roles.ToArray().Select(r => (int)r).ToArray());
         }
-        file.Save(Path);
+        Keep();
     }
 
     public void Apply(Viewport view, Stadium stadium, Director director, Hud hud, StadiumAudio audio, Commentary commentary)

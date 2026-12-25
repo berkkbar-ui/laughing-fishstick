@@ -55,6 +55,7 @@ internal sealed partial class Scenarios
         Game.Pause("The controller has lost its connection");
         Check(Game.stage == Game.Stage.Paused && Game.menu.Notice != "", "a lost controller pauses the match and says why");
         Game.Recover(new InvalidOperationException("a test of what happens when the game fails"));
+        Check(Game.Errors!.Seen.TryDequeue(out string? logged) && logged.Contains("a test of what happens") && Game.Errors.Seen.IsEmpty, "a failure is written to the log");
         Check(Game.stage == Game.Stage.Menu && Game.menu.Notice.Contains("went wrong"), "a failure leads back to the menu");
     }
 

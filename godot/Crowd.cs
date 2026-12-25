@@ -121,7 +121,9 @@ internal sealed class Crowd
         for (int t = 0; t < 2; t++)
         {
             heard[t] = Mathf.MoveToward(heard[t], wanted[t], dt * (wanted[t] > heard[t] ? 1.5f : .8f));
-            chants[t].VolumeDb = heard[t] * Level <= 0 ? -80 : Mathf.LinearToDb(heard[t] * Level) - (t == 0 ? 13 : 20) + 5 * pressure;
+            float loud = heard[t] * Level <= 0 ? -80 : Mathf.LinearToDb(heard[t] * Level) - (t == 0 ? 13 : 20) + 5 * pressure;
+            // The engine keeps every change of a sounding voice until the next picture.
+            if (chants[t].VolumeDb != loud) chants[t].VolumeDb = loud;
             if (heard[t] <= 0 && chants[t].Playing) chants[t].Stop();
         }
     }

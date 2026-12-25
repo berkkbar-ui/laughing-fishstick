@@ -14,6 +14,7 @@ internal sealed partial class Scenarios
         {
             GD.Print(gamepad ? "Buttons of the gamepad" : "Keys");
             Controls.Pretended = gamepad ? [0] : null;
+            Resumed();
             WithTheBall();
             Defending();
             DeadBall();
@@ -44,9 +45,22 @@ internal sealed partial class Scenarios
 
     private void Ready()
     {
-        side.Clear();
         Hold(side);
-        side.Read(false, m);
+        side.Clear();
+        if (side.Read(false, m) is not { Action: Act.None, Trick: Trick.None }) throw new InvalidOperationException("An order without a button");
+    }
+
+    // Back from the menu: what was pressed there means nothing in the match, neither while it is held nor when it is let go.
+    private void Resumed()
+    {
+        foreach (Button[] held in new Button[][] { [], [Button.Pass], [Button.Shoot], [Button.Switch], [Button.Press], [Button.Switch, Button.Press] })
+        {
+            Arena();
+            Hold(side, held);
+            side.Clear();
+            var orders = Press(false, (6, held), (6, []));
+            Check(orders.All(o => o.Action == Act.None && o.Trick == Trick.None), $"after a pause with {(held.Length == 0 ? "nothing" : string.Join(" and ", held))} held: {string.Join(" ", orders.Select(o => o.Action).Where(a => a != Act.None).DefaultIfEmpty())}");
+        }
     }
 
     private void WithTheBall()

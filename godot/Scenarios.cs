@@ -19,13 +19,14 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
     public override void Frame()
     {
         Game.audio.Stop();
-        Action[] all = [Levels, Menus, Colours, Buttons, Runs, Everyone, Arms, Strikes, Skills, DeadBalls, Markers, Tackles, Header, Saves, Voices, Cameras, Highlights, Networked];
-        foreach (var scenario in all)
-            if (Game.Option("--scenarios") is "" or null || Game.Option("--scenarios")!.Split(',').Contains(scenario.Method.Name))
-            {
-                try { scenario(); }
-                catch (Exception e) { Check(false, $"{scenario.Method.Name} broke off: {e}"); }
-            }
+        Action[] all = [Levels, Menus, Colours, Buttons, Runs, Everyone, Arms, Strikes, Skills, DeadBalls, Markers, Tackles, Header, Saves, Voices, Cameras, Fouled, Highlights, Networked];
+        var asked = Game.Option("--scenarios")!.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        foreach (string name in asked.Except(all.Select(s => s.Method.Name))) Check(false, $"there is no scenario {name}");
+        foreach (var scenario in all.Where(s => asked.Length == 0 || asked.Contains(s.Method.Name)))
+        {
+            try { scenario(); }
+            catch (Exception e) { Check(false, $"{scenario.Method.Name} broke off: {e}"); }
+        }
         GD.Print(failures.Count == 0 ? "SCENARIOS PASSED" : $"SCENARIOS FAILED ({failures.Count})");
         foreach (string f in failures) GD.Print("  " + f);
         Finish(failures.Count == 0);

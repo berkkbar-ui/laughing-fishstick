@@ -4,7 +4,8 @@ What has been asked for, with its exact targets, and where each item stands. An 
 target. Targets are never lowered and their measurement never changed. If an approach fails twice, find out why and try a
 different one. Stop only for something that cannot be done without the owner, and then say exactly what is needed.
 
-Order of work now: **O (online play) with X1 to X3 → G (player models) → M1 → M3 → M2 → L, release**, with X4 and X5 before the release.
+Order of work now: **Y, what touches online play or could hide a failed test → O (online play) with X2 → H (home screen and playing a friend) → G (player models) → M1 with W → M3 →
+M2 with the rest of Y → L, release**, with X4 before the release.
 
 ## Checklist
 
@@ -86,6 +87,51 @@ Like FIFA 18 in structure (tabs, tiles, teams side by side, button hints), with 
 - [x] U2 The two teams, the keepers and good and bad stay apart for people with each kind of colour blindness, and nothing is told by colour alone
 - [x] U3 Every row of every page can be reached with keyboard, controller and mouse
 
+### Y No shortcuts left
+Workarounds that hide a problem, swallowed errors, checks that can pass when something failed, special cases that only make a test pass. Listed first, then the
+real cause of each mended. What touches online play or could hide a failed test comes before any more online matches, the rest goes with M2. No test or target is
+loosened, and match checksums stay the same (a change that has to alter them is named to the owner).
+
+Before more online matches:
+- [ ] Y1 `epic.yml`, "Play each other": `game && echo` hid a failure of the first match. Each game stands on a line of its own; **proof: a first match that fails on purpose**.
+  No run of the packaged game from before counts towards O2 or O3
+- [x] Y2 `epic.yml`, the check of the SDK's files: the same fault, only the last file counted
+- [x] Y3 `build.yml` went on when Epic's SDK failed to download and made a game without online play. Now the build fails. Without a token (a pull request from a fork) it still builds without
+- [x] Y4 Steps in the container ran without `pipefail`: a failing `tar` in front of `openssl` would have passed. Every workflow uses bash with it now, and
+  `test_publish.py` fails at `&& echo`, `|| true`, `continue-on-error` and the like. `mac.yml` has no pipes and was left alone
+- [x] Y5 The forced exit after five seconds is gone. It hid that the scenario `Voices` queued tens of thousands of volume changes, which the engine clears only between two
+  pictures: closing took 15 seconds. The crowd now changes a volume only when it is another one. The deadlock it was once made for could not be found again: 120 early
+  exits without and 24 with pictures all closed by themselves. What had looked like one were shaders being compiled on a machine without a graphics card. The workflows have time limits instead
+- [x] Y6 Exceptions during `--smoke`, `--scenarios`, `--stills`, `--film` and `--meet` were printed and passed over. Whatever is reported as an error now fails the run
+  (proof: one exception thrown on purpose at tick 600; before exit code 0, now 1)
+- [x] Y7 `--scenarios=Name` with a name that does not exist said PASSED. Now it fails
+- [x] Y8 Godot complained about sounds still in use when it closed, so that nobody would have noticed a real leak. The game falls silent a tenth of a second before it closes, also when the window is closed
+- [x] Y9 The check "our keys steer them" gave -5.5, -4.2 or -1.9 m/s depending on what had been played before. Cause: **a bug in the game**. After every pause all buttons counted
+  as released, and letting go of LB changes the player: whoever went on had another man than before. Mended, with a test. The test helper had thrown that order away.
+  The check now waits 1.25 s instead of 0.75 s, because the man may be running the other way; its limit of 3 m/s is as it was
+- [x] Y10 Looking for Y6 brought up **another bug in the game**: a free kick in front of goal soon after a foul looked for player -1, and the match ended with "Something went wrong".
+  Mended, with a scenario that draws every picture of it. `Highlights` had only chosen the pictures and never drawn them
+- [x] Y11 `Epic.cs` ignored what Epic answered in nine places. If relays cannot be forced, online play does not start (addresses would be seen); if the code or a search
+  filter is refused, the player hears of it (the host would have waited for ever, a guest could have landed in another match); the rest is in the log
+- [x] Y12 `--meet --leave=N` passed when the match was over before tick N, and the guest of `tools/Online` that vanishes passed without having got that far
+- [x] Y13 The packages could have been made without the licences that belong to Epic's SDK
+
+With M2:
+- [x] Y14 `Recover` swallowed a second failure, and settings that could not be saved or read were passed over in silence. Both are in the log now
+- [x] Y15 `FootballSim.Online` silenced four warnings, for our own code as well. None of them occurs any more, so nothing is silenced
+- [ ] Y16 The tests of the simulation, `tools/Lab` and the scripts for models and sounds are gone through once more while M2 rebuilds what is around them
+
+These stay, for a reason:
+- `Settings.Tested`: a game started for a check does not read or write the player's last match, starts at quality High and in a window, and its menu does not fade in.
+  Otherwise a check would depend on what somebody played before. Loading, saving and fading are checked by themselves in the scenario `Menus`
+- `Controls.Pretended`: stands for a gamepad, because no test machine has one. Everything after the list of connected gamepads is the real thing
+- `Foresight.Blind`: the online scenario plays its last minutes without looking ahead, which only saves time. The first part of it, and all others, look ahead
+- `publish.py` asks four times for a new release, because GitHub needs a few seconds until everybody sees it. After that it is a failure
+- The upload of a match that came apart does not mind if there is none: most failures have nothing to do with it
+- `tools/Online` ends the guest in the middle of a match with `Environment.Exit`: that is the case to be tested, a player whose line or computer dies
+- Epic's log is switched off when the process ends without closing the SDK: its threads outlive .NET, and calling back then crashed on Windows. That is a fault of the
+  SDK's C# layer. The normal way out closes the SDK first (X2)
+
 ### X Findings of the code review
 Each is confirmed first, gets a test where possible, and is reported as fixed or not a bug with the evidence. X1 to X3 before the 20 matches, X4 and X5 before the release.
 - [x] X1 Leaving while a lobby opens, is looked for or joined: late answers must change nothing, and a lobby they bring is destroyed or left. The made-up lobby of the tests answers late too
@@ -104,8 +150,24 @@ Evidence:
   millimetre and finds the second and the culprit
 - X5 was so. Pinned to exactly what run 51807231561 had used, and `tools/test_publish.py` fails when something is not pinned
 
+### H Home screen, and playing a friend online
+After the 20 online matches, before the player models. Today the game opens on the match setup with two players on the pitch behind it, which looks like a paused
+match, and online play feels added on the side. Ideas from the owner; a better way is welcome.
+- [ ] H1 **Two or three different looks** for the home screen tried first, the strongest picked and the owner told why
+- [ ] H2 A real home screen with a designed background of its own: no pitch, stadium or players standing around. Clean and bold like a modern sports game: strong
+  shapes, the club's colours and crest, good type, a little subtle movement. Big choices for Kick Off and Play Online, then Squads and Settings.
+  Kits or players at the choice of teams stand in a studio setting, not on the pitch
+- [ ] H3 Playing a friend is easy: open a match, share the code, both teams side by side once they join, both press ready, and afterwards a rematch or back
+- [ ] H4 No buttons for modes that do not exist, but another one could be added without redoing the menu. Only art we made or may distribute
+- [ ] H5 Colour-blind support and readable text stay (U1, U2)
+
+Done when:
+- [ ] H6 someone new can start a local or an online match in a few presses without explanation
+- [ ] H7 every screen works on keyboard and controller, lost connections and calling off are handled clearly, and all menu tests pass
+- [ ] H8 pictures sent: the looks that were tried, the final home screen and each step of online play
+
 ### G Player models: the quality of FIFA 21's generic (unscanned) players on PC
-After the 20 online matches, before M1. First research how those look, and write down the differences from ours, ranked by how noticeable they are.
+After the home screen, before M1. First research how those look, and write down the differences from ours, ranked by how noticeable they are.
 None of EA's assets and no real player's face is copied. Only free tools and sources whose licences allow distribution.
 - [ ] G1 Research with sources and the ranked list of differences
 - [ ] G2 Faces: at least **10 clearly different** ones in nose, lips, eye shape, jaw, cheeks, brow and age. **No two starters of a team share one**
@@ -122,6 +184,14 @@ Done when:
 - [ ] G10 each point is compared side by side with 904f03b and with the notes on FIFA 21, and any remaining gap is named
 - [ ] G11 no errors at **30, 60 and 120 fps**, Low quality no slower than now, High at most **15% slower**
 - [ ] G12 the pictures are sent
+
+### W Broadcast feeling: closer to watching a real match on television in FIFA 21
+After the player models, together with M1. What is there is good, but still feels like a game showing scenes rather than a broadcast. Ideas from the owner, not a
+checklist: goals that feel different depending on the moment, television graphics that match each other, life on the touchline (coaches, benches), better slow-motion
+replays, a crowd that reacts to how the match goes. If something else makes a bigger difference, that instead.
+- [ ] W1 A few full matches watched the way a player would; the **5 things** that would improve the feeling most picked, and the owner told which and why. Then go on without waiting
+- [ ] W2 Those 5 are in and look right over a few full matches. They do not slow the game down, get in the way of playing or change match results
+- [ ] W3 Clips from before and after sent
 
 ### M Modernisation (M1, then M3, then M2)
 - [ ] M1 The picture, with Godot 4.8 used fully. Before the start: today's numbers and a target for each; before and after pictures from the same views.

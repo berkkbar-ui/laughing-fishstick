@@ -1,6 +1,7 @@
 using Godot;
 using FootballSim;
 using System;
+using System.Linq;
 
 // The game itself: owns the match and passes it between input, simulation, tape, cameras and graphics.
 //   Controls -> Match (120 Hz) -> Tape -> Director -> Cast, Stadium, Hud
@@ -35,6 +36,8 @@ public partial class Game : Node3D
     // The score on the big screen.
     private (int, int) shown;
     private Checks? checks;
+    // What has gone wrong, while the game is tested.
+    internal Errors? Errors;
 
     public Game()
     {
@@ -44,6 +47,8 @@ public partial class Game : Node3D
 
     public override void _Ready()
     {
+        if (Settings.Tested) OS.AddLogger(Errors = new());
+        GetTree().AutoAcceptQuit = false;
         AddChild(camera);
         camera.Current = true;
         stadium = new Stadium(this);
@@ -196,13 +201,6 @@ public partial class Game : Node3D
         Input.JoyConnectionChanged -= Plugged;
         audio?.Stop();
         online.Close();
-        // An engine that is closed in its first seconds can wait for ever for its own workers. By now everything is saved, so if it is still there
-        // after five seconds the process ends all the same.
-        new System.Threading.Thread(() =>
-        {
-            System.Threading.Thread.Sleep(5000);
-            System.Environment.Exit(leaving);
-        }) { IsBackground = true }.Start();
     }
 
     // A controller that loses its line in the middle of a match must not cost a goal. An online match goes on, whoever plays it.
@@ -227,35 +225,49 @@ public partial class Game : Node3D
             Quit();
             menu.Open(Menu.Page.Setup, "Something went wrong and the match had to end. The log file, in the settings, has the details.");
         }
-        catch (Exception)
+        catch (Exception worse)
         {
+            GD.PushError(worse.ToString());
             OS.Alert($"The game cannot go on. Its log is in\n{ProjectSettings.GlobalizePath("user://logs")}", "Football Kick Off");
             Leave(1);
         }
     }
     private int failures;
 
-    // Close the game. Checks tell by the code whether they passed.
+    // Close the game. Checks tell by the code whether they passed. Everything falls silent first, because the engine lets go of a sound only a
+    // few hundredths of a second after it was stopped, and complains about those that it still holds when it closes.
     internal void Leave(int code)
     {
-        leaving = code;
-        GetTree().Quit(code);
+        if (closing > 0) return;
+        foreach (var voice in GetChildren().OfType<AudioStreamPlayer>()) voice.Stop();
+        (closing, leaving) = (Time.GetTicksMsec() + Silence, code);
     }
+    private const ulong Silence = 100;
+    private ulong closing;
     private int leaving;
+
+    private bool Closing()
+    {
+        if (closing > 0 && Time.GetTicksMsec() >= closing) GetTree().Quit(leaving);
+        return closing > 0;
+    }
 
     public override void _Notification(int what)
     {
+        if (what == NotificationWMCloseRequest) Leave(0);
         if (what == NotificationApplicationFocusOut && stage == Stage.Live && checks == null && online.Line == null) Pause();
     }
 
     public override void _PhysicsProcess(double delta)
     {
+        if (Closing()) return;
         try { Tick(); }
         catch (Exception error) when (checks == null) { Recover(error); }
     }
 
     public override void _Process(double delta)
     {
+        if (Closing()) return;
         try { Draw(delta); }
         catch (Exception error) when (checks == null) { Recover(error); }
     }

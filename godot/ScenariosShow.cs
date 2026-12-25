@@ -3,6 +3,7 @@ using FootballSim;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using V = System.Numerics.Vector2;
 
 // What surrounds the match: the commentary and the crowd, the cameras, and the pictures at the breaks.
 internal sealed partial class Scenarios
@@ -125,6 +126,37 @@ internal sealed partial class Scenarios
             }
         (settings.Camera.Value, settings.Height.Value, settings.Zoom.Value) = before;
         Game.Apply();
+        Game.Enter(Game.Stage.Menu);
+    }
+
+    // A man is brought down within reach of the goal, and every picture is drawn until the free kick is taken: his face, then the view over the ball.
+    private void Fouled()
+    {
+        GD.Print("A foul in front of goal");
+        for (uint seed = 1; ; seed++)
+        {
+            Game.Prepare(seed);
+            m = Game.match;
+            while (m.State != Phase.Play) m.Step(default(Command));
+            foreach (var p in m.Players) (p.P, p.Velocity) = (Park(p.Id), default);
+            var (victim, tackler) = (m.Players[9], m.Players[12]);
+            (victim.P, victim.Face) = (new(28, 5), V.UnitX);
+            (tackler.P, tackler.Face, tackler.Velocity) = (new(27.2f, 5), V.UnitX, V.UnitX * 2.4f);
+            m.Ball = new Ball { P = new(28.9f, 5), H = MathGame.R };
+            m.GiveBall(9);
+            tackler.LungeTick = m.Tick + 1 - Match.Lunge;
+            m.Step(default(Command));
+            if (m.Teams[1].Fouls > 0) break;
+        }
+        Game.Enter(Game.Stage.Live);
+        var views = new List<Director.View>();
+        for (int tick = 0; tick < 3000 && !(m.State == Phase.Play && views.Contains(Director.View.Taker)); tick++)
+        {
+            Game.Step(null, null);
+            Game.Picture(1 / 120f, 0);
+            if (views.Count == 0 || views[^1] != Game.director.Now) views.Add(Game.director.Now);
+        }
+        Check(views.IndexOf(Director.View.Reaction) is >= 0 and var face && views.IndexOf(Director.View.Taker) > face, $"the man fouled, then the view over the ball: {string.Join(", ", views)}");
         Game.Enter(Game.Stage.Menu);
     }
 

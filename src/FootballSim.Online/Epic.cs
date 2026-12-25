@@ -56,6 +56,7 @@ public sealed class EpicPlayer : ILobbyService
     private readonly ulong members, expiry;
     private ulong requests;
     private readonly string name;
+    private readonly Action<string> log;
     private ProductUserId? me, other;
     // The lobby that was found last, which joining asks for.
     private LobbyDetails? found;
@@ -72,21 +73,19 @@ public sealed class EpicPlayer : ILobbyService
         return NativeLibrary.Load(File.Exists(beside) ? beside : Path.Combine(AppContext.BaseDirectory, file));
     });
 
-    public EpicPlayer(Keys keys, string name, string folder, Action<string>? log = null)
+    // log: hears what Epic warns of and what went wrong without standing in the player's way, on any thread and without the keys.
+    public EpicPlayer(Keys keys, string name, string folder, Action<string> log)
     {
-        this.name = name;
+        (this.name, this.log) = (name, log);
         if (!running)
         {
             var start = new InitializeOptions { ProductName = "Football Kick Off", ProductVersion = "1" };
             Must(PlatformInterface.Initialize(ref start), "start");
             running = true;
             LoggingInterface.SetLogLevel(LogCategory.AllCategories, LogLevel.Warning);
-            if (log != null)
-            {
-                LoggingInterface.SetCallback((ref LogMessage m) => log(keys.Clean($"{m.Category}: {m.Message}")));
-                // Epic's threads outlive .NET when the process ends without a word, and must not call back then.
-                AppDomain.CurrentDomain.ProcessExit += (_, _) => { if (running) LoggingInterface.SetLogLevel(LogCategory.AllCategories, LogLevel.Off); };
-            }
+            LoggingInterface.SetCallback((ref LogMessage m) => log(keys.Clean($"{m.Category}: {m.Message}")));
+            // Epic's threads outlive .NET when the process ends without a word, and must not call back then.
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => { if (running) LoggingInterface.SetLogLevel(LogCategory.AllCategories, LogLevel.Off); };
         }
         Directory.CreateDirectory(folder);
         var options = new Options
@@ -104,11 +103,11 @@ public sealed class EpicPlayer : ILobbyService
         var p2p = platform.GetP2PInterface();
         // Relays carry the packets where routers forbid a direct line. Relaying always keeps the players' addresses from each other.
         var relay = new SetRelayControlOptions { RelayControl = RelayControl.ForceRelays };
-        p2p.SetRelayControl(ref relay);
+        Must(p2p.SetRelayControl(ref relay), "relays");
         var member = new AddNotifyLobbyMemberStatusReceivedOptions();
         members = platform.GetLobbyInterface().AddNotifyLobbyMemberStatusReceived(ref member, null, (ref LobbyMemberStatusReceivedCallbackInfo i) => Changed(i));
         var auth = new AddNotifyAuthExpirationOptions();
-        expiry = platform.GetConnectInterface().AddNotifyAuthExpiration(ref auth, null, (ref AuthExpirationCallbackInfo _) => Login(_ => { }));
+        expiry = platform.GetConnectInterface().AddNotifyAuthExpiration(ref auth, null, (ref AuthExpirationCallbackInfo _) => Login(trouble => { if (trouble != null) log(trouble); }));
     }
 
     public void Tick() => platform.Tick();
@@ -192,7 +191,11 @@ public sealed class EpicPlayer : ILobbyService
         foreach (var data in new[] { Attribute(Code, code), Attribute(Version, Netplay.Protocol.ToString()) })
         {
             var add = new LobbyModificationAddAttributeOptions { Attribute = data, Visibility = LobbyAttributeVisibility.Public };
-            change.AddAttribute(ref add);
+            result = change.AddAttribute(ref add);
+            if (result == Result.Success) continue;
+            change.Release();
+            answer(Trouble("describe the lobby", result));
+            return;
         }
         var update = new UpdateLobbyOptions { LobbyModificationHandle = change };
         lobbies.UpdateLobby(ref update, null, (ref UpdateLobbyCallbackInfo i) =>
@@ -213,7 +216,11 @@ public sealed class EpicPlayer : ILobbyService
         foreach (var data in new[] { Attribute(LobbyInterface.SEARCH_BUCKET_ID, Bucket), Attribute(Code, code), Attribute(Version, Netplay.Protocol.ToString()) })
         {
             var by = new LobbySearchSetParameterOptions { Parameter = data, ComparisonOp = ComparisonOp.Equal };
-            search.SetParameter(ref by);
+            result = search.SetParameter(ref by);
+            if (result == Result.Success) continue;
+            search.Release();
+            answer(null, Trouble("search", result));
+            return;
         }
         var find = new LobbySearchFindOptions { LocalUserId = me };
         search.Find(ref find, null, (ref LobbySearchFindCallbackInfo i) =>
@@ -221,9 +228,10 @@ public sealed class EpicPlayer : ILobbyService
             if (!Common.IsOperationComplete(i.ResultCode)) return;
             Forget();
             var first = new LobbySearchCopySearchResultByIndexOptions { LobbyIndex = 0 };
-            if (i.ResultCode == Result.Success) search.CopySearchResultByIndex(ref first, out found);
+            var result = i.ResultCode == Result.Success ? search.CopySearchResultByIndex(ref first, out found) : i.ResultCode;
             search.Release();
-            answer(found == null ? null : Name(found), i.ResultCode == Result.NotFound ? null : Trouble("search", i.ResultCode));
+            string? lobby = found == null ? null : Name(found);
+            answer(lobby, result == Result.NotFound ? null : result == Result.Success && lobby == null ? "search: a lobby without a name" : Trouble("search", result));
         });
     }
 
@@ -243,11 +251,11 @@ public sealed class EpicPlayer : ILobbyService
     {
         if (found == null || Name(found) != lobby) { answer("", "join: forgotten"); return; }
         var owner = new LobbyDetailsGetLobbyOwnerOptions();
-        string host = found.GetLobbyOwner(ref owner).ToString();
+        if (found.GetLobbyOwner(ref owner) is not { } host) { answer("", "join: nobody owns the lobby"); return; }
         var options = new JoinLobbyOptions { LobbyDetailsHandle = found, LocalUserId = me };
         platform.GetLobbyInterface().JoinLobby(ref options, null, (ref JoinLobbyCallbackInfo i) =>
         {
-            if (Common.IsOperationComplete(i.ResultCode)) answer(host, Trouble("join", i.ResultCode));
+            if (Common.IsOperationComplete(i.ResultCode)) answer(host.ToString(), Trouble("join", i.ResultCode));
         });
     }
 
@@ -256,12 +264,12 @@ public sealed class EpicPlayer : ILobbyService
         if (own)
         {
             var options = new DestroyLobbyOptions { LocalUserId = me, LobbyId = lobby };
-            platform.GetLobbyInterface().DestroyLobby(ref options, null, (ref DestroyLobbyCallbackInfo _) => { });
+            platform.GetLobbyInterface().DestroyLobby(ref options, null, (ref DestroyLobbyCallbackInfo i) => Note("close the lobby", i.ResultCode));
         }
         else
         {
             var options = new LeaveLobbyOptions { LocalUserId = me, LobbyId = lobby };
-            platform.GetLobbyInterface().LeaveLobby(ref options, null, (ref LeaveLobbyCallbackInfo _) => { });
+            platform.GetLobbyInterface().LeaveLobby(ref options, null, (ref LeaveLobbyCallbackInfo i) => Note("leave the lobby", i.ResultCode));
         }
     }
 
@@ -276,7 +284,7 @@ public sealed class EpicPlayer : ILobbyService
     {
         other = ProductUserId.FromString(member);
         Accept(other);
-        return new Line(platform.GetP2PInterface(), me!, other);
+        return new Line(platform.GetP2PInterface(), me!, other, result => Note("send", result));
     }
 
     // Only the other member of the lobby may open a line.
@@ -284,17 +292,22 @@ public sealed class EpicPlayer : ILobbyService
     {
         if (other == null || from != other) return;
         var options = new AcceptConnectionOptions { LocalUserId = me, RemoteUserId = from, SocketId = new SocketId { SocketName = Socket } };
-        platform.GetP2PInterface().AcceptConnection(ref options);
+        Note("open the line", platform.GetP2PInterface().AcceptConnection(ref options));
     }
 
     public void Disconnect(string member)
     {
         var close = new CloseConnectionOptions { LocalUserId = me, RemoteUserId = ProductUserId.FromString(member), SocketId = new SocketId { SocketName = Socket } };
-        platform.GetP2PInterface().CloseConnection(ref close);
+        Note("close the line", platform.GetP2PInterface().CloseConnection(ref close));
         other = null;
     }
 
     private static string? Trouble(string step, Result result) => result == Result.Success ? null : $"{step}: {result}";
+
+    private void Note(string step, Result result)
+    {
+        if (Common.IsOperationComplete(result) && Trouble(step, result) is string trouble) log(trouble);
+    }
 
     private static void Must(Result result, string step)
     {
@@ -314,11 +327,12 @@ public sealed class EpicPlayer : ILobbyService
     }
 
     // Packets to and from one player: may be lost, may overtake each other, and are never held back.
-    private sealed class Line(P2PInterface p2p, ProductUserId me, ProductUserId other) : IChannel
+    private sealed class Line(P2PInterface p2p, ProductUserId me, ProductUserId other, Action<Result> failed) : IChannel
     {
         private readonly byte[] sent = new byte[P2PInterface.MAX_PACKET_SIZE], got = new byte[P2PInterface.MAX_PACKET_SIZE];
         private SocketId socket = new() { SocketName = Socket }, from = new() { SocketName = Socket };
         private ProductUserId sender = new();
+        private Result before = Result.Success;
 
         public void Send(ReadOnlySpan<byte> packet)
         {
@@ -334,7 +348,10 @@ public sealed class EpicPlayer : ILobbyService
                 AllowDelayedDelivery = true,
                 Reliability = PacketReliability.UnreliableUnordered
             };
-            p2p.SendPacket(ref options);
+            var result = p2p.SendPacket(ref options);
+            // Said once and not for each of sixty packets a second.
+            if (result != before) failed(result);
+            before = result;
         }
 
         public int Receive(Span<byte> buffer)

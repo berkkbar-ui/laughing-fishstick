@@ -25,7 +25,11 @@ internal abstract class Checks(Game game)
         return null;
     }
 
-    protected void Finish(bool passed) => Game.Leave(passed ? 0 : 1);
+    protected void Finish(bool passed)
+    {
+        foreach (string error in Game.Errors!.Seen) GD.Print($"FAIL {error}");
+        Game.Leave(passed && Game.Errors.Seen.IsEmpty ? 0 : 1);
+    }
 
     // The buttons held down from now on, on a side of the keyboard or on a gamepad.
     private Button[] down = [];
@@ -56,6 +60,18 @@ internal abstract class Checks(Game game)
             _ => new InputEventJoypadButton { ButtonIndex = Controls.OnPad(b), Pressed = on }
         });
         static InputEvent Stick(JoyAxis axis, float value) => new InputEventJoypadMotion { Axis = axis, AxisValue = value };
+    }
+}
+
+// What the engine or the game reports as an error during a check. It fails the check even if the game went on as if nothing had happened.
+internal sealed partial class Errors : Logger
+{
+    // The engine reports from any of its threads.
+    public readonly System.Collections.Concurrent.ConcurrentQueue<string> Seen = [];
+
+    public override void _LogError(string function, string file, int line, string code, string rationale, bool editorNotify, int errorType, Godot.Collections.Array<ScriptBacktrace> backtraces)
+    {
+        if ((ErrorType)errorType != ErrorType.Warning) Seen.Enqueue($"{(rationale == "" ? code : rationale)} ({function}, {file}:{line})");
     }
 }
 
@@ -129,7 +145,7 @@ internal sealed class Meet : Checks
     private const double Patience = 600;
     private readonly bool host;
     private readonly string code;
-    private readonly int leave = int.TryParse(Game.Option("--leave"), out int ticks) ? ticks : int.MaxValue;
+    private readonly int leave = Game.Option("--leave") is string ticks ? int.Parse(ticks) : int.MaxValue;
     private readonly Monkey hands;
     private readonly ulong begun = Time.GetTicksMsec();
     private Netplay? line;
@@ -183,6 +199,7 @@ internal sealed class Meet : Checks
         }
         slowest = Math.Max(slowest, Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000);
         if (Game.stage == Game.Stage.Menu) End(false, online.Status);
+        else if (Game.stage == Game.Stage.Result && leave < int.MaxValue) End(false, $"the match was over before tick {leave}");
         else if (Game.stage == Game.Stage.Result)
         {
             var end = line.Settled!;
@@ -202,7 +219,7 @@ internal sealed class Meet : Checks
 
 // --stills=VIEW:TICK[,VIEW:TICK...]: pictures of a CPU match, saved to the user data folder as still-VIEW-TICK.png.
 // --flat leaves the stadium out, so that menus and graphics are there in a second. --studio leaves only the stands and the goals out. --pad names the buttons of a gamepad.
-// The views model, legs, head, profile, joy (the head with a cheering face) and rear show one person alone, chosen by the tick: 0 to 24. --clubs=2,3 picks the clubs.
+// The views model, legs, hands, head, profile, joy (the head with a cheering face) and rear show one person alone, chosen by the tick: 0 to 24. --clubs=2,3 picks the clubs.
 // --hour=0, 1 or 2 plays it in the afternoon, evening or at night. --camera=0 to 3 chooses the camera that follows play.
 //   menu, settings, keys, credits, online, pause, ask: the menus     squad: the home squad with player TICK chosen     intro: TICK is hundredths of a second into the opening scenes
 //   live: the television picture         cam: the same without graphics
@@ -272,7 +289,7 @@ internal sealed class Stills : Checks
 
     private void Arrange(string view, int tick)
     {
-        if (view is "model" or "head" or "profile" or "joy" or "rear" or "legs")
+        if (view is "model" or "head" or "profile" or "joy" or "rear" or "legs" or "hands")
         {
             // tick is the number of the person here: 0 to 10 at home, 11 to 21 away, then the officials.
             Game.Enter(Game.Stage.Live);
@@ -338,17 +355,17 @@ internal sealed class Stills : Checks
 
     private void Show(string view, int tick)
     {
-        if (view is "model" or "head" or "profile" or "joy" or "rear" or "legs")
+        if (view is "model" or "head" or "profile" or "joy" or "rear" or "legs" or "hands")
         {
             Game.hud.Shown = false;
-            Game.director.SetFocus(view is "head" or "profile" or "joy" ? 1.1f : view == "legs" ? 2 : 4.2f);
+            Game.director.SetFocus(view is "head" or "profile" or "joy" ? 1.1f : view == "legs" ? 2 : view == "hands" ? .9f : 4.2f);
             Game.stadium.Near(Game.director.Subject);
             var hidden = BodyFrame.Standing(new(0, 0, 300), 0) with { Hidden = true };
             // The scorer's face, while his arms stay out of the way.
             float cheer = view == "joy" ? 2 : -1;
             Game.cast.Stage(i => i == tick ? BodyFrame.Standing(Vector3.Zero, Mathf.Pi - .35f + (view == "rear" ? Mathf.Pi : view == "profile" ? -1.05f : 0)) with { Cheer = cheer, Speed = cheer > 0 ? 1.6f : 0 } : hidden, new(-.5f, .11f, .1f), .5f);
-            Game.camera.Position = view switch { "head" or "profile" or "joy" => new(0, 1.72f, 1.15f), "legs" => new(0, .75f, 2), _ => new(0, 1.15f, 4.2f) };
-            Game.camera.LookAt(new Vector3(0, view is "head" or "profile" or "joy" ? 1.70f : view == "legs" ? .55f : .95f, 0));
+            Game.camera.Position = view switch { "head" or "profile" or "joy" => new(0, 1.72f, 1.15f), "legs" => new(0, .75f, 2), "hands" => new(.30f, .95f, 1.05f), _ => new(0, 1.15f, 4.2f) };
+            Game.camera.LookAt(new Vector3(view == "hands" ? .24f : 0, view == "hands" ? .88f : view is "head" or "profile" or "joy" ? 1.70f : view == "legs" ? .55f : .95f, 0));
             Game.camera.Fov = view is "head" or "profile" or "joy" ? 24 : 29;
             return;
         }

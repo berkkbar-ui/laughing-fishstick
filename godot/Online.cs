@@ -47,7 +47,7 @@ internal sealed class Online(Fixture fixture)
     {
 #if EPIC
         var keys = Keys.Shipped;
-        return keys.Complete ? new Lobby(new EpicPlayer(keys, "Player", System.IO.Path.Combine(OS.GetUserDataDir(), "epic"))) : null;
+        return keys.Complete ? new Lobby(new EpicPlayer(keys, "Player", System.IO.Path.Combine(OS.GetUserDataDir(), "epic"), line => GD.PushWarning($"Epic: {line}"))) : null;
 #else
         return null;
 #endif
@@ -74,7 +74,7 @@ internal sealed class Online(Fixture fixture)
         }
         catch (Exception e)
         {
-            GD.PushError(e.Message);
+            GD.PushError(e.ToString());
             Trouble = "Online play could not be started on this machine.";
             return;
         }

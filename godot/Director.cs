@@ -214,7 +214,6 @@ internal sealed class Director
             case Phase.FreeKick when subject >= 0 && age < 110 && !match.Shooting:
                 return View.Reaction;
             case Phase.FreeKick or Phase.Corner:
-                subject = -1;
                 return age < 40 ? Now : match.Shooting ? View.Taker : match.Crossing ? View.Box : View.Play;
             case Phase.Play:
                 subject = -1;
