@@ -14,6 +14,11 @@ permissions:
   contents: read
   actions: read
 
+# Bash stops at the first command that fails, also inside a pipe.
+defaults:
+  run:
+    shell: bash
+
 # On Windows bash turns a variable that begins with a slash into a path, and a secret may begin with one.
 env:
   MSYS2_ENV_CONV_EXCL: "*"
@@ -54,7 +59,8 @@ jobs:
         run: |
           python3 tools/sdk.py
           for file in Bin/EOSSDK-Win64-Shipping.dll Bin/libEOSSDK-Mac-Shipping.dylib Bin/libEOSSDK-Linux-Shipping.so Source/Generated/Platform/PlatformInterface.cs; do
-            test -s "build/eos/SDK/$file" && echo "PASS $file"
+            test -s "build/eos/SDK/$file"
+            echo "PASS $file"
           done
         env:
           EOS_SDK_TOKEN: ${{ secrets.EOS_SDK_TOKEN }}
@@ -74,13 +80,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
       - run: python3 tools/sdk.py
-        shell: bash
         env:
           EOS_SDK_TOKEN: ${{ secrets.EOS_SDK_TOKEN }}
       - run: dotnet build tools/Online -c Release
       - name: The keys arrive whole on this machine
         run: python3 tools/keys.py
-        shell: bash
         env:
           EOS_PRODUCT_ID: ${{ secrets.EOS_PRODUCT_ID }}
           EOS_SANDBOX_ID: ${{ secrets.EOS_SANDBOX_ID }}
@@ -89,7 +93,6 @@ jobs:
           EOS_CLIENT_SECRET: ${{ secrets.EOS_CLIENT_SECRET }}
       - name: Sign in, share a lobby, send each other data or play
         run: dotnet run -c Release --no-build --project tools/Online -- ${{ inputs.matches == '0' && 'check' || 'play' }} ${{ matrix.role }} "$CODE" ${{ inputs.matches != '0' && '"$MATCHES"' || '' }}
-        shell: bash
         env:
           CODE: ${{ github.run_id }}-${{ github.run_attempt }}
           MATCHES: ${{ inputs.matches }}
@@ -128,13 +131,12 @@ jobs:
           run-id: ${{ inputs.run }}
           github-token: ${{ github.token }}
       - name: Play each other
-        shell: bash
         run: |
           game=$(bash tools/unpack.sh)
           # Bash ends the step at the first command that fails, also when the program only crashes while closing.
-          "$game" --headless -- --meet=$ROLE:$CODE-1 $FIRST
+          timeout 1500 "$game" --headless -- --meet=$ROLE:$CODE-1 $FIRST
           echo "PASS the first match ended with exit code 0"
-          "$game" --headless -- --meet=$ROLE:$CODE-2 $THEN
+          timeout 1500 "$game" --headless -- --meet=$ROLE:$CODE-2 $THEN
           echo "PASS the second match ended with exit code 0"
         env:
           ROLE: ${{ matrix.role }}

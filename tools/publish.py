@@ -105,6 +105,7 @@ def publish(repo, sums):
     print(release["html_url"])
     urls = {a["name"]: a["browser_download_url"] for a in release["assets"]}
     for name, sha in sums.items():
+        # GitHub can take a few seconds until everybody sees a new release. After four attempts it is a failure.
         for attempt in range(4):
             try:
                 with urllib.request.urlopen(urls[name], timeout=300) as stream:

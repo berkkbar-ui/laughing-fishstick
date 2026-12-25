@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Bash stops at the first command that fails, also inside a pipe.
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -59,10 +64,8 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
       - name: Add Python, which the image lacks
         run: command -v python3 || (apt-get update && apt-get install -y --no-install-recommends python3)
-      # Without it the game builds all the same. publish.py refuses packages that lack it.
       - name: Fetch Epic's SDK
         if: env.EOS_SDK_TOKEN != ''
-        continue-on-error: true
         run: python3 tools/sdk.py
       - name: Build, import and play the game
         run: |
@@ -70,8 +73,8 @@ jobs:
           grep -F "## $version" CHANGELOG.md
           dotnet build godot/FootballKickOff.csproj
           godot --headless --path godot --import
-          godot --headless --fixed-fps 30 --path godot -- --smoke
-          godot --headless --path godot -- --scenarios
+          timeout 300 godot --headless --fixed-fps 30 --path godot -- --smoke
+          timeout 900 godot --headless --path godot -- --scenarios
       - name: Export and pack it for Windows, macOS and Linux
         run: |
           # The image keeps its templates in root's home, and Actions sets another one.
@@ -115,7 +118,6 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with: { name: packages }
       - name: Unpack it as a player does and play
-        shell: bash
         run: |
           game=$(bash tools/unpack.sh)
           for rate in 30 60 120; do timeout 300 "$game" --headless --fixed-fps $rate -- --smoke; done

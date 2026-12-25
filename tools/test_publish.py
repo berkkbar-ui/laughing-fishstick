@@ -133,12 +133,21 @@ class Publish(unittest.TestCase):
 
 
 class Workflows(unittest.TestCase):
-    """A tag can be moved to other code, a commit or a digest cannot."""
+    FILES = sorted((HERE.parent / ".github/workflows").glob("*.yml"))
+
+    def test_let_every_failure_show(self):
+        """bash -e ignores a command that fails on the left of && or ||, and does not look inside a pipe without pipefail, which "shell: bash" sets."""
+        for file in self.FILES:
+            text = file.read_text()
+            for line in text.splitlines():
+                self.assertNotRegex(line, r"continue-on-error|\|\| *(true|:|echo)|&& *echo|set \+e", file.name)
+                if re.search(r"\b(tar|openssl|godot|dotnet|python3|curl)\b[^|]*\|(?!\|)", line):
+                    self.assertRegex(text, r"(?m)^defaults:\n  run:\n    shell: bash$", f"{file.name}: {line.strip()}")
 
     def test_pin_what_comes_from_outside(self):
-        files = list((HERE.parent / ".github/workflows").glob("*.yml"))
-        self.assertTrue(files)
-        for file in files:
+        """A tag can be moved to other code, a commit or a digest cannot."""
+        self.assertTrue(self.FILES)
+        for file in self.FILES:
             for source, name in re.findall(r"^[ -]*(uses|container|image): *(.+)$", file.read_text(), re.M):
                 self.assertRegex(name, r"^\S+@[0-9a-f]{40} # v\d+$" if source == "uses" else r"^\S+@sha256:[0-9a-f]{64}$", file.name)
 

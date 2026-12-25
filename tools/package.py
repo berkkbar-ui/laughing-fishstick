@@ -5,6 +5,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import zipfile
@@ -24,9 +25,11 @@ def papers(folder):
     dotnet = pathlib.Path(shutil.which("dotnet")).resolve().parent
     files["licences/dotNET.txt"] = dotnet / "LICENSE.txt"
     files["licences/dotNET third parties.txt"] = dotnet / "ThirdPartyNotices.txt"
-    for notice in sorted((BUILD / "eos" / "ThirdPartyNotices").rglob("*")):
-        if notice.is_file():
-            files[f"licences/Epic Online Services/{notice.name}"] = notice
+    if (BUILD / "eos").exists():
+        notices = [p for p in sorted((BUILD / "eos" / "ThirdPartyNotices").rglob("*")) if p.is_file()]
+        if not notices:
+            sys.exit("FAIL Epic's SDK is here without the licences that have to go with it")
+        files.update({f"licences/Epic Online Services/{p.name}": p for p in notices})
     return files
 
 

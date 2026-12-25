@@ -172,6 +172,7 @@ bool Play()
         {
             if (!host)
             {
+                if (!done || match.Link != Link.Playing) return Failed($"vanish in the middle of a match: {match.Link}, {what}") == 0;
                 Console.WriteLine($"     vanishes at tick {match.World?.Tick}");
                 Environment.Exit(0);
             }

@@ -10,6 +10,11 @@ permissions:
   contents: read
   actions: read
 
+# Bash stops at the first command that fails, also inside a pipe.
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: publish
 

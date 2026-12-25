@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+# Bash stops at the first command that fails, also inside a pipe.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   plan:
     runs-on: ubuntu-latest
