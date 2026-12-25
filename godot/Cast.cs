@@ -47,7 +47,7 @@ internal sealed class Cast
         for (int i = 0; i < People.Length; i++)
         {
             var frame = BodyFrame.Blend(a.Bodies[i], b.Bodies[i], t);
-            People[i].Render(frame with { Position = frame.Position + slips[i] }, (float)(clock / 120), i < 22 ? marks[i] : 0);
+            People[i].Render(frame with { Position = frame.Position + slips[i] }, (float)(clock / 120), i < 22 ? marks[i] : 0, People);
         }
         Vector3 from = new(a.Ball.P.X, a.Ball.H, -a.Ball.P.Y), to = new(b.Ball.P.X, b.Ball.H, -b.Ball.P.Y);
         ball.Position = (from.DistanceSquaredTo(to) < 25 ? from.Lerp(to, t) : to) + slips[People.Length];
@@ -79,7 +79,7 @@ internal sealed class Cast
     // A staged scene before the match.
     public void Stage(Func<int, BodyFrame> pose, Vector3 ballAt, float time)
     {
-        for (int i = 0; i < People.Length; i++) People[i].Render(pose(i), time, 0);
+        for (int i = 0; i < People.Length; i++) People[i].Render(pose(i), time, 0, People);
         ball.Position = ballAt;
         target.Visible = mark.Visible = false;
         Sight.Hide();

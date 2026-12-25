@@ -59,6 +59,11 @@ internal sealed partial class Athlete
     private readonly Vector3[] plain = new Vector3[2];    // the toes as the clip has them
     private float busy;       // weight of whole-body actions, which carry their own head movement
     private float stance;     // the same for the legs alone
+    private Athlete? next;    // whoever is nearest to him, and how far away
+    private float distance;
+    private bool glad;
+    private readonly float[] clasp = new float[2];      // how far each hand is on a team-mate's shoulder, and where that is
+    private readonly Vector3[] hug = new Vector3[2];
     private Vector3 shift;    // displacement of the whole body towards a contact point
 
     private void ResetPose()
@@ -78,8 +83,8 @@ internal sealed partial class Athlete
     // 0 to 1 between a and b, then back to 0 between c and d.
     private static float Window(float a, float b, float c, float d, float t) => Ease(a, b, t) * (1 - Ease(c, d, t));
 
-    // mark: 0 none, 1 controlled player (ring and chevron), 2 next player a switch would select.
-    public void Render(BodyFrame p, float time, int mark)
+    // mark: 0 none, 1 controlled player (ring and chevron), 2 next player a switch would select. all: everybody on the pitch.
+    public void Render(BodyFrame p, float time, int mark, Athlete[] all)
     {
         Visible(!p.Hidden);
         if (p.Hidden) return;
@@ -93,6 +98,8 @@ internal sealed partial class Athlete
         busy = stance = 0;
         shift = Vector3.Zero;
         footless = p.Position.Y > .02f ? 1 : 0;
+        glad = p.Cheer >= 0;
+        Meet(all);
         Gait(p, time);
         Emotion(p, time);
         Actions(p);
@@ -108,6 +115,7 @@ internal sealed partial class Athlete
         Swing(dt, jump);
         Signal(p, dt, jump);
         Plant(p, dt, jump);
+        Embrace(p, dt, jump);
         Look(p);
         Face(p, time, dt, jump);
         bool gloves = p.Keeper && p.Grip > 0;
@@ -180,13 +188,16 @@ internal sealed partial class Athlete
 
     private void Emotion(BodyFrame p, float time)
     {
+        // Nobody throws his arms about next to an opponent.
+        float room = next is { glad: true } && p.Cheer >= 0 ? 1 : Ease(.65f, 1.3f, distance);
         if (p.Cheer >= 0)
         {
-            float w = Ease(0, .3f, p.Cheer);
+            float w = Ease(0, .3f, p.Cheer) * room;
             if (p.Speed > 1.5f)
             {
                 Wings.Sample(p.Cheer / Wings.Duration + id * .31f, layer);
-                pose.BlendUpper(layer, w * .9f);
+                // Nobody spreads his arms in a crowd.
+                pose.BlendUpper(layer, w * .9f * Ease(1, 2, distance));
                 return;
             }
             if (p.Carry || id % 3 == 0 && p.Cheer < 2.4f)
@@ -206,7 +217,7 @@ internal sealed partial class Athlete
         {
             float w = Ease(0, .5f, p.Gloom);
             Despair.Sample(p.Gloom - id * .11f, layer, id % 2 == 0);
-            pose.BlendUpper(layer, w * (1 - Ease(1, 3, p.Speed) * .7f));
+            pose.BlendUpper(layer, w * room * (1 - Ease(1, 3, p.Speed) * .7f));
         }
     }
 
@@ -761,7 +772,39 @@ internal sealed partial class Athlete
         }
     }
 
+    private void Meet(Athlete[] all)
+    {
+        (next, distance) = (null, 9);
+        foreach (var other in all)
+        {
+            float gap = other == this || !other.body.Visible ? 9 : other.body.Position.DistanceTo(body.Position);
+            if (gap < distance) (next, distance) = (other, gap);
+        }
+    }
+
+    // Around the scorer a hand goes to the shoulder of the man beside him.
+    private void Embrace(BodyFrame p, float dt, bool jump)
+    {
+        for (int j = 0; j < 2; j++)
+        {
+            float want = 0;
+            if (p.Cheer >= 0 && next is { glad: true } mate)
+            {
+                var there = body.ToLocal(mate.body.Position);
+                float side = j == 0 ? -there.X : there.X;
+                want = Ease(1.5f, 1.1f, distance) * Ease(-.1f, .25f, side / distance) * Ease(4, 1.5f, p.Speed);
+                int shoulder = mate.body.ToLocal(body.Position).X < 0 ? 0 : 1;
+                var place = body.ToLocal(mate.body.ToGlobal(mate.rig.At[Bone.Arm(shoulder)])) + Vector3.Up * .1f;
+                hug[j] = clasp[j] < .02f ? place : hug[j].Lerp(place, 1 - Mathf.Exp(-12 * dt));
+            }
+            clasp[j] = jump ? want : Mathf.MoveToward(clasp[j], want, 2.5f * dt);
+            if (clasp[j] > 0) rig.ReachHand(j, rig.At[Bone.Hand(j)].Lerp(hug[j], Ease(0, 1, clasp[j])));
+        }
+    }
     // Readings for the gameplay scenarios and the smoke test.
+    public (Vector3 Low, Vector3 High) Trunk => (body.ToGlobal(rig.At[Bone.Hips]), body.ToGlobal(rig.At[Bone.Neck]));
+    // A point of a forearm: 0 the elbow, 1 the palm.
+    public Vector3 ForearmAt(int side, float along) => body.ToGlobal(rig.At[Bone.Fore(side)].Lerp(rig.PalmAt(side), along));
     public Quaternion Joint(int bone) => bone == 0 ? rig.G[0] : (rig.G[Bone.Parent[bone]].Inverse() * rig.G[bone]).Normalized();
     public Vector3 Position => body.Position;
     public Vector3 Forward => -body.GlobalTransform.Basis.Z;

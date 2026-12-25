@@ -19,7 +19,7 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
     public override void Frame()
     {
         Game.audio.Stop();
-        Action[] all = [Levels, Menus, Buttons, Runs, Everyone, Strikes, Skills, DeadBalls, Markers, Tackles, Header, Saves, Voices, Cameras, Highlights, Networked];
+        Action[] all = [Levels, Menus, Buttons, Runs, Everyone, Arms, Strikes, Skills, DeadBalls, Markers, Tackles, Header, Saves, Voices, Cameras, Highlights, Networked];
         foreach (var scenario in all)
             if (Game.Option("--scenarios") is "" or null || Game.Option("--scenarios")!.Split(',').Contains(scenario.Method.Name))
             {
@@ -53,11 +53,65 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
                 var match = new Fixture { Level = level, TwoPlayers = two }.Kickoff(1);
                 Check(match.Level[1] == level && match.Level[0] == (two ? level : 2), $"{Fixture.Levels[level]}, {(two ? "two players: both sides" : "computer: the opponent only")}");
             }
+        int?[] After(int level) => [.. new[] { -3, -1, 1, 2 }.Select(margin => new Fixture { Level = level }.Fitting(margin))];
+        Check(After(0).SequenceEqual([null, null, null, 1]) && After(2).SequenceEqual([1, null, null, 3]) && After(3).SequenceEqual([2, null, null, null])
+            && new Fixture { TwoPlayers = true }.Fitting(4) == null, "after a one-sided match the next level is suggested");
     }
 
     // Half a minute of a match between computers: whoever runs stands on his feet instead of sliding over the grass, and no
     // chest changes its speed by more than 5 m/s from one tick to the next. A joint that turns 17 rad/s faster than a tick before snaps: that is
     // the hardest a knee is swung in a full kick, 2000 rad/s².
+    // In a crowd, above all around a scorer, hands do not go through other people. Thirty pictures a second are enough here.
+    private void Arms()
+    {
+        GD.Print("Arms among other people");
+        Game.cast.Dress(Game.fixture);
+        var inside = new int[2];
+        const int matches = 4, ticks = 1500;
+        for (uint seed = 1; seed <= matches; seed++)
+        {
+            m = new Match(seed);
+            while (m.Tick < 1500 || m.State != Phase.Play) m.Step();
+            tape = new Tape();
+            tape.Load(m, People);
+            for (int tick = 0; tick < ticks + Match.Celebration; tick++)
+            {
+                // After a while the ball goes in.
+                bool party = tick >= ticks;
+                if (tick == ticks)
+                {
+                    m.State = Phase.Play;
+                    m.Last = 9;
+                    m.Ball = new Ball { P = new(MathGame.End - .2f, 1), H = 1, Velocity = new(20, 0) };
+                }
+                m.Step();
+                tape.Record();
+                if (tick % 4 != 0) continue;
+                var picture = tape.Read(tape.Now - Tape.Lag).A;
+                for (int i = 0; i < 22; i++) People[i].Render(picture.Bodies[i], tape.Now / 120f, 0, People);
+                for (int i = 0; i < 44; i++)
+                {
+                    bool through = false;
+                    for (int k = 0; k < 22; k++)
+                    {
+                        var (low, high) = People[k].Trunk;
+                        for (float part = .25f; part <= 1 && k != i / 2; part += .25f)
+                        {
+                            var at = People[i / 2].ForearmAt(i % 2, part);
+                            float along = (at - low).Dot(high - low) / (high - low).LengthSquared();
+                            through |= along is > 0 and < 1 && at.DistanceTo(low.Lerp(high, along)) < .1f;
+                        }
+                    }
+                    if (through) inside[party ? 1 : 0]++;
+                }
+            }
+            Check(m.State == Phase.Goal, "a goal to celebrate");
+        }
+        float play = inside[0] * 4000f / (22 * matches * ticks), after = inside[1] * 4000f / (22 * matches * Match.Celebration);
+        GD.Print($"  an arm inside somebody in {play:F2} of 1000 pictures of a player in play and in {after:F2} after a goal");
+        Check(play < 2 && after < 1.5f, "arms hardly ever go through other people");
+    }
+
     private void Everyone()
     {
         GD.Print("All players in a match");
@@ -283,7 +337,7 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
     {
         tape.Record(home, away);
         var picture = tape.Read(tape.Now - Tape.Lag).A;
-        for (int i = 0; i < 22; i++) People[i].Render(picture.Bodies[i], tape.Now / 120f, 0);
+        for (int i = 0; i < 22; i++) People[i].Render(picture.Bodies[i], tape.Now / 120f, 0, People);
         return picture;
     }
 

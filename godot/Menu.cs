@@ -22,6 +22,8 @@ internal sealed class Menu
     // The player waiting to change places with another, or -1.
     private int moving = -1;
     private Func<string> score = () => "";
+    // The goals by which the person at this machine has won, for the page after a match.
+    private int margin;
 
     public Page Now { get; private set; } = Page.None;
     public int Cursor { get; private set; }
@@ -42,6 +44,13 @@ internal sealed class Menu
     }
 
     public string RowName => rows[Cursor].Name;
+
+    // After a match, with a level that fits better if it was one-sided.
+    public void Finish(int margin)
+    {
+        this.margin = margin;
+        Open(Page.Result);
+    }
 
     // notice: something the player should know at once.
     public void Open(Page page, Func<string>? result = null, string notice = "")
@@ -152,8 +161,16 @@ internal sealed class Menu
                 Add(560, 570, 480, 56, "Leave match", null, _ => Quit());
                 break;
             case Page.Result:
-                Add(430, 764, 360, 64, online.Line == null ? "Rematch" : "Play again", null, _ => Start(), true);
-                Add(810, 764, 360, 64, "Main menu", null, _ => Quit());
+                int? fit = online.Line == null ? fixture.Fitting(margin) : null;
+                float left = fit == null ? 430 : 240;
+                Add(left, 764, 360, 64, online.Line == null ? "Rematch" : "Play again", null, _ => Start(), true);
+                if (fit is int level) Add(620, 764, 360, 64, "Rematch, " + Fixture.Levels[level], null, _ =>
+                {
+                    fixture.Level = level;
+                    Changed();
+                    Start();
+                });
+                Add(1170 - (left - 430) - 360, 764, 360, 64, "Main menu", null, _ => Quit());
                 break;
         }
 

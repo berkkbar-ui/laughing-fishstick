@@ -39,6 +39,9 @@ internal sealed class Fixture
     public int Seat;
     // Hour: when the match is played, see Stadium.HourNames.
     public int Half, Level = 2, Hour = 2;
+    // The level that would make for a closer match after one that was won or lost by so many goals, or null when this one fits.
+    public int? Fitting(int margin) => TwoPlayers ? null : margin >= 2 && Level < Levels.Length - 1 ? Level + 1 : margin <= -2 && Level > 0 ? Level - 1 : null;
+
     public Club Club(int team) => team == 1 && Teams[0].Club == Teams[1].Club ? global::Club.All[Teams[1].Club].Change : global::Club.All[Teams[team].Club];
     // Whether somebody at this machine plays this side.
     public bool Ours(int team) => team == Seat || TwoPlayers;

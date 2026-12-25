@@ -25,7 +25,7 @@ internal abstract class Checks(Game game)
         return null;
     }
 
-    protected void Finish(bool passed) => Game.GetTree().Quit(passed ? 0 : 1);
+    protected void Finish(bool passed) => Game.Leave(passed ? 0 : 1);
 
     // The buttons held down from now on, on a side of the keyboard or on a gamepad.
     private Button[] down = [];
@@ -200,10 +200,12 @@ internal sealed class Meet : Checks
 //   goal, card, corner, freekick, half:  the first such incident of the match, plus TICK ticks
 //   wall, cross, spot, shootout:         a staged free kick at goal, wide free kick, penalty or shootout, plus TICK ticks
 //   body, face, back, side, keeper:      close to the player on the ball, or to the home keeper
+//   someone:                             close to somebody by chance a while later in the same match, or 60 ticks later from TICK 100 on
 internal sealed class Stills : Checks
 {
     private readonly List<(string View, int Tick)> views = [];
-    private int now, settle;
+    private int now, settle, chosen;
+    private float angle, near;
     private Moment waiting;
 
     public Stills(Game game, string list) : base(game)
@@ -281,6 +283,14 @@ internal sealed class Stills : Checks
         Game.Enter(view == "intro" ? Game.Stage.Intro : Game.Stage.Live);
         if (view == "intro") return;
         int until = tick;
+        if (view == "someone")
+        {
+            var chance = new Random(tick);
+            until = Game.match.Tick + (tick < 100 ? chance.Next(900, 2600) : 60);
+            int team = chance.Next(2);
+            chosen = (Game.match.State == Phase.Goal ? Game.match.ScoringTeam : team) * 11 + chance.Next(11);
+            (angle, near) = (chance.NextSingle() * Mathf.Tau, 1.2f + 1.6f * chance.NextSingle());
+        }
         waiting = view switch { "goal" => Moment.Goal, "card" => Moment.Yellow, "corner" => Moment.Corner, "freekick" => Moment.Foul, "half" => Moment.HalfTime, "full" => Moment.FullTime, _ => Moment.KickOff };
         if (waiting != Moment.KickOff) Game.Prepare();
         var match = Game.match;
@@ -326,24 +336,25 @@ internal sealed class Stills : Checks
         }
         if (view == "intro") Game.StageTime = tick / 100.0;
         if (view is not "pause") Game.Picture(view is "menu" or "squad" or "intro" ? 0 : 1e-5f, 0);
-        if (view is not ("body" or "face" or "back" or "side" or "keeper"))
+        if (view is not ("body" or "face" or "back" or "side" or "keeper" or "someone"))
         {
             if (view == "cam") Game.hud.Shown = false;
             return;
         }
         Game.hud.Shown = false;
         Game.director.SetFocus(0);
-        var who = Game.cast.People[view == "keeper" ? 0 : Game.match.Last];
+        var who = Game.cast.People[view == "keeper" ? 0 : view == "someone" ? chosen : Game.match.Last];
         var side = who.Forward.Cross(Vector3.Up);
         (Vector3 at, float height, float fov) = view switch
         {
             "face" => (who.Forward * 1.15f + side * .25f, 1.68f, 26),
             "back" => (who.Forward * -3 + side * .9f, 1.7f, 36),
             "side" => (side * 3.6f, 1.05f, 38),
+            "someone" => (who.Forward.Rotated(Vector3.Up, angle) * near, 1.55f, 44),
             _ => (who.Forward * 3.2f + side * 1.1f, 1.25f, 36)
         };
         Game.camera.Position = who.Position + at + Vector3.Up * height;
-        Game.camera.LookAt(who.Position + Vector3.Up * (view == "face" ? 1.62f : .95f));
+        Game.camera.LookAt(who.Position + Vector3.Up * (view == "face" ? 1.62f : view == "someone" ? .75f + .7f / near : .95f));
         Game.camera.Fov = fov;
     }
 }

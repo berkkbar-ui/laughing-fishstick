@@ -59,7 +59,7 @@ public partial class Game : Node3D
             Start = Start,
             Resume = () => Enter(Stage.Live),
             Quit = () => Quit(),
-            Close = () => GetTree().Quit(),
+            Close = () => Leave(0),
             Changed = () =>
             {
                 settings.Remember(fixture);
@@ -162,7 +162,7 @@ public partial class Game : Node3D
         if (next == Stage.Intro) commentary.Welcome();
         if (next == Stage.Menu) menu.Open(page);
         else if (next == Stage.Paused) menu.Open(Menu.Page.Pause, () => $"{known.Teams[0].Goals} - {known.Teams[1].Goals}");
-        else if (next == Stage.Result) menu.Open(Menu.Page.Result);
+        else if (next == Stage.Result) menu.Finish(known.Teams[playing.Seat].Goals - known.Teams[1 - playing.Seat].Goals);
         else menu.Open(Menu.Page.None);
     }
 
@@ -194,6 +194,13 @@ public partial class Game : Node3D
         Input.JoyConnectionChanged -= Plugged;
         audio?.Stop();
         online.Close();
+        // An engine that is closed in its first seconds can wait for ever for its own workers. By now everything is saved, so if it is still there
+        // after five seconds the process ends all the same.
+        new System.Threading.Thread(() =>
+        {
+            System.Threading.Thread.Sleep(5000);
+            System.Environment.Exit(leaving);
+        }) { IsBackground = true }.Start();
     }
 
     // A controller that loses its line in the middle of a match must not cost a goal. An online match goes on, whoever plays it.
@@ -221,10 +228,18 @@ public partial class Game : Node3D
         catch (Exception)
         {
             OS.Alert($"The game cannot go on. Its log is in\n{ProjectSettings.GlobalizePath("user://logs")}", "Football Kick Off");
-            GetTree().Quit(1);
+            Leave(1);
         }
     }
     private int failures;
+
+    // Close the game. Checks tell by the code whether they passed.
+    internal void Leave(int code)
+    {
+        leaving = code;
+        GetTree().Quit(code);
+    }
+    private int leaving;
 
     public override void _Notification(int what)
     {
