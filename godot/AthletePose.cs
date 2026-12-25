@@ -883,6 +883,8 @@ internal sealed partial class Athlete
         return Mathf.Atan2(-d.Z, -d.Y);
     }
     public Vector3 Head => body.ToGlobal(rig.At[Bone.Head]);
+    // Which way his face points.
+    public Vector3 Facing => body.GlobalBasis * rig.Forward(Bone.Head);
     public Vector3 ChestAt => body.ToGlobal(rig.At[Bone.Chest]);
     public Vector3 ToeAt(int leg) => body.ToGlobal(rig.Toe(leg));
     public Vector3 AnkleAt(int leg) => body.ToGlobal(rig.At[Bone.Foot(leg)]);

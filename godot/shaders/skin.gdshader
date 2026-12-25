@@ -1,6 +1,6 @@
 shader_type spatial;
 // Skin: a painted tone, the cropped scalp and beard in the hair's colour, and light that scatters under the surface.
-render_mode diffuse_burley, specular_schlick_ggx;
+render_mode diffuse_burley, specular_schlick_ggx, sss_mode_skin;
 uniform sampler2D tone : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D masks : hint_default_black, filter_linear_mipmap_anisotropic;
@@ -47,28 +47,27 @@ void fragment() {
 	float long_ = step(.7, crop);
 	// The scalp begins with short, single hairs and closes over a centimetre and a half behind the hairline.
 	// COLOR.r is how full it stands: a barber fades the sides.
-	float scalp = smoothstep(.06, .62, m.r) * crop * COLOR.r, cropped = mix(grown(tuft.g, scalp, middling * .6 * long_), grown(mix(fine.r, fine.g, long_), scalp, 1.), near);
+	float scalp = smoothstep(.06, mix(1.05, .62, long_), m.r) * mix(.75 + .5 * tuft.b, 1., long_) * crop * COLOR.r, cropped = mix(grown(tuft.g, scalp, middling * .6 * long_), grown(mix(fine.r, fine.g, long_), scalp, 1.), near);
 	// A beard is fine, short hairs over their own soft shadow. The mouth lies at .516 on the sheet.
-	float stubble = m.g * beard * (goatee ? smoothstep(.040, .026, abs(UV.y - .516)) : 1.), whiskers = mix(grown(tuft.r, stubble, middling * .7), grown(fine.r, stubble, 1.), near);
+	// The thinner it is, the wider it runs out.
+	float grows = mix(textureLod(masks, UV, 4.6).g, m.g, smoothstep(.25, .55, beard));
+	float stubble = grows * beard * (goatee ? smoothstep(.040, .026, abs(UV.y - .516)) : 1.), whiskers = mix(grown(tuft.r, stubble, middling * .7), grown(fine.r, stubble, 1.), near);
 	// Thin stubble is only a shadow. Its few hairs would look like specks.
 	whiskers = mix(stubble, whiskers, smoothstep(.25, .50, beard));
 	float cover = min(cropped + whiskers * .85, 1.);
 	// Lips are smoother than cheeks, and a little of the blood shows through them.
 	skin *= mix(vec3(1.), vec3(1.0, .90, .90), m.b * .7);
-	// Blood also lies close under the cheeks and the nose.
 	vec2 face = vec2(UV.x, abs(UV.y - .516));
-	float flush = smoothstep(.040, .012, distance(face, vec2(.876, .058))) + smoothstep(.020, .006, distance(face, vec2(.872, 0.)));
-	skin *= mix(vec3(1.), vec3(1.03, .90, .88), min(flush, 1.) * smoothstep(.05, .30, light) * .8);
 	// The rim of the lower lid lies in the shade of the lashes. In the sun it would shine between them like white specks.
 	skin *= 1. - .30 * smoothstep(.0055, .0030, abs(face.x - .8385)) * smoothstep(.020, .013, abs(face.y - .034));
 	if (freckles > 0.) {
 		vec2 cell = UV * 460., spot = floor(cell);
-		float size = noise(spot + 7.) * .28, there = smoothstep(.10, .03, distance(face * vec2(1.4, 1.), vec2(1.218, .035))) * step(noise(spot + 31.), .55);
+		float size = noise(spot + 7.) * .40, there = smoothstep(.10, .03, distance(face * vec2(1.4, 1.), vec2(1.218, .035))) * step(noise(spot + 31.), .55);
 		skin *= mix(vec3(1.), vec3(.74, .56, .44), freckles * there * smoothstep(size, size * .4, length(fract(cell) - .5 - (vec2(noise(spot), noise(spot + 3.)) - .5) * .4)));
 	}
 	for (int i = 0; i < 3; i++) skin *= mix(vec3(1.), vec3(.42, .30, .24), clamp(2. - 2. * distance(UV, moles[i].xy) / max(moles[i].z, 1e-6), 0., 1.));
 	// Pores, which the sheet with its two dots to the millimetre is too coarse for.
-	skin *= 1. - .16 * fine.b * near * (1. - m.b);
+	skin *= 1. - .24 * fine.b * near * (1. - m.b);
 	// Between the hairs it is dark, so that the scalp does not shine through black hair.
 	float hair_light = dot(hair, vec3(.3, .5, .2)), fair = smoothstep(.09, .20, hair_light);
 	vec3 stem = hair * (.70 + .5 * dot(skin, vec3(.33))) * mix(1., .75 + .5 * tuft.b, middling);
@@ -78,11 +77,13 @@ void fragment() {
 	float shine = dot(skin, vec3(.3, .5, .2));
 	// Skin is matt but for a film of sweat, which lies in patches.
 	float film = dirt * smoothstep(.35, .75, noise(UV * 700.) * .3 + texture(tone, UV * 3.).g);
-	ROUGHNESS = mix(mix(.58, .50, 1. - shine) - .14 * film + .10 * fine.b * near, .80, cover) - m.b * .06;
+	// The forehead and the nose shine a little more than the cheeks.
+	float oily = smoothstep(.055, .020, face.y) * smoothstep(.79, .80, UV.x) * smoothstep(.90, .87, UV.x);
+	ROUGHNESS = mix(mix(.58, .50, 1. - shine) - .05 * oily - .14 * film + .16 * fine.b * near + .10 * (tuft.b - .3) * middling, .80, cover) - m.b * .06;
 	SPECULAR = .36 * (1. - .85 * cover);
 	NORMAL_MAP = texture(relief, UV).rgb;
 	NORMAL_MAP_DEPTH = .38;
-	SSS_STRENGTH = .16 * (1. - cover);
+	SSS_STRENGTH = .26 * (1. - cover);
 	if (clothed(UV)) {
 		ALBEDO = suit;
 		ROUGHNESS = .85;

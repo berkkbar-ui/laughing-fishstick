@@ -11,14 +11,14 @@ Written so that a fresh session can go on from this file and AGENTS.md alone. Ta
 - Squads are edited only while a match is set up (Kick Off, or the break online), never from the main menu, and are kept for the club.
 - Commit and push working steps often. **Never run a git command that can discard changes without committing first.**
 - Do not publish until 0.4.0 is finished and the final build has passed everything. Then it may go out as a beta: the public repository and its token are there and checked.
-- **Faces (21:10 UTC, replaces everything before):** soft (9fac439) and now (b5ecda9) both still look like mannequins. From soft: the rounder face, bigger eyes, friendlier
-  brows and freckles. From now: hair, fades, hairline and beard. New besides:
-  eyes, nose and mouth a bit larger, the side of the face narrower, jaw and ear closer to the front (compare the **three-quarter view** with FIFA 21); a soft cheekbone, a
-  gentle fold beside nose and mouth, pores and redness instead of one flat cheek; lips that blend into the skin, of different sizes; no hard edge of colour from the ear to
-  the jaw (face 0); a small natural expression for each; brows soft and flat, nobody angry; the shaved head no swimming cap; jaws not all leaning to one side.
-  Nobody rugged. No asset of EA, no copy of one real face, reference pictures never in the repository.
-  **First four players (6, 1, 0, 9): soft, now and new of all four in one picture, in the test view and in the match, judged in the light of the stadium.** "Does he look like
-  a living, good-looking 23 year old, or like a statue?" The other eight only when the answer is clear.
+- **Faces (21:35 UTC, replaces everything before).** The new skin, eyes, hair and shaved head stay, they are the best so far. The faces became **too long**:
+  about the length and width of "soft" (9fac439), measured on the same three-quarter picture, with the bigger eyes. Shorter between nose and chin above all: a shorter upper lip
+  and a lower, smaller chin. Hairline to brows, brows to nose and nose to chin about equal. Rounder and more compact, not wide and blocky, and the skull not tall and narrow.
+  Most medium, some short and round, only one or two slightly long. **Young again, 19 to 26:** the fold beside the nose almost gone at rest and only there when they smile or
+  shout, fuller and smoother cheeks, no hollows under the eyes or beside the mouth. Ginger player: a soft, even blush and his freckles back.
+  Still valid: features larger than in soft, jaw and ear closer to the front, soft cheekbone, pores, lips that blend in and differ in size, no hard edge from ear to jaw,
+  a small natural expression each, friendly flat brows, jaws not all leaning to one side. Nobody rugged. No asset of EA, no copy of one real face.
+  **Show soft, new and fixed of four players (6, 1, 0, 9), front and three-quarter, before the other eight.**
 - The game can hang when it is closed while the renderer still compiles (seen with `--stills`): to be mended before the release.
 - **M1 in this order, with Godot 4.8:** vibration of the controller for shots, tackles, the post and goals, with a setting to turn it off; bounced light; contact shadows under feet
   and ball; the stadium in the reflections of ball and boots; calmer edges on hair, nets and lines (TAA or FSR 2, no trail behind the ball); sound from where it happens;

@@ -71,11 +71,15 @@ def skins(size=2048):
     # Red says how deep in the hair a place is. Over the forehead it rises within a centimetre, and above the ears and the nape, where a barber
     # tapers it, within four.
     # Only the head counts: fingers and hips lie right beside it on the sheet, and no hair must grow there.
-    sheet, base = Image.new("L", (size, size)), human.base()
+    sheet, ear, base = Image.new("L", (size, size)), Image.new("L", (size, size)), human.base()
+    ears = {i for side in "lr" for i, far in zip(*human.target(f"ears/{side}-ear-scale-incr")) if np.linalg.norm(far) > .02}
     throat = human.joint(base.v, "neck")[1]
     for corners, face, group in zip(base.faces, base.face_uv, base.groups):
         if group == "body" and base.v[list(corners), 1].mean() > throat:
-            ImageDraw.Draw(sheet).polygon([(base.uv[i][0] * size, (1 - base.uv[i][1]) * size) for i in face], fill=1)
+            corner = [(base.uv[i][0] * size, (1 - base.uv[i][1]) * size) for i in face]
+            ImageDraw.Draw(sheet).polygon(corner, fill=1)
+            if ears.issuperset(corners):
+                ImageDraw.Draw(ear).polygon(corner, fill=1)
     # What lies beside the skin on the sheet does not count, and the seams of the painting are not to be trusted.
     skin, sure = np.asarray(sheet, float), np.asarray(sheet.filter(ImageFilter.MinFilter(31)), float)
     within = lambda a, r, known: soft(a * known, r * size / 2048) / np.maximum(soft(known, r * size / 2048), 1e-4)
@@ -106,6 +110,8 @@ def skins(size=2048):
     cheek = head * ramp(.030, .055, dy) * (1 - ramp(.108, .118, dy)) * ramp(.80, .86, x)
     close, far = (np.clip(soft(bare, r) * 4, 0, 1)[..., None] for r in (12, 45))
 
+    rim = np.clip(4 * soft(np.clip(lips, 0, 1), 6) * (1 - soft(np.clip(lips, 0, 1), 6)), 0, 1)
+
     def even(c):
         """Lips closer to the skin around them, and a scalp without the painted stubble: the skin of the forehead and the neck runs on over it. The game's
         shader adds the crop in the hair's colour."""
@@ -113,27 +119,44 @@ def skins(size=2048):
         hue = np.average((c / np.maximum(shine, .02)).reshape(-1, 3), 0, (bare * (x < .95)).ravel())
         c = c + (shine * hue - c) * (.55 * grey)[..., None]
         spread = lambda r, known: np.stack([within(c[..., k], r, known) for k in range(3)], -1)
-        c = c + (spread(22, face) - c) * (.55 * lips)[..., None]
+        c = c + (spread(22, face) - c) * (.50 * lips)[..., None]
+        # The red of the lips runs out over three millimetres instead of ending in a line.
+        c = c + (np.stack([soft(c[..., k], 5) for k in range(3)], -1) - c) * rim[..., None]
         c = c + (spread(9, sure) - c) * (.6 * cheek)[..., None]
         fill = np.average(c.reshape(-1, 3), 0, bare.ravel())
         for r, share in ((45, far), (12, close)):
             fill = fill + (spread(r, bare) - fill) * share
         return c + (fill - c) * edge[..., None]
     with ThreadPoolExecutor() as pool:
-        fair, sallow, golden, deep, brown = pool.map(even, (first * .7 + older * .3, second, third, dark, dark * .5 + darker * .5))
+        fair, sallow, golden, deep, brown = pool.map(even, (first, second, third, dark, dark * .5 + darker * .5))
+    # Blood shows through the cheeks, the nose, the ears, the lids and the chin. Skin has no one colour besides: it is redder here and yellower there, in
+    # spots of a millimetre, of half a centimetre and of three.
+    place = lambda a, b, wide, high: np.exp(-((x - a) / wide) ** 2 - ((dy - b) / high) ** 2)
+    blood = place(.880, .056, .024, .030) + .95 * place(.873, 0, .012, .013) + .45 * place(.884, .014, .010, .010) + .45 * place(.952, 0, .012, .020) + .35 * place(.838, .034, .012, .020)
+    blood = np.clip(blood + .8 * soft(np.asarray(ear, float), 9), 0, 1.2) * head * (1 - np.clip(lips * 2, 0, 1))
+    chance = np.random.default_rng(6)
+    spots = [(a - a.mean()) / a.std() for a in (soft(chance.random((size, size)), r) for r in (1.2, 5, 28))]
+    red, pale = (sum(np.roll(a, turn, (0, 1)) * far for a, far in zip(spots, shares)) for turn, shares in ((0, (.016, .018, .012)), (size // 3, (.020, .010, .006))))
     for i, (c, mix, gain, warm) in enumerate(((fair, 0, 1.0, 1.0), (sallow, .08, .99, 1.03), (golden, .30, .98, 1.05), (sallow, .55, 1.0, 1.05), (fair, .80, 1.02, 1.03), (deep, 1, 1.05, 1.0))):
         # Mix in linear light, where absorption adds up.
         c = np.exp(np.log(c ** 2.2 + .004) * (1 - mix) + np.log((brown if mix < 1 else deep) ** 2.2 + .004) * mix) ** (1 / 2.2) * gain
-        save(f"skin{i}.jpg", c * np.array([warm, 1, 2 - warm]), quality=90)
+        # The darker the skin, the less of the blood is seen.
+        flush = 1 - .60 * mix
+        c = c * np.array([warm, 1, 2 - warm]) * (1 + pale)[..., None] * np.exp((red * (.5 + .5 * head) + blood * .15)[..., None] * flush * np.array([.10, -1, -.95]))
+        save(f"skin{i}.jpg", c, quality=92)
     # Relief from the paint: creases and pores are darker than their surroundings at every scale.
     height = np.zeros((size, size))
-    for c, share in ((older, .55), (first, .2), (darker, .45)):
+    for c, share in ((first, .55), (third, .25), (dark, .40)):
         tone = np.log(c.mean(2) + .06)
         for near, far, gain in ((.8, 3, .9), (2.5, 9, 1.0), (7, 26, .7)):
             band = soft(tone, near) - soft(tone, far)
-            height += np.clip(band, -.10, .06) * gain * share
-    height += (soft(noise, .9) - soft(noise, 2.4)) * .05
+            height += np.clip(band, -.10, .06) * gain * share * .7
+    height += (soft(noise, .9) - soft(noise, 2.4)) * .10
     height *= (1 - scalp * .8) * (1 - .75 * cheek)
+    # The fold from the wing of the nose past the corner of the mouth, deepest at the nose, and the cheek that swells a little beside it.
+    down = ramp(.870, .882, x) * (1 - ramp(.900, .926, x)) * head
+    aside = (dy - np.interp(x, (.870, .880, .890, .902, .914, .926), (.013, .019, .026, .034, .040, .043))) * 1000
+    height += (.20 * np.exp(-((aside - 7) / 6) ** 2) - .13 * np.exp(-(aside / 3.2) ** 2)) * down
     dy, dx = np.gradient(height)
     n = np.stack((-dx * 9, -dy * -9, np.ones_like(dx)), -1)
     save("skin_normal.jpg", n / np.linalg.norm(n, axis=-1, keepdims=True) * .5 + .5, quality=88)
@@ -174,8 +197,8 @@ def hairs(size=512):
 
 # The eyebrows of each face: half their height in millimetres near the nose and at the arch, how much they arch, how thick the hair stands, how upright the
 # first hairs grow, in degrees, and over what share of the brow it begins.
-BROWS = [(3.2, 2.8, .3, 1.1, 62, .16), (3.5, 3.2, .4, 1.66, 40, .1), (3.5, 3.2, .1, 1.62, 40, .12), (3.9, 3.5, 0, 1.79, 34, .12), (2.6, 2.7, .2, 1.18, 70, .22), (2.8, 2.5, .6, 1.1, 45, .2),
-         (2.5, 2.5, .2, 1.1, 30, .26), (3.7, 2.7, .3, 1.24, 55, .14), (2.2, 2.3, .4, 1.1, 25, .18), (3.1, 3.2, .2, 1.1, 60, .24), (3.1, 2.6, 0, 1.1, 38, .15), (3.7, 3.3, .4, 1.51, 66, .2)]
+BROWS = [(3.2, 2.8, .1, 1.1, 62, .16), (3.5, 3.2, .2, 1.66, 40, .1), (3.5, 3.2, 0, 1.62, 40, .12), (3.9, 3.5, 0, 1.79, 34, .12), (2.6, 2.7, .1, 1.18, 70, .22), (2.8, 2.5, .3, 1.1, 45, .2),
+         (2.5, 2.5, .1, 1.1, 30, .26), (3.7, 2.7, .1, 1.24, 55, .14), (2.2, 2.3, .2, 1.1, 25, .18), (3.1, 3.2, .1, 1.1, 60, .24), (3.1, 2.6, 0, 1.1, 38, .15), (3.7, 3.3, .2, 1.51, 66, .2)]
 
 
 def brows():

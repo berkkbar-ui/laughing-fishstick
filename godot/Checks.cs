@@ -443,6 +443,8 @@ internal sealed class Stills : Checks
             int team = chance.Next(2);
             chosen = (Game.match.State == Phase.Goal ? Game.match.ScoringTeam : team) * 11 + chance.Next(11);
             (angle, near) = (chance.NextSingle() * Mathf.Tau, 1.2f + 1.6f * chance.NextSingle());
+            // Or else --who, as a replay sees him.
+            if (Game.Option("--who") is string who) (chosen, angle, near, until) = (int.Parse(who.Split(',')[now]), .45f, 4.6f, tick);
         }
         waiting = view switch { "goal" => Moment.Goal, "card" => Moment.Yellow, "corner" => Moment.Corner, "freekick" => Moment.Foul, "half" => Moment.HalfTime, "full" => Moment.FullTime, _ => Moment.KickOff };
         if (waiting != Moment.KickOff) Game.Prepare();
@@ -488,7 +490,7 @@ internal sealed class Stills : Checks
             float cheer = view == "joy" ? 2 : -1;
             // Eyes and head to the right and up, and lids shut as when heading.
             float[] look = [.. (Game.Option("--look") ?? "0,0,0").Split(',').Select(a => Mathf.DegToRad(float.Parse(a)))];
-            Game.cast.Stage(i => i == tick ? BodyFrame.Standing(Vector3.Zero, Mathf.Pi + view switch { "rear" => Mathf.Pi - .35f, "profile" => -1.40f, "front" or "eyes" => 0, _ => -.55f }) with { Cheer = cheer, Speed = cheer > 0 ? 1.6f : 0, Gaze = look[0], Nod = look[1], Contact = look[2] > 0 ? Touch.Header : Touch.None, Age = .02f } : hidden, new(-.5f, .11f, .1f), .5f);
+            Game.cast.Stage(i => i == tick ? BodyFrame.Standing(Vector3.Zero, Mathf.Pi + view switch { "rear" => Mathf.Pi - .35f, "profile" => -1.40f, "front" or "eyes" => -Mathf.DegToRad(float.Parse(Game.Option("--turn") ?? "0")), _ => -.55f }) with { Cheer = cheer, Speed = cheer > 0 ? 1.6f : 0, Gaze = look[0], Nod = look[1], Contact = look[2] > 0 ? Touch.Header : Touch.None, Age = .02f } : hidden, new(-.5f, .11f, .1f), .5f);
             if (face)
             {
                 // Level with his eyes, however tall he is, and in front of the middle of his head.
@@ -521,11 +523,19 @@ internal sealed class Stills : Checks
             "face" => (who.Forward * 1.15f + side * .25f, 1.68f, 26),
             "back" => (who.Forward * -3 + side * .9f, 1.7f, 36),
             "side" => (side * 3.6f, 1.05f, 38),
-            "someone" => (who.Forward.Rotated(Vector3.Up, angle) * near, 1.55f, 44),
+            "someone" => (who.Forward.Rotated(Vector3.Up, angle) * near, 1.55f, near > 3 ? 11 : 44),
             _ => (who.Forward * 3.2f + side * 1.1f, 1.25f, 36)
         };
+        if (view == "someone" && near > 3)
+        {
+            // As a replay sees him: his face, from a little to the side.
+            Game.camera.Position = who.Head + who.Facing.Rotated(Vector3.Up, angle) * near + Vector3.Up * .1f;
+            Game.camera.LookAt(who.Head + Vector3.Down * .02f);
+            Game.camera.Fov = 9;
+            return;
+        }
         Game.camera.Position = who.Position + at + Vector3.Up * height;
-        Game.camera.LookAt(who.Position + Vector3.Up * (view == "face" ? 1.62f : view == "someone" ? .75f + .7f / near : .95f));
+        Game.camera.LookAt(who.Position + Vector3.Up * (view == "face" ? 1.62f : view == "someone" ? near > 3 ? 1.52f : .75f + .7f / near : .95f));
         Game.camera.Fov = fov;
     }
 }
