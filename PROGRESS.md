@@ -4,7 +4,35 @@
 
 Written so that a fresh session can go on from this file and AGENTS.md alone. Targets are never lowered. Evidence is in the commits, the tests and the runs on GitHub.
 
-## The owner's latest decisions (the newest wins)
+## The owner's direction (26 December 2026, 00:31 in Istanbul; wins over everything below)
+**The goal is real-life realism.** It should look, move, sound and play like real football on television. FIFA 18 is the benchmark for the whole game, faces and TV
+presentation included; this replaces FIFA 21 in the older notes. Real life decides what is right: faces, bodies, movement, ball flight, light, sound, tactics. FIFA 18 decides
+the level to reach and how it should feel to play. "Good for a small project" is not enough. Say honestly where the game is still below it.
+
+**Research in detail before building.** Not from memory, no guessed numbers. For each area several good sources, compared, with the link, the finding and what it means here. Say
+what could not be found, and which blocked site to allow.
+- Faces: real proportions of men aged 19 to 26, front, three-quarter and side; what makes a face look 23 and not 14 or 40 (jaw, chin, cheeks, brow, eyes, skin); then how
+  FIFA 18's ordinary players without a face scan look close up and from the match camera.
+- Skin, eyes, hair: how real-time games render them, and what Godot 4.8 can do.
+- Movement: how real footballers sprint, brake, turn, shoot, tackle, fall and celebrate, and how FIFA 18 shows it.
+- Ball and play: real speeds, spin, bounce, shots, passes and goals per match, against ours.
+- Broadcast: real footage and FIFA 18: camera height and angle, cuts, replays, graphics, crowd, stadium light by day and at night.
+- Sound: crowd, ball, whistle, timing of the commentary.
+- `docs/fifa18.md` is the old research: check it, correct it, do not rely on it.
+- Then one short list: real life, FIFA 18, ours, how big the gap is, ranked by what a player notices most. Fix from the top. Research deeply, but build only what can be seen,
+  heard or felt.
+
+**How to judge the work.** Side by side with real photos or footage and FIFA 18, same angle and similar light; faces also three-quarter, in the match and in a replay, never only
+from the front. Would someone take this for a real person, or a real match, at first glance? If not, say why and what changes. "Better than before" is not enough. If an approach
+fails twice, change the approach, not the numbers. Show pictures or clips before a change is carried over to everything.
+
+**Still off limits.** Learn from FIFA and real people, but copy no EA assets, no real player's face, no real clubs or brands. Reference pictures never go in the repository. Match
+results stay deterministic, online matches stay in sync, Low gets no slower.
+
+**First answer, before building:** what was checked and what was false, the ranked list, whether the MakeHuman heads stay or what replaces them, what to cut from 0.4.0, what is
+needed from the owner. That the four newest faces are too childish and their proportions about right is only the last session's opinion: judge them anew from new pictures.
+
+## The owner's earlier decisions (the newest wins, where the direction above does not say otherwise)
 - Everything stays in 0.4.0, but without over-engineering: the rest in **2.5 to 5 hours of work from 16:50 UTC on 25 December**, spent on what a player sees or feels.
 - While working, run only the tests of what changed. Everything (tests, all systems, packaged games) once per finished area and once before the release.
 - New tests only for online play, saved data, match results or a bug that could come back. Looks, menus and models need a quick look at pictures.
