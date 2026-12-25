@@ -59,9 +59,8 @@ def skins(size=2048):
     scalp = head * (1 - ramp(.10, .21, blur(dark.mean(2), 4))) * np.clip(ramp(.10, .125, dy) + 1 - ramp(.785, .80, x), 0, 1)
     # The painted hairline leaves the temples bare. Draw one across the forehead, down the temples and in front of the ears.
     noise = np.random.default_rng(5).random((size, size))
-    ragged = soft(noise, 5)
-    ragged = (ragged - ragged.mean()) / ragged.std() * .0022
-    line = np.interp(dy, (0, .02, .045, .062, .076, .088, .097, .104, .112, .118), (.777, .778, .781, .787, .799, .815, .833, .843, .846, .838))
+    ragged = sum((a - a.mean()) / a.std() * far for a, far in ((soft(noise, 5), .0014), (soft(noise, 20), .0030)))
+    line = np.interp(dy, (0, .02, .045, .062, .076, .088, .097, .104, .112, .118), (.777, .777, .779, .783, .792, .808, .828, .841, .846, .838))
     scalp = np.where(dy < .118, head * (1 - ramp(-.006, .006, x - line + ragged)), scalp)
     # The painting is thin above the ears. Close the gaps, or the skin shows through short hair.
     closed = Image.fromarray(np.clip(scalp * 255, 0, 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(41)).filter(ImageFilter.MinFilter(41))
@@ -79,26 +78,39 @@ def skins(size=2048):
     within = lambda a, r, known: soft(a * known, r * size / 2048) / np.maximum(soft(known, r * size / 2048), 1e-4)
     scalp = np.where(sure > 0, scalp, np.where(np.abs(x - .74) < .13, within(scalp, 14, sure), scalp))
     near = lambda r: within(scalp, r, skin)
-    brow, taper = near(13), np.clip(near(58) * 1.55 - .55, 0, 1)
+    brow, taper = near(15), np.clip(near(58) * 1.55 - .55, 0, 1)
     depth = (brow + (np.minimum(taper, brow) - brow) * ramp(.092, .118, dy)) * np.asarray(sheet.filter(ImageFilter.MaxFilter(5)), float)
     lips = ramp(.045, .11, blur((light[..., 0] - light[..., 1]) - blur(light[..., 0] - light[..., 1], 80), 3)) * (np.hypot((x - .912) / .024, dy / .034) < 1)
     # The face lies sideways: mouth at (.912, .516), ears at .14 to each side, chin towards the right edge.
-    cheek = np.interp(dy, (0, .03, .045, .075, .105, .12), (.930, .925, .900, .885, .850, .835))
+    # The beard's upper edge runs over the lip, round the corner of the mouth and up to the ear in one line, and is softer than the lower one.
+    top = np.interp(dy, (0, .004, .012, .022, .034, .048, .062, .078, .094, .108, .120), (.893, .889, .8875, .891, .898, .902, .899, .890, .874, .852, .825))
     jaw = np.interp(dy, (0, .05, .09, .115, .125), (.966, .956, .928, .885, .84))
-    beard = ramp(-.006, .008, x - cheek) * ramp(-.004, .012, jaw - x) * (1 - ramp(.110, .124, dy))
-    moustache = ramp(.884, .890, x) * (1 - ramp(.897, .902, x)) * (1 - ramp(.030, .044, dy)) * ramp(.001, .005, dy)
-    corners = ramp(.026, .034, dy) * (1 - ramp(.044, .054, dy)) * ramp(.884, .892, x) * (1 - ramp(.93, .94, x))
-    beard = np.clip(beard + .9 * moustache + .8 * corners, 0, 1) * (1 - np.clip(lips * 2, 0, 1))
-    grain = blur(noise, .8)
-    grain = (grain - grain.mean()) / grain.std()
-    save("skin_masks.png", np.stack((depth, np.clip(beard * (.75 + .25 * grain), 0, 1), np.clip(lips, 0, 1)), -1)[::2, ::2])
+    beard = ramp(-.003, .009, x - soft(top, 6) + ragged * .5) * ramp(-.004, .014, jaw - x) * (1 - ramp(.110, .124, dy)) * (1 - np.clip(lips * 2, 0, 1))
+    # It is thin in the hollow under the lower lip, on either side of its middle.
+    beard *= 1 - .55 * np.exp(-((x - .932) / .006) ** 2 - ((dy - .017) / .009) ** 2)
+    save("skin_masks.png", np.stack((depth, np.clip(beard, 0, 1), np.clip(lips, 0, 1)), -1)[::2, ::2])
 
-    def even(c, bare):
-        """Calmer lips, and a scalp without the painted stubble: the game's shader adds the crop in the hair's colour."""
-        c = c * (1 - .25 * lips[..., None]) + .25 * lips[..., None] * blur(c, 24)
-        return c * (1 - scalp[..., None] * .75) + scalp[..., None] * .75 * np.array(bare)
-    fair, sallow, golden = even(first * .7 + older * .3, (.80, .60, .47)), even(second, (.78, .60, .47)), even(third, (.76, .60, .46))
-    deep, brown = even(dark, (.30, .19, .13)), even(dark * .5 + darker * .5, (.30, .19, .13))
+    # Where the skin around the lips is, and where that around the scalp: not the ears, which are red.
+    face = sure * (1 - np.clip(lips * 3, 0, 1)) * (x > .88) * (dy < .06)
+    bare = sure * (1 - ramp(.0, .06, scalp)) * head * (1 - (dy > .105) * (dy < .20) * (x < .90))
+    # The paintings have shaved hair at the temples, along the jaw and on the nape, which leaves grey skin. The blood gives the head one hue, and the change to
+    # the scalp takes two centimetres.
+    grey, edge = head * (1 - np.clip(lips * 3, 0, 1)) * (1 - ramp(.02, .008, np.hypot(x - .83, dy - .034))), ramp(.0, .5, np.maximum(scalp, soft(scalp, 24) * 1.4))
+    close, far = (np.clip(soft(bare, r) * 4, 0, 1)[..., None] for r in (12, 45))
+
+    def even(c):
+        """Lips closer to the skin around them, and a scalp without the painted stubble: the skin of the forehead and the neck runs on over it. The game's
+        shader adds the crop in the hair's colour."""
+        shine = c.mean(2, keepdims=True)
+        hue = np.average((c / np.maximum(shine, .02)).reshape(-1, 3), 0, (bare * (x < .95)).ravel())
+        c = c + (shine * hue - c) * (.55 * grey)[..., None]
+        spread = lambda r, known: np.stack([within(c[..., k], r, known) for k in range(3)], -1)
+        c = c + (spread(22, face) - c) * (.55 * lips)[..., None]
+        fill = np.average(c.reshape(-1, 3), 0, bare.ravel())
+        for r, share in ((45, far), (12, close)):
+            fill = fill + (spread(r, bare) - fill) * share
+        return c + (fill - c) * edge[..., None]
+    fair, sallow, golden, deep, brown = (even(c) for c in (first * .7 + older * .3, second, third, dark, dark * .5 + darker * .5))
     for i, (c, mix, gain, warm) in enumerate(((fair, 0, 1.0, 1.0), (sallow, .08, .99, 1.03), (golden, .30, .98, 1.05), (sallow, .55, 1.0, 1.05), (fair, .80, 1.02, 1.03), (deep, 1, 1.05, 1.0))):
         # Mix in linear light, where absorption adds up.
         c = np.exp(np.log(c ** 2.2 + .004) * (1 - mix) + np.log((brown if mix < 1 else deep) ** 2.2 + .004) * mix) ** (1 / 2.2) * gain
@@ -117,9 +129,43 @@ def skins(size=2048):
     save("skin_normal.jpg", n / np.linalg.norm(n, axis=-1, keepdims=True) * .5 + .5, quality=88)
 
 
-# The eyebrows of each face: half their height in millimetres near the nose and at the arch, how much they arch, and how thick the hair stands.
-BROWS = [(2.5, 2.2, .3, .75), (2.7, 2.3, .4, 1.1), (1.9, 1.5, .1, .55), (3.0, 2.8, 0, 1.25), (2.2, 2.1, .2, .85), (2.1, 1.9, .6, .8),
-         (1.8, 1.8, .2, .50), (2.8, 2.2, .3, 1.0), (1.7, 1.7, .4, .60), (2.6, 2.4, .2, 1.0), (2.3, 2.0, 0, .70), (2.9, 2.5, .4, 1.15)]
+def hairs(size=512):
+    """24 mm of skin, without a seam: whiskers of three millimetres (red), hairs of a hairline, eight millimetres long (green), and pores (blue). A hair is
+    the brighter the earlier it grows, so that a share s of the skin is covered where the picture is above 1 - s."""
+    chance, fine, out = np.random.default_rng(12), 2, []
+    for count, long, wide, spread in ((2600, 3.0, .13, 24), (1500, 8, .10, 11)):
+        dot = size * fine / 24
+        im = Image.new("L", (size * fine, size * fine))
+        pen = ImageDraw.Draw(im)
+        for i in range(count):
+            x, y, angle, bend = chance.random() * size * fine, chance.random() * size * fine, math.radians(chance.normal(0, spread)), math.radians(chance.normal(0, 14))
+            steps, length = 6, long * chance.uniform(.55, 1.2) * dot
+            line = [(x, y)]
+            for k in range(steps):
+                line.append((line[-1][0] + math.cos(angle) * length / steps, line[-1][1] + math.sin(angle) * length / steps))
+                angle += bend / steps
+            bright = 25 + int(230 * i / count)
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for k in range(steps):
+                        pen.line([(a + dx * size * fine, b + dy * size * fine) for a, b in line[k:k + 2]], bright, max(1, round(wide * dot * (1.25 - .8 * k / steps))))
+        a = np.asarray(im.resize((size, size), Image.LANCZOS), float)
+        a = a + chance.random(a.shape) * .5
+        rank = np.empty(size * size)
+        rank[np.argsort(a.ravel())] = np.linspace(0, 1, size * size)
+        out.append(np.where(a > 6, rank.reshape(size, size), 0))
+    # Pores lie four to a millimetre, no two alike.
+    noise = np.random.default_rng(13).random((size, size))
+    wrap = lambda a, r: soft(a, r)
+    pore = wrap(noise, 1.5) - wrap(noise, 4.5)
+    out.append(np.clip(-pore / pore.std() * .5 - .15, 0, 1))
+    save("hairs.png", np.stack(out, -1))
+
+
+# The eyebrows of each face: half their height in millimetres near the nose and at the arch, how much they arch, how thick the hair stands, how upright the
+# first hairs grow, in degrees, and over what share of the brow it begins.
+BROWS = [(2.4, 2.1, .3, .80, 62, .16), (2.6, 2.2, .4, 1.0, 40, .10), (2.6, 2.2, .1, 1.0, 50, .18), (2.8, 2.5, 0, 1.1, 34, .12), (2.0, 2.0, .2, .85, 70, .22), (2.1, 1.8, .6, .75, 45, .20),
+         (1.9, 1.8, .2, .60, 30, .26), (2.8, 2.0, .3, .9, 55, .14), (1.7, 1.7, .4, .62, 25, .18), (2.3, 2.3, .2, .8, 60, .24), (2.3, 1.9, 0, .72, 38, .15), (2.8, 2.4, .4, 1.1, 66, .20)]
 
 
 def brows():
@@ -127,20 +173,21 @@ def brows():
     sheet, chance = Image.new("L", (1024, 1024)), np.random.default_rng(8)
     wide, high, fine = 512, 128, 4
     along, across = wide * fine / 46, high * fine / 13
-    for number, (inner, arch, bow, dense) in enumerate(BROWS):
+    for number, (inner, arch, bow, dense, stand, begin) in enumerate(BROWS):
         cell = Image.new("L", (wide * fine, high * fine))
         pen = ImageDraw.Draw(cell)
-        for _ in range(int(620 * dense)):
-            t, s = chance.random() ** 1.15, chance.uniform(-1, .8)
+        for _ in range(int(720 * dense)):
+            t, s = chance.random() ** 1.05, chance.uniform(-1, .8)
             # It begins softly, is fullest between the nose and the arch and runs out in a point.
-            half = np.interp(t, (0, .08, .25, .60, 1), (inner * .75, inner, inner, arch, .35))
-            if chance.random() > np.interp(t, (0, .10, .8, 1), (.35, 1, 1, .7)):
+            half = np.interp(t, (0, begin, .32, .60, 1), (inner * .55, inner * .9, inner, arch, .35))
+            if chance.random() > np.interp(t, (0, begin * .5, begin * 1.4, .8, 1), (.06, .30, 1, 1, .6)):
                 continue
-            x, y = 3 + 39 * t, s * half + bow * math.sin(math.pi * min(t / .62, 1) / 2) - bow / 2
+            x, y = 3 + 39 * t + chance.normal(0, .5), s * half + bow * math.sin(math.pi * min(t / .62, 1) / 2) - bow / 2
             # At the nose the hairs stand up. Further out the lower ones rise and the upper ones fall, so that they meet in the line of the brow.
-            angle = math.radians(np.interp(t, (0, .12, .35, 1), (82, 52, 18, 2)) - s * np.interp(t, (.05, .35), (6, 22)) + chance.normal(0, 7))
-            length, bright = chance.uniform(.7, 1.15) * np.interp(t, (0, .2, 1), (4.2, 5.6, 4.0)), int(chance.uniform(130, 255))
-            for step, width in enumerate((5, 5, 4, 3, 2)):
+            angle = math.radians(np.interp(t, (0, .12, .35, 1), (stand + 12, stand, 18, 2)) - s * np.interp(t, (.05, .35), (6, 22)) + chance.normal(0, np.interp(t, (0, .3), (17, 7))))
+            length = chance.uniform(.6, 1.15) * np.interp(t, (0, .2, 1), (2.8, 5.0, 4.0))
+            bright = int(chance.uniform(120, 255) * np.interp(t, (0, begin * 1.5), (.55, 1)))
+            for step, width in enumerate((4, 4, 3, 3, 2)):
                 to = x + math.cos(angle) * length / 5, y + math.sin(angle) * length / 5
                 pen.line([(x * along, high * fine / 2 - y * across), (to[0] * along, high * fine / 2 - to[1] * across)], int(bright * (1 - .12 * step)), width)
                 x, y = to
@@ -318,5 +365,5 @@ def concrete(size=1024):
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    skins(), brows(), kits(), boots(), concrete()
+    skins(), hairs(), brows(), kits(), boots(), concrete()
     print(sum(f.stat().st_size for f in OUT.iterdir() if f.suffix in (".png", ".jpg")) // 1024, "KiB")

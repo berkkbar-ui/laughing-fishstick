@@ -36,9 +36,9 @@ void fragment() {
 	// Too small to see: the share of the layer that is covered instead.
 	float blurred = smoothstep(1.02, .84, layer / top);
 	float cover = mix(strand, blurred, smoothstep(.45, 1.3, length(fwidth(grid))));
-	// Towards the hairline there are fewer hairs, until single ones stand on the skin.
+	// Towards the hairline there are fewer hairs. The last centimetre is short ones that lie on the skin: see scalp in skin.gdshader.
 	float line = texture(masks, UV2).r;
-	cover *= mix(step(h.z, smoothstep(.10, .85, line)), smoothstep(.10, .85, line), smoothstep(.45, 1.3, length(fwidth(grid))));
+	cover *= mix(step(h.z, smoothstep(.40, .92, line)), smoothstep(.40, .92, line), smoothstep(.45, 1.3, length(fwidth(grid))));
 	ALPHA = clamp(cover, 0., 1.);
 	ALPHA_SCISSOR_THRESHOLD = .45;
 	ALPHA_ANTIALIASING_EDGE = .3;

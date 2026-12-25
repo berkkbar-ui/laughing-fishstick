@@ -882,6 +882,7 @@ internal sealed partial class Athlete
         var d = rig.At[Bone.Leg(leg)] - rig.At[Bone.Thigh(leg)];
         return Mathf.Atan2(-d.Z, -d.Y);
     }
+    public Vector3 Head => body.ToGlobal(rig.At[Bone.Head]);
     public Vector3 ChestAt => body.ToGlobal(rig.At[Bone.Chest]);
     public Vector3 ToeAt(int leg) => body.ToGlobal(rig.Toe(leg));
     public Vector3 AnkleAt(int leg) => body.ToGlobal(rig.At[Bone.Foot(leg)]);
