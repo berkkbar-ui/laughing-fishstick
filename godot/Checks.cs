@@ -166,7 +166,9 @@ internal sealed class Meet : Checks
 
     public override void Stepped(Match match)
     {
-        if (line!.Waiting) waits++;
+        // The first tick can come before the first picture.
+        var line = Game.online.Line!;
+        if (line.Waiting) waits++;
         trip = Math.Max(trip, line.Trip);
         if (match.Tick != leave) return;
         GD.Print($"PASS left on purpose at tick {match.Tick}");

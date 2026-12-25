@@ -8,7 +8,6 @@ on:
       host: { description: "Runner of the one who opens the match", default: ubuntu-24.04 }
       guest: { description: "Runner of the one who joins", default: windows-2025 }
       run: { description: "ID of a run of Build whose packaged games then play each other (empty: none)", default: "" }
-      first: { description: "Arguments for the first match of the packaged games. With --alone it must fail, which proves that a failure shows", default: "" }
 
 permissions:
   contents: read
@@ -134,13 +133,12 @@ jobs:
         run: |
           game=$(bash tools/unpack.sh)
           # Bash ends the step at the first command that fails, also when the program only crashes while closing.
-          timeout 1500 "$game" --headless -- --meet=$ROLE:$CODE-1 $FIRST
+          timeout 1500 "$game" --headless -- --meet=$ROLE:$CODE-1
           echo "PASS the first match ended with exit code 0"
           timeout 1500 "$game" --headless -- --meet=$ROLE:$CODE-2 $THEN
           echo "PASS the second match ended with exit code 0"
         env:
           ROLE: ${{ matrix.role }}
-          FIRST: ${{ inputs.first }}
           THEN: ${{ matrix.then }}
           CODE: ${{ github.run_id }}-${{ github.run_attempt }}
           EOS_SDK_TOKEN: ${{ secrets.EOS_SDK_TOKEN }}

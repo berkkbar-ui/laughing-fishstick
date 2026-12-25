@@ -93,7 +93,8 @@ real cause of each mended. What touches online play or could hide a failed test 
 loosened, and match checksums stay the same (a change that has to alter them is named to the owner).
 
 Before more online matches:
-- [ ] Y1 `epic.yml`, "Play each other": `game && echo` hid a failure of the first match. Each game stands on a line of its own; **proof: a first match that fails on purpose**.
+- [x] Y1 `epic.yml`, "Play each other": `game && echo` hid a failure of the first match. Each game stands on a line of its own. **Proof: run 51813897717, whose first match
+  failed on purpose**: the step ended red there on both machines, and the second match never began. The same run showed an exception of the check itself, mended too.
   No run of the packaged game from before counts towards O2 or O3
 - [x] Y2 `epic.yml`, the check of the SDK's files: the same fault, only the last file counted
 - [x] Y3 `build.yml` went on when Epic's SDK failed to download and made a game without online play. Now the build fails. Without a token (a pull request from a fork) it still builds without
