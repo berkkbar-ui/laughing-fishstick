@@ -40,7 +40,7 @@
 - Four cameras, television, close, high and behind the goal, each with its height and zoom.
 - Close-ups at fouls, offsides, missed chances and saves. Half-time and full time show the best moments again.
 - A squad screen with every stat of every player, where players change places and roles. The line-ups show positions and ratings.
-- New menus: pages in tabs along the top, both teams side by side with their captains between them, tiles for the match, and hints for keyboard or controller, whichever was used last. The match can be watched behind the pause page, next to its figures.
+- New menus: a home screen in the colours of your club, both teams side by side with their captains in a studio, and hints for keyboard or controller, whichever was used last. The game remembers what you have changed about each club. The match can be watched behind the pause page, next to its figures.
 - Colours that also people with colour blindness can tell apart, for the menus, the markers and the clubs' shirts, with a sign of its own for each team. All text stands out from what is behind it by at least 4.5 to 1.
 - New scoreboard and radar, and settings with three levels of picture quality, full screen, vertical sync and a frame rate display.
 

@@ -23,6 +23,8 @@ namespace FootballSim
         public bool Throwing => restartKind == Phase.Throw;
         // Where the taker stands and which way he faces before the kick, and how far up the pitch a throw-in was given.
         V takeSpot, takeFace;
+        // Since when the ball may be played.
+        int placed;
         float throwSpot;
         // What follows a stopped foul.
         V nextSpot;
@@ -136,6 +138,10 @@ namespace FootballSim
             taker.Velocity = default;
         }
 
+        // Whoever has not taken a dead ball after this time has it taken by the computer, so that nobody can keep the other one waiting.
+        const int TimeToKick = 15 * 120;
+        bool Overdue => setPiece && Tick > placed + TimeToKick;
+
         // The time before a restart: everyone walks or jogs to his place. Play goes on from the next tick.
         void Resume(Command? home, Command? away)
         {
@@ -162,6 +168,7 @@ namespace FootballSim
             if (State is Phase.KickOff or Phase.Throw || Dist(taker.P, takeSpot) > 1) Place(taker);
             State = Phase.Play;
             pause = 0;
+            placed = Tick;
             // The taker starts in possession of the dead ball.
             Carrier = Last;
             taker.Decision = Tick + (Shooting ? 110 : 45);

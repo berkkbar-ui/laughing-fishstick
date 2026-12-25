@@ -260,7 +260,7 @@ namespace FootballSim
                 p.Decision = Math.Min(p.Decision, Tick + 45);
             }
             // With somebody at the controls of his team, the taker waits for the call.
-            if (setPiece && (routine.Running || sides[p.Team].Manned)) return c;
+            if (setPiece && (routine.Running || sides[p.Team].Manned && !Overdue)) return c;
             if (Tick < p.Decision)
             {
                 if (p.Holding || setPiece) return c;

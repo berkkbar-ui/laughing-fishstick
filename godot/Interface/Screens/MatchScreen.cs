@@ -4,10 +4,17 @@ using FootballSim;
 internal sealed class MatchScreen(Menu menu) : Screen(menu)
 {
     private const float Band = 690;
-    private readonly TeamCard home = new(menu, 0, Left, "Home"), away = new(menu, 1, Right - TeamCard.Width, "Away");
-    public override float Cover => 0;
+    private readonly TeamCard home = new(menu, () => (menu.Fixture, 0), Left, "Home", 0), away = new(menu, () => (menu.Fixture, 1), Right - TeamCard.Width, "Away", 1);
     // Kick off, so that one press is enough.
     public override int First => 2;
+
+    // Online both may have the same club. Here there are two.
+    public override void Opened()
+    {
+        if (Fixture.Teams[0].Club != Fixture.Teams[1].Club) return;
+        Fixture.Send(1, Fixture.Known(Club.Unlike(Fixture.Teams[0].Club)));
+        Menu.Changed();
+    }
 
     public override void Build()
     {

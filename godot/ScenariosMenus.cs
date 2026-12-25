@@ -28,7 +28,7 @@ internal sealed partial class Scenarios
         Game.AddChild(layer);
         menu = new Menu(layer, chosen, kept, new Online(chosen));
         Forget();
-        Tabs();
+        Homes();
         ChangeSquads();
         Pauses();
         ChangeSettings();
@@ -41,7 +41,10 @@ internal sealed partial class Scenarios
         // The menu and the scenes before a match are drawn, with people in them who have not been seen before.
         Game.Enter(Game.Stage.Menu);
         Game.Picture(0, 0);
-        bool stands = Game.camera.Position.Y > 1 && Game.cast.People[9].Shown && !Game.cast.People[1].Shown;
+        Check(Game.GetViewport().Disable3D, "nothing but the menu is drawn on the first page");
+        Game.menu.Enter(Menu.Page.Setup);
+        Game.Picture(0, 0);
+        bool stands = !Game.GetViewport().Disable3D && Game.camera.Position.Y > 1 && Game.cast.People[9].Shown && !Game.cast.People[1].Shown;
         Game.Enter(Game.Stage.Intro);
         for (Game.StageTime = 0; Game.StageTime < Parade.Length - .1; Game.StageTime += .5)
         {
@@ -59,27 +62,31 @@ internal sealed partial class Scenarios
         Check(Game.stage == Game.Stage.Menu && Game.menu.Notice.Contains("went wrong"), "a failure leads back to the menu");
     }
 
-    private void Tabs()
+    private void Homes()
     {
         bool started = false;
         menu.Start = () => started = true;
-        menu.Open(Menu.Page.Setup);
+        menu.Open(Menu.Page.Home);
         Pad(JoyButton.A);
-        Check(started, "kick off is the first choice");
-        Menu.Page[] order = [Menu.Page.Online, Menu.Page.Squad, Menu.Page.Settings, Menu.Page.Setup];
-        Check(order.All(page => { Pad(JoyButton.RightShoulder); return menu.Now == page; }) && order.Reverse().Skip(1).All(page => { Press(Key.Q); return menu.Now == page; }),
-            "the shoulder buttons and Q and E go through the pages");
-        Press(Key.Escape);
-        Check(menu.Now == Menu.Page.Setup, "Escape leads from each of them to the first");
+        Check(menu.Now == Menu.Page.Setup && menu.RowName == "Kick off" && !started, "the first page leads to the match");
+        Pad(JoyButton.A);
+        Check(started, "which begins with the second press");
         Press(Key.Up);
         Check(menu.RowName is "Home squad" or "Away squad", $"up from kick off lead the teams: {menu.RowName}");
-        for (int i = 0; i < 3; i++) Press(Key.Up);
-        Check(menu.RowName == "Play", $"and further up the tabs: {menu.RowName}");
-        Press(Key.Right);
-        Press(Key.Enter);
-        Check(menu.Now == Menu.Page.Online, "which Enter opens");
+        // Each choice with either of the two, and back again.
+        foreach (var (row, page) in new[] { ("Kick off", Menu.Page.Setup), ("Play online", Menu.Page.Online), ("Settings", Menu.Page.Settings) })
+            foreach (bool pad in new[] { true, false })
+            {
+                menu.Open(Menu.Page.Home);
+                for (int i = 0; i < menu.Rows && menu.RowName != row; i++) if (pad) Pad(JoyButton.DpadDown); else Press(Key.Down);
+                if (pad) Pad(JoyButton.A); else Press(Key.Enter);
+                bool there = menu.Now == page;
+                if (pad) Pad(JoyButton.B); else Press(Key.Escape);
+                Check(there && menu.Now == Menu.Page.Home, $"{row} opens and closes with {(pad ? "a pad" : "the keyboard")}");
+            }
+        Check(menu.Rows == 3, "a squad is changed where a match begins, and nowhere else");
         // Whatever can be reached with a mouse can be reached with the arrows.
-        foreach (var page in new[] { Menu.Page.Setup, Menu.Page.Online, Menu.Page.Squad, Menu.Page.Settings, Menu.Page.Keys, Menu.Page.Pause, Menu.Page.Result })
+        foreach (var page in new[] { Menu.Page.Home, Menu.Page.Setup, Menu.Page.Online, Menu.Page.Squad, Menu.Page.Settings, Menu.Page.Keys, Menu.Page.Pause, Menu.Page.Result })
         {
             menu.Open(page);
             int rows = menu.Rows, tried = 0;
@@ -135,8 +142,6 @@ internal sealed partial class Scenarios
         Pad(JoyButton.DpadDown);
         Pad(JoyButton.A);
         Check(menu.Now == Menu.Page.Settings, "settings open from pause");
-        Pad(JoyButton.RightShoulder);
-        Check(menu.Now == Menu.Page.Settings, "without the pages of the main menu");
         Pad(JoyButton.B);
         Check(menu.Now == Menu.Page.Pause && !resumed, "B goes back one page");
         Pad(JoyButton.B);
@@ -198,17 +203,22 @@ internal sealed partial class Scenarios
     private void Remembers()
     {
         var match = new Fixture { TwoPlayers = true, Half = 3, Level = 0, Hour = 1 };
-        match.Teams[0] = Lineup.Of(2, Shape.ThreeFiveTwo).Swap(3, 9).Swap(1, 9);
-        match.Teams[0] = match.Teams[0].With(9, Roles.Of(Positions.Line(match.Teams[0].Position(9)))[^1]);
-        match.Teams[1] = Lineup.Of(3);
+        // A club that does not play today was changed before.
+        var before = Lineup.Of(1).Swap(2, 5);
+        match.Send(0, before);
+        kept.Remember(match);
+        var team = Lineup.Of(2, Shape.ThreeFiveTwo).Swap(3, 9).Swap(1, 9);
+        match.Send(0, team.With(9, Roles.Of(Positions.Line(team.Position(9)))[^1]));
+        match.Send(1, Lineup.Of(3));
+        Check(match.Known(1) == before, "another club, and the one before is still as it was changed");
         kept.Remember(match);
         var (recalled, fresh) = (new Fixture(), new Settings(first, second) { Path = Kept });
         fresh.Load();
         fresh.Recall(recalled);
-        Check(recalled.Teams[0].Equals(match.Teams[0]) && recalled.Teams[1].Equals(match.Teams[1]) && (recalled.TwoPlayers, recalled.Half, recalled.Level, recalled.Hour) == (true, 3, 0, 1),
-            "clubs, line-ups and the kind of match are remembered");
+        Check(recalled.Teams[0].Equals(match.Teams[0]) && recalled.Teams[1].Equals(match.Teams[1]) && recalled.Known(1).Equals(before) && (recalled.TwoPlayers, recalled.Half, recalled.Level, recalled.Hour) == (true, 3, 0, 1),
+            "the kind of match and the line-up of every club are remembered");
         using (var damaged = FileAccess.Open(Kept, FileAccess.ModeFlags.Write))
-            damaged.StoreString("[game]\nquality=77\nassist=-3\ncrowd=9.0\n[match]\nhalf=\"x\"\nlevel=99\n[home]\nclub=12\nshape=-1\nplayers=PackedInt32Array(40, 3, 3)\nroles=PackedInt32Array(-1, 500)\n");
+            damaged.StoreString("[game]\nquality=77\nassist=-3\ncrowd=9.0\n[match]\nhalf=\"x\"\nlevel=99\nhome=12\n[HBR]\nshape=-1\nplayers=PackedInt32Array(40, 3, 3)\nroles=PackedInt32Array(-1, 500)\n");
         fresh = new Settings(first, second) { Path = Kept };
         fresh.Load();
         fresh.Recall(recalled = new Fixture());
@@ -220,12 +230,11 @@ internal sealed partial class Scenarios
     {
         bool closed = false, left = false;
         (menu.Close, menu.Quit) = (() => closed = true, () => left = true);
-        menu.Open(Menu.Page.Setup);
-        Point("Quit");
-        Pad(JoyButton.A);
+        menu.Open(Menu.Page.Home);
+        Pad(JoyButton.B);
         Check(!closed && menu.Now == Menu.Page.Ask && menu.RowName == "Stay", "the game asks before it closes, and the first answer is to stay");
         Pad(JoyButton.A);
-        Check(!closed && menu.Now == Menu.Page.Setup, "staying leads back");
+        Check(!closed && menu.Now == Menu.Page.Home, "staying leads back");
         Press(Key.Escape);
         Point("Quit the game");
         Press(Key.Enter);
@@ -256,6 +265,7 @@ internal sealed partial class Scenarios
         Check(Palette.Apart(Palette.Accent, Palette.Warning) >= .2f, $"good and bad are {Palette.Apart(Palette.Accent, Palette.Warning):F2} apart");
         Check(Palette.Apart(Palette.Yellow, Palette.Red) >= .2f, $"the two cards are {Palette.Apart(Palette.Yellow, Palette.Red):F2} apart");
         Check(Palette.Apart(Palette.Markers[0], Palette.Markers[1]) >= Club.Alike, $"the markers of two players are {Palette.Apart(Palette.Markers[0], Palette.Markers[1]):F2} apart");
+        foreach (var club in Club.All) Check(Palette.Contrast(club.Print, club.Shirt) >= 4.5f, $"the name of {club.Name} on its shirt: contrast {Palette.Contrast(club.Print, club.Shirt):F1}");
         for (int home = 0; home < Club.All.Length; home++)
             for (int away = 0; away < Club.All.Length; away++)
             {

@@ -21,6 +21,8 @@ internal sealed class SquadScreen(Menu menu) : Screen(menu)
             int place = i;
             Rows.Add(new(new(Left, From + i * (High + 4), List, High), "", Look.Bare, () => Pick(place), d => Reassign(place, d)));
         }
+        // Before a match against a friend there is only the player's own team, and it is good to know how far the friend is.
+        if (Menu.Online.Busy) return;
         Choice(Left, Top + 10, List, 56, "Team", () => $"{Fixture.Club(Side).Name}, {(Side == 0 ? "home" : "away")}", _ => { Side = 1 - Side; moving = -1; });
     }
 
@@ -31,7 +33,7 @@ internal sealed class SquadScreen(Menu menu) : Screen(menu)
         else if (moving < 0) moving = place;
         else
         {
-            Fixture.Teams[Side] = Team.Swap(moving, place);
+            Fixture.Send(Side, Team.Swap(moving, place));
             moving = -1;
             Menu.Changed();
         }
@@ -40,9 +42,12 @@ internal sealed class SquadScreen(Menu menu) : Screen(menu)
     private void Reassign(int place, int by)
     {
         var roles = Roles.Of(Positions.Line(Team.Position(place)));
-        Fixture.Teams[Side] = Team.With(place, roles[Turned(roles.IndexOf(Team.Roles[place]), by, roles.Length)]);
+        Fixture.Send(Side, Team.With(place, roles[Turned(roles.IndexOf(Team.Roles[place]), by, roles.Length)]));
         Menu.Changed();
     }
+
+    private bool friend;
+    public override bool Stale() => friend != (friend = Menu.Online.Room?.TheyAreReady == true);
 
     public override bool Back()
     {
@@ -54,6 +59,11 @@ internal sealed class SquadScreen(Menu menu) : Screen(menu)
     public override void Over()
     {
         for (int i = 0; i < 11; i++) Man(i);
+        if (Menu.Online.Room is Room room)
+        {
+            Paint.Text(Club.All[Team.Club].Name.ToUpperInvariant(), Left, Top + 54, 44, Palette.Ice, 0, Painter.Bold);
+            Paint.Text(room.TheyAreReady ? "Your friend is ready" : "Your friend is editing", Left + List, Top + 50, 26, room.TheyAreReady ? Palette.Accent : Palette.Muted, -1);
+        }
         int place = Math.Min(Menu.Cursor, 10);
         Paint.Box(Pitch, Top + 10, Right - Pitch, 232, Palette.Panel, 6);
         Paint.Formation(Fixture, Side, Pitch + 12, Top + 22, Right - Pitch - 24, 208, place);

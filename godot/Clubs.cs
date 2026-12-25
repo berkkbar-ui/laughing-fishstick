@@ -34,6 +34,9 @@ internal sealed record Club(string Short, Color Shirt, Color Shorts, Color Secon
     private static readonly (bool Change, Color Home, Color Away)[,] Strips = Choose();
     public static (bool Change, Color Home, Color Away) Strip(int home, int away) => Strips[home, away];
 
+    // The next club against which neither side has to change its shirts.
+    public static int Unlike(int club) => Enumerable.Range(1, All.Length).Select(i => (club + i) % All.Length).First(other => !Strips[club, other].Change && !Strips[other, club].Change);
+
     private static (bool, Color, Color)[,] Choose()
     {
         var result = new (bool, Color, Color)[All.Length, All.Length];
@@ -58,6 +61,12 @@ internal sealed class Fixture
     public static readonly int[] HalfMinutes = [3, 4, 5, 6];
     public static readonly string[] Shapes = ["4-3-3", "4-4-2", "3-5-2"], Levels = ["Beginner", "Amateur", "Professional", "World Class"];
     public readonly Lineup[] Teams = [Lineup.Of(0), Lineup.Of(1)];
+    // Each club as it was last sent out, with everything that has been changed about it.
+    private readonly Lineup?[] known = new Lineup?[global::Club.All.Length];
+    public Lineup Known(int club) => known[club] ?? Lineup.Of(club);
+    public void Send(int side, Lineup team) => Teams[side] = known[team.Club] = team;
+    // Remember a club that does not play now.
+    public void Keep(Lineup team) => known[team.Club] = team;
     public bool TwoPlayers;
     // The side of the person at this machine. When two play at it, the other side is the second one's.
     public int Seat;
@@ -82,9 +91,6 @@ internal sealed class Fixture
         (fixture.Teams[0], fixture.Teams[1]) = (setup.Home, setup.Away);
         return fixture;
     }
-
-    // The setup of a match against somebody on another machine, who names his own team. Everyone's team-mates are Professional.
-    public MatchSetup Offer(uint seed) => new(seed, Teams[0], Teams[1], HalfMinutes[Half] * 60, true, 2, 2);
 
     // The level is the opponent's. Against the CPU the player's own team-mates stay at Professional.
     public Match Kickoff(uint seed) =>

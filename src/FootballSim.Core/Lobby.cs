@@ -117,6 +117,14 @@ namespace FootballSim
             if (signedIn) Stage = LobbyStage.Ready;
         }
 
+        // The guest has gone. The host waits on in the same lobby, where the same code leads.
+        public void Await()
+        {
+            if (!Hosting || !Alone) return;
+            service.Disconnect(other!);
+            (other, Channel, Alone, Stage) = (null, null, false, LobbyStage.Waiting);
+        }
+
         public void Dispose()
         {
             Leave();

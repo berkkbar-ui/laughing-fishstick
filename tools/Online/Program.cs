@@ -148,7 +148,16 @@ bool Play()
     {
         bool poor = number % 4 == 0, last = number > matches;
         IChannel line = poor ? new Poor(player.Channel!, clock, number) : player.Channel!;
-        var match = host ? new Netplay(line, new MatchSetup((uint)number, Lineup.Of(number % 4), Lineup.Of(0), 180, false, 2, 2)) : new Netplay(line, guest: Lineup.Of(number / 4 % 4));
+        // Both change their minds a few times before each is ready.
+        var room = new Room(line, host, Lineup.Of(number % 4), 180, (uint)number);
+        for (int change = 0; change < 5; change++)
+        {
+            room.Say(change % 2 == 1);
+            room.Choose(Lineup.Of((number + change) % 4).Swap(1 + change, 9 - change), 180);
+            Until(() => { room.Tick(); return room.Match != null; }, .3);
+        }
+        room.Say(true);
+        if (!Until(() => { room.Tick(); return room.Match != null || room.Refused; }, 120) || room.Match is not Netplay match) return Failed($"agree on match {number}, silent for {room.Silence:F0} s") == 0;
         double begun = clock.Elapsed.TotalSeconds, pace = 120 * (poor ? 1 : 4), trip = 0;
         long due = 0;
         int waits = 0, after = 0;

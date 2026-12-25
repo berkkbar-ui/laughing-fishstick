@@ -10,14 +10,19 @@ using System.Linq;
 // half a second over every answer.
 internal sealed partial class Scenarios
 {
-    private sealed class Opponent
+    internal sealed class Opponent
     {
         public readonly Wan Wan = new(9, 6, .05, 5);
         public readonly SlowLobbies Service = new(12, 18, 7);
         public readonly Lobby Lobby;
         public Lineup Team = Lineup.Of(2);
+        // Whether he is ready as soon as he sees us.
+        public bool Ready;
         private readonly Monkey hands = new(4);
         private Netplay? line;
+
+        public Room? Room { get; private set; }
+        public Netplay? Match => line;
 
         public Opponent()
         {
@@ -25,21 +30,31 @@ internal sealed partial class Scenarios
             Lobby.SignIn();
         }
 
-        // Once more with the same player. As the host he offers a match of two minutes.
-        public void Again() => line = Lobby.Hosting ? new Netplay(Lobby.Channel!, new MatchSetup(8, Team, Lineup.Of(1), 60, false, 2, 2)) : new Netplay(Lobby.Channel!, guest: Team);
+        // After a match he comes back to the room.
+        public void Again(bool ready) => (line, Room, Ready) = (null, null, ready);
 
         // He goes without a word to the match.
         public void Leave()
         {
-            line = null;
+            (line, Room) = (null, null);
             Lobby.Leave();
         }
 
+        // As the host he offers a match of two minutes.
         public void Tick()
         {
             (Wan.Now, Service.Now) = (Wan.Now + 1, Service.Now + 1);
             Lobby.Tick();
-            if (Lobby.Channel == null) line = null; else if (line == null) Again();
+            Lobby.Await();
+            if (Lobby.Channel == null) (line, Room) = (null, null);
+            else if (line == null)
+            {
+                Room ??= new(Lobby.Channel, Lobby.Hosting, Team, 60, 8);
+                Room.Choose(Team, 60);
+                Room.Say(Ready);
+                Room.Tick();
+                line = Room.Match;
+            }
             line?.Advance(hands.Next());
         }
     }
@@ -71,13 +86,15 @@ internal sealed partial class Scenarios
             return done();
         }
 
-        // We open a match and somebody comes in.
-        Game.fixture.Teams[0] = Lineup.Of(2);
+        // From the first page to a code in three presses.
+        Game.fixture.Send(0, Lineup.Of(2));
+        var before = Game.fixture.Teams[0];
         Game.Enter(Game.Stage.Menu);
-        Press(Key.E);
-        Check(Game.menu.Now == Menu.Page.Online && Game.menu.RowName == "Open a match", "the menu leads to online play");
+        Press(Key.Down);
         Press(Key.Enter);
-        Check(Wait(() => online.Waiting) && online.Code.Length == Online.Length, $"a match is open under a code: {online.Code}. {online.Status}");
+        Check(Game.menu.Now == Menu.Page.Online && Game.menu.RowName == "Open a match", "the first page leads to online play");
+        Press(Key.Enter);
+        Check(Wait(() => online.Waiting) && Game.menu.Now == Menu.Page.Room && online.Code.Length == Online.Length && Game.menu.RowName == "Copy the code", $"three presses open a match under a code: {online.Code}. {online.Status}");
         Press(Key.Escape);
         Check(!online.Busy && Game.menu.Now == Menu.Page.Online, "it can be called off");
         // Several times in haste, while the service has not even answered.
@@ -91,8 +108,60 @@ internal sealed partial class Scenarios
         Wait(() => online.Waiting);
         Wait(() => false, 200);
         Check(foe.Service.Codes.SequenceEqual([online.Code]) && online.Waiting, $"only the last match can be found: {string.Join(", ", foe.Service.Codes)}");
-        foe.Lobby.Join(online.Code);
-        Check(Wait(() => Game.stage == Game.Stage.Live) && Game.playing.Seat == 0, "the match begins when the other one is there");
+
+        // Our friend comes, goes while both edit their squads, and comes again by the same code.
+        string code = online.Code;
+        bool Has(string row) { for (int i = 0; i < Game.menu.Rows; i++) { Game.menu.Hover(i); if (Game.menu.RowName == row) return true; } return false; }
+        for (int visit = 0; visit < 2; visit++)
+        {
+            Check(!Has("Club") && !Has("Formation") && !Has("Squad"), "before he is there nothing about the team can be changed");
+            Game.Picture(0, 0);
+            Check(Game.cast.People[9].Shown && !Game.cast.People[20].Shown, "his place is empty");
+            foe.Lobby.Join(code);
+            Check(Wait(() => online.Room?.Theirs != null && foe.Room?.Theirs != null) && Game.menu.Now == Menu.Page.Room && Game.menu.RowName == "Ready", "both see each other's team");
+            Game.Picture(0, 0);
+            Check(Game.cast.People[9].Shown && Game.cast.People[20].Shown, "a player of each stands in the studio");
+            Point("Squad");
+            Press(Key.Enter);
+            for (int i = 0; i < 8; i++) Press(Key.Down);
+            Press(Key.Enter);
+            Wait(() => false, 10);
+            foe.Team = foe.Team.Swap(2 + visit, 6);
+            Press(Key.Down);
+            Press(Key.Enter);
+            Check(Wait(() => foe.Room!.Theirs!.Equals(Game.fixture.Teams[0]) && online.Room!.Theirs!.Equals(foe.Team)) && !Game.fixture.Teams[0].Equals(before), "both edit their squads at once, and each sees what the other does");
+            before = Game.fixture.Teams[0];
+            if (visit > 0) break;
+            foe.Leave();
+            Check(Wait(() => online.Waiting) && online.Code == code && online.Trouble.Contains("has left") && Game.menu.Now == Menu.Page.Room, $"when he goes, the match stays open: {online.Trouble}");
+            Check(Game.fixture.Teams[0] == before, "and our squad stays as it is");
+        }
+        Press(Key.Escape);
+        Press(Key.Escape);
+        Check(Game.menu.Now == Menu.Page.Ask && Game.menu.RowName == "Stay", "nobody leaves his friend by accident");
+        Press(Key.Enter);
+
+        // Ready locks the squad. It can be taken back until the other one is ready too.
+        Point("Ready");
+        Press(Key.Enter);
+        Check(Wait(() => foe.Room!.TheyAreReady && Game.menu.RowName == "Edit again") && !Has("Club") && !Has("Squad"), "ready locks the squad, and the friend sees it");
+        Point("Edit again");
+        Press(Key.Enter);
+        Check(Wait(() => !foe.Room!.TheyAreReady) && Has("Club"), "it can be taken back");
+        Press(Key.Right);
+        Check(Wait(() => foe.Room!.Theirs!.Club == 3), "and the friend sees another club at once");
+        Point("Club");
+        Press(Key.Left);
+        Check(Game.fixture.Teams[0] == before, "the first club comes back as it was changed");
+        foe.Ready = true;
+        Check(Wait(() => online.Room!.TheyAreReady) && !Wait(() => Game.stage != Game.Stage.Menu, 300), "the match waits until both are ready");
+        Point("Ready");
+        Press(Key.Enter);
+        Check(Wait(() => Game.stage == Game.Stage.Live) && Game.playing.Seat == 0, "and then it begins");
+        // The first word of the match needs a moment to get there.
+        for (int i = 0; i < 120 && foe.Match == null; i++) Drive(1, draw: false);
+        Check(foe.Match!.Setup is { } setup && setup.Home.Equals(before) && setup.Away.Equals(foe.Team) && setup.Home.Equals(online.Line!.Setup.Home) && setup.Away.Equals(online.Line.Setup.Away),
+            "with the same two squads on both machines, as each has left his");
         Check(!Game.playing.Club(0).Shirt.IsEqualApprox(Game.playing.Club(1).Shirt) && Game.playing.Club(0).Name == Game.playing.Club(1).Name, "visitors of the same club wear other colours");
         Correct(foe.Wan);
 
@@ -113,31 +182,59 @@ internal sealed partial class Scenarios
         Check(online.Line != null && Game.menu.Now == Menu.Page.Ask, "leaving is asked about first");
         Point("Leave");
         Press(Key.Enter);
-        Check(Game.stage == Game.Stage.Menu && Game.menu.Now == Menu.Page.Online && online.Line == null, "and leaving leads back to the menu");
+        Check(Game.stage == Game.Stage.Menu && Game.menu.Now == Menu.Page.Home && online.Line == null, "and leaving leads back to the menu");
         foe.Wan.Cut = false;
         foe.Leave();
         Wait(() => false, 200);
         Check(!foe.Service.Codes.Any(), "no lobby is left behind");
 
-        // We join somebody else's match, by a code typed first wrong and then right.
+        // We join our friend's match, by a code typed first wrong and then right, on the keyboard and on a gamepad.
         const string Known = "KRT47";
-        foe.Team = Lineup.Of(0);
-        foe.Lobby.Open(Known);
-        Wait(() => foe.Lobby.Stage == LobbyStage.Waiting);
-        foreach (string code in new[] { "BBBBB", Known })
+        (foe.Team, foe.Ready) = (Lineup.Of(0), false);
+        void Open()
         {
-            Point("Open a match");
-            Press(Key.Down);
-            Check(Game.menu.RowName == "Code", $"the code lies below: {Game.menu.RowName}");
-            Press(Key.Enter);
-            Check(Game.menu.Typing, "the code is typed into its row");
-            foreach (char c in code) Press((Key)c);
-            Press(Key.Enter);
-            if (code == Known) break;
-            Wait(() => !online.Busy);
-            Check(!online.Busy && online.Status.StartsWith("No open match"), $"a wrong code: {online.Status}");
+            foe.Lobby.Open(Known);
+            Wait(() => foe.Lobby.Stage == LobbyStage.Waiting);
         }
-        Check(!Game.menu.Paste("no code") && online.Busy, "nothing else than a code can be pasted");
+        void Type(string typed)
+        {
+            foreach (char c in typed) Press((Key)c);
+            Check(Game.menu.RowName == "Join", "whoever types on this page types a code");
+            Press(Key.Enter);
+        }
+        Open();
+        Game.menu.Enter(Menu.Page.Online);
+        Type("BBBBB");
+        Check(Wait(() => !online.Busy) && Game.menu.Now == Menu.Page.Online && online.Trouble.StartsWith("No open match"), $"a wrong code: {online.Trouble}");
+        Check(!Game.menu.Paste("no code") && Game.menu.Paste($" {Known.ToLowerInvariant()}\n") && Game.menu.RowName == "Join", "a code can be pasted, and nothing else");
+        void Pad(JoyButton b) => Game.menu.Input(Key.None, b);
+        Pad(JoyButton.DpadUp);
+        Check(Game.menu.RowName == "Code", $"the code lies above: {Game.menu.RowName}");
+        Pad(JoyButton.A);
+        Pad(JoyButton.DpadUp);
+        Pad(JoyButton.DpadDown);
+        Pad(JoyButton.A);
+        Pad(JoyButton.A);
+        Check(Wait(() => online.Room?.Theirs != null) && online.Meeting is { Seat: 1, Teams: [{ Club: 0 }, { Club: 2 }] }, "the code leads to him, and he is at home");
+        Check(!Game.menu.Paste(Known), "there is nothing to paste any more");
+
+        // The line dies while the two get ready. Then he closes his match while we look at our squad.
+        foe.Wan.Cut = true;
+        Check(!Wait(() => !online.Busy, 20 * 120) && Wait(() => !online.Busy, 10 * 120) && Game.menu.Now == Menu.Page.Online && online.Trouble.Contains("cannot be reached"), $"a dead line: {online.Trouble}");
+        foe.Wan.Cut = false;
+        Type(Known);
+        Wait(() => online.Room?.Theirs != null);
+        Point("Squad");
+        Press(Key.Enter);
+        Check(Game.menu.Now == Menu.Page.Squad, "the squad can be changed until the last moment");
+        foe.Leave();
+        Check(Wait(() => !online.Busy) && Game.menu.Now == Menu.Page.Online && online.Trouble.Contains("closed"), $"the friend closes his match: {online.Trouble}");
+        Open();
+        foe.Ready = true;
+        Type(Known);
+        Wait(() => online.Room?.Theirs != null);
+        Check(Game.menu.RowName == "Ready", "the cursor waits on Ready");
+        Pad(JoyButton.Start);
         Check(Wait(() => Game.stage == Game.Stage.Live) && Game.playing is { Seat: 1, Teams: [_, { Club: 2 }] }, "we are the visitors with our own team");
         // The first player's keys move the visitors.
         line = online.Line!;
@@ -159,15 +256,23 @@ internal sealed partial class Scenarios
         for (int i = 0; i < 60000 && Game.stage != Game.Stage.Result; i++) Drive(1, null, i % 60 == 0);
         Check(Game.stage == Game.Stage.Result && line.Link == Link.Playing && line.Settled!.State == Phase.Finished,
             $"both reach the end, {line.Settled!.Teams[0].Goals} - {line.Settled.Teams[1].Goals}, after {line.Rollbacks} corrections");
-        Check(Game.menu.RowName == "Play again", "the two can play again");
+        Check(Game.menu.RowName == "Rematch" && !online.Invited, "the two can play again");
+        foe.Again(false);
+        Drive(900, draw: false);
+        Check(online.Invited && !online.Gone, "whoever still looks at the result hears that the other one wants to");
         Press(Key.Enter);
-        Check(online.Busy && !Wait(() => !online.Busy, 300), $"whoever asks first waits: {online.Status}");
-        foe.Again();
+        Check(Game.menu.Now == Menu.Page.Room && Wait(() => online.Room?.Theirs != null) && Game.menu.RowName == "Ready" && Has("Squad"), "both are back in the room and can change their squads again");
+        Point("Ready");
+        Press(Key.Enter);
+        Check(!Wait(() => !online.Busy, 300), "whoever is ready first waits for the other");
+        foe.Ready = true;
         Check(Wait(() => Game.stage == Game.Stage.Live) && online.Line != line && Game.match.Tick == 0, "and then a new match begins");
         // He leaves the lobby but says nothing.
         foe.Leave();
         Drive(200);
-        Check(online.Line!.Link == Link.Lost, "whoever has left the lobby is not waited for");
+        Check(online.Line!.Link == Link.Lost && online.Gone, "whoever has left the lobby is not waited for");
+        Game.Enter(Game.Stage.Result);
+        Check(Game.menu.RowName == "Main menu" && Game.menu.Rows == 1, "and there is no rematch without him");
         online.Leave();
         Game.Prepare();
         Game.Enter(Game.Stage.Menu);

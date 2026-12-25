@@ -18,7 +18,9 @@ This works only because the same setup and commands give the same match on every
 The tests in `src/FootballSim.Tests/Netplay.cs` play over a simulated line with delay, jitter, reordering and up to 25 % loss.
 
 ## Agreeing on a match
-The guest opens with `Join`: the protocol number and his line-up, which is eleven players with their stats, places and roles. The host answers with `Hello`: seed, half length, levels and both line-ups. The match begins when both have it. A line-up counts only if every player is in this copy's `Squads.txt` with the same stats. Otherwise the match is refused.
+Before a match both sit in a `Room`. Each repeats ten times a second what holds for him: the protocol number, his line-up (eleven players with their stats, places and roles), whether he is ready, and for the host how long a half takes. Every change has a number, and each side says which number it heard last, so that nobody is taken to agree with something that no longer holds. Being ready locks a line-up. It can be taken back until the other one is ready too.
+
+When both are ready, and the guest has confirmed the last word of the host, the host sends `Hello`: seed, half length, levels and both line-ups. The guest plays it only if it is exactly what the two have agreed on. A line-up counts only if every player is in this copy's `Squads.txt` with the same stats. Otherwise the match is refused.
 
 ## What the game does
 | Part | Local match | Online match |
@@ -35,7 +37,7 @@ When the match goes back to a tick, `Netplay.Returned` says so, and `Netplay.Pla
 
 Whoever cancels can start again at once, while the service is still busy with what was called off. `Lobby` in the Core therefore numbers its attempts: an answer to an older one changes nothing, and a lobby that it brings is given back. `SlowLobbies` is a service for tests that answers late and in any order.
 
-`Online` in the Godot project leads from the menu to the match: it signs in, opens or looks for a lobby and starts the netplay once both are there. After the match the same two can play again without a new code.
+`Online` in the Godot project leads from the menu to the match: it signs in, opens or looks for a lobby, and keeps the `Room` until the match begins. If the friend leaves the room, the host's lobby stays open under the same code. After the match the same two can go back to the room.
 
 ## Epic Online Services
 - **Identity**: a device ID that Epic makes up. No account, no name, no personal data.
@@ -49,4 +51,5 @@ The workflow `epic.yml` checks all this between two runners: with `matches=0` th
 ## Limits
 - Each machine knows the whole match, so a changed client could read it. It cannot change it without a desync.
 - Two players only. More per side needs a command per person in `Match.Step`, which today takes one per team.
+- Nothing in a packet is trusted: what is malformed, or lies about the time, is dropped. An opponent can still end the match, by leaving or by not playing by the rules.
 - Matches between versions are refused, since any change to gameplay changes results.

@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // the seat list, crowd.py and grass.py the pictures. Everything here is set up once; per frame only shader values change.
 internal sealed class Stadium
 {
-    private readonly Node3D root;
+    private readonly Node3D root = new();
     private readonly ShaderMaterial net, crowd, boards, ribbon;
     private readonly Godot.Environment environment;
     private readonly DirectionalLight3D sun, house;
@@ -17,9 +17,9 @@ internal sealed class Stadium
     private readonly SubViewport screen;
     private float mood, near;
 
-    public Stadium(Node3D root)
+    public Stadium(Node3D parent)
     {
-        this.root = root;
+        parent.AddChild(root);
         net = Shaders.Material("net");
         crowd = Shaders.Material("crowd");
         crowd.SetShaderParameter("people", Shaders.Picture("crowd.png"));
@@ -32,6 +32,9 @@ internal sealed class Stadium
         foreach (string name in new[] { "Pitch", "Goals", "Stadium" }) Build(name);
         Seat();
     }
+
+    // Everything here, the light and the air included.
+    public bool Shown { set => root.Visible = value; }
 
     // Only the light and the grass stay, for pictures of single people.
     public void Empty()
@@ -104,7 +107,7 @@ internal sealed class Stadium
     private static readonly Hour[] Hours =
     [
         // Afternoon: the sun stands over the main stand, whose roof shades the near side of the pitch.
-        new(new(-52, -34, 0), "ffefd6", 2.4f, 0, 0, "5a74b0", "bcd0ea", "ffe9c8", "fffefb", "667558", 1, 5.0f, "b4c8e0", .00035f, 1.0f, 2.2f, .6f),
+        new(new(-52, -34, 0), "ffefd6", 2.4f, 0, 0, "5a74b0", "bcd0ea", "ffe9c8", "fffefb", "667558", 1, 1.8f, "b4c8e0", .00035f, 1.0f, 2.2f, .6f),
         // Evening: low and warm from behind one corner, long shadows, the floodlights just switched on.
         new(new(-34, 58, 0), "ffc48a", 2.7f, .16f, .12f, "4c639c", "d9b9a6", "ffb878", "ffd9bc", "565c4a", 1.2f, .66f, "d6b8a8", .0006f, 1.05f, 4, .52f),
         // Night: four floodlit corners, and stands lit by little more than what spills over.
@@ -135,7 +138,7 @@ internal sealed class Stadium
             sky.SetShaderParameter("cloud", Linear(h.Cloud));
             sky.SetShaderParameter("ground", Linear(h.Ground));
             sky.SetShaderParameter("spread", h.Spread);
-            environment.AmbientLightEnergy = h.Ambient;
+            (environment.AmbientLightColor, environment.AmbientLightEnergy) = (new Color(h.Haze), h.Ambient);
             environment.FogLightColor = new Color(h.Haze);
             environment.FogDensity = h.Density;
             environment.TonemapExposure = h.Exposure;
@@ -208,7 +211,9 @@ internal sealed class Stadium
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
             Sky = new Sky { SkyMaterial = sky, RadianceSize = Sky.RadianceSizeEnum.Size128, ProcessMode = Sky.ProcessModeEnum.Quality },
+            // Three parts of the light in the shade come from the sky, one from the stands and the pitch around. Only that one has an energy of its own.
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
+            AmbientLightSkyContribution = .75f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
             TonemapAgxContrast = 1.4f,

@@ -45,6 +45,25 @@ public class LobbyTests
         Assert.Empty(service.Codes);
     }
 
+    // A guest who goes can come back by the same code, and so can somebody else.
+    [Fact]
+    public void TheHostWaitsOnWhenHisGuestHasGone()
+    {
+        us.Open("BCDFG");
+        Pass(() => us.Stage == LobbyStage.Waiting);
+        for (int visit = 0; visit < 3; visit++)
+        {
+            them.Join("BCDFG");
+            Assert.True(Pass(() => us.Stage == LobbyStage.Together && them.Stage == LobbyStage.Together));
+            us.Await();
+            Assert.Equal(LobbyStage.Together, us.Stage);
+            them.Leave();
+            Assert.True(Pass(() => us.Alone));
+            us.Await();
+            Assert.Equal((LobbyStage.Waiting, null, false), (us.Stage, us.Channel, us.Alone));
+        }
+    }
+
     // However far the opening has come when it is called off.
     [Fact]
     public void AMatchCalledOffWhileItOpensLeavesNoLobbyBehind()

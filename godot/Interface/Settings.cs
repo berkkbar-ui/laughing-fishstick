@@ -133,28 +133,31 @@ internal sealed class Settings
         return null;
     }
 
-    // The match that was chosen last. A line-up is kept as shirt numbers and roles, so that it takes on the stats of a newer version.
+    // The match that was chosen last, and every club as it was last sent out. A line-up is kept as shirt numbers and roles, so that it takes on the
+    // stats of a newer version.
     public void Recall(Fixture fixture)
     {
         fixture.TwoPlayers = file.GetValue("match", "two", false).AsBool();
         fixture.Half = Whole("match", "half", fixture.Half, Fixture.HalfMinutes.Length);
         fixture.Level = Whole("match", "level", fixture.Level, Fixture.Levels.Length);
         fixture.Hour = Whole("match", "hour", fixture.Hour, Stadium.HourNames.Length);
-        for (int t = 0; t < 2; t++)
+        for (int club = 0; club < Club.All.Length; club++)
         {
-            string side = t == 0 ? "home" : "away";
-            var team = Lineup.Of(Whole(side, "club", t, Club.All.Length));
-            team = Lineup.Of(team.Club, (Shape)Whole(side, "shape", (int)team.Shape, Fixture.Shapes.Length));
-            var numbers = file.GetValue(side, "players", Array.Empty<int>()).AsInt32Array();
-            var roles = file.GetValue(side, "roles", Array.Empty<int>()).AsInt32Array();
+            string section = Club.All[club].Short;
+            if (!file.HasSection(section)) continue;
+            var team = Lineup.Of(club);
+            team = Lineup.Of(club, (Shape)Whole(section, "shape", (int)team.Shape, Fixture.Shapes.Length));
+            var numbers = file.GetValue(section, "players", Array.Empty<int>()).AsInt32Array();
+            var roles = file.GetValue(section, "roles", Array.Empty<int>()).AsInt32Array();
             for (int place = 1; place < Math.Min(numbers.Length, 11); place++)
                 for (int other = place + 1; other < 11; other++)
                     if (team.Players[other].Number == numbers[place]) team = team.Swap(place, other);
             for (int place = 0; place < Math.Min(roles.Length, 11); place++)
                 if (Roles.Of(Positions.Line(team.Position(place))).Contains((Role)roles[place])) team = team.With(place, (Role)roles[place]);
-            fixture.Teams[t] = team;
+            fixture.Keep(team);
         }
-        if (fixture.Teams[0].Club == fixture.Teams[1].Club) fixture.Teams[1] = Lineup.Of((fixture.Teams[0].Club + 1) % Club.All.Length);
+        for (int t = 0; t < 2; t++) fixture.Send(t, fixture.Known(Whole("match", t == 0 ? "home" : "away", t, Club.All.Length)));
+        if (fixture.Teams[0].Club == fixture.Teams[1].Club) fixture.Send(1, fixture.Known(Club.Unlike(fixture.Teams[0].Club)));
     }
 
     // A whole number from the file, or the usual one.
@@ -172,12 +175,19 @@ internal sealed class Settings
         file.SetValue("match", "hour", fixture.Hour);
         for (int t = 0; t < 2; t++)
         {
-            string side = t == 0 ? "home" : "away";
-            var team = fixture.Teams[t];
-            file.SetValue(side, "club", team.Club);
-            file.SetValue(side, "shape", (int)team.Shape);
-            file.SetValue(side, "players", team.Players.ToArray().Select(p => p.Number).ToArray());
-            file.SetValue(side, "roles", team.Roles.ToArray().Select(r => (int)r).ToArray());
+            // As it was last sent out: the side that waits for a local match may still have the same club as it was before.
+            var team = fixture.Known(fixture.Teams[t].Club);
+            string section = Club.All[team.Club].Short;
+            file.SetValue("match", t == 0 ? "home" : "away", team.Club);
+            // What nobody has changed is not written down, so that a newer version can send out another eleven.
+            if (team.Equals(Lineup.Of(team.Club)))
+            {
+                if (file.HasSection(section)) file.EraseSection(section);
+                continue;
+            }
+            file.SetValue(section, "shape", (int)team.Shape);
+            file.SetValue(section, "players", team.Players.ToArray().Select(p => p.Number).ToArray());
+            file.SetValue(section, "roles", team.Roles.ToArray().Select(r => (int)r).ToArray());
         }
         Keep();
     }

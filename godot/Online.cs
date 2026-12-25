@@ -6,41 +6,54 @@ using System.Linq;
 using FootballSim.Online;
 #endif
 
-// A match against somebody on another machine, from signing in to the last whistle. The two meet by a code, which one of them gets and passes on.
+// A match against a friend on another machine, from signing in to the last whistle. One of the two opens a match and passes on its code. Both meet
+// in a room, where each sees the other's team, and play when both are ready. After the match they meet there again, if they want.
 internal sealed class Online(Fixture fixture)
 {
     public const int Length = 5;
     // Without vowels no words come out, and nothing here looks like something else.
     public const string Letters = "BCDFGHJKLMNPQRSTVWXYZ2346789";
-    // Ticks in which two who have found each other must have exchanged their line-ups.
-    private const int Patience = 25 * 120;
+    // Seconds without a word after which a friend is given up in the room.
+    private const float Patience = 25;
 
     private enum Wish { None, Open, Join }
 
     private Lobby? lobby;
     private Wish wish;
     private bool hosting, again;
-    private int waited;
 
     // Where to meet. Null when this build has no online play.
     public Func<Lobby?> Reach = Epic;
-    // The two have agreed on a match.
+    // The match begins.
     public Action<Netplay> Agreed = _ => { };
+    // The match that is being played, or was played last.
     public Netplay? Line { get; private set; }
+    // Where the two are while they are getting ready, once both are there.
+    public Room? Room { get; private set; }
     public string Code { get; private set; } = "";
-    // Why there is no match.
+    // Why there is no match, or what has become of the friend.
     public string Trouble { get; private set; } = "";
-    // Whether something is under way that can be cancelled.
+    // Whether something is under way that can be called off: everything up to the kick-off.
     public bool Busy { get; private set; }
     // Whether the code is there to be passed on.
     public bool Waiting => Busy && lobby?.Stage == LobbyStage.Waiting;
+    // Whether we have opened the match. Whoever does is the home side.
+    public bool Hosting => hosting;
+    // After a match: whether the friend is still there, and whether he wants to play again.
+    public bool Gone => lobby == null || lobby.Alone || lobby.Stage != LobbyStage.Together || Line?.Link == Link.Lost;
+    public bool Invited => Line is { Invited: true } && !Gone;
+    // Both teams as they stand, ours on our side. The other side has nobody until the friend has come.
+    public readonly Fixture Meeting = new();
 
-    public string Status => !Busy ? Trouble : again ? "Waiting for the other player" : wish != Wish.None ? "Signing in" : lobby?.Stage switch
+    // What is being done while nobody is there.
+    public string Status => wish != Wish.None ? "Signing in" : lobby?.Stage switch
     {
         LobbyStage.Opening => "Opening the match",
-        LobbyStage.Waiting => "Waiting for the other player to enter this code",
+        LobbyStage.Waiting => "Waiting for your friend",
         LobbyStage.Searching or LobbyStage.Joining => "Looking for the match",
-        _ => "Connecting to the other player"
+        // He may still be looking at the result.
+        _ when again => "Waiting for your friend",
+        _ => "Connecting to your friend"
     };
 
     private static Lobby? Epic()
@@ -84,21 +97,23 @@ internal sealed class Online(Fixture fixture)
             return;
         }
         (wish, Busy, again, hosting) = (what, true, false, what == Wish.Open);
+        Seat();
         if (lobby.Stage != LobbyStage.Ready) lobby.SignIn();
     }
 
-    // The same two once more. Whoever asks first waits for the other.
+    // Back to the room with the same friend.
     public void Again()
     {
-        (Line, again, Busy, waited) = (null, true, true, 0);
+        (Line, Room, again, Busy, Trouble) = (null, null, true, true, "");
+        Seat();
     }
 
     public void Leave(string why = "")
     {
         if (Line is { World: not null, Link: Link.Greeting or Link.Playing }) Line.Leave();
-        Line = null;
+        (Line, Room) = (null, null);
         lobby?.Leave();
-        (Busy, again, wish, waited, Trouble) = (false, false, Wish.None, 0, why);
+        (Busy, again, wish, Trouble) = (false, false, Wish.None, why);
     }
 
     public void Close()
@@ -116,6 +131,7 @@ internal sealed class Online(Fixture fixture)
         // Whoever has left the lobby may still be playing if only the lobby has lost touch with him.
         if (Line is { World: not null, Link: Link.Greeting or Link.Playing, Silence: > .5f } && lobby.Alone) Line.Leave();
         if (!Busy) return;
+        if (Room == null) Seat();
         switch (lobby.Stage)
         {
             case LobbyStage.Failed:
@@ -127,29 +143,54 @@ internal sealed class Online(Fixture fixture)
                 wish = Wish.None;
                 return;
             case LobbyStage.Ready:
-                Leave(again ? "The other player has left." : "No open match has this code, or it was opened with another version of the game.");
+                Leave($"No open match has the code {Code}, or it was opened with another version of the game.");
+                return;
+            case LobbyStage.Together when lobby.Alone && hosting:
+                // The code is still good.
+                (Room, again) = (null, false);
+                lobby.Await();
+                Trouble = "Your friend has left. The code still works.";
+                return;
+            case LobbyStage.Together when lobby.Alone:
+                Leave("Your friend has closed the match.");
                 return;
             case LobbyStage.Together:
-                Greet();
+                Prepare();
                 return;
         }
     }
 
-    private void Greet()
+    // Both are there, change what they want and get ready.
+    private void Prepare()
     {
-        if (lobby!.Alone)
+        if (Room == null)
         {
-            Leave("The other player has left.");
-            return;
+            Trouble = "";
+            Room = new(lobby!.Channel!, hosting, fixture.Teams[0], Fixture.HalfMinutes[fixture.Half] * 60, (uint)Random.Shared.Next(1, int.MaxValue));
         }
-        Line ??= hosting ? new Netplay(lobby.Channel!, fixture.Offer((uint)Random.Shared.Next(1, int.MaxValue))) : new Netplay(lobby.Channel!, guest: fixture.Teams[0]);
-        Line.Advance(default);
-        if (Line.Link == Link.Refused) Leave("The other player has another version of the game.");
-        else if (Line.World != null)
+        Room.Choose(fixture.Teams[0], Fixture.HalfMinutes[fixture.Half] * 60);
+        Room.Tick();
+        Seat();
+        if (Room.Match != null)
         {
-            (Busy, again) = (false, false);
+            (Line, Room, Busy, again) = (Room.Match, null, false, false);
             Agreed(Line);
         }
-        else if (++waited > Patience && !again) Leave("The other player cannot be reached.");
+        else if (Room.Refused) Leave("Your friend has another version of the game.");
+        // After a match he takes his time to come back.
+        else if (Room.Silence > Patience && !(again && Room.Theirs == null)) Leave("Your friend cannot be reached.");
+    }
+
+    private static readonly Lineup[] Strangers = [.. Enumerable.Range(0, Club.All.Length).Select(mine => Lineup.Of(Club.Unlike(mine)))];
+
+    // The two teams of the meeting, each on its side.
+    private void Seat()
+    {
+        int seat = hosting ? 0 : 1;
+        Meeting.Seat = seat;
+        Meeting.Teams[seat] = fixture.Teams[0];
+        // Beside a stranger who could be taken for us we would have to wear other shirts.
+        Meeting.Teams[1 - seat] = Room?.Theirs ?? Strangers[fixture.Teams[0].Club];
+        Meeting.Half = hosting || Room == null ? fixture.Half : Math.Max(0, Array.IndexOf(Fixture.HalfMinutes, Room.Half / 60));
     }
 }

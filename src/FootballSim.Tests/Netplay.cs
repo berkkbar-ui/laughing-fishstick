@@ -128,6 +128,30 @@ public class NetplayTests
         Assert.Equal(host.Settled!.Tick, host.World!.Tick - host.Ahead);
     }
 
+    // Somebody sends well-formed packets that lie about where he is, to stop or slow the other's match.
+    [Fact]
+    public void FalseClocksDoNotUpsetTheMatch()
+    {
+        var wan = new Wan(3, 2, 0, 1);
+        var host = new Netplay(wan.End(0), Setup);
+        var guest = new Netplay(wan.End(1));
+        int[] lies = [int.MaxValue, int.MinValue, -1, 0, 1, 1 << 20];
+        for (; wan.Now < 3000; wan.Now++)
+        {
+            host.Advance(default);
+            guest.Advance(default);
+            var lie = new byte[23];
+            lie[0] = 3;
+            BitConverter.TryWriteBytes(lie.AsSpan(1), wan.Now % 2 == 0 ? 1 : lies[wan.Now % 6]);
+            BitConverter.TryWriteBytes(lie.AsSpan(5), lies[wan.Now / 6 % 6]);
+            BitConverter.TryWriteBytes(lie.AsSpan(9), wan.Now % 3 == 0 ? host.World!.Tick / 2 + 1 : lies[wan.Now / 36 % 6]);
+            lie[21] = (byte)(wan.Now % 2 == 0 ? 156 : 100);
+            wan.End(1).Send(lie);
+        }
+        Assert.Equal(Link.Playing, host.Link);
+        Assert.True(host.World!.Tick > 2950 && host.Ahead < 20, $"{host.World.Tick} ticks, {host.Ahead} ahead");
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

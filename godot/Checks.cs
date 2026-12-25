@@ -196,7 +196,10 @@ internal sealed class Meet : Checks
                 if (online.Trouble != "") GD.Print($"     {online.Trouble}");
                 tries = (int)(Elapsed / 3) + 1;
                 if (host) online.Open(code); else online.Join(code);
+                if (online.Busy) Game.menu.Open(Menu.Page.Room);
             }
+            // As soon as the other one's team is there, ready by the button for it.
+            else if (online.Room is { Theirs: not null, Ready: false }) Game.menu.Input(Key.None, JoyButton.Start);
             return;
         }
         slowest = Math.Max(slowest, Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000);
@@ -223,7 +226,8 @@ internal sealed class Meet : Checks
 // --flat leaves the stadium out, so that menus and graphics are there in a second. --studio leaves only the stands and the goals out. --pad names the buttons of a gamepad.
 // The views model, legs, hands, head, profile, joy (the head with a cheering face) and rear show one person alone, chosen by the tick: 0 to 24. --clubs=2,3 picks the clubs.
 // --hour=0, 1 or 2 plays it in the afternoon, evening or at night. --camera=0 to 3 chooses the camera that follows play.
-//   menu, settings, keys, credits, online, pause, ask: the menus     squad: the home squad with player TICK chosen     intro: TICK is hundredths of a second into the opening scenes
+//   home, menu, settings, keys, credits, online, pause, ask: the menus     room: the break before an online match, TICK is a step from 0 to 7
+//      squad: the home squad with player TICK chosen     intro: TICK is hundredths of a second into the opening scenes
 //   live: the television picture         cam: the same without graphics
 //   goal, card, corner, freekick, half:  the first such incident of the match, plus TICK ticks
 //   wall, cross, spot, shootout:         a staged free kick at goal, wide free kick, penalty or shootout, plus TICK ticks
@@ -289,6 +293,47 @@ internal sealed class Stills : Checks
         if (settle > 0) Show(views[now].View, views[now].Tick);
     }
 
+    // The break before an online match, against a friend who sits in this process, one step after the other.
+    private void Break(int step)
+    {
+        var (online, friend) = (Game.online, new Scenarios.Opponent { Team = Lineup.Of(1) });
+        online.Close();
+        online.Reach = () => new Lobby(friend.Service.Player("we", friend.Wan.End(0)));
+        if (step == 7) Game.fixture.Half = 0;
+        void Pass(int ticks) { for (int i = 0; i < ticks; i++) { friend.Tick(); online.Tick(); Game.menu.Refresh(); } }
+        Game.Enter(Game.Stage.Menu);
+        Game.menu.Enter(Menu.Page.Online);
+        if (step == 0)
+        {
+            // Looking for a match, which takes a second.
+            online.Join("KRT47");
+            Game.menu.Enter(Menu.Page.Room);
+            Pass(20);
+            return;
+        }
+        online.Open("KRT47");
+        Game.menu.Enter(Menu.Page.Room);
+        Pass(200);
+        if (step == 1) return;
+        friend.Lobby.Join("KRT47");
+        Pass(300);
+        // 2: both are editing. 3: he is ready while we look at our squad. 4: he is ready. 5: we are, and he is not.
+        friend.Ready = step is 3 or 4;
+        if (step == 3) Game.menu.Squad(0);
+        if (step == 5) online.Room!.Say(true);
+        // 6: he has gone.
+        if (step == 6) friend.Leave();
+        Pass(120);
+        if (step < 7) return;
+        // 7: after the match, which he wants to play again.
+        friend.Ready = true;
+        online.Room!.Say(true);
+        while (online.Line == null) Pass(1);
+        for (int i = 0; i < 200000 && Game.stage != Game.Stage.Result; i++) { friend.Tick(); Game.Advance(online.Line, default); }
+        friend.Again(false);
+        for (int i = 0; i < 60; i++) { friend.Tick(); Game.Advance(online.Line, default); }
+    }
+
     private void Arrange(string view, int tick)
     {
         if (view is "model" or "head" or "profile" or "joy" or "rear" or "legs" or "hands")
@@ -298,9 +343,15 @@ internal sealed class Stills : Checks
             Game.cast.Dress(Game.fixture);
             return;
         }
-        if (view is "menu" or "settings" or "keys" or "credits" or "squad" or "online" or "ask")
+        if (view == "room")
+        {
+            Break(tick);
+            return;
+        }
+        if (view is "home" or "menu" or "settings" or "keys" or "credits" or "squad" or "online" or "ask")
         {
             Game.Enter(Game.Stage.Menu);
+            if (view == "menu") Game.menu.Enter(Menu.Page.Setup);
             if (view == "settings") Game.menu.Open(Menu.Page.Settings);
             if (view == "keys") Game.menu.Open(Menu.Page.Keys);
             if (view == "credits") Game.menu.Open(Menu.Page.Credits);
@@ -372,7 +423,10 @@ internal sealed class Stills : Checks
             return;
         }
         if (view == "intro") Game.StageTime = tick / 100.0;
-        if (view is not "pause") Game.Picture(view is "menu" or "squad" or "intro" ? 0 : 1e-5f, 0);
+        // In the menus everything has had time to move to its place.
+        bool menu = Game.stage == Game.Stage.Menu;
+        if (menu) Game.menu.Refresh(1);
+        if (view is not "pause") Game.Picture(menu ? 1 : view == "intro" ? 0 : 1e-5f, 0);
         if (view is not ("body" or "face" or "back" or "side" or "keeper" or "someone"))
         {
             if (view == "cam") Game.hud.Shown = false;

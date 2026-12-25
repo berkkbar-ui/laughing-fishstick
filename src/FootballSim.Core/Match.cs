@@ -278,7 +278,7 @@ namespace FootballSim
         void Play(Player p, Command? home, Command? away)
         {
             // The wall belongs to the team plan until the free kick has been struck.
-            bool human = Human(p) && !(Shooting && p.Team != Last / 11);
+            bool human = Human(p) && !(Shooting && p.Team != Last / 11) && !(Overdue && p.Id == Carrier);
             var order = orders[p.Id] = Order(p, human ? (p.Team == 0 ? home : away) : null, human);
 
             if (human && order.Action == Act.Slide) GetUp(p);

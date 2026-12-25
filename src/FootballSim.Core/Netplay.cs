@@ -65,11 +65,11 @@ namespace FootballSim
 
     // A match between two machines. Only commands travel. Each side plays on at once with a guess of what the other is doing;
     // when the real command arrives and differs, the match goes back to that tick and is played again up to the present.
-    // The host is the home side. The guest names his team, and the host sends the whole setup back with both.
+    // The host is the home side and sends the setup, on which the two have agreed before (see Room).
     public sealed class Netplay
     {
         // Raise this whenever the simulation or a packet changes: two versions cannot play each other.
-        public const int Protocol = 6;
+        public const int Protocol = 7;
         // Local commands take effect a little later, which hides most of the way to the opponent without being felt.
         public const int Delay = 4;
         // The furthest the present may run ahead of what both sides know. Beyond it the match waits.
@@ -77,7 +77,7 @@ namespace FootballSim
         const int Ring = 256, Patience = 720;
         // Ticks from one comparison of checksums to the next.
         public const int Audit = 120;
-        const byte Hello = 1, Ready = 2, Input = 3, Bye = 4, Refuse = 5, Join = 6, Differ = 7;
+        internal const byte Hello = 1, Ready = 2, Input = 3, Bye = 4, Refuse = 5, Differ = 7;
 
         readonly IChannel channel;
         readonly byte[] packet = new byte[1170];
@@ -87,7 +87,6 @@ namespace FootballSim
         List<(ulong Home, ulong Away)> commands = [];
         List<uint> audits = [];
         MatchSetup setup;
-        readonly Lineup? wanted;
         Match? truth;
         // The latest tick played, played with both real commands, received without a gap from the other side, and received there.
         int now, settled, heard, acknowledged;
@@ -98,13 +97,12 @@ namespace FootballSim
         // A press made in a tick that did not pass. It counts in the next one.
         Command missed;
 
-        // The host gives a setup. A guest gives his line-up, or none to take the visitors in the host's setup.
-        public Netplay(IChannel channel, MatchSetup? host = null, Lineup? guest = null)
+        // The host gives the setup, and the guest waits for it.
+        public Netplay(IChannel channel, MatchSetup? host = null)
         {
             this.channel = channel;
             Team = host.HasValue ? 0 : 1;
-            wanted = guest;
-            if (host.HasValue) setup = host.Value;
+            if (host.HasValue) Begin(host.Value);
         }
 
         public int Team { get; }
@@ -120,6 +118,8 @@ namespace FootballSim
         public Action<Command?, Command?>? Played;
         // What is needed to find out why the two came apart. Only a match that is Desynced has it.
         public Recording? Evidence { get; private set; }
+        // After the last whistle: the other side is back in the room and wants to play again.
+        public bool Invited { get; private set; }
         public int Ahead => now - settled;
         // Whether the match stands still because nothing has been heard from the other side for too long.
         public bool Waiting => Link == Link.Playing && Ahead >= Horizon;
@@ -240,13 +240,11 @@ namespace FootballSim
             BinaryPrimitives.WriteInt32LittleEndian(w[1..], Protocol);
             if (Team == 1)
             {
-                w[0] = World != null ? Ready : Join;
-                if (World == null) wanted?.Write(w[5..]);
-                channel.Send(w[..(World == null && wanted != null ? 5 + Lineup.Size : 5)]);
+                if (World == null) return;
+                w[0] = Ready;
+                channel.Send(w[..5]);
                 return;
             }
-            // Nothing to agree on before the guest has said which team he brings.
-            if (World == null) return;
             w[0] = Hello;
             BinaryPrimitives.WriteUInt32LittleEndian(w[5..], setup.Seed);
             BinaryPrimitives.WriteInt32LittleEndian(w[9..], setup.HalfSeconds);
@@ -281,25 +279,17 @@ namespace FootballSim
 
         // Nothing in a packet is trusted: a malformed one is dropped, and players better than this copy of the game knows them
         // are refused.
-        void Read(ReadOnlySpan<byte> r)
+        internal void Read(ReadOnlySpan<byte> r)
         {
             switch (r[0])
             {
-                case Join when Team == 0 && Link == Link.Greeting && World == null && r.Length >= 5:
-                    if (BinaryPrimitives.ReadInt32LittleEndian(r[1..]) != Protocol) { Turn(); return; }
-                    // Without a team of his own the guest takes the visitors in the host's setup.
-                    var side = r.Length == 5 ? setup.Away : Lineup.Read(r[5..]);
-                    if (side == null) return;
-                    if (!side.Official) { Turn(); return; }
-                    Begin(setup with { Away = side });
-                    return;
                 case Hello when Team == 1 && Link == Link.Greeting && r.Length >= 5:
                     if (BinaryPrimitives.ReadInt32LittleEndian(r[1..]) != Protocol) { Turn(); return; }
                     if (World != null || r.Length != HelloSize) return;
                     Lineup? home = Lineup.Read(r[16..]), away = Lineup.Read(r[(16 + Lineup.Size)..]);
                     int half = BinaryPrimitives.ReadInt32LittleEndian(r[9..]);
                     if (half is < 60 or > 3600 || home == null || away == null || r[14] > 3 || r[15] > 3) return;
-                    if (!home.Official || !away.Official || wanted != null && !wanted.Equals(away)) { Turn(); return; }
+                    if (!home.Official || !away.Official ) { Turn(); return; }
                     Begin(new MatchSetup(BinaryPrimitives.ReadUInt32LittleEndian(r[5..]), home, away, half, r[13] == 1, r[14], r[15]));
                     polls = 0;
                     return;
@@ -318,6 +308,11 @@ namespace FootballSim
                     int seen = BinaryPrimitives.ReadInt32LittleEndian(r[1..]);
                     if (seen > 0 && Math.Abs(seen - settled / Audit) < 8) Part(seen, BinaryPrimitives.ReadUInt32LittleEndian(r[5..]));
                     return;
+                case Room.Here when truth?.State == Phase.Finished:
+                    // There he sends no more commands.
+                    Invited = true;
+                    silent = 0;
+                    return;
                 case Input when World != null && Link is Link.Greeting or Link.Playing:
                     Hear(r);
                     return;
@@ -326,9 +321,14 @@ namespace FootballSim
 
         void Turn()
         {
+            TurnAway(channel);
+            Link = Link.Refused;
+        }
+
+        internal static void TurnAway(IChannel channel)
+        {
             Span<byte> no = [Refuse];
             for (int i = 0; i < 3; i++) channel.Send(no);
-            Link = Link.Refused;
         }
 
         void Hear(ReadOnlySpan<byte> r)
@@ -336,7 +336,8 @@ namespace FootballSim
             if (r.Length < 23 || r.Length != 23 + r[22] * Wire.Size) return;
             int first = BinaryPrimitives.ReadInt32LittleEndian(r[1..]), ack = BinaryPrimitives.ReadInt32LittleEndian(r[5..]),
                 tick = BinaryPrimitives.ReadInt32LittleEndian(r[9..]), audit = BinaryPrimitives.ReadInt32LittleEndian(r[13..]);
-            if (first < 1 || ack > now + Delay || first > heard + 1) return;
+            // The last command is always Delay ahead of the sender's present: whoever says otherwise only wants to upset the clock.
+            if (first < 1 || ack > now + Delay || first > heard + 1 || tick != first + r[22] - 1 - Delay) return;
             // The guest hears the host play and starts too.
             Link = Link.Playing;
             silent = 0;

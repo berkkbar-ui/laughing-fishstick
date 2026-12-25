@@ -101,7 +101,7 @@ namespace FootballSim
             {
                 case Duel11.Waiting:
                     pause--;
-                    if (shot is Command c) Ready(c);
+                    if (shot is Command c && pause > -TimeToKick) Ready(c);
                     else if (pause <= 0) PlanPenalty(taker);
                     StancePenalty(taker);
                     Settle(taker);

@@ -56,7 +56,7 @@ Hold a kick longer for more power. A kick pressed before the ball arrives is pla
 
 D-pad up offers the offside trap, wingers swapping sides, a team press and a centre-back going forward. D-pad down offers counter-attack, possession, high pressure and long ball. The next press on the D-pad picks one.
 
-In the menus LB and RB, or Q and E, turn the pages. A skips scenes and replays. Start or Escape pauses. With one gamepad in a two-player match, player 2 holds it. The number pad needs Num Lock.
+A skips scenes and replays. Start or Escape pauses. With one gamepad in a two-player match, player 2 holds it. The number pad needs Num Lock.
 
 ## Levels, cameras and sound
 
@@ -66,7 +66,7 @@ The settings hold four cameras, each with its height and zoom, three levels of p
 
 ## Online
 
-Play online leads to a match against somebody on another machine, whatever system either of you has. Choose your club and squad. Then one opens a match and passes on the code, and the other enters or pastes it. Both need the same version of the game.
+Play online leads to a match against a friend on another machine, whatever system either of you has. One opens a match and passes on the code, the other enters or pastes it. Then you see both teams, and each can change his club, formation and squad. Ready locks your team, and you can take it back until your friend is ready too. The match begins when both are. Afterwards you can play again without a new code. Both need the same version of the game.
 
 The bars at the top right show the time a button takes to the other side and back. The menu does not stop an online match, and a scene is skipped when both press A. If the other one leaves or his line fails for six seconds, the computer plays on for him.
 
@@ -74,7 +74,7 @@ Online play runs over Epic Online Services. The other player does not see your i
 
 ## Players
 
-Every player has the same stats in every match: 29 of them from 1 to 99 behind six main ones, or 12 for a goalkeeper, one to three positions with an overall for each, a role and up to two special strengths. The squad screen, reached from the menu, shows them all. Enter or A picks two players who change places, and left and right change a role. Out of position a player is worth less and strays from where he should be. Stats set how far, how fast and how exactly he does things. They never decide the outcome of a duel by themselves.
+Every player has the same stats in every match: 29 of them from 1 to 99 behind six main ones, or 12 for a goalkeeper, one to three positions with an overall for each, a role and up to two special strengths. The squad screen, reached from Kick off and from the break before an online match, shows them all. What you change is kept for that club. Enter or A picks two players who change places, and left and right change a role. Out of position a player is worth less and strays from where he should be. Stats set how far, how fast and how exactly he does things. They never decide the outcome of a duel by themselves.
 
 All clubs, players and brands are invented.
 

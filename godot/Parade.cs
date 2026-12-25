@@ -1,7 +1,7 @@
 using Godot;
 using FootballSim;
 
-// Staged scenes outside the match: the captains behind the menu, the walk out of the tunnel and the line-ups.
+// Staged scenes before the match: the stadium, the walk out of the tunnel and the line-ups.
 internal static class Parade
 {
     public const float Flyover = 5.5f, Walkout = 6.5f, Line = 6, Length = Flyover + Walkout + 2 * Line;
@@ -9,14 +9,6 @@ internal static class Parade
     private static readonly Vector3 Away = new(0, 0, 300);
 
     private static BodyFrame Nobody => BodyFrame.Standing(Away, 0) with { Hidden = true };
-
-    // Both number tens at the centre spot, half turned towards each other.
-    public static BodyFrame Captains(int i) => i switch
-    {
-        9 => BodyFrame.Standing(new(-.62f, 0, .1f), Mathf.Pi + .38f) with { Gaze = -.25f },
-        20 => BodyFrame.Standing(new(.62f, 0, .1f), Mathf.Pi - .38f) with { Gaze = .25f },
-        _ => Nobody
-    };
 
     // Officials in front, then the teams side by side, one and a half metres apart.
     public static BodyFrame Walk(int i, float t)
@@ -69,12 +61,5 @@ internal static class Parade
         camera.Fov = 36;
         camera.LookAt(new Vector3(x, 1.42f, LineZ));
         return 2.8f;
-    }
-
-    public static void FilmMenu(Camera3D camera, float time)
-    {
-        camera.Position = new(.16f * Mathf.Sin(time * .21f), 1.18f, 4.9f);
-        camera.Fov = 29;
-        camera.LookAt(new Vector3(0, 1.02f, 0));
     }
 }

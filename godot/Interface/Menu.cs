@@ -4,13 +4,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-// The menus: tabs at the top, a page under them, and at the bottom what the buttons do. Pages are in Screens. Here the cursor moves between their rows,
-// and one page leads to another and back.
+// The menus: a first page with everything there is to do, the pages behind it, and at the bottom what the buttons do. Pages are in Screens. Here the
+// cursor moves between their rows, and one page leads to another and back.
 internal sealed class Menu
 {
-    public enum Page { None, Setup, Online, Squad, Settings, Keys, Credits, Pause, Result, Ask }
+    public enum Page { None, Home, Setup, Online, Room, Squad, Settings, Keys, Credits, Pause, Result, Ask }
 
-    private static readonly (Page Page, string Name)[] tabs = [(Page.Setup, "Play"), (Page.Online, "Online"), (Page.Squad, "Squads"), (Page.Settings, "Settings")];
     // The bands at the top and at the bottom.
     private const float Head = 84, Foot = 848;
 
@@ -18,6 +17,7 @@ internal sealed class Menu
     public readonly Fixture Fixture;
     public readonly Settings Settings;
     public readonly Online Online;
+    private readonly Backdrop backdrop;
     private readonly Dictionary<Page, Screen> screens;
     private readonly Stack<Page> back = new();
     private static readonly string version = ProjectSettings.GetSetting("application/config/version").AsString();
@@ -36,17 +36,21 @@ internal sealed class Menu
     public string Notice { get; private set; } = "";
     // Seconds since the cursor came to its row, which grows into its place.
     private float still = 1;
+    public float Grown => Mathf.SmoothStep(0, 1, still);
 
     public Menu(CanvasLayer layer, Fixture fixture, Settings settings, Online online)
     {
         (Fixture, Settings, Online) = (fixture, settings, online);
+        backdrop = new Backdrop(layer);
         Paint = new Painter(layer, Draw);
         Paint.Board.MouseFilter = Control.MouseFilterEnum.Stop;
         Paint.Board.GuiInput += Click;
         screens = new()
         {
+            [Page.Home] = new HomeScreen(this),
             [Page.Setup] = new MatchScreen(this),
             [Page.Online] = new OnlineScreen(this),
+            [Page.Room] = new RoomScreen(this),
             [Page.Squad] = new SquadScreen(this),
             [Page.Settings] = new SettingsScreen(this),
             [Page.Keys] = new KeysScreen(this),
@@ -65,8 +69,11 @@ internal sealed class Menu
     public bool On(Row row) => Row == row;
     public bool Listening => Now == Page.Keys && Of<KeysScreen>(Page.Keys).Listening;
     public bool Typing => Now == Page.Online && Of<OnlineScreen>(Page.Online).Typing;
-    // The tabs are there unless a match waits behind the menu or an opponent is being looked for.
-    private bool Tabbed => tabs.Any(t => t.Page == Now) && !Online.Busy && (back.Count == 0 ? Now : back.Last()) is not (Page.Pause or Page.Result);
+    // The page that is looked at, also while a question stands in front of it.
+    public Page Seen => Now == Page.Ask && back.Count > 0 ? back.Peek() : Now;
+    // Whether two teams stand behind the page, and whether a match does.
+    public bool Staged => Seen is Page.Setup or Page.Room;
+    private bool Within => (back.Count == 0 ? Now : back.Last()) is Page.Pause or Page.Result;
 
     public void Load(Fixture playing, Match match) => (Playing, Match) = (playing, match);
 
@@ -103,18 +110,10 @@ internal sealed class Menu
         Enter(Page.Ask);
     }
 
-    private void Tab(Page page)
-    {
-        if (page == Now) return;
-        back.Clear();
-        if (page != Page.Setup) back.Push(Page.Setup);
-        Show(page);
-    }
-
     public void Leave()
     {
         if (back.Count > 0) Show(back.Pop());
-        else if (Now != Page.Setup) Show(Page.Setup);
+        else if (Now != Page.Home) Show(Page.Home);
         else Ask("Quit the game?", "Your teams and settings are saved.", "Quit the game", () => Close());
     }
 
@@ -128,23 +127,13 @@ internal sealed class Menu
         Renew();
     }
 
-    // The rows of the page anew, with the cursor on its first one.
-    public void Renew()
+    // The rows of the page anew, with the cursor on its first one, or on the one of this name if there still is one.
+    public void Renew(string name = "")
     {
         Screen.Rows.Clear();
         Screen.Build();
-        Cursor = Screen.First;
-        if (Tabbed)
-        {
-            float x = 372;
-            foreach (var (page, name) in tabs)
-            {
-                float w = Painter.Width(name.ToUpperInvariant(), 30, Painter.Bold) + 44;
-                Screen.Rows.Add(new(new(x, 0, w, Head), name, Look.Tab, () => Tab(page)));
-                x += w;
-            }
-            Screen.Rows.Add(new(new(1446, 0, 100, Head), "Quit", Look.Tab, () => Ask("Quit the game?", "Your teams and settings are saved.", "Quit the game", () => Close())));
-        }
+        int same = Screen.Rows.FindIndex(r => r.Name == name);
+        Cursor = same < 0 ? Screen.First : same;
         Paint.Board.QueueRedraw();
     }
 
@@ -161,7 +150,14 @@ internal sealed class Menu
     // Every picture. What happens elsewhere may change the page, and the cursor grows into its row.
     public void Refresh(float dt = 0)
     {
+        backdrop.Update(dt, Club.All[Fixture.Teams[0].Club], Now != Page.None && !Staged && !Within, Seen == Page.Home);
         if (Now == Page.None) return;
+        if (Now == Page.Room || back.Contains(Page.Room))
+        {
+            // Without the friend there is nothing to change and nobody to leave, only the room with its code, or not even that.
+            while (Now != Page.Room && Online.Room?.Theirs == null) Show(back.Pop());
+            if (!Online.Busy) Open(Page.Online);
+        }
         if (Screen.Stale() || still < 1) Paint.Board.QueueRedraw();
         still = Settings.Tested ? 1 : Mathf.Min(still + dt * 11, 1);
     }
@@ -183,17 +179,8 @@ internal sealed class Menu
         else if (key == Key.Right || pad == JoyButton.DpadRight) Sideways(1);
         else if (key == Key.Enter || pad == JoyButton.A) Choose();
         else if (key == Key.Escape || pad == JoyButton.B) GoBack();
-        else if (Tabbed && (key is Key.Q or Key.E || pad is JoyButton.LeftShoulder or JoyButton.RightShoulder))
-        {
-            int by = key == Key.E || pad == JoyButton.RightShoulder ? 1 : -1;
-            Sound(true);
-            Tab(tabs[(Array.FindIndex(tabs, t => t.Page == Now) + by + tabs.Length) % tabs.Length].Page);
-        }
-        else if (pad == JoyButton.Start)
-        {
-            if (Now == Page.Pause) Resume();
-            else if (Now is Page.Setup or Page.Result) Start();
-        }
+        // What most people want here: go on, kick off, ready, once more.
+        else if (pad == JoyButton.Start && Now is Page.Pause or Page.Setup or Page.Room or Page.Result) Screen.Rows[Screen.First].Act!();
         else return false;
         return true;
     }
@@ -206,7 +193,7 @@ internal sealed class Menu
         else row.Turn!(1);
     }
 
-    private void GoBack()
+    public void GoBack()
     {
         Sound(true);
         if (!Screen.Back()) Leave();
@@ -278,20 +265,32 @@ internal sealed class Menu
     private void Draw()
     {
         if (Now == Page.None) return;
-        if (Screen.Cover > 0) Paint.Box(0, 0, 1600, 900, new Color(Palette.Ink, Screen.Cover));
+        if (Screen.Cover > 0 && (Within || Now == Page.Ask)) Paint.Box(0, 0, 1600, 900, new Color(Palette.Ink, Screen.Cover));
         Screen.Behind();
-        if (Now is not (Page.Result or Page.Ask)) Header();
+        if (Now is not (Page.Result or Page.Ask)) Header(Now != Page.Home);
         for (int i = 0; i < Screen.Rows.Count; i++) Draw(Screen.Rows[i], i == Cursor);
         Screen.Over();
         if (Now != Page.Result) Footer();
     }
 
-    private void Header()
+    // The name of the page, and what the player should know. The first page has no name.
+    private void Header(bool named)
     {
-        Paint.Box(0, 0, 1600, Head, Palette.Ink);
-        Paint.Box(64, 26, 7, 34, Palette.Accent);
-        Paint.Text(Tabbed ? "KICK OFF" : Now switch { Page.Keys => "KEYS AND BUTTONS", Page.Pause => "PAUSED", _ => Now.ToString().ToUpperInvariant() }, 86, 60, 46, Palette.Ice, 0, Painter.Bold);
-        if (Notice == "" || Now is Page.Online or Page.Keys) return;
+        if (named)
+        {
+            Paint.Box(0, 0, 1600, Head, Palette.Ink);
+            Paint.Box(64, 26, 7, 34, Palette.Accent);
+            Paint.Text(Now switch
+            {
+                Page.Setup => "KICK OFF",
+                Page.Online or Page.Room => "PLAY ONLINE",
+                Page.Squad => "SQUADS",
+                Page.Keys => "KEYS AND BUTTONS",
+                Page.Pause => "PAUSED",
+                _ => Now.ToString().ToUpperInvariant()
+            }, 86, 60, 46, Palette.Ice, 0, Painter.Bold);
+        }
+        if (Notice == "" || Now is Page.Online or Page.Room or Page.Keys) return;
         float w = Mathf.Min(Painter.Width(Notice, 26) + 48, 1472);
         Paint.Box(800 - w / 2, Head + 6, w, 46, Palette.Warning, 6);
         Paint.Text(Notice, 800 - w / 2, Head + 38, 26, Palette.Ink, w);
@@ -300,9 +299,9 @@ internal sealed class Menu
     // What the buttons do here, from left to right.
     private void Footer()
     {
-        Paint.Box(0, Foot, 1600, 900 - Foot, Palette.Ink);
+        if (Now != Page.Home) Paint.Box(0, Foot, 1600, 900 - Foot, Palette.Ink);
         var row = Row!;
-        float x = Paint.Prompt(Prompts.Menu("B"), Now == Page.Setup ? "Quit" : Now == Page.Pause ? "Resume" : "Back", 64, 874, Palette.Ice) + 36;
+        float x = Paint.Prompt(Prompts.Menu("B"), Now == Page.Home ? "Quit" : Now == Page.Pause ? "Resume" : "Back", 64, 874, Palette.Ice) + 36;
         if (row.Act != null) x = Paint.Prompt(Prompts.Menu("A"), "Select", x, 874, Palette.Ice) + 36;
         if (row.Turn != null)
         {
@@ -311,8 +310,7 @@ internal sealed class Menu
             Paint.Text("Change", x + 46, 882, 24, Palette.Ice);
             x += 46 + Painter.Width("Change", 24) + 36;
         }
-        if (Tabbed) Paint.Prompt(Prompts.Menu("LB") + "/" + Prompts.Menu("RB"), "Next page", x, 874, Palette.Ice);
-        if (Now == Page.Setup) Paint.Text($"version {version}", 1536, 882, 22, Palette.Muted, -1);
+        if (Now == Page.Home) Paint.Text($"version {version}", 1536, 882, 22, Palette.Muted, -1);
     }
 
     private void Draw(Row row, bool on)
@@ -320,16 +318,8 @@ internal sealed class Menu
         var a = row.Area;
         var (x, y, w, h) = (a.Position.X, a.Position.Y, a.Size.X, a.Size.Y);
         if (row.Look == Look.Bare) return;
-        if (row.Look == Look.Tab)
-        {
-            bool open = tabs.Any(t => t.Page == Now && t.Name == row.Name);
-            if (on) Paint.Box(x, y, w, h, Palette.Ice);
-            Paint.Text(row.Name.ToUpperInvariant(), x, y + 57, 30, on ? Palette.Ink : open ? Palette.Ice : Palette.Muted, w, Painter.Bold);
-            if (open) Paint.Box(x + 22, h - 6, w - 44, 6, Palette.Accent);
-            return;
-        }
         // The row under the cursor is white and grows a little beyond its place.
-        float grow = on ? 3 * Mathf.SmoothStep(0, 1, still) : 0;
+        float grow = on ? 3 * Grown : 0;
         Paint.Box(x - grow, y - grow, w + 2 * grow, h + 2 * grow, on ? Palette.Ice : row.Look == Look.Main ? Palette.Accent : Palette.Tile, 6);
         if (on) Paint.Box(x - grow, y + h * .2f, 5, h * .6f, Palette.Accent);
         float line = y + h / 2 + 10;

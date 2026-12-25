@@ -129,6 +129,29 @@ public class SetPieces(ITestOutputHelper log)
         Assert.Equal(taker, m.Last);
     }
 
+    // Somebody who never takes his kick would keep his opponent waiting, online for ever.
+    [Theory]
+    [InlineData(Phase.KickOff)]
+    [InlineData(Phase.Throw)]
+    [InlineData(Phase.GoalKick)]
+    [InlineData(Phase.Corner)]
+    [InlineData(Phase.FreeKick)]
+    [InlineData(Phase.Penalty)]
+    [InlineData(Phase.Shootout)]
+    public void NobodyCanHoldUpTheMatchByNotTakingAKick(Phase kick)
+    {
+        var m = UnderWay(4);
+        m.Stage(kick, 0, kick switch { Phase.Corner => new(MathGame.End, MathGame.Side), Phase.Throw => new(10, MathGame.Side), Phase.GoalKick => new(-47, 5), Phase.FreeKick => new(20, 3), _ => default });
+        int kicks = m.Teams[0].Kicks, taker = m.Last, waited = 0;
+        while (waited < 3600 && (kick == Phase.Shootout ? m.Teams[0].Kicks == kicks : m.Last == taker && m.Players[taker].LastAction != m.Tick))
+        {
+            m.Step(new Command(), new Command());
+            waited++;
+        }
+        log.WriteLine($"{kick}: taken after {waited / 120f:F0} s");
+        Assert.InRange(waited, 1500, 3300);
+    }
+
     [Fact]
     public void APenaltyGoesWhereTheStickPointsAndTooFarMisses()
     {

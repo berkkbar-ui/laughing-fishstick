@@ -11,7 +11,9 @@ internal sealed class Painter
     private static readonly Vector2[] Shield = [new(-46, -44), new(-20, -50), new(0, -56), new(20, -50), new(46, -44), new(45, 6), new(38, 27), new(22, 44), new(0, 58), new(-22, 44), new(-38, 27), new(-45, 6)];
     private static readonly string[] Numbers = CreateNumbers();
     private readonly Dictionary<(Color, float), StyleBoxFlat> boxes = [];
-    private readonly Vector2[] corners = new Vector2[4], triangle = new Vector2[3], outline = new Vector2[Shield.Length];
+    private readonly Vector2[] corners = new Vector2[4], triangle = new Vector2[3], outline = new Vector2[Shield.Length],
+        // From the top of the shield down its right side to the tip, and all the way round.
+        half = new Vector2[7], edge = new Vector2[Shield.Length + 1];
     public readonly Control Board = new() { Size = new(1600, 900), MouseFilter = Control.MouseFilterEnum.Ignore };
 
     public Painter(Node layer, Action draw)
@@ -97,6 +99,13 @@ internal sealed class Painter
         Board.DrawColoredPolygon(triangle, color);
     }
 
+    // The sign for yes.
+    public void Tick(float x, float y, float size, Color color)
+    {
+        Line(x - size, y, x - size * .3f, y + size * .7f, color, size * .45f);
+        Line(x - size * .3f, y + size * .7f, x + size, y - size * .7f, color, size * .45f);
+    }
+
     public void Line(float x, float y, float x2, float y2, Color color, float width = 1.5f) => Board.DrawLine(new(x, y), new(x2, y2), color, width, true);
 
     public void Arc(float x, float y, float radius, float from, float to, Color color, float width) =>
@@ -157,6 +166,19 @@ internal sealed class Painter
             Dot(dx, dy, 13, i == 0 ? fixture.Keeper(team) : club.Shirt);
             Text(Number(side.Players[i].Number), dx - 14, dy + 7, 20, i == 0 ? Palette.Ink : club.Print, 28, Bold);
         }
+    }
+
+    // The right half of a badge in one colour, and its edge as a line.
+    public void Shade(float x, float y, float scale, Color color)
+    {
+        for (int k = 0; k < half.Length; k++) half[k] = new Vector2(x, y) + Shield[k + 2] * scale;
+        Board.DrawColoredPolygon(half, color);
+    }
+
+    public void Outline(float x, float y, float scale, Color color, float width)
+    {
+        for (int k = 0; k < edge.Length; k++) edge[k] = new Vector2(x, y) + Shield[k % Shield.Length] * scale;
+        Board.DrawPolyline(edge, color, width, true);
     }
 
     // A club's badge, 100 units wide at scale 1.

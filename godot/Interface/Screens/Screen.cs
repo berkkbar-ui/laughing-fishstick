@@ -3,8 +3,8 @@ using System;
 using System.Collections.Generic;
 
 // How a row looks: a line with its value at the end, a tile with its value under the name, a button, the one thing most people came for,
-// a tab at the top, or nothing, because the page draws it.
-internal enum Look { Line, Tile, Button, Main, Tab, Bare }
+// or nothing, because the page draws it.
+internal enum Look { Line, Tile, Button, Main, Bare }
 
 // Something the cursor can stand on. Act: what choosing it does. Turn: what left and right do; a row with only that is a choice.
 internal sealed record Row(Rect2 Area, string Name, Look Look, Action? Act, Action<int>? Turn = null, Func<string>? Value = null, string Help = "", Func<float>? Share = null);
@@ -23,7 +23,7 @@ internal abstract class Screen(Menu menu)
     public abstract void Build();
     // The row on which the cursor begins.
     public virtual int First => 0;
-    // How much of the picture behind the page is covered.
+    // How much of the match behind the page is covered.
     public virtual float Cover => .9f;
     public virtual void Behind() { }
     public virtual void Over() { }

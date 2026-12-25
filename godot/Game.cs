@@ -21,6 +21,7 @@ public partial class Game : Node3D
     internal Director director = null!;
     internal readonly Reel reel = new();
     internal Stadium stadium = null!;
+    private Studio studio = null!;
     internal StadiumAudio audio = null!;
     internal Commentary commentary = null!;
     internal Hud hud = null!;
@@ -52,6 +53,7 @@ public partial class Game : Node3D
         AddChild(camera);
         camera.Current = true;
         stadium = new Stadium(this);
+        studio = new Studio(this);
         cast = new Cast(this);
         director = new Director(camera, reel);
         audio = new StadiumAudio(this);
@@ -73,8 +75,11 @@ public partial class Game : Node3D
             Applied = Apply,
             Sound = audio.Click
         };
+        // A check that starts the game several times has a file of its own, and takes up what is in it like any player.
+        string? profile = Option("--profile");
+        if (profile != null) settings.Path = $"user://{profile}.cfg";
         settings.Load();
-        if (!Settings.Tested) settings.Recall(fixture);
+        if (!Settings.Tested || profile != null) settings.Recall(fixture);
         Apply();
         Prepare();
         Enter(Stage.Menu);
@@ -111,7 +116,7 @@ public partial class Game : Node3D
         home.Team = fixture.Seat;
         pads = fixture.Seat == 0 ? [home, away] : [away, home];
         tape = new Tape();
-        cast.Dress(fixture);
+        Dress(fixture);
         stadium.Dress(fixture.Club(0).Shirt, fixture.Club(1).Shirt);
         stadium.Time = fixture.Hour;
         tape.Load(match, cast.People, match != known);
@@ -125,6 +130,15 @@ public partial class Game : Node3D
         shown = (-1, -1);
     }
 
+    // The two teams in the kits of this match. dressed: those that are in them.
+    private (Lineup?, Lineup?) dressed;
+    private void Dress(Fixture fixture)
+    {
+        dressed = (fixture.Teams[0], fixture.Teams[1]);
+        cast.Dress(fixture);
+        studio.Dress(fixture.Club(0), fixture.Club(1));
+    }
+
     // Kick off from the menu, or once more after a match.
     private void Start()
     {
@@ -132,15 +146,14 @@ public partial class Game : Node3D
         if (again) online.Again();
         Prepare();
         if (!again) Enter(Stage.Intro);
-        else Enter(Stage.Menu, Menu.Page.Online);
+        else Enter(Stage.Menu, Menu.Page.Room);
     }
 
     private void Quit(string why = "")
     {
-        bool away = online.Line != null;
         online.Leave(why);
         Prepare();
-        Enter(Stage.Menu, away ? Menu.Page.Online : Menu.Page.Setup);
+        Enter(Stage.Menu, why != "" ? Menu.Page.Online : Menu.Page.Home);
     }
 
     // An opponent on another machine is there. Both kick off at once.
@@ -158,7 +171,7 @@ public partial class Game : Node3D
         Enter(Stage.Live);
     }
 
-    internal void Enter(Stage next, Menu.Page page = Menu.Page.Setup)
+    internal void Enter(Stage next, Menu.Page page = Menu.Page.Home)
     {
         stage = next;
         StageTime = 0;
@@ -223,7 +236,7 @@ public partial class Game : Node3D
         {
             if (++failures > 3) throw new InvalidOperationException("It keeps failing", error);
             Quit();
-            menu.Open(Menu.Page.Setup, "Something went wrong and the match had to end. The log file, in the settings, has the details.");
+            menu.Open(Menu.Page.Home, "Something went wrong and the match had to end. The log file, in the settings, has the details.");
         }
         catch (Exception worse)
         {
@@ -374,13 +387,19 @@ public partial class Game : Node3D
     // Draw one frame. ahead: the fraction of a tick since the last one.
     internal void Picture(float dt, float ahead)
     {
-        if (stage == Stage.Menu)
+        bool studied = stage == Stage.Menu;
+        studio.Open(studied, camera, stadium);
+        // Most of the menus are flat, and then nothing else has to be drawn.
+        GetViewport().Disable3D = studied && !menu.Staged;
+        if (studied)
         {
-            cast.Stage(Parade.Captains, new(0, MathGame.R, .75f), (float)StageTime);
-            Parade.FilmMenu(camera, (float)StageTime);
-            director.SetFocus(4.9f);
-            stadium.Near(director.Subject);
-            stadium.Update(dt, .25f, default, 9);
+            if (!menu.Staged) return;
+            bool room = menu.Seen == Menu.Page.Room;
+            var shown = room ? online.Meeting : fixture;
+            if (dressed != (shown.Teams[0], shown.Teams[1])) Dress(shown);
+            bool met = !room || online.Room?.Theirs != null;
+            studio.Film(cast, camera, met || shown.Seat == 0, met || shown.Seat == 1, (float)StageTime, dt);
+            director.SetFocus(0);
             return;
         }
         if (stage == Stage.Intro)

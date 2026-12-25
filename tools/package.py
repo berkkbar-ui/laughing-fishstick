@@ -33,6 +33,18 @@ def papers(folder):
     return files
 
 
+def clean():
+    """No token that this machine works with may end up in what players get. Epic's keys for clients have to be in the game."""
+    tokens = [value.encode(code) for name, value in os.environ.items() if name.endswith("_TOKEN") and len(value) > 15 for code in ("utf-8", "utf-16-le")]
+    for file in (p for system in ("windows", "macos", "linux") for p in (BUILD / system).rglob("*") if p.is_file()):
+        inside = [file.read_bytes()]
+        if file.suffix == ".zip":
+            with zipfile.ZipFile(file) as z:
+                inside = [z.read(n) for n in z.namelist()]
+        if any(token in data for data in inside for token in tokens):
+            sys.exit(f"FAIL {file.relative_to(BUILD)} holds a token")
+
+
 def main():
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
@@ -55,6 +67,7 @@ def main():
                 t.add(file, f"Football Kick Off/{file.relative_to(BUILD / 'linux').as_posix()}")
             for title, file in extra.items():
                 t.add(file, f"Football Kick Off/{title}")
+    clean()
     for file in sorted(OUT.iterdir()):
         print(f"{file.name}  {file.stat().st_size / 1e6:.0f} MB")
 
