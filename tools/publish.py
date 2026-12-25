@@ -79,9 +79,11 @@ def check(commit):
 def reach(repo):
     """Whether the token can write there, asked without writing anything: a new tag without a name is refused as incomplete (422) to whoever may
     make one, and with 403 or 404 to everybody else."""
-    about = json.loads(run("gh", "api", f"repos/{repo}"))
-    if about["private"] or about["size"] == 0:
-        sys.exit(f"FAIL the repository for releases is {'private' if about['private'] else 'empty: give it a README'}")
+    if json.loads(run("gh", "api", f"repos/{repo}"))["private"]:
+        sys.exit("FAIL the repository for releases is private")
+    first = subprocess.run(["gh", "api", f"repos/{repo}/commits?per_page=1"], capture_output=True, text=True)
+    if first.returncode:
+        sys.exit(f"FAIL the repository for releases has no commit yet, and a release needs one: {first.stderr.strip()}")
     answer = subprocess.run(["gh", "api", "-X", "POST", f"repos/{repo}/git/refs"], capture_output=True, text=True).stderr
     if "HTTP 422" not in answer:
         sys.exit(f"FAIL the token cannot write to the repository for releases: {answer.strip()}")
