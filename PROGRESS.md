@@ -173,7 +173,7 @@ computer still decides by the old one, so play has not changed. Checked over 200
 - Review of the whole code: real problems fixed, nothing rewritten that worked.
 
 ## Blocked
-- Apple's processors: GitHub has not given a macOS machine to any of four runs ("not acquired by Runner, capacity constraints").
+- Apple's processors: GitHub has not given a macOS machine to any of five runs ("not acquired by Runner, capacity constraints").
   `mac.yml` is started again with every merge that changes how a match is computed.
 
 ## Questions to the owner
