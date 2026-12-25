@@ -1,5 +1,7 @@
 # Progress towards 0.4.0 (beta)
 
+**Nothing after 79ffa62 (main) has been through Build, the full test suite, the smoke test or packaging.**
+
 Written so that a fresh session can go on from this file and AGENTS.md alone. Targets are never lowered. Evidence is in the commits, the tests and the runs on GitHub.
 
 ## The owner's latest decisions (the newest wins)
@@ -19,7 +21,6 @@ Written so that a fresh session can go on from this file and AGENTS.md alone. Ta
   Still valid: features larger than in soft, jaw and ear closer to the front, soft cheekbone, pores, lips that blend in and differ in size, no hard edge from ear to jaw,
   a small natural expression each, friendly flat brows, jaws not all leaning to one side. Nobody rugged. No asset of EA, no copy of one real face.
   **Show soft, new and fixed of four players (6, 1, 0, 9), front and three-quarter, before the other eight.**
-- The game can hang when it is closed while the renderer still compiles (seen with `--stills`): to be mended before the release.
 - **M1 in this order, with Godot 4.8:** vibration of the controller for shots, tackles, the post and goals, with a setting to turn it off; bounced light; contact shadows under feet
   and ball; the stadium in the reflections of ball and boots; calmer edges on hair, nets and lines (TAA or FSR 2, no trail behind the ball); sound from where it happens;
   light beams and haze at night. Add what else brings it closer to FIFA 18, leave out what does not, blurs the ball or costs too much, and say why. Expensive ones only on High,
@@ -28,11 +29,14 @@ Written so that a fresh session can go on from this file and AGENTS.md alone. Ta
 **Order:** heads (G) → W → M1 → M3 → M2 with Y16 → L.
 
 ## Half done
-- **G** Heads are built from bone points (`POINTS` and `BONES` in `footballer.py`) on a softened MakeHuman head, eyes from the opening of the lids, looks of each player
-  in `Looks` (`Athlete.cs`). Hair, fades, beards and brows in the hair's colour are done; the shapes of the faces begin again from 9fac439 (see above). Afterwards: gaze at low
-  and high balls and blinking in a match, G3, G5, G7, G8 and the cost of a picture on Low and High.
-- **W** Built, but never looked at or tested: coaches and substitutes beside the pitch, supporters who react, goals and replays told differently, facts during play.
-  To do: pictures, smoke test, scenarios, cost, clips of before and after.
+- **G** Faces 6, 1, 0 and 9 (players 5, 7, 10, 11) are rebuilt: shorter, with even thirds and without folds. The owner has not seen them yet. By the last session's own judgement
+  they are now too childish: heavy lower cheeks, a vague jaw and chin, a big forehead. The other eight models come from an older script but already use the new skin, so the set
+  does not match. Numbers tuned on a MakeHuman head mended one thing and broke another every round, so ask first whether that way can work at all. Where: `POINTS`, `BONES`,
+  `SHORTER` and `gather` in `footballer.py`, `Looks` in `Athlete.cs`. Afterwards: gaze at low and high balls and blinking in a match, G3, G5, G7, G8, the cost on Low and High.
+- **W** Built: coaches and substitutes beside the pitch, supporters who react, goals and replays told differently, facts during play. The scenarios Networked, Highlights, Fouled
+  and Replays passed while it was built, on older commits. To do: smoke test, pictures, cost, clips of before and after.
+- **M1** Built, but never tested or listened to: vibration of the controller with its setting (`Rumble.cs`), sound from where it happens (`StadiumAudio.cs`, `Crowd.cs`). Contact
+  shadows were there already (`Shade.cs`). The other four points are not begun.
 
 ## Not done
 
@@ -57,11 +61,13 @@ distributed. Compare 20 close-ups and 10 full bodies, day and night, with 904f03
 
 **Bugs**
 - [x] A penalty taken by the computer for somebody who waits 15 seconds kept none of its aim: the idle stick pulled it back to the middle. Mended, with a test
-- [ ] **With W:** the last replay of every goal does not show the goal. `Tape` keeps 1440 ticks, `LowReplay` starts some 1610 after the goal and goes back to 97 before it, and the
-  second half of `ShotReplay` is missing too. Keep the pictures of the goal, or record long enough, whichever is simpler without much more memory. It has to work online and for
-  goals from penalties and free kicks. A small test that every replay really has its pictures. Then a clip of one goal with all three replays for the owner
+- [x] The last replay of a goal did not show it. The reel keeps its pictures now, and the scenario Replays compares them with what was live (e1f0007)
+- [ ] **With W:** a clip of one goal with all three replays for the owner
+- [ ] The game can hang when it is closed, seen often with `--stills`. Start at `Closing` in `Game.cs`. Suspected, not proven: it quits while shaders still compile
 - [ ] **With W:** measure what coaches and substitutes cost on Medium and High, and show fewer if it is too much
-- [ ] Raise `Netplay.Protocol` once before the final build: the penalty changes matches
+- [x] `Netplay.Protocol` raised to 8, because the penalty changes matches
+- [ ] Goals and balance of the clubs measured again: the figures below are older than the penalty
+- [ ] Epic run again on the final build: see O2
 
 **L Release**
 - [ ] L3 Releases, a short README and the credits in the public repository
@@ -69,12 +75,12 @@ distributed. Compare 20 close-ups and 10 full bodies, day and night, with 904f03
   the Mac above all
 
 ## Done
-- **O3**: 20 full matches in a row between Windows and Linux on ARM64 over Epic, 5 of them on a poor line, every checksum the same on both (run 51815171305).
+- **O3** (before X4 and the penalty changed the match): 20 full matches in a row between Windows and Linux on ARM64 over Epic, 5 of them on a poor line, every checksum the same on both (run 51815171305).
 - **H1 to H4**: three looks tried, and the sash with the crest is in, because it alone is about the player's own club. Home screen, studio at the choice of teams,
   code, break, ready, rematch. A mode more is one line more.
 - **O2, P2, X2, H5 to H7**: the packaged games played each other over Epic with Windows as host and as guest, four matches with the squad break stayed the same on both, and
-  every game ended with exit code 0 (runs 51824197816 and 51824199960). The test program crashed once, because it ended itself while Epic's service was running: mended. The
-  pictures are sent. Online play is tried once more on the final build, because X4 changed the match.
+  every game ended with exit code 0. **Run 51824199960 passed, but run 51824197816 failed:** its packaged games passed, while the test program crashed on Linux, because it ended
+  itself while Epic's service was running. The mend (37dbbe9) has never been tried over Epic, so this counts only once a run on the final build is green.
 - **X4**: defenders need 0.30 s down to 0.18 s by level to see a kick, and misread some. Close to goal they guess instead. It changes match results on purpose: goals .94, 1.22,
   1.61 and 1.90 at 3 to 6 minutes a half (at most 8% under the baseline), clubs 45.1% to 50.3%, 85 against 75 72.7%, penalties 77%, fouls 1.34 instead of 1.47.
 - **T6**: 23.0% of normal and 20.9% of power shots from 18 m go in, over 4000 of each.
