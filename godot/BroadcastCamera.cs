@@ -8,8 +8,8 @@ internal sealed class BroadcastCamera(Camera3D camera)
     // or high, and how much of the way along the pitch it travels with the play.
     private static readonly (float Height, float Back, float Frame, float Wide, float Travel)[] Views =
         // Television stands as UEFA asks for its main camera (Regulations of the Champions League 2025/26, E.2.1): exactly on the halfway line, 12 to 15 degrees above
-        // the centre spot. It only turns.
-        [(17, 64, 18.5f, 24.5f, 0), (12.5f, 50, 13, 17.5f, .92f), (33, 56, 28, 33, .6f), (13.5f, 25, 15, 19, 1)];
+        // the centre spot. It only turns. Here that is on a gantry before the front of the upper tier.
+        [(14.6f, 56, 18.5f, 24.5f, 0), (12.5f, 50, 13, 17.5f, .92f), (33, 56, 28, 33, .6f), (13.5f, 25, 15, 19, 1)];
     // Which of them, and from 0 to 10 how high it stands and how near it shows the play.
     public int View, Height = 5, Zoom = 5;
     // The direction in which the camera behind the goal looks along the pitch.
@@ -46,9 +46,9 @@ internal sealed class BroadcastCamera(Camera3D camera)
         zoom = jump ? wide : Mathf.Lerp(zoom, wide, 1 - Mathf.Exp(-1.8f * dt));
         jump = false;
         var view = Views[View];
-        float height = view.Height * (1 + (Height - 5) * .07f), near = 1 - (Zoom - 5) * .055f;
+        float height = view.Height * (1 + (Height - 5) * .05f), near = 1 - (Zoom - 5) * .055f;
         // Behind the goal it stops in front of the stand.
-        camera.Position = Along ? new(Mathf.Clamp(focus.X - Way * view.Back, -63, 63), height, focus.Z * .7f) : new(focus.X * view.Travel, height, view.Back + focus.Z * .03f);
+        camera.Position = Along ? new(Mathf.Clamp(focus.X - Way * view.Back, -63, 63), height, focus.Z * .7f) : new(focus.X * view.Travel, height, view.Back);
         float distance = camera.Position.DistanceTo(focus);
         camera.Fov = Mathf.Min(70, Mathf.RadToDeg(2 * Mathf.Atan(Mathf.Lerp(view.Frame, view.Wide, zoom) * near * .5f / distance)));
         camera.LookAt(focus);

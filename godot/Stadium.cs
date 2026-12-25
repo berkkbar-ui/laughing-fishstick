@@ -12,6 +12,12 @@ internal sealed class Stadium
     private readonly DirectionalLight3D sun, house;
     private readonly DirectionalLight3D[] floods;
     private readonly ShaderMaterial sky;
+    // The stands, the boards and the lamps as the ball, boots and eyes mirror them: one picture of all sides from the middle of the pitch, taken when the light changes.
+    private readonly ReflectionProbe mirror = new()
+    {
+        Position = new(0, 3, 0), Size = new(150, 60, 116), BoxProjection = true, Interior = false, MaxDistance = 260, UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
+        AmbientMode = ReflectionProbe.AmbientModeEnum.Disabled, CullMask = Bowl | Ground, EnableShadows = false
+    };
     private readonly StandardMaterial3D lamps = new() { AlbedoColor = new Color("f4f7ff"), EmissionEnabled = true, Emission = new Color("eaf1ff"), Roughness = .3f };
     private readonly Label score;
     private readonly SubViewport screen;
@@ -32,6 +38,7 @@ internal sealed class Stadium
         (sun, floods, house, sky, environment) = Light();
         foreach (string name in new[] { "Pitch", "Goals", "Stadium" }) Build(name);
         Seat();
+        root.AddChild(mirror);
     }
 
     // Everything here, the light and the air included.
@@ -52,6 +59,7 @@ internal sealed class Stadium
             detail = value;
             environment.SsaoEnabled = value > 0;
             environment.GlowEnabled = value > 0;
+            mirror.Visible = value > 0;
             sun.DirectionalShadowMaxDistance = value == 0 ? 110 : 170;
             // In the evening the sun's shadow is the one that counts.
             for (int i = 0; i < 4; i++) floods[i].ShadowEnabled = !sun.Visible && (value > 0 || i % 2 == 0);
@@ -64,6 +72,7 @@ internal sealed class Stadium
         if (quality == 0) yield break;
         yield return ("ambient occlusion", () => environment.SsaoEnabled = false);
         yield return ("glow", () => environment.GlowEnabled = false);
+        yield return ("the stadium in reflections", () => mirror.Visible = false);
     }
 
     // Club colours for the supporters, the light ribbon and the screens.
@@ -114,23 +123,25 @@ internal sealed class Stadium
     }
 
     // The light at one hour: the sun, the four floodlights, the sky and the air.
-    private sealed record Hour(Vector3 Sun, string SunColor, float SunEnergy, float Floods, float House, string Top, string Horizon, string Glow, string Cloud, string Ground, float Spread,
+    private sealed record Hour(Vector3 Sun, string SunColor, float SunEnergy, float Floods, float House, string Top, string Horizon, string Glow, string Cloud, float Spread,
         float Ambient, string Haze, float Density, float Exposure, float Lamps, float Boards);
 
     private static readonly Hour[] Hours =
     [
         // Afternoon: the sun stands over the main stand, whose roof shades the near side of the pitch.
-        new(new(-52, -34, 0), "ffefd6", 2.4f, 0, 0, "5a74b0", "bcd0ea", "ffe9c8", "fffefb", "667558", 1, 1.8f, "b4c8e0", .00035f, 1.0f, 2.2f, .6f),
+        new(new(-52, -34, 0), "ffefd6", 2.4f, 0, 0, "5a74b0", "bcd0ea", "ffe9c8", "fffefb", 1, 1.8f, "b4c8e0", .00035f, 1.0f, 2.2f, .6f),
         // Evening: low and warm from behind one corner, long shadows, the floodlights just switched on.
-        new(new(-34, 58, 0), "ffc48a", 2.7f, .16f, .12f, "4c639c", "d9b9a6", "ffb878", "ffd9bc", "565c4a", 1.2f, .66f, "d6b8a8", .0006f, 1.05f, 4, .52f),
+        new(new(-34, 58, 0), "ffc48a", 2.7f, .16f, .12f, "4c639c", "d9b9a6", "ffb878", "ffd9bc", 1.2f, .66f, "d6b8a8", .0006f, 1.05f, 4, .52f),
         // Night: four floodlit corners, and stands lit by little more than what spills over.
-        new(new(-58, -34, 0), "ffffff", 0, .74f, .5f, "0d1424", "26324a", "000000", "1d2536", "3c4a34", 0, .7f, "33415c", .0009f, 1.12f, 7, .42f)
+        new(new(-58, -34, 0), "ffffff", 0, .74f, .5f, "0d1424", "26324a", "000000", "1d2536", 0, .7f, "33415c", .0009f, 1.12f, 7, .42f)
     ];
 
     public static readonly string[] HourNames = ["Afternoon", "Evening", "Night"];
 
     // Shadows of the bowl itself fall in the sun only: the floodlights hang above everything that could be in their way.
     internal const uint Bowl = 2;
+    // The grass, which is mirrored as well, while the people on it are not.
+    private const uint Ground = 4;
     private int hour = -1, detail = 2;
 
     public int Time
@@ -149,7 +160,7 @@ internal sealed class Stadium
             sky.SetShaderParameter("horizon", Linear(h.Horizon));
             sky.SetShaderParameter("glow", Linear(h.Glow));
             sky.SetShaderParameter("cloud", Linear(h.Cloud));
-            sky.SetShaderParameter("ground", Linear(h.Ground));
+            sky.SetShaderParameter("ground", Bounced(h));
             sky.SetShaderParameter("spread", h.Spread);
             (environment.AmbientLightColor, environment.AmbientLightEnergy) = (new Color(h.Haze), h.Ambient);
             environment.FogLightColor = new Color(h.Haze);
@@ -158,8 +169,19 @@ internal sealed class Stadium
             lamps.EmissionEnergyMultiplier = h.Lamps;
             boards.SetShaderParameter("glare", h.Boards);
             ribbon.SetShaderParameter("glare", h.Boards);
+            // A probe takes its picture again whenever it has moved.
+            mirror.Position = new(0, 3 + .01f * value, 0);
             Detail = detail;
         }
+    }
+
+    // The light that the pitch throws back, which fills the shade under chins and brows: what falls on level ground, from the sun, the four floodlights and the sky,
+    // times the share that grass returns (the mean of grass.jpg as turf.gdshader tints it). A matt surface sends it evenly to all sides (Lambert).
+    private static readonly Vector3 Grass = new(.038f, .122f, .024f);
+    private static Vector3 Bounced(Hour h)
+    {
+        var light = Linear(h.SunColor) * h.SunEnergy * Mathf.Sin(Mathf.DegToRad(-h.Sun.X)) + Linear(FloodColor) * h.Floods * 4 * Mathf.Sin(Mathf.DegToRad(FloodDrop)) + (Linear(h.Top) + Linear(h.Horizon)) / 2;
+        return light * Grass;
     }
 
     private static Vector3 Linear(string color)
@@ -167,6 +189,10 @@ internal sealed class Stadium
         var c = new Color(color).SrgbToLinear();
         return new(c.R, c.G, c.B);
     }
+
+    // How steeply the floodlights shine down, in degrees, and their light: 6000 K, inside the 4200 to 6200 K that UEFA asks for (Stadium Lighting Guide 2023).
+    private const float FloodDrop = 44;
+    private const string FloodColor = "f1f5ff";
 
     private (DirectionalLight3D, DirectionalLight3D[], DirectionalLight3D, ShaderMaterial, Godot.Environment) Light()
     {
@@ -191,8 +217,8 @@ internal sealed class Stadium
         {
             floods[i] = new DirectionalLight3D
             {
-                RotationDegrees = new(-44, 52 + (i / 2 * 180) + (i % 2 * 76), 0),
-                LightColor = new Color("f1f5ff"),
+                RotationDegrees = new(-FloodDrop, 52 + (i / 2 * 180) + (i % 2 * 76), 0),
+                LightColor = new Color(FloodColor),
                 LightAngularDistance = 1.2f,
                 LightCullMask = ~Bowl,
                 SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
@@ -254,6 +280,8 @@ internal sealed class Stadium
                 mesh.SetSurfaceOverrideMaterial(i, Surface(mesh.Mesh.SurfaceGetMaterial(i).ResourceName));
         if (name == "Stadium")
             foreach (MeshInstance3D mesh in model.FindChildren("*", "MeshInstance3D", true, false)) mesh.Layers = Bowl;
+        if (name == "Pitch")
+            foreach (MeshInstance3D mesh in model.FindChildren("*", "MeshInstance3D", true, false)) mesh.Layers |= Ground;
     }
 
     private Material Surface(string name) => name switch
