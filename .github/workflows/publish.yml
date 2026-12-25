@@ -1,35 +1,41 @@
-name: Publish verified game
+name: Publish
+# Publishes the packages of a run of Build in the public repository for releases. Start it by hand, first without "publish" to check everything.
 on:
-  push:
-    branches: [main]
-    paths: ['releases/publish.json']
   workflow_dispatch:
+    inputs:
+      run: { description: "ID of the run of Build whose packages were tested", required: true }
+      publish: { description: "Publish, instead of only checking", type: boolean, default: false }
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: publish-verified-game
-  cancel-in-progress: false
+  group: publish
 
 jobs:
-  # publish.py takes the Windows ZIP only from a run of Windows Kick Off that passed on the tested commit, and refuses to publish if anything
-  # but release files has changed since.
   publish:
     if: github.ref == 'refs/heads/main'
-    permissions:
-      contents: write
-      actions: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: python3 tools/test_publish.py
+      - uses: actions/download-artifact@v8
         with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Test the publishing tool
-        run: python3 tools/test_publish.py
-      - name: Verify archives, publish and check anonymous downloads
-        run: python3 tools/publish.py publish
+          name: packages
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - run: bash tools/unpack.sh
         env:
+          EOS_SDK_TOKEN: ${{ secrets.EOS_SDK_TOKEN }}
+      - name: Check everything, and publish if asked to
+        run: |
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq 'select(.conclusion == "success" and .path == ".github/workflows/build.yml" and .head_repository.full_name == env.GITHUB_REPOSITORY) | .head_sha')
+          GH_TOKEN=$RELEASES_TOKEN python3 tools/publish.py "${commit:?the run is not a successful run of Build}" ${{ inputs.publish && '--publish' || '' }}
+        env:
+          RUN: ${{ inputs.run }}
           GH_TOKEN: ${{ github.token }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          RELEASES_REPO: ${{ vars.RELEASES_REPO }}

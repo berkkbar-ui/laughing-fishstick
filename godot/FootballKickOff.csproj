@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../CREDITS.txt" LogicalName="credits" />
     <ProjectReference Include="../src/FootballSim.Core/FootballSim.Core.csproj" />
   </ItemGroup>
   <PropertyGroup Condition="Exists('$(EosSdk)/Source')">
@@ -13,4 +14,15 @@
   <ItemGroup Condition="Exists('$(EosSdk)/Source')">
     <ProjectReference Include="../src/FootballSim.Online/FootballSim.Online.csproj" />
   </ItemGroup>
+  <!-- Of Epic's libraries only the one for the system it is exported for goes into the game. -->
+  <Target Name="OneEpicLibrary" AfterTargets="ComputeResolvedFilesToPublishList">
+    <PropertyGroup>
+      <EpicLibrary Condition="'$(RuntimeIdentifier)' == 'win-x64'">EOSSDK-Win64-Shipping.dll</EpicLibrary>
+      <EpicLibrary Condition="'$(RuntimeIdentifier)' == 'linux-x64'">libEOSSDK-Linux-Shipping.so</EpicLibrary>
+      <EpicLibrary Condition="$(RuntimeIdentifier.StartsWith('osx'))">libEOSSDK-Mac-Shipping.dylib</EpicLibrary>
+    </PropertyGroup>
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(Filename)').Contains('EOSSDK')) and '%(Filename)%(Extension)' != '$(EpicLibrary)'" />
+    </ItemGroup>
+  </Target>
 </Project>

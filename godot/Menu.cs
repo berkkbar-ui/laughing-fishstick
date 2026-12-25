@@ -7,7 +7,7 @@ using System.Linq;
 // All menus: a list of rows per page, each with a value to change or an action to run. Drawn by hand over the 3D picture.
 internal sealed class Menu
 {
-    public enum Page { None, Setup, Online, Squad, Settings, Pause, Result }
+    public enum Page { None, Setup, Online, Squad, Settings, Credits, Pause, Result }
 
     private sealed record Row(Rect2 Area, string Name, Func<string>? Value, Action<int> Act, bool Main = false, Action<int>? Turn = null);
 
@@ -31,7 +31,7 @@ internal sealed class Menu
     public bool Listening { get; private set; }
     public string Notice { get; private set; } = "";
     // What the game does when a row asks for it.
-    public Action Start = () => { }, Resume = () => { }, Quit = () => { }, Changed = () => { }, Applied = () => { };
+    public Action Start = () => { }, Resume = () => { }, Quit = () => { }, Close = () => { }, Changed = () => { }, Applied = () => { };
 
     public Menu(CanvasLayer layer, Fixture fixture, Settings settings, Online online)
     {
@@ -43,14 +43,14 @@ internal sealed class Menu
 
     public string RowName => rows[Cursor].Name;
 
-    public void Open(Page page, Func<string>? result = null)
+    // notice: something the player should know at once.
+    public void Open(Page page, Func<string>? result = null, string notice = "")
     {
         back.Clear();
         if (result != null) score = result;
         Show(page);
+        Notice = notice;
     }
-
-    public void Close() => Open(Page.None);
 
     private void Show(Page page)
     {
@@ -85,7 +85,8 @@ internal sealed class Menu
                 Add(70, 762, 400, 56, "Difficulty", () => Fixture.Levels[fixture.Level], d => { fixture.Level = Turn(fixture.Level, d, Fixture.Levels.Length); Changed(); });
                 Add(1130, 698, 400, 56, "Half length", () => $"{Fixture.HalfMinutes[fixture.Half]} min", d => { fixture.Half = Turn(fixture.Half, d, Fixture.HalfMinutes.Length); Changed(); });
                 Add(1130, 762, 400, 56, "Kick-off time", () => Stadium.HourNames[fixture.Hour], d => { fixture.Hour = Turn(fixture.Hour, d, Stadium.HourNames.Length); Changed(); });
-                Add(620, 796, 360, 46, "Settings", null, _ => Enter(Page.Settings));
+                Add(620, 796, 175, 46, "Settings", null, _ => Enter(Page.Settings));
+                Add(805, 796, 175, 46, "Quit", null, _ => Close());
                 Add(620, 740, 360, 46, "Play online", null, _ => Enter(Page.Online));
                 Add(620, 656, 360, 72, "Kick off", null, _ => Start(), true);
                 break;
@@ -113,14 +114,15 @@ internal sealed class Menu
                 Add(70, 760, 560, 56, "Back", null, _ => Leave(), true);
                 break;
             case Page.Settings:
-                Add(70, 160, 480, 50, "Picture quality", () => Settings.Qualities[settings.Quality], d => Set(() => settings.Quality = Turn(settings.Quality, d, 3)));
-                Add(70, 218, 480, 50, "Vertical sync", () => OnOff(settings.Sync), _ => Set(() => settings.Sync = !settings.Sync));
-                Add(70, 276, 480, 50, "Show frame rate", () => OnOff(settings.Meter), _ => Set(() => settings.Meter = !settings.Meter));
-                Add(70, 334, 480, 50, "Camera shake", () => OnOff(settings.Shake), _ => Set(() => settings.Shake = !settings.Shake));
-                Add(70, 392, 480, 50, "Passing help", () => Settings.Assists[settings.Assist], d => Set(() => settings.Assist = Turn(settings.Assist, d, 3)));
-                Add(70, 450, 480, 50, "Crowd", () => Percent(settings.Crowd), d => Set(() => settings.Crowd = Step(settings.Crowd, d)));
-                Add(70, 508, 480, 50, "Effects", () => Percent(settings.Effects), d => Set(() => settings.Effects = Step(settings.Effects, d)));
-                Add(70, 566, 480, 50, "Whistle", () => Percent(settings.Whistle), d => Set(() => settings.Whistle = Step(settings.Whistle, d)));
+                Add(70, 160, 480, 46, "Picture quality", () => Settings.Qualities[settings.Quality], d => Set(() => settings.Quality = Turn(settings.Quality, d, 3)));
+                Add(70, 211, 480, 46, "Full screen", () => OnOff(settings.Full), _ => Set(() => settings.Full = !settings.Full));
+                Add(70, 262, 480, 46, "Vertical sync", () => OnOff(settings.Sync), _ => Set(() => settings.Sync = !settings.Sync));
+                Add(70, 313, 480, 46, "Show frame rate", () => OnOff(settings.Meter), _ => Set(() => settings.Meter = !settings.Meter));
+                Add(70, 364, 480, 46, "Camera shake", () => OnOff(settings.Shake), _ => Set(() => settings.Shake = !settings.Shake));
+                Add(70, 415, 480, 46, "Passing help", () => Settings.Assists[settings.Assist], d => Set(() => settings.Assist = Turn(settings.Assist, d, 3)));
+                Add(70, 466, 480, 46, "Crowd", () => Percent(settings.Crowd), d => Set(() => settings.Crowd = Step(settings.Crowd, d)));
+                Add(70, 517, 480, 46, "Effects", () => Percent(settings.Effects), d => Set(() => settings.Effects = Step(settings.Effects, d)));
+                Add(70, 568, 480, 46, "Whistle", () => Percent(settings.Whistle), d => Set(() => settings.Whistle = Step(settings.Whistle, d)));
                 Add(620, 160, 910, 50, "Keys of", () => $"Player {side + 1}", _ => side = 1 - side);
                 keys = rows.Count;
                 for (int i = 0; i < Settings.ButtonNames.Length; i++)
@@ -129,7 +131,12 @@ internal sealed class Menu
                     Add(620 + i / 10 * 460, 218 + i % 10 * 51, 450, 46, Settings.ButtonNames[i], () => Listening && Cursor == keys + button ? "press a key" : KeyName(settings.Side(side).Bindings[button]),
                         _ => { Listening = true; Notice = ""; });
                 }
-                Add(70, 700, 480, 56, "Back", null, _ => Leave(), true);
+                Add(70, 625, 480, 46, "Credits and licences", null, _ => Enter(Page.Credits));
+                Add(70, 676, 480, 46, "Show the log file", null, _ => OS.ShellOpen(ProjectSettings.GlobalizePath("user://logs")));
+                Add(70, 746, 480, 56, "Back", null, _ => Leave(), true);
+                break;
+            case Page.Credits:
+                Add(70, 800, 360, 56, "Back", null, _ => Leave(), true);
                 break;
             case Page.Pause:
                 Add(560, 430, 480, 64, "Resume", null, _ => Resume(), true);
@@ -249,9 +256,9 @@ internal sealed class Menu
     // Change a setting, save it if it moved, and put it to work.
     private void Set(Action change)
     {
-        var before = (settings.Quality, settings.Sync, settings.Meter, settings.Shake, settings.Assist, settings.Crowd, settings.Effects, settings.Whistle);
+        var before = (settings.Quality, settings.Full, settings.Sync, settings.Meter, settings.Shake, settings.Assist, settings.Crowd, settings.Effects, settings.Whistle);
         change();
-        if (before == (settings.Quality, settings.Sync, settings.Meter, settings.Shake, settings.Assist, settings.Crowd, settings.Effects, settings.Whistle)) return;
+        if (before == (settings.Quality, settings.Full, settings.Sync, settings.Meter, settings.Shake, settings.Assist, settings.Crowd, settings.Effects, settings.Whistle)) return;
         settings.Save();
         Applied();
     }
@@ -389,6 +396,7 @@ internal sealed class Menu
                     paint.Box(x, 680, 400, 154, Painter.Panel, 10);
                 }
                 paint.Box(620, 740, 360, 102, Painter.Panel, 10);
+                paint.Text(Notice, 480, 160, 26, Painter.Warning, 640);
                 Keys(868);
                 break;
             case Page.Online:
@@ -403,11 +411,18 @@ internal sealed class Menu
                 paint.Box(0, 0, 1600, 900, new Color("070c1ce0"));
                 paint.Text("SETTINGS", 70, 112, 60, Painter.Ice, 0, Painter.Bold);
                 paint.Text(Listening ? Notice == "" ? "Press the new key, or Escape to keep the old one" : Notice : "", 620, 740, 27, Notice == "" ? Painter.Muted : Painter.Warning);
-                paint.Text("On a gamepad: A pass, B shoot, X lob or cross, Y through ball, RT sprint, LT shield, LB run or switch,", 620, 800, 23, Painter.Muted);
-                paint.Text("RB finesse or second presser, right stick for skill moves. D-pad: left and right the mentality, up and down quick tactics.", 620, 830, 23, Painter.Muted);
+                paint.Text("On a gamepad: A pass, B shoot, X lob or cross, Y through ball, RT sprint, LT shield, LB run or switch,", 620, 790, 23, Painter.Muted);
+                paint.Text("RB finesse or second presser, right stick for skill moves. On the D-pad left and right set the mentality,", 620, 818, 23, Painter.Muted);
+                paint.Text("up and down the quick tactics.", 620, 846, 23, Painter.Muted);
+                break;
+            case Page.Credits:
+                paint.Box(0, 0, 1600, 900, new Color("070c1cf4"));
+                paint.Text("CREDITS", 70, 112, 60, Painter.Ice, 0, Painter.Bold);
+                Credits();
                 break;
             case Page.Pause:
                 paint.Box(0, 0, 1600, 900, new Color("070c1cb0"));
+                paint.Text(Notice, 0, 180, 30, Painter.Warning, 1600);
                 paint.Box(500, 210, 600, 450, Painter.Panel, 12);
                 paint.Text("PAUSED", 500, 282, 44, Painter.Accent, 600, Painter.Bold);
                 paint.Crest(fixture.Club(0), 610, 350, .85f);
@@ -424,6 +439,26 @@ internal sealed class Menu
         if (Now == Page.Squad) for (int i = 0; i < 11; i++) Man(i);
     }
 
+    // CREDITS.txt in two columns: each work with its first line as a heading.
+    private static readonly string[][] Works = ReadCredits();
+
+    private static string[][] ReadCredits()
+    {
+        using var reader = new System.IO.StreamReader(typeof(Menu).Assembly.GetManifestResourceStream("credits")!);
+        return [.. reader.ReadToEnd().ReplaceLineEndings("\n").Trim().Split("\n\n").Select(work => work.Split('\n'))];
+    }
+
+    private void Credits()
+    {
+        float x = 70, y = 170;
+        foreach (var work in Works)
+        {
+            if (y + 25 * work.Length > 790) (x, y) = (820, 170);
+            for (int i = 0; i < work.Length; i++, y += 25) paint.Text(work[i], x, y, i == 0 ? 27 : 22, i == 0 ? Painter.Ice : Painter.Muted, 0, i == 0 ? Painter.Bold : null);
+            y += 16;
+        }
+    }
+
     // The page of a match against somebody on another machine.
     private void Together()
     {
@@ -433,7 +468,7 @@ internal sealed class Menu
         var club = Club.All[fixture.Teams[0].Club];
         paint.Box(70, 170, 400, 494, Painter.Panel, 10);
         paint.Box(70, 170, 400, 7, club.Shirt, 3);
-        paint.Crest(club, 270, 296, 1.75f);
+        paint.Crest(club, 270, 280, 1.5f);
         paint.Text(club.Name.ToUpperInvariant(), 70, 432, 58, Painter.Ice, 400, Painter.Bold);
         paint.Text($"rated {fixture.Teams[0].Rating}", 70, 460, 24, Painter.Accent, 400, Painter.Bold);
         string say = Notice != "" ? Notice : online.Status;
@@ -454,7 +489,7 @@ internal sealed class Menu
             paint.Text(say, 560, 716, 28, Painter.Warning, 970);
         }
         paint.Text("Online play runs over Epic Online Services. Epic sees your internet address and a made-up number for this device.", 560, 782, 22, Painter.Muted, 970);
-        paint.Text("The other player sees neither.", 560, 810, 22, Painter.Muted, 970);
+        paint.Text("The other player does not see your address.", 560, 810, 22, Painter.Muted, 970);
     }
 
     // The five places of the code, over its row.

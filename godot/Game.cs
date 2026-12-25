@@ -56,14 +56,21 @@ public partial class Game : Node3D
             Start = Start,
             Resume = () => Enter(Stage.Live),
             Quit = () => Quit(),
-            Changed = () => Prepare(),
+            Close = () => GetTree().Quit(),
+            Changed = () =>
+            {
+                settings.Remember(fixture);
+                Prepare();
+            },
             Applied = Apply
         };
         settings.Load();
+        if (!Settings.Tested) settings.Recall(fixture);
         Apply();
         Prepare();
         Enter(Stage.Menu);
         checks = Checks.Create(this);
+        Input.JoyConnectionChanged += Plugged;
     }
 
     private void Apply() => settings.Apply(GetViewport(), stadium, director, hud, audio);
@@ -149,7 +156,7 @@ public partial class Game : Node3D
         if (next == Stage.Menu) menu.Open(page);
         else if (next == Stage.Paused) menu.Open(Menu.Page.Pause, () => $"{known.Teams[0].Goals} - {known.Teams[1].Goals}");
         else if (next == Stage.Result) menu.Open(Menu.Page.Result);
-        else menu.Close();
+        else menu.Open(Menu.Page.None);
     }
 
     public override void _Input(InputEvent e)
@@ -157,6 +164,13 @@ public partial class Game : Node3D
         if (e.IsEcho() || !e.IsPressed()) return;
         var key = e is InputEventKey k ? k.Keycode : Key.None;
         var pad = e is InputEventJoypadButton b ? b.ButtonIndex : JoyButton.Invalid;
+        if (key == Key.F11 || key == Key.Enter && e is InputEventKey { AltPressed: true })
+        {
+            settings.Full = !settings.Full;
+            settings.Save();
+            Apply();
+            return;
+        }
         if (key == Key.V && e is InputEventKey { CtrlPressed: true } or InputEventKey { MetaPressed: true } && menu.Paste(DisplayServer.ClipboardGet())) return;
         if (menu.Input(key, pad)) return;
         bool skip = key is Key.Enter or Key.Space || pad == JoyButton.A;
@@ -169,16 +183,59 @@ public partial class Game : Node3D
 
     public override void _ExitTree()
     {
+        Input.JoyConnectionChanged -= Plugged;
         audio?.Stop();
         online.Close();
     }
 
+    // A controller that loses its line in the middle of a match must not cost a goal. An online match goes on, whoever plays it.
+    private void Plugged(long pad, bool here)
+    {
+        if (!here && stage == Stage.Live && online.Line == null) Pause("The controller has lost its connection");
+    }
+
+    internal void Pause(string notice = "")
+    {
+        Enter(Stage.Paused);
+        menu.Open(Menu.Page.Pause, null, notice);
+    }
+
+    // Something in the game went wrong. Its log has the details, and the player gets back to the menu instead of a picture that stands still.
+    internal void Recover(Exception error)
+    {
+        GD.PushError(error.ToString());
+        try
+        {
+            if (++failures > 3) throw new InvalidOperationException("It keeps failing", error);
+            Quit();
+            menu.Open(Menu.Page.Setup, null, "Something went wrong and the match had to end. The log file, in the settings, has the details.");
+        }
+        catch (Exception)
+        {
+            OS.Alert($"The game cannot go on. Its log is in\n{ProjectSettings.GlobalizePath("user://logs")}", "Football Kick Off");
+            GetTree().Quit(1);
+        }
+    }
+    private int failures;
+
     public override void _Notification(int what)
     {
-        if (what == NotificationApplicationFocusOut && stage == Stage.Live && checks == null && online.Line == null) Enter(Stage.Paused);
+        if (what == NotificationApplicationFocusOut && stage == Stage.Live && checks == null && online.Line == null) Pause();
     }
 
     public override void _PhysicsProcess(double delta)
+    {
+        try { Tick(); }
+        catch (Exception error) when (checks == null) { Recover(error); }
+    }
+
+    public override void _Process(double delta)
+    {
+        try { Draw(delta); }
+        catch (Exception error) when (checks == null) { Recover(error); }
+    }
+
+    private void Tick()
     {
         if (checks is not { Stepping: false }) online.Tick();
         if (online.Line is { World: not null } line && checks is not { Stepping: false })
@@ -249,7 +306,7 @@ public partial class Game : Node3D
         if (over && Over && stage is Stage.Live or Stage.Paused) Enter(Stage.Result);
     }
 
-    public override void _Process(double delta)
+    private void Draw(double delta)
     {
         float dt = (float)delta;
         if (checks is { Drawing: false })

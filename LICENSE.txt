@@ -1,0 +1,9 @@
+Football Kick Off
+Copyright 2026 the makers of Football Kick Off. All rights reserved.
+
+Nobody may copy, change, publish, pass on or sell the source code, models, textures, animations, sounds or texts in this repository, or
+parts of them, without written permission.
+
+The finished game may be downloaded and played for free, and its unchanged packages may be passed on for free.
+
+The work of others that is listed in CREDITS.txt stays under its own licences, which this notice does not limit.

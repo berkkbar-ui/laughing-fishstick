@@ -7,7 +7,7 @@ An 11-a-side football game: a deterministic simulation in C# and a Godot 4.8 .NE
 - `src/FootballSim.Tests`: tests grouped by subject. `Scenes.cs` sets up situations. `new Match(seed)` plays with men who are 75 at everything, so that a test measures the game and not one player.
 - `src/FootballSim.Online`: Epic Online Services: sign in, lobby, packets. Needs Epic's SDK (`tools/sdk.py`), which must never be committed or put in a public artifact on its own. `tools/Online` tries it between two machines (workflow `epic.yml`).
 - `godot`: presentation, input, sound. Game runs the stages, Tape records what is shown, Director and BroadcastCamera choose the pictures, Athlete* poses footballers from motion clips (AthleteGait the running, AthletePose the rest), Foresight plays a copy of the match a moment ahead so that bodies can prepare, Sight draws where a free kick or penalty is heading, Online leads from the menu to a match against another machine, Checks and Scenarios test the running game.
-- `tools/blender`: every model, texture and clip is made by these scripts. `tools/Lab` measures matches. `tools/publish.py` publishes.
+- `tools/blender`: every model, texture and clip is made by these scripts. `tools/Lab` measures matches. `tools/package.py` packs the exports for players with docs/guide.md and all licences, `tools/publish.py` publishes.
 - `docs/multiplayer.md`: how online play works.
 
 ## Rules of the simulation
@@ -37,4 +37,4 @@ godot --headless --path godot -- --scenarios
 Run `python tools/blender/sources.py` once, then the script of the asset (Python 3.13 with `bpy`, `numpy` and `pillow`). Each script's docstring says what it writes. The footballers depend on each other in this order: `textures.py`, `folds.py`, `footballer.py`. `kit.py` holds the layout of the kit sheet, which `cloth.gdshader` repeats. Instance uniforms share one table for all materials of a mesh, so give each name its own `instance_index`. Edit clips in `Motions.blend` and run `motions.py -- export`. Commit the `.import` and `.uid` files, not `.godot`, `.build` or `build`. Clubs, players, sponsors and badges are invented: never use real ones. Every outside source goes in CREDITS.txt.
 
 ## Main branch
-Merge finished work into main locally and push main directly. Do not open a pull request unless the user asks for one. README.md describes how to release.
+Merge finished work into main locally and push main directly. The workflow `build.yml` then tests, exports and tries it. Do not open a pull request unless the user asks for one. README.md describes how to release.

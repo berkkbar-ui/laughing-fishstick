@@ -7,9 +7,11 @@ on:
       matches: { description: "Whole matches to play (0: only meet and send data)", default: "0" }
       host: { description: "Runner of the one who opens the match", default: ubuntu-24.04 }
       guest: { description: "Runner of the one who joins", default: windows-2025 }
+      run: { description: "ID of a run of Build whose packaged games then play each other (empty: none)", default: "" }
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   ready:
@@ -73,3 +75,35 @@ jobs:
           EOS_DEPLOYMENT_ID: ${{ secrets.EOS_DEPLOYMENT_ID }}
           EOS_CLIENT_ID: ${{ secrets.EOS_CLIENT_ID }}
           EOS_CLIENT_SECRET: ${{ secrets.EOS_CLIENT_SECRET }}
+
+  # The game as players get it: from the menu to the last whistle. In a second match the guest leaves, and the host finishes against the computer.
+  game:
+    name: Packaged game, ${{ matrix.role }} on ${{ matrix.os }}
+    needs: ready
+    if: inputs.run != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { role: host, os: "${{ inputs.host }}", then: --alone }
+          - { role: guest, os: "${{ inputs.guest }}", then: --leave=20000 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Play each other
+        shell: bash
+        run: |
+          game=$(bash tools/unpack.sh)
+          "$game" --headless -- --meet=$ROLE:$CODE-1
+          "$game" --headless -- --meet=$ROLE:$CODE-2 $THEN
+        env:
+          ROLE: ${{ matrix.role }}
+          THEN: ${{ matrix.then }}
+          CODE: ${{ github.run_id }}-${{ github.run_attempt }}
+          EOS_SDK_TOKEN: ${{ secrets.EOS_SDK_TOKEN }}

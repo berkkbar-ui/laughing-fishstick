@@ -3,19 +3,36 @@ name: Mac
 # runners can queue for a long time and cost ten times the minutes.
 on:
   workflow_dispatch:
+    inputs:
+      run: { description: "ID of a run of Build whose Mac package to try (empty: only the simulation)", default: "" }
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  processors:
+  mac:
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
       - run: dotnet test --project src/FootballSim.Tests -c Release --output Detailed --filter-class "*Determinism" --filter-class "*NetplayTests"
+      - uses: actions/download-artifact@v8
+        if: always() && inputs.run != ''
+        with:
+          name: packages
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Unpack the game as a player does and play
+        if: always() && inputs.run != ''
+        run: |
+          game=$(bash tools/unpack.sh)
+          codesign --verify --deep --strict "${game%/Contents/*}"
+          "$game" --headless --fixed-fps 60 -- --smoke
+        env:
+          EOS_SDK_TOKEN: ${{ secrets.EOS_SDK_TOKEN }}

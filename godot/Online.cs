@@ -53,9 +53,9 @@ internal sealed class Online(Fixture fixture)
 #endif
     }
 
-    public void Open()
+    public void Open(string? code = null)
     {
-        Code = string.Concat(Enumerable.Range(0, Length).Select(_ => Letters[Random.Shared.Next(Letters.Length)]));
+        Code = code ?? string.Concat(Enumerable.Range(0, Length).Select(_ => Letters[Random.Shared.Next(Letters.Length)]));
         Begin(Wish.Open);
     }
 

@@ -1,155 +1,128 @@
-"""Stage a verified trio with gh, then publish it from a reviewed manifest on main.
+"""Publishes the game: checks the packages in build/packages, which the workflow Build made from COMMIT and tested, and releases them in the
+public repository $RELEASES_REPO, whose front page it brings up to date.
 
-The QA and source archives are staged by hand. The Windows archive is always the one that the Windows Kick Off
-workflow built and tested from the target commit: the manifest records that run and the digest of its artifact."""
-import hashlib, json, os, pathlib, re, subprocess, sys, tempfile, time, zipfile
-from urllib.request import urlopen
+publish.py COMMIT            only checks
+publish.py COMMIT --publish  publishes
 
-Path = pathlib.Path
-root = Path("releases")
-manifest = root / "publish.json"
-version = re.search(r'^config/version="([^"]+)"', Path('godot/project.godot').read_text(), re.M)[1]
-if not re.fullmatch(r'\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?', version):
-    raise ValueError("Invalid version")
-tag = "v" + version
-names = [f'FootballKickOff-{version}-{kind}.zip' for kind in ('QA','source','win64')]
-win64 = names[2]
-build = ".github/workflows/release.yml"
-notes = root / (tag + ".md")
-repo = os.environ.get("GITHUB_REPOSITORY", "berkkbar-ui/laughing-fishstick")
+The gh command line must be signed in with a token that can write to that repository."""
+import base64
+import hashlib
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import tarfile
+import time
+import urllib.request
+import zipfile
 
-def run(*args, data=None):
-    return subprocess.run(args, input=data, stdout=subprocess.PIPE, check=True).stdout
+ROOT = pathlib.Path.cwd()
+PACKAGES = ROOT / "build" / "packages"
+VERSION = re.search(r'^config/version="([^"]+)"', (ROOT / "godot" / "project.godot").read_text(), re.M)[1]
+TAG = "v" + VERSION
+NOTES = ROOT / "releases" / f"{TAG}.md"
+# What a package must hold, and Epic's library, without which there is no online play.
+NEEDED = {
+    f"FootballKickOff-{VERSION}-windows.zip": ("FootballKickOff.exe", "FootballKickOff.pck", "EOSSDK-Win64-Shipping.dll"),
+    f"FootballKickOff-{VERSION}-macos.zip": ("Info.plist", "Football Kick Off.pck", "libEOSSDK-Mac-Shipping.dylib"),
+    f"FootballKickOff-{VERSION}-linux.tar.gz": ("FootballKickOff.x86_64", "FootballKickOff.pck", "libEOSSDK-Linux-Shipping.so"),
+}
+PAPERS = ("README.txt", "CREDITS.txt", "Godot.txt", "dotNET.txt")
+# These may change after the tested build, because no player ever gets them.
+HARMLESS = ("releases/", ".github/", "tools/publish.py", "tools/test_publish.py", "README.md", "AGENTS.md", "PROGRESS.md")
 
-def api(path,*args,data=None):
-    return run("gh","api",f"repos/{repo}/"+path,*args,data=data)
 
-def check(file, expected=None):
-    digest = hashlib.sha256(file.read_bytes()).hexdigest()
-    if expected and (digest != expected['sha256'] or file.stat().st_size != expected['size']):
-        raise ValueError("Digest mismatch for "+str(file))
-    with zipfile.ZipFile(file) as z:
-        if z.testzip() or not z.namelist():
-            raise ValueError("Invalid ZIP")
-    print(file.name,digest,flush=True)
-    return digest
+def run(*args):
+    return subprocess.run(args, stdout=subprocess.PIPE, check=True, text=True).stdout
 
-def ci_win64(run_id, target, directory):
-    """Download the Windows ZIP from a successful CI build of the target commit."""
-    r = json.loads(api(f"actions/runs/{run_id}"))
-    if r["head_sha"] != target or r["conclusion"] != "success" or r["path"].split("@")[0] != build \
-            or r["head_repository"]["full_name"] != repo:
-        raise ValueError(f"Run {run_id} is not a successful Windows build of {target}")
-    with tempfile.TemporaryDirectory(dir=directory) as temp:
-        run("gh","run","download",str(run_id),"-R",repo,"-n",win64.removesuffix(".zip"),"-D",temp)
-        return (Path(temp)/win64).replace(directory/win64)
 
-def stage(directory):
-    import base64
-    target = run("git","rev-parse","HEAD").decode().strip()
-    if json.loads(api("git/commits/"+target))["sha"] != target:
-        raise ValueError("Push the tested commit first")
-    runs = json.loads(api(f"actions/workflows/release.yml/runs?head_sha={target}&status=success&per_page=1"))["workflow_runs"]
-    if not runs:
-        raise ValueError(f"No successful Windows Kick Off run for {target}. Push it to main and wait for the build")
-    run_id = runs[0]["id"]
-    # A Windows ZIP already in the directory must be the CI build, not a local one.
-    mine = check(directory/win64) if (directory/win64).exists() else None
-    with tempfile.TemporaryDirectory(dir=directory) as temp:
-        file = ci_win64(run_id, target, Path(temp))
-        digest = check(file)
-        if mine and mine != digest:
-            raise ValueError(f"{directory/win64} is not the CI build from run {run_id}")
-        windows = dict(name=win64, size=file.stat().st_size, sha256=digest, run=run_id)
-        file.replace(directory/win64)
-    assets = []
-    for name in names:
-        if name == win64:
-            assets.append(windows)
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def check(commit):
+    """Returns the packages with their digests."""
+    run("git", "merge-base", "--is-ancestor", commit, "HEAD")
+    changed = [p for p in run("git", "diff", "--name-only", commit, "HEAD").splitlines() if not p.startswith(HARMLESS)]
+    if changed:
+        sys.exit("FAIL changed since the tested build: " + ", ".join(changed))
+    text = NOTES.read_text(encoding="utf-8")
+    for header in ("## What is new", "## Never tried", "## Known limits"):
+        if header not in text:
+            sys.exit(f"FAIL {NOTES.name} has no section {header!r}")
+    found = sorted(p.name for p in PACKAGES.iterdir())
+    if found != sorted(NEEDED):
+        sys.exit(f"FAIL expected {sorted(NEEDED)}, found {found}")
+    sums = {}
+    for name, needed in NEEDED.items():
+        file = PACKAGES / name
+        if name.endswith(".zip"):
+            with zipfile.ZipFile(file) as z:
+                if z.testzip():
+                    sys.exit(f"FAIL {name} is damaged")
+                inside = z.namelist()
+        else:
+            with tarfile.open(file) as t:
+                inside = t.getnames()
+        have = {pathlib.PurePosixPath(p).name for p in inside}
+        missing = [n for n in needed + PAPERS if n not in have]
+        if missing:
+            sys.exit(f"FAIL {name} lacks {', '.join(missing)}")
+        sums[name] = digest(file.read_bytes())
+        print(f"PASS {name}  {file.stat().st_size / 1e6:.0f} MB  {sums[name]}")
+    return sums
+
+
+def front(repo):
+    """The public repository holds nothing but a README, its picture and the credits."""
+    for name, file in (("README.md", "releases/README.md"), ("match.jpg", "docs/match.jpg"), ("CREDITS.txt", "CREDITS.txt")):
+        data = (ROOT / file).read_bytes()
+        there = subprocess.run(["gh", "api", f"repos/{repo}/contents/{name}", "--jq", ".sha"], capture_output=True, text=True)
+        blob = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+        if there.returncode == 0 and there.stdout.strip() == blob:
             continue
-        file = directory / name
-        entry = dict(name=name, size=file.stat().st_size, sha256=check(file), parts=[])
-        with file.open("rb") as f:
-            while block := f.read(6480000):
-                body=json.dumps(dict(content=base64.b64encode(block).decode(),encoding='base64')).encode()
-                entry["parts"].append(json.loads(api("git/blobs","--input","-",data=body))["sha"])
-        assets.append(entry)
-    root.mkdir(exist_ok=True)
-    manifest.write_text(json.dumps(dict(version=version,target=target,assets=assets),indent=2)+"\n")
+        body = dict(message=f"{name} for {TAG}", content=base64.b64encode(data).decode())
+        if there.returncode == 0:
+            body["sha"] = there.stdout.strip()
+        subprocess.run(["gh", "api", "-X", "PUT", f"repos/{repo}/contents/{name}", "--input", "-"], input=json.dumps(body), text=True, check=True, stdout=subprocess.DEVNULL)
+        print(f"PASS {name} is up to date")
 
-def prepare():
-    """Check everything a release needs and download its archives to dist. Changes nothing on GitHub."""
-    spec = json.loads(manifest.read_text())
-    target = spec["target"]
-    if spec["version"] != version or not re.fullmatch("[a-f0-9]{40}",target):
-        raise ValueError("Check manifest version and target")
-    run("git","merge-base","--is-ancestor",target,"HEAD")
-    # A separate publishing commit can change delivery metadata only.
-    changed = run("git","diff","--name-only",target,"HEAD").decode().splitlines()
-    for p in changed:
-        if not (p.startswith(("releases/",".github/workflows/")) or p in ("README.md","tools/publish.py","tools/test_publish.py")):
-            raise ValueError("Changes after tested build: "+p)
-    if sorted(a["name"] for a in spec["assets"]) != names:
-        raise ValueError("Expected Windows, source and QA ZIPs")
-    body = notes.read_text(encoding="utf-8")
-    for header in ("## Changelog","## Benchmarks","## Known limitations"):
-        if header not in body:
-            raise ValueError("Incomplete release notes")
-    out=Path("dist")
-    out.mkdir(exist_ok=True)
-    for a in spec["assets"]:
-        file = out/a['name']
-        if a["name"] == win64:
-            if "parts" in a or not isinstance(a.get("run"),int):
-                raise ValueError("The Windows ZIP must come from a CI run, not from staged files")
-            check(ci_win64(a["run"],target,out),a)
-            continue
-        with file.open("wb") as f:
-            for sha in a["parts"]:
-                if not re.fullmatch("[a-f0-9]{40}",sha):
-                    raise ValueError("Bad staging identifier")
-                block=api("git/blobs/"+sha,"-H","Accept: application/vnd.github.raw+json")
-                f.write(block)
-        check(file,a)
-    # GitHub Actions can publish the current main commit with contents:write.
-    # Its game files were checked against the tested target above.
-    target = run("git","rev-parse","HEAD").decode().strip()
-    refs=json.loads(api("git/matching-refs/tags/"+tag))
-    if any(r["ref"]=="refs/tags/"+tag and r["object"]["sha"]!=target for r in refs):
-        raise ValueError("Refusing to move an existing tag")
-    return spec, target, out
 
-def publish():
-    spec, target, out = prepare()
-    prerelease = "-" in version
-    # gh creates a draft, uploads all assets and then publishes. Never replace older releases.
-    run("gh","release","create",tag,"--target",target,"--title","Football Kick Off "+version,
-        "--notes-file",str(notes),*(["--prerelease","--latest=false"] if prerelease else []),
-        *(str(out/n) for n in names))
-    release=json.loads(api("releases/tags/"+tag))
-    if release["draft"] or release["prerelease"] != prerelease or json.loads(api("git/ref/tags/"+tag))["object"]["sha"]!=target:
-        raise ValueError("Release or tag verification failed")
+def publish(repo, sums):
+    # Tags of published versions never move, and nothing is ever replaced.
+    if any(r["ref"] == f"refs/tags/{TAG}" for r in json.loads(run("gh", "api", f"repos/{repo}/git/matching-refs/tags/{TAG}"))):
+        sys.exit(f"FAIL {TAG} is published already")
+    front(repo)
+    listing = PACKAGES / "SHA256SUMS.txt"
+    listing.write_text("".join(f"{sha}  {name}\n" for name, sha in sums.items()))
+    # gh makes a draft, uploads everything and only then publishes it.
+    beta = VERSION.startswith("0.")
+    run("gh", "release", "create", TAG, "-R", repo, "--title", f"Football Kick Off {VERSION}" + (" beta" if beta else ""), "--notes-file", str(NOTES),
+        *(["--prerelease"] if beta else []), *(str(PACKAGES / name) for name in sums), str(listing))
+    release = json.loads(run("gh", "api", f"repos/{repo}/releases/tags/{TAG}"))
     print(release["html_url"])
-    urls={a["name"]:a["browser_download_url"] for a in release["assets"]}
-    for a in spec["assets"]:
+    urls = {a["name"]: a["browser_download_url"] for a in release["assets"]}
+    for name, sha in sums.items():
         for attempt in range(4):
             try:
-                with urlopen(urls[a["name"]],timeout=120) as stream:
-                    file=out/a["name"]
-                    file.write_bytes(stream.read())
-                check(file,a)
+                with urllib.request.urlopen(urls[name], timeout=300) as stream:
+                    if digest(stream.read()) != sha:
+                        sys.exit(f"FAIL {name} came back changed")
+                print(f"PASS anybody can download {name}")
                 break
-            except Exception:
-                if attempt==3: raise
+            except OSError:
+                if attempt == 3:
+                    raise
                 time.sleep(5)
 
-if __name__=="__main__":
-    if sys.argv[1:]==["publish"]:
-        publish()
-    elif sys.argv[1:]==["check"]:
-        prepare()
-        print("Ready to publish "+tag+". Nothing was published.")
-    elif len(sys.argv)==3 and sys.argv[1]=="stage":
-        stage(Path(sys.argv[2]))
+
+if __name__ == "__main__":
+    if len(sys.argv) not in (2, 3) or sys.argv[2:] not in ([], ["--publish"]):
+        sys.exit(__doc__)
+    ready = check(sys.argv[1])
+    if sys.argv[2:]:
+        publish(os.environ["RELEASES_REPO"], ready)
     else:
-        sys.exit("Use stage DIRECTORY, check or publish")
+        print(f"Ready to publish {TAG}. Nothing was published.")

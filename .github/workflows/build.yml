@@ -1,7 +1,9 @@
-name: Windows Kick Off
+name: Build
+# Tests the simulation, plays the game, and packs and tries it for every system. A release publishes the packages of such a run.
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "releases/**", "docs/**"]
   pull_request:
   workflow_dispatch:
 
@@ -9,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: kickoff-${{ github.ref }}
+  group: build-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -45,14 +47,23 @@ jobs:
 
   game:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     # Mono image published by abarichello/godot-ci on Docker Hub.
     container: barichello/godot-ci:mono-4.8
     env:
       GODOT_SILENCE_ROOT_WARNING: "1"
+      # A pull request from a fork has no secrets and builds the game without online play.
+      EOS_SDK_TOKEN: ${{ secrets.EOS_SDK_TOKEN }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
+      - name: Add Python, which the image lacks
+        run: command -v python3 || (apt-get update && apt-get install -y --no-install-recommends python3)
+      # Without it the game builds all the same. publish.py refuses packages that lack it.
+      - name: Fetch Epic's SDK
+        if: env.EOS_SDK_TOKEN != ''
+        continue-on-error: true
+        run: python3 tools/sdk.py
       - name: Build, import and play the game
         run: |
           version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' godot/project.godot)
@@ -61,47 +72,52 @@ jobs:
           godot --headless --path godot --import
           godot --headless --fixed-fps 30 --path godot -- --smoke
           godot --headless --path godot -- --scenarios
-      - name: Export the complete Windows distribution
+      - name: Export and pack it for Windows, macOS and Linux
         run: |
           # The image keeps its templates in root's home, and Actions sets another one.
-          mkdir -p "$HOME/.local/share/godot/export_templates" build/windows
+          mkdir -p "$HOME/.local/share/godot/export_templates" build/windows build/macos build/linux
           templates="$HOME/.local/share/godot/export_templates/4.8.stable.mono"
           [ -d "$templates" ] || ln -s /root/.local/share/godot/export_templates/4.8.stable.mono "$templates"
           godot --headless --path godot --export-release "Windows Desktop" ../build/windows/FootballKickOff.exe
-          cd build/windows
-          test -s FootballKickOff.exe
-          test -s FootballKickOff.pck
-          for f in FootballSim.Core.dll FootballKickOff.dll GodotSharp.dll coreclr.dll hostfxr.dll hostpolicy.dll System.Private.CoreLib.dll; do
-            test -s "data_FootballKickOff_windows_x86_64/$f"
-          done
+          godot --headless --path godot --export-release "macOS" ../build/macos/FootballKickOff.zip
+          godot --headless --path godot --export-release "Linux" ../build/linux/FootballKickOff.x86_64
+          python3 tools/package.py
+        env:
+          EOS_PRODUCT_ID: ${{ secrets.EOS_PRODUCT_ID }}
+          EOS_SANDBOX_ID: ${{ secrets.EOS_SANDBOX_ID }}
+          EOS_DEPLOYMENT_ID: ${{ secrets.EOS_DEPLOYMENT_ID }}
+          EOS_CLIENT_ID: ${{ secrets.EOS_CLIENT_ID }}
+          EOS_CLIENT_SECRET: ${{ secrets.EOS_CLIENT_SECRET }}
+      # Anybody can download the artifacts of a public repository, and the game holds the keys for online play. So they are sealed until the release.
+      - name: Seal the packages
+        if: env.EOS_SDK_TOKEN != ''
+        run: tar c -C build/packages . | openssl enc -aes-256-cbc -pbkdf2 -pass env:EOS_SDK_TOKEN -out packages.sealed
       - uses: actions/upload-artifact@v7
+        if: env.EOS_SDK_TOKEN != ''
         with:
-          name: windows-distribution
-          path: build/windows
-          include-hidden-files: true
-          retention-days: 1
+          name: packages
+          path: packages.sealed
+          compression-level: 0
+          retention-days: 3
 
-  package:
-    needs: [simulation, game]
-    runs-on: windows-latest
+  try:
+    name: Try the package on ${{ matrix.os }}
+    needs: game
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with:
-          name: windows-distribution
-          path: build/windows
-      - name: Stamp, package and verify Windows
-        shell: pwsh
+        with: { name: packages }
+      - name: Unpack it as a player does and play
+        shell: bash
         run: |
-          $v=(Select-String '^config/version="([^"]+)"' godot/project.godot).Matches[0].Groups[1].Value
-          "VERSION=$v" >> $env:GITHUB_ENV
-          Invoke-WebRequest https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe -OutFile rcedit.exe -MaximumRetryCount 5 -RetryIntervalSec 10
-          ./tools/Package.ps1 -Editor "$PWD/rcedit.exe"
-          Expand-Archive "build/FootballKickOff-$v-win64.zip" build/test
-          $p=Start-Process build/test/FootballKickOff.exe -ArgumentList '--headless --fixed-fps 60 -- --smoke' -PassThru
-          if (!$p.WaitForExit(90000) -or $p.ExitCode -ne 0) {throw 'Smoke test failed'}
-      - uses: actions/upload-artifact@v7
-        with:
-          name: FootballKickOff-${{ env.VERSION }}-win64
-          path: build/*.zip
+          game=$(bash tools/unpack.sh)
+          timeout 300 "$game" --headless --fixed-fps 60 -- --smoke
+        env:
+          EOS_SDK_TOKEN: ${{ secrets.EOS_SDK_TOKEN }}

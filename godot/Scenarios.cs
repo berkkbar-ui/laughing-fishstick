@@ -208,7 +208,47 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
         new Settings(freshHome, freshAway) { Path = path }.Load();
         Check(freshHome.Bindings.SequenceEqual(home.Bindings) && freshAway.Bindings.SequenceEqual(away.Bindings), "keys load again");
         Forget();
+
+        // The chosen match comes back the next time, and a damaged file does no harm.
+        var chosen = new Fixture { TwoPlayers = true, Half = 3, Level = 0, Hour = 1 };
+        chosen.Teams[0] = Lineup.Of(2, Shape.ThreeFiveTwo).Swap(3, 9).Swap(1, 9);
+        chosen.Teams[0] = chosen.Teams[0].With(9, Roles.Of(Positions.Line(chosen.Teams[0].Position(9)))[^1]);
+        chosen.Teams[1] = Lineup.Of(3);
+        settings.Remember(chosen);
+        var recalled = new Fixture();
+        fresh = new Settings(home, away) { Path = path };
+        fresh.Load();
+        fresh.Recall(recalled);
+        Check(recalled.Teams[0].Equals(chosen.Teams[0]) && recalled.Teams[1].Equals(chosen.Teams[1]) && (recalled.TwoPlayers, recalled.Half, recalled.Level, recalled.Hour) == (true, 3, 0, 1),
+            "clubs, line-ups and the kind of match are remembered");
+        using (var damaged = FileAccess.Open(path, FileAccess.ModeFlags.Write))
+            damaged.StoreString("[game]\nquality=77\nassist=-3\ncrowd=9.0\n[match]\nhalf=\"x\"\nlevel=99\n[home]\nclub=12\nshape=-1\nplayers=PackedInt32Array(40, 3, 3)\nroles=PackedInt32Array(-1, 500)\n");
+        fresh = new Settings(home, away) { Path = path };
+        fresh.Load();
+        fresh.Recall(recalled = new Fixture());
+        Check(fresh.Quality is >= 0 and < 3 && fresh.Assist == 0 && fresh.Crowd == 1 && recalled.Teams[0].Club == 0 && recalled.Level == 2 && recalled.Half is >= 0 and < 4, "a damaged settings file does no harm");
+        Forget();
+
+        menu.Open(Menu.Page.Settings);
+        Point("Credits and licences");
+        Pad(JoyButton.A);
+        Check(menu.Now == Menu.Page.Credits, "the credits open from the settings");
+        Pad(JoyButton.B);
+        Check(menu.Now == Menu.Page.Settings, "and lead back to them");
+        bool closed = false;
+        menu.Close = () => closed = true;
+        menu.Open(Menu.Page.Setup);
+        Point("Quit");
+        Pad(JoyButton.A);
+        Check(closed, "the game can be left from its menu");
         layer.QueueFree();
+
+        // A match that fails ends in the menu with a word about it, and the next one can begin.
+        Game.Enter(Game.Stage.Live);
+        Game.Pause("The controller has lost its connection");
+        Check(Game.stage == Game.Stage.Paused && Game.menu.Notice != "", "a lost controller pauses the match and says why");
+        Game.Recover(new InvalidOperationException("a test of what happens when the game fails"));
+        Check(Game.stage == Game.Stage.Menu && Game.menu.Notice.Contains("went wrong"), "a failure leads back to the menu");
     }
 
     // Button sequences and the orders they must give.
