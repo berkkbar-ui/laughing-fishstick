@@ -9,6 +9,7 @@ internal sealed class StadiumAudio
     public bool Thumps => blast.Playing;
     public float Crowd = .8f, Effects = .8f, Referee = .7f;
     private System.Numerics.Vector2 lastVelocity;
+    private Phase last;
     private float pressure;
     private static float Gain(float linear) => linear <= 0 ? -80 : Mathf.LinearToDb(linear);
     private const int Rate = 24000;
@@ -70,14 +71,33 @@ internal sealed class StadiumAudio
         return voice;
     }
 
-    // Follow a new match.
-    public void Load(Match match)
+    // Follow a new match. known: the same match as far as it is certain, for what the crowd and the referee make of it.
+    public void Load(Match match, Match known)
     {
         cheer = sigh = 0;
-        lastVelocity = default;
         match.Contacted += Strike;
-        match.Happened += Hear;
+        known.Happened += Hear;
         this.match = match;
+        Array.Fill(struck, -1000);
+        Array.Fill(tapped, -1000);
+        Array.Fill(tackled, -1000);
+        rang = -1000;
+        Rewind();
+    }
+
+    // An online match has gone back. What is heard again was heard already.
+    public void Rewind() => (lastVelocity, last) = (match.Ball.Velocity, match.State);
+
+    // The ticks at which each man was last heard to strike, touch and tackle, and the frame of the goal to ring.
+    private readonly int[] struck = new int[22], tapped = new int[22], tackled = new int[22];
+    private int rang;
+
+    // Whether this is a new sound and not the same one, which a correction has moved by a few ticks.
+    private bool New(ref int before)
+    {
+        bool fresh = Math.Abs(match.Tick - before) > 8;
+        before = match.Tick;
+        return fresh;
     }
 
     private void Hear(Incident e)
@@ -100,6 +120,7 @@ internal sealed class StadiumAudio
 
     private void Strike(ContactEvent e)
     {
+        if (!New(ref struck[e.Player])) return;
         if (e.Save || e.Kind == Kick.Header)
         {
             clap.Play();
@@ -118,23 +139,23 @@ internal sealed class StadiumAudio
         boot.Play();
     }
 
-    public void Tick(Match match, Phase last)
+    public void Tick()
     {
         var b = match.Ball;
         pressure = match.State == Phase.Play ? Math.Clamp((Math.Abs(b.P.X) - 25) / 22, 0, 1) : pressure * .995f;
         // Post or bar: the ball changes course sharply at the frame of the goal.
         if (last == Phase.Play && Math.Abs(b.P.X) > 52.2f && Math.Abs(b.P.Y) < 4.2f && match.State == Phase.Play &&
-            System.Numerics.Vector2.Distance(lastVelocity, b.Velocity) > 11) metal.Play();
-        lastVelocity = b.Velocity;
+            System.Numerics.Vector2.Distance(lastVelocity, b.Velocity) > 11 && New(ref rang)) metal.Play();
+        (lastVelocity, last) = (b.Velocity, match.State);
         foreach (var p in match.Players)
         {
-            if (p.TouchTick == match.Tick)
+            if (p.TouchTick == match.Tick && New(ref tapped[p.Id]))
             {
                 boot.PitchScale = 1.3f;
                 boot.VolumeDb = Gain(Effects) - 22;
                 boot.Play();
             }
-            if (p.LastAction == match.Tick && p.Contact == Touch.Tackle) tackle.Play();
+            if (p.LastAction == match.Tick && p.Contact == Touch.Tackle && New(ref tackled[p.Id])) tackle.Play();
         }
     }
 

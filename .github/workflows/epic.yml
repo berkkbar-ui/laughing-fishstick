@@ -1,8 +1,12 @@
 name: Epic
-# Two players on two machines meet at Epic Online Services. Start it by hand. No secret is ever printed, and Epic's SDK stays on the
-# runner: it must not end up in an artifact or a cache that others can read.
+# Two players on two machines meet at Epic Online Services, and play each other if asked to. Start it by hand. No secret is ever printed, and
+# Epic's SDK stays on the runner: it must not end up in an artifact or a cache that others can read.
 on:
   workflow_dispatch:
+    inputs:
+      matches: { description: "Whole matches to play (0: only meet and send data)", default: "0" }
+      host: { description: "Runner of the one who opens the match", default: ubuntu-24.04 }
+      guest: { description: "Runner of the one who joins", default: windows-2025 }
 
 permissions:
   contents: read
@@ -46,10 +50,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { role: host, os: ubuntu-24.04 }
-          - { role: guest, os: windows-2025 }
+          - { role: host, os: "${{ inputs.host }}" }
+          - { role: guest, os: "${{ inputs.guest }}" }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -58,9 +62,12 @@ jobs:
         env:
           EOS_SDK_TOKEN: ${{ secrets.EOS_SDK_TOKEN }}
       - run: dotnet build tools/Online -c Release
-      - name: Sign in, share a lobby, send each other data
-        run: dotnet run -c Release --no-build --project tools/Online -- check ${{ matrix.role }} ${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Sign in, share a lobby, send each other data or play
+        run: dotnet run -c Release --no-build --project tools/Online -- ${{ inputs.matches == '0' && 'check' || 'play' }} ${{ matrix.role }} "$CODE" ${{ inputs.matches != '0' && '"$MATCHES"' || '' }}
+        shell: bash
         env:
+          CODE: ${{ github.run_id }}-${{ github.run_attempt }}
+          MATCHES: ${{ inputs.matches }}
           EOS_PRODUCT_ID: ${{ secrets.EOS_PRODUCT_ID }}
           EOS_SANDBOX_ID: ${{ secrets.EOS_SANDBOX_ID }}
           EOS_DEPLOYMENT_ID: ${{ secrets.EOS_DEPLOYMENT_ID }}

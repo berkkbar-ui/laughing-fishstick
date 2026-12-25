@@ -26,6 +26,15 @@ internal sealed class Officials
         }
     }
 
+    public void CopyTo(Officials other)
+    {
+        place.CopyTo(other.place, 0);
+        pace.CopyTo(other.pace, 0);
+        heading.CopyTo(other.heading, 0);
+        stride.CopyTo(other.stride, 0);
+        (other.call, other.callTick) = (call, callTick);
+    }
+
     public void Hear(Incident e)
     {
         if (e.Kind is not (Moment.Foul or Moment.Yellow or Moment.Red or Moment.Penalty or Moment.Offside or Moment.Goal)) return;

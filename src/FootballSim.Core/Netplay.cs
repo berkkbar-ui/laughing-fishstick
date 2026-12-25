@@ -13,6 +13,26 @@ namespace FootballSim
         int Receive(Span<byte> buffer);
     }
 
+    // How far a lobby has come: signing in, signed in, opening one, waiting in it, looking for one, joining it, both there.
+    public enum LobbyStage { Idle, SigningIn, Ready, Opening, Waiting, Searching, Joining, Together, Failed }
+
+    // Where two players meet by a code, whoever provides it. Nothing here waits: call Tick often and look at the stage.
+    public interface ILobby : IDisposable
+    {
+        LobbyStage Stage { get; }
+        // Why the stage is Failed, or why it is Ready again after looking for a code.
+        string Trouble { get; }
+        // Whether the other member has left again.
+        bool Alone { get; }
+        // The line to the other member once both are there.
+        IChannel? Channel { get; }
+        void Tick();
+        void SignIn();
+        void Open(string code);
+        void Join(string code);
+        void Leave();
+    }
+
     // A command as it travels: eight bytes. Both machines play the unpacked form, also of their own input, so that neither
     // ever sees a stick position the other does not.
     public static class Wire
@@ -73,7 +93,7 @@ namespace FootballSim
         public const int Delay = 4;
         // The furthest the present may run ahead of what both sides know. Beyond it the match waits.
         public const int Horizon = 48;
-        const int Ring = 256, Silence = 720, Audit = 120;
+        const int Ring = 256, Patience = 720, Audit = 120;
         const byte Hello = 1, Ready = 2, Input = 3, Bye = 4, Refuse = 5, Join = 6;
 
         readonly IChannel channel;
@@ -87,8 +107,9 @@ namespace FootballSim
         // The latest tick played, played with both real commands, received without a gap from the other side, and received there.
         int now, settled, heard, acknowledged;
         int silent, polls, waited, latest;
-        // How far ahead of the other's last word each side is, averaged so that a late packet does not pass for a slow clock.
-        float lead, theirLead;
+        // How far ahead of the other's last word each side is, averaged so that a late packet does not pass for a slow clock, and the ticks
+        // from sending a command to hearing that it has arrived.
+        float lead, theirLead, trip;
         // A press made in a tick that did not pass. It counts in the next one.
         Command missed;
 
@@ -108,7 +129,16 @@ namespace FootballSim
         public Match? World { get; private set; }
         // The same match as far as both sides know it: ask here before announcing a goal, a card or a result.
         public Match? Settled => truth;
+        // For whoever keeps a record of the World: it has gone back to this tick, and it has played one, for the first time or again.
+        // Going back and playing up to the present again happen within one Advance.
+        public Action<int>? Returned;
+        public Action<Command?, Command?>? Played;
         public int Ahead => now - settled;
+        // Whether the match stands still because nothing has been heard from the other side for too long.
+        public bool Waiting => Link == Link.Playing && Ahead >= Horizon;
+        // Seconds since the last word from the other side, and seconds for a command to get there and be confirmed.
+        public float Silence => silent * MathGame.Dt;
+        public float Trip => trip * MathGame.Dt;
         public int Rollbacks { get; private set; }
         public int Replayed { get; private set; }
 
@@ -127,12 +157,16 @@ namespace FootballSim
             if (Link is Link.Refused) return false;
             while (Link != Link.Lost && channel.Receive(packet) is int length and > 0) Read(packet.AsSpan(0, length));
             if (Link is Link.Greeting && polls % 12 == 1) Greet();
-            if (World == null || Link is Link.Greeting or Link.Refused) return false;
-            if (Link == Link.Playing && ++silent > Silence) Link = Link.Lost;
+            if (World == null || Link == Link.Refused) return false;
+            if (Link is Link.Greeting or Link.Playing && ++silent > Patience) Link = Link.Lost;
+            if (Link == Link.Greeting) return false;
             if (Link == Link.Desynced) return false;
             if (Link == Link.Lost)
             {
-                // The computer takes over for whoever has gone.
+                // The computer takes over for whoever has gone. What was only presumed of him now counts.
+                while (settled < now) Play(truth!, mine[++settled % Ring], guessed[settled % Ring]);
+                settled = ++now;
+                Play(truth!, Wire.Pack(local), null);
                 Play(World, Wire.Pack(local), null);
                 return true;
             }
@@ -140,6 +174,7 @@ namespace FootballSim
             var command = local;
             if (command.Action == Act.None && missed.Action != Act.None) (command.Action, command.Power, command.Style) = (missed.Action, missed.Power, missed.Style);
             if (command.Trick == Trick.None && missed.Trick != Trick.None) (command.Trick, command.Look) = (missed.Trick, missed.Look);
+            if (command.Call == Call.None) command.Call = missed.Call;
             command.Skip |= missed.Skip;
             if (Ahead >= Horizon || Early()) { missed = command; Tell(); return false; }
             missed = default;
@@ -160,34 +195,42 @@ namespace FootballSim
             Link = Link.Lost;
         }
 
-        void Play(Match m, ulong own, ulong? other, bool again = false)
+        void Play(Match m, ulong own, ulong? other)
         {
             Command? a = Wire.Unpack(own), b = other.HasValue ? Wire.Unpack(other.Value) : null;
             if (Team == 1) (a, b) = (b, a);
-            if (again) m.Repeat(a, b); else m.Step(a, b);
+            m.Step(a, b);
+            if (m == World) Played?.Invoke(a, b);
         }
 
         static void Store(ulong[] ring, int tick, ulong bits) => ring[tick % Ring] = bits;
 
-        // Play the known part for good. If a guess in it was wrong, go back and play everything since then again.
+        // Play the known part for good. If a guess in it was wrong, go back to the tick before and play everything since then again.
         void Settle()
         {
-            bool wrong = false;
-            while (settled < Math.Min(now, heard))
-            {
-                settled++;
-                wrong |= guessed[settled % Ring] != theirs[settled % Ring];
-                Play(truth!, mine[settled % Ring], theirs[settled % Ring]);
-                if (settled % Audit == 0) audits[settled / Audit % audits.Length] = truth!.Checksum();
-            }
-            if (!wrong) return;
+            int known = Math.Min(now, heard), right = settled;
+            while (right < known && guessed[(right + 1) % Ring] == theirs[(right + 1) % Ring]) right++;
+            Confirm(right);
+            if (right == known) return;
             Rollbacks++;
             World!.Restore(truth!);
-            for (int tick = settled + 1; tick <= now; tick++)
+            Returned?.Invoke(right);
+            Confirm(known);
+            for (int tick = right + 1; tick <= now; tick++)
             {
-                guessed[tick % Ring] = Wire.Held(theirs[heard % Ring]);
-                Play(World, mine[tick % Ring], guessed[tick % Ring], true);
+                guessed[tick % Ring] = tick <= heard ? theirs[tick % Ring] : Wire.Held(theirs[heard % Ring]);
+                Play(World, mine[tick % Ring], guessed[tick % Ring]);
                 Replayed++;
+            }
+        }
+
+        void Confirm(int until)
+        {
+            while (settled < until)
+            {
+                settled++;
+                Play(truth!, mine[settled % Ring], theirs[settled % Ring]);
+                if (settled % Audit == 0) audits[settled / Audit % audits.Length] = truth!.Checksum();
             }
         }
 
@@ -272,7 +315,7 @@ namespace FootballSim
                     if (BinaryPrimitives.ReadInt32LittleEndian(r[1..]) != Protocol) { Turn(); return; }
                     Link = Link.Playing;
                     return;
-                case Bye when Link == Link.Playing:
+                case Bye when World != null && Link is Link.Greeting or Link.Playing:
                     Link = Link.Lost;
                     return;
                 case Refuse when Link == Link.Greeting:
@@ -300,7 +343,12 @@ namespace FootballSim
             // The guest hears the host play and starts too.
             Link = Link.Playing;
             silent = 0;
-            acknowledged = Math.Max(acknowledged, ack);
+            if (ack > acknowledged)
+            {
+                float way = now + Delay - ack;
+                trip = acknowledged == 0 ? way : trip + (way - trip) * .05f;
+                acknowledged = ack;
+            }
             for (int i = 0; i < r[22]; i++)
             {
                 int at = first + i;

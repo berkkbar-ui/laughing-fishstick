@@ -2,17 +2,19 @@ using Godot;
 using FootballSim;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 // All menus: a list of rows per page, each with a value to change or an action to run. Drawn by hand over the 3D picture.
 internal sealed class Menu
 {
-    public enum Page { None, Setup, Squad, Settings, Pause, Result }
+    public enum Page { None, Setup, Online, Squad, Settings, Pause, Result }
 
     private sealed record Row(Rect2 Area, string Name, Func<string>? Value, Action<int> Act, bool Main = false, Action<int>? Turn = null);
 
     private readonly Painter paint;
     private readonly Fixture fixture;
     private readonly Settings settings;
+    private readonly Online online;
     private readonly List<Row> rows = [];
     private readonly Stack<Page> back = new();
     // Whose keys or squad is on the page.
@@ -31,9 +33,9 @@ internal sealed class Menu
     // What the game does when a row asks for it.
     public Action Start = () => { }, Resume = () => { }, Quit = () => { }, Changed = () => { }, Applied = () => { };
 
-    public Menu(CanvasLayer layer, Fixture fixture, Settings settings)
+    public Menu(CanvasLayer layer, Fixture fixture, Settings settings, Online online)
     {
-        (this.fixture, this.settings) = (fixture, settings);
+        (this.fixture, this.settings, this.online) = (fixture, settings, online);
         paint = new Painter(layer, Draw);
         paint.Board.MouseFilter = Control.MouseFilterEnum.Stop;
         paint.Board.GuiInput += Click;
@@ -55,10 +57,11 @@ internal sealed class Menu
         Now = page;
         Listening = false;
         Notice = "";
+        Typing = false;
         moving = -1;
         if (page == Page.Settings) side = 0;
         Build();
-        Cursor = page == Page.Setup ? rows.Count - 1 : 0;
+        Cursor = page == Page.Setup ? rows.Count - 1 : page == Page.Online ? FirstOnline : 0;
         paint.Board.Visible = page != Page.None;
         paint.Board.QueueRedraw();
     }
@@ -82,8 +85,24 @@ internal sealed class Menu
                 Add(70, 762, 400, 56, "Difficulty", () => Fixture.Levels[fixture.Level], d => { fixture.Level = Turn(fixture.Level, d, Fixture.Levels.Length); Changed(); });
                 Add(1130, 698, 400, 56, "Half length", () => $"{Fixture.HalfMinutes[fixture.Half]} min", d => { fixture.Half = Turn(fixture.Half, d, Fixture.HalfMinutes.Length); Changed(); });
                 Add(1130, 762, 400, 56, "Kick-off time", () => Stadium.HourNames[fixture.Hour], d => { fixture.Hour = Turn(fixture.Hour, d, Stadium.HourNames.Length); Changed(); });
-                Add(620, 792, 360, 50, "Settings", null, _ => Enter(Page.Settings));
-                Add(620, 706, 360, 72, "Kick off", null, _ => Start(), true);
+                Add(620, 796, 360, 46, "Settings", null, _ => Enter(Page.Settings));
+                Add(620, 740, 360, 46, "Play online", null, _ => Enter(Page.Online));
+                Add(620, 656, 360, 72, "Kick off", null, _ => Start(), true);
+                break;
+            case Page.Online when online.Busy:
+                if (online.Waiting) Add(845, 520, 400, 56, "Copy the code", null, _ => { DisplayServer.ClipboardSet(online.Code); Notice = "Copied"; });
+                Add(845, 590, 400, 56, "Cancel", null, _ => online.Leave());
+                break;
+            case Page.Online:
+                Add(70, 470, 400, 56, "Your club", () => Club.All[fixture.Teams[0].Club].Name, d => { ChangeClub(0, d); Changed(); });
+                Add(70, 534, 400, 56, "Formation", () => Fixture.Shapes[(int)fixture.Teams[0].Shape],
+                    d => { fixture.Teams[0] = Lineup.Of(fixture.Teams[0].Club, (Shape)Turn((int)fixture.Teams[0].Shape, d, Fixture.Shapes.Length)); Changed(); });
+                Add(70, 598, 400, 56, "Squad", null, _ => { side = 0; Enter(Page.Squad); });
+                Add(1090, 318, 400, 56, "Half length", () => $"{Fixture.HalfMinutes[fixture.Half]} min", d => { fixture.Half = Turn(fixture.Half, d, Fixture.HalfMinutes.Length); Changed(); });
+                Add(600, 312, 440, 68, "Open a match", null, _ => online.Open(), true);
+                Add(600, 556, 440, 74, "", null, _ => { Typing = true; place = Math.Max(code.IndexOf(' '), 0); });
+                Add(1090, 562, 400, 62, "Join", null, _ => { if (Complete) online.Join(code); else Notice = $"A code has {Online.Length} letters and figures"; }, true);
+                Add(70, 762, 400, 56, "Back", null, _ => Leave());
                 break;
             case Page.Squad:
                 for (int i = 0; i < 11; i++)
@@ -118,13 +137,78 @@ internal sealed class Menu
                 Add(560, 570, 480, 56, "Leave match", null, _ => Quit());
                 break;
             case Page.Result:
-                Add(430, 764, 360, 64, "Rematch", null, _ => Start(), true);
+                Add(430, 764, 360, 64, online.Line == null ? "Rematch" : "Play again", null, _ => Start(), true);
                 Add(810, 764, 360, 64, "Main menu", null, _ => Quit());
                 break;
         }
 
         void Add(float x, float y, float w, float h, string name, Func<string>? value, Action<int> act, bool main = false, Action<int>? turn = null) =>
             rows.Add(new(new(x, y, w, h), name, value, act, main, turn));
+    }
+
+    // The code of a match to join, letter by letter, and the letter that is being typed.
+    private string code = new(' ', Online.Length);
+    private int place;
+    public bool Typing { get; private set; }
+    private bool Complete => !code.Contains(' ');
+    // "Open a match", or the one thing to do while waiting.
+    private int FirstOnline => online.Busy ? 0 : 4;
+    private (bool, bool, string) shown;
+
+    // Follow what happens online while its page is open.
+    public void Refresh()
+    {
+        if (Now != Page.Online || shown == (online.Busy, online.Waiting, online.Status)) return;
+        bool turned = shown.Item1 != online.Busy || shown.Item2 != online.Waiting;
+        shown = (online.Busy, online.Waiting, online.Status);
+        Notice = "";
+        if (turned)
+        {
+            Typing = false;
+            Build();
+            Cursor = FirstOnline;
+        }
+        paint.Board.QueueRedraw();
+    }
+
+    // A code from the clipboard. Returns whether there was one.
+    public bool Paste(string text)
+    {
+        text = text.Trim().ToUpperInvariant();
+        if (Now != Page.Online || online.Busy || text.Length != Online.Length || !text.All(Online.Letters.Contains)) return false;
+        code = text;
+        Finish();
+        return true;
+    }
+
+    private void Finish()
+    {
+        Typing = false;
+        Notice = "";
+        Cursor = rows.FindIndex(r => r.Name == "Join");
+        paint.Board.QueueRedraw();
+    }
+
+    private void Type(Key key, JoyButton pad)
+    {
+        void Put(char c) => code = code[..place] + c + code[(place + 1)..];
+        char typed = key is >= Key.Kp0 and <= Key.Kp9 ? (char)('0' + (key - Key.Kp0)) : key is >= Key.Key0 and <= Key.Z ? (char)key : ' ';
+        int by = key == Key.Up || pad == JoyButton.DpadUp ? 1 : key == Key.Down || pad == JoyButton.DpadDown ? -1 : 0;
+        if (Online.Letters.Contains(typed))
+        {
+            Put(typed);
+            if (place == Online.Length - 1 && Complete) Finish(); else place = Math.Min(place + 1, Online.Length - 1);
+        }
+        else if (by != 0) Put(Online.Letters[code[place] == ' ' ? 0 : Turn(Online.Letters.IndexOf(code[place]), by, Online.Letters.Length)]);
+        else if (key == Key.Left || pad == JoyButton.DpadLeft) place = Math.Max(place - 1, 0);
+        else if (key == Key.Right || pad == JoyButton.DpadRight) place = Math.Min(place + 1, Online.Length - 1);
+        else if (key == Key.Backspace)
+        {
+            if (code[place] == ' ') place = Math.Max(place - 1, 0);
+            Put(' ');
+        }
+        else if (key == Key.Enter || pad == JoyButton.A) { if (Complete) Finish(); else Typing = false; }
+        else if (key == Key.Escape || pad == JoyButton.B) Typing = false;
     }
 
     private static int Turn(int value, int by, int count) => (value + by + count) % count;
@@ -181,17 +265,24 @@ internal sealed class Menu
     private void Leave()
     {
         if (back.Count > 0) Show(back.Pop());
+        else if (Now == Page.Online) Show(Page.Setup);
     }
 
     // Returns whether the menu used the event.
     public bool Input(Key key, JoyButton pad)
     {
         if (Now == Page.None) return false;
+        Refresh();
         paint.Board.QueueRedraw();
         if (Listening)
         {
             if (key == Key.Escape || pad == JoyButton.B) Listening = false;
             else if (key != Key.None) Rebind(key);
+            return true;
+        }
+        if (Typing)
+        {
+            Type(key, pad);
             return true;
         }
         if (key == Key.Up || pad == JoyButton.DpadUp) Move(0, -1);
@@ -204,6 +295,7 @@ internal sealed class Menu
             if (moving >= 0) moving = -1;
             else if (Now == Page.Pause) Resume();
             else if (Now == Page.Result) Quit();
+            else if (Now == Page.Online && online.Busy) online.Leave();
             else Leave();
         }
         else if (pad == JoyButton.Start)
@@ -296,7 +388,11 @@ internal sealed class Menu
                     paint.Text(t == 0 ? "PLAYER 1" : fixture.TwoPlayers ? "PLAYER 2" : "COMPUTER", x + 382, 206, 22, Painter.Accent, -1);
                     paint.Box(x, 680, 400, 154, Painter.Panel, 10);
                 }
-                paint.Box(620, 792, 360, 50, Painter.Panel, 10);
+                paint.Box(620, 740, 360, 102, Painter.Panel, 10);
+                Keys(868);
+                break;
+            case Page.Online:
+                Together();
                 Keys(868);
                 break;
             case Page.Squad:
@@ -320,8 +416,58 @@ internal sealed class Menu
                 Keys(868);
                 break;
         }
-        for (int i = 0; i < rows.Count; i++) Draw(rows[i], i == Cursor);
+        for (int i = 0; i < rows.Count; i++)
+        {
+            Draw(rows[i], i == Cursor);
+            if (Now == Page.Online && rows[i].Name == "") Places(rows[i].Area, i == Cursor);
+        }
         if (Now == Page.Squad) for (int i = 0; i < 11; i++) Man(i);
+    }
+
+    // The page of a match against somebody on another machine.
+    private void Together()
+    {
+        paint.Box(0, 0, 1600, 900, new Color("070c1ce0"));
+        paint.Slant(70, 52, 14, 62, Painter.Accent);
+        paint.Text("PLAY ONLINE", 104, 108, 76, Painter.Ice, 0, Painter.Bold);
+        var club = Club.All[fixture.Teams[0].Club];
+        paint.Box(70, 170, 400, 494, Painter.Panel, 10);
+        paint.Box(70, 170, 400, 7, club.Shirt, 3);
+        paint.Crest(club, 270, 296, 1.75f);
+        paint.Text(club.Name.ToUpperInvariant(), 70, 432, 58, Painter.Ice, 400, Painter.Bold);
+        paint.Text($"rated {fixture.Teams[0].Rating}", 70, 460, 24, Painter.Accent, 400, Painter.Bold);
+        string say = Notice != "" ? Notice : online.Status;
+        if (online.Busy)
+        {
+            paint.Box(560, 170, 970, 494, Painter.Panel, 10);
+            if (online.Waiting) paint.Text(string.Join(' ', online.Code.ToCharArray()), 560, 380, 150, Painter.Accent, 970, Painter.Bold);
+            paint.Text(say, 560, online.Waiting ? 470 : 380, 34, Painter.Ice, 970);
+        }
+        else
+        {
+            paint.Box(560, 170, 970, 236, Painter.Panel, 10);
+            paint.Text("OPEN A MATCH", 600, 230, 40, Painter.Ice, 0, Painter.Bold);
+            paint.Text("You get a code to pass on. Whoever enters it plays against you, on Windows, Mac or Linux.", 600, 276, 26, Painter.Muted);
+            paint.Box(560, 428, 970, 236, Painter.Panel, 10);
+            paint.Text("JOIN A MATCH", 600, 488, 40, Painter.Ice, 0, Painter.Bold);
+            paint.Text("Enter the code you were given, or paste it with Ctrl+V.", 600, 530, 26, Painter.Muted);
+            paint.Text(say, 560, 716, 28, Painter.Warning, 970);
+        }
+        paint.Text("Online play runs over Epic Online Services. Epic sees your internet address and a made-up number for this device.", 560, 782, 22, Painter.Muted, 970);
+        paint.Text("The other player sees neither.", 560, 810, 22, Painter.Muted, 970);
+    }
+
+    // The five places of the code, over its row.
+    private void Places(Rect2 area, bool on)
+    {
+        for (int i = 0; i < Online.Length; i++)
+        {
+            float x = area.Position.X + 10 + i * 86;
+            bool here = Typing && i == place;
+            paint.Box(x, area.Position.Y + 8, 76, 58, here ? Painter.Ice : on ? Painter.Ink : Painter.Panel, 6);
+            paint.Text(code[i].ToString(), x, area.Position.Y + 55, 48, here ? Painter.Ink : Painter.Ice, 76, Painter.Bold);
+            if (code[i] == ' ') paint.Box(x + 22, area.Position.Y + 52, 32, 3, here ? Painter.Ink : Painter.Muted);
+        }
     }
 
     // The team's formation, and everything about the player under the cursor.

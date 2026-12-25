@@ -10,7 +10,10 @@ public partial class Game : Node3D
 
     internal readonly Controls home = new(false), away = new(true);
     internal readonly Camera3D camera = new() { Near = .15f, Far = 420 };
+    // What the menus have chosen, and what is being played.
     internal readonly Fixture fixture = new();
+    internal Fixture playing = null!;
+    internal readonly Online online;
     internal readonly Settings settings;
     internal Tape tape = null!;
     internal Cast cast = null!;
@@ -19,16 +22,23 @@ public partial class Game : Node3D
     internal StadiumAudio audio = null!;
     internal Hud hud = null!;
     internal Menu menu = null!;
+    // The match on show and, online, the same match as far as both sides know it.
     internal Match match = null!;
+    private Match known = null!;
+    // Who plays each side.
+    private Controls[] pads = [];
     internal Stage stage;
-    private Phase before;
     internal double StageTime;
     private readonly int[] marks = new int[22];
     // The score on the big screen.
     private (int, int) shown;
     private Checks? checks;
 
-    public Game() => settings = new(home, away);
+    public Game()
+    {
+        settings = new(home, away);
+        online = new(fixture) { Agreed = Meet };
+    }
 
     public override void _Ready()
     {
@@ -40,12 +50,12 @@ public partial class Game : Node3D
         audio = new StadiumAudio(this);
         var layer = new CanvasLayer();
         AddChild(layer);
-        hud = new Hud(layer, home, away);
-        menu = new Menu(layer, fixture, settings)
+        hud = new Hud(layer);
+        menu = new Menu(layer, fixture, settings, online)
         {
-            Start = () => { Prepare(); Enter(Stage.Intro); },
+            Start = Start,
             Resume = () => Enter(Stage.Live),
-            Quit = () => { Prepare(); Enter(Stage.Menu); },
+            Quit = () => Quit(),
             Changed = () => Prepare(),
             Applied = Apply
         };
@@ -75,20 +85,60 @@ public partial class Game : Node3D
     // A new match with the chosen clubs, ready for kick-off.
     internal void Prepare(uint? seed = null)
     {
-        match = fixture.Kickoff(seed ?? Seed());
+        var next = fixture.Kickoff(seed ?? Seed());
+        Load(fixture, next, next);
+    }
+
+    private void Load(Fixture fixture, Match next, Match certain)
+    {
+        (playing, match, known) = (fixture, next, certain);
+        home.Team = fixture.Seat;
+        pads = fixture.Seat == 0 ? [home, away] : [away, home];
         tape = new Tape();
         cast.Dress(fixture);
         stadium.Dress(fixture.Club(0).Shirt, fixture.Club(1).Shirt);
         stadium.Time = fixture.Hour;
-        tape.Load(match, cast.People);
-        director.Load(match, tape);
-        hud.Load(match, fixture, director, tape);
-        audio.Load(match);
-        before = match.State;
+        tape.Load(match, cast.People, match != known);
+        director.Load(match, known, tape);
+        hud.Load(match, known, fixture, director, tape, pads);
+        audio.Load(match, known);
         shown = (-1, -1);
     }
 
-    internal void Enter(Stage next)
+    // Kick off from the menu, or once more after a match.
+    private void Start()
+    {
+        bool again = online.Line != null;
+        if (again) online.Again();
+        Prepare();
+        if (!again) Enter(Stage.Intro);
+        else Enter(Stage.Menu, Menu.Page.Online);
+    }
+
+    private void Quit(string why = "")
+    {
+        bool away = online.Line != null;
+        online.Leave(why);
+        Prepare();
+        Enter(Stage.Menu, away ? Menu.Page.Online : Menu.Page.Setup);
+    }
+
+    // An opponent on another machine is there. Both kick off at once.
+    private void Meet(Netplay line)
+    {
+        Load(Fixture.Agreed(line.Setup, line.Team, fixture.Hour), line.World!, line.Settled!);
+        line.Returned = tick =>
+        {
+            tape.Rewind(tick);
+            audio.Rewind();
+        };
+        line.Played = Follow;
+        hud.Line = line;
+        (stalled, gone, kicked) = (0, 0, -1000);
+        Enter(Stage.Live);
+    }
+
+    internal void Enter(Stage next, Menu.Page page = Menu.Page.Setup)
     {
         stage = next;
         StageTime = 0;
@@ -96,8 +146,8 @@ public partial class Game : Node3D
         away.Clear();
         hud.Shown = next is Stage.Intro or Stage.Live or Stage.Result;
         hud.IntroTime = next == Stage.Intro ? 0 : -1;
-        if (next == Stage.Menu) menu.Open(Menu.Page.Setup);
-        else if (next == Stage.Paused) menu.Open(Menu.Page.Pause, () => $"{match.Teams[0].Goals} - {match.Teams[1].Goals}");
+        if (next == Stage.Menu) menu.Open(page);
+        else if (next == Stage.Paused) menu.Open(Menu.Page.Pause, () => $"{known.Teams[0].Goals} - {known.Teams[1].Goals}");
         else if (next == Stage.Result) menu.Open(Menu.Page.Result);
         else menu.Close();
     }
@@ -107,6 +157,7 @@ public partial class Game : Node3D
         if (e.IsEcho() || !e.IsPressed()) return;
         var key = e is InputEventKey k ? k.Keycode : Key.None;
         var pad = e is InputEventJoypadButton b ? b.ButtonIndex : JoyButton.Invalid;
+        if (key == Key.V && e is InputEventKey { CtrlPressed: true } or InputEventKey { MetaPressed: true } && menu.Paste(DisplayServer.ClipboardGet())) return;
         if (menu.Input(key, pad)) return;
         bool skip = key is Key.Enter or Key.Space || pad == JoyButton.A;
         if (stage == Stage.Intro && (skip || key == Key.Escape || pad == JoyButton.Start)) Enter(Stage.Live);
@@ -116,15 +167,25 @@ public partial class Game : Node3D
     // Enter was pressed: cut the stoppage at the next tick.
     private bool cut;
 
-    public override void _ExitTree() => audio?.Stop();
+    public override void _ExitTree()
+    {
+        audio?.Stop();
+        online.Close();
+    }
 
     public override void _Notification(int what)
     {
-        if (what == NotificationApplicationFocusOut && stage == Stage.Live && checks == null) Enter(Stage.Paused);
+        if (what == NotificationApplicationFocusOut && stage == Stage.Live && checks == null && online.Line == null) Enter(Stage.Paused);
     }
 
     public override void _PhysicsProcess(double delta)
     {
+        if (checks is not { Stepping: false }) online.Tick();
+        if (online.Line is { World: not null } line && checks is not { Stepping: false })
+        {
+            Advance(line, stage == Stage.Live ? home.Read(false, match, director.Steer) : default);
+            return;
+        }
         if (stage != Stage.Live && stage != Stage.Result || checks is { Stepping: false }) return;
         if (stage == Stage.Result && match.State == Phase.Finished)
         {
@@ -133,23 +194,59 @@ public partial class Game : Node3D
             tape.Record();
             return;
         }
-        var h = home.Read(fixture.TwoPlayers, match, director.Steer);
+        var h = home.Read(playing.TwoPlayers, match, director.Steer);
         h.Skip |= cut;
         cut = false;
-        Step(checks?.Order(match) ?? h, fixture.TwoPlayers ? away.Read(true, match, director.Steer) : null);
+        Step(checks?.Order(match) ?? h, playing.TwoPlayers ? away.Read(true, match, director.Steer) : null);
         checks?.Stepped(match);
-        if (match.State == Phase.Finished && director.Now == Director.View.Ground && director.Age > 700) Enter(Stage.Result);
+        if (Over) Enter(Stage.Result);
     }
+
+    private bool Over => match.State == Phase.Finished && director.Now == Director.View.Ground && director.Age > 700;
 
     // One tick of the match and everything that listens to it.
     internal void Step(Command? h, Command? a)
     {
         match.Step(h, a);
+        Follow(h, a);
+    }
+
+    // After every tick that the match has played. Online it may have been played before.
+    private void Follow(Command? h, Command? a)
+    {
         var actor = match.Players[match.Last];
-        if (actor.LastAction == match.Tick && actor.Id == match.Selected[actor.Team]) (actor.Team == 0 ? home : away).Played(actor.Contact);
+        if (actor.LastAction == match.Tick && actor.Id == match.Selected[actor.Team])
+        {
+            // A correction may move the kick by a few ticks. What has been pressed since is not for this ball.
+            if (match == known || Math.Abs(match.Tick - kicked) > 12) pads[actor.Team].Played(actor.Contact);
+            kicked = match.Tick;
+        }
         tape.Record(h, a);
-        audio.Tick(match, before);
-        before = match.State;
+        audio.Tick();
+    }
+    private int kicked;
+
+    // Ticks for which an online match has stood still, and since the opponent has gone.
+    private int stalled, gone;
+
+    // One tick of real time in a match against somebody on another machine.
+    internal void Advance(Netplay line, Command command)
+    {
+        command.Skip |= cut && stage == Stage.Live;
+        cut = false;
+        line.Advance(checks?.Order(match) ?? command);
+        if (line.Link == Link.Desynced)
+        {
+            Quit("The two machines no longer agreed on the match. It does not count.");
+            return;
+        }
+        checks?.Stepped(match);
+        bool over = known.State == Phase.Finished;
+        stalled = line.Waiting ? stalled + 1 : 0;
+        gone = line.Link == Link.Lost && !over ? gone + 1 : 0;
+        hud.Notice = stalled > 30 ? "Waiting for the other player" : gone is > 0 and < 960 ? "The other player has left. The computer plays on for them."
+            : line.Link == Link.Greeting ? "Connecting to the other player" : "";
+        if (over && Over && stage is Stage.Live or Stage.Paused) Enter(Stage.Result);
     }
 
     public override void _Process(double delta)
@@ -161,7 +258,8 @@ public partial class Game : Node3D
             return;
         }
         audio.Update(delta);
-        if (stage != Stage.Paused)
+        menu.Refresh();
+        if (stage != Stage.Paused || match != known)
         {
             StageTime += delta;
             Picture(dt, (float)Engine.GetPhysicsInterpolationFraction());
@@ -171,6 +269,7 @@ public partial class Game : Node3D
 
     // The moment of the match in the last picture.
     private double drawn;
+    private readonly Vector3[] inPlace = new Vector3[Tape.People + 1];
 
     // Draw one frame. ahead: the fraction of a tick since the last one.
     internal void Picture(float dt, float ahead)
@@ -194,7 +293,7 @@ public partial class Game : Node3D
         // Behind the taker of a free kick or penalty the marker would hang in the middle of the picture.
         bool marked = live && director.Now != Director.View.Taker;
         for (int i = 0; i < 22; i++) marks[i] = marked ? Mark(i) : 0;
-        int receiver = live && match.State == Phase.Play && Ours(match.Last / 11) && match.Carrier == match.Selected[match.Last / 11] ? Target(match.Last / 11) : -1;
+        int receiver = live && match.State == Phase.Play && playing.Ours(match.Last / 11) && match.Carrier == match.Selected[match.Last / 11] ? Target(match.Last / 11) : -1;
         // Bodies move in steps of a sixtieth of a second or less, however few pictures are drawn, so that a boot meets the ball at any rate.
         double gone = director.Moment - drawn;
         int steps = gone is > 0 and < 12 ? (int)Math.Ceiling(gone / 2.2) : 1;
@@ -203,16 +302,16 @@ public partial class Game : Node3D
         {
             double moment = director.Moment - gone * (steps - i) / steps;
             (a, var b, float t) = tape.Read(moment);
-            cast.Show(a, b, t, moment, dt / steps, director.Rate, marks, receiver);
+            cast.Show(a, b, t, moment, dt / steps, director.Rate, marks, receiver, live ? tape.Slips : inPlace);
         }
         drawn = director.Moment;
-        cast.Mark(match.Crossing && director.Now == Director.View.Box && Ours(match.Last / 11) ? match.Routine.Mark : null);
+        cast.Mark(match.Crossing && director.Now == Director.View.Box && playing.Ours(match.Last / 11) ? match.Routine.Mark : null);
         Aim(live);
         director.Film(dt, cast, a.Ball, a.Impact);
         cast.Soil(Mathf.Min(match.Minute / 90, 1));
         cast.StepAside(camera.Position);
-        var score = (match.Teams[0].Goals, match.Teams[1].Goals);
-        if (score != shown) stadium.Show($"{fixture.Club(0).Short}  {score.Item1} - {score.Item2}  {fixture.Club(1).Short}");
+        var score = (known.Teams[0].Goals, known.Teams[1].Goals);
+        if (score != shown) stadium.Show($"{playing.Club(0).Short}  {score.Item1} - {score.Item2}  {playing.Club(1).Short}");
         shown = score;
         stadium.Near(director.Subject);
         stadium.Update(dt, Tension(), a.Impact, a.Ripple);
@@ -224,13 +323,13 @@ public partial class Game : Node3D
     private void Aim(bool live)
     {
         int team = match.Last / 11;
-        bool shown = live && match.Lining && Ours(team) && director.Now == Director.View.Taker && (match.Shooting || !fixture.TwoPlayers);
+        bool shown = live && match.Lining && playing.Ours(team) && director.Now == Director.View.Taker && (match.Shooting || !playing.TwoPlayers);
         if (!shown)
         {
             cast.Sight.Hide();
             return;
         }
-        var order = match.Routine.Running ? match.Routine.Order : (team == 0 ? home : away).Shot;
+        var order = match.Routine.Running ? match.Routine.Order : pads[team].Shot;
         cast.Sight.Show(match, order.Power, order.Style);
     }
 
@@ -251,14 +350,11 @@ public partial class Game : Node3D
         hud.Update(0);
     }
 
-    // Whether somebody at this machine plays this side.
-    private bool Ours(int team) => team == 0 || fixture.TwoPlayers;
-
     // 1: under control. 2: next to be controlled.
     private int Mark(int id)
     {
         int team = id / 11;
-        if (!Ours(team) || match.State is Phase.Goal or Phase.Interval or Phase.Finished) return 0;
+        if (!playing.Ours(team) || match.State is Phase.Goal or Phase.Interval or Phase.Finished) return 0;
         if (match.Selected[team] == id) return 1;
         bool defending = match.Carrier >= 0 && match.Carrier / 11 != team;
         return defending && match.NextSwitch(team) == id ? 2 : 0;
@@ -266,7 +362,7 @@ public partial class Game : Node3D
 
     private int Target(int team)
     {
-        var pad = team == 0 ? home : away;
+        var pad = pads[team];
         return match.PreviewTarget(match.Carrier, pad.Aim, pad.Power, pad.Assist);
     }
 

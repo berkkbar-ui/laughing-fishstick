@@ -55,6 +55,8 @@ internal sealed class Controls(bool away)
     private Call[]? page;
     private V look;
     public Assist Assist = Assist.Assisted;
+    // The side it plays: online the first player may have the away side.
+    public int Team = away ? 1 : 0;
     public float Power => charge / (float)FullCharge;
     public V Aim { get; private set; }
     // The shot being charged, as Send would give it. Power is .34 before the button is pressed.
@@ -109,7 +111,7 @@ internal sealed class Controls(bool away)
     // shared: two people play on this machine. steer turns the stick when the camera stands behind a set piece.
     public Command Read(bool shared, Match match, Func<V, V>? steer = null)
     {
-        int pad = Pad(shared), team = away ? 1 : 0;
+        int pad = Pad(shared), team = Team;
         held.CopyTo(before, 0);
         for (int i = 0; i < Count; i++)
         {
@@ -198,7 +200,7 @@ internal sealed class Controls(bool away)
     // The kick buttons: which kick, how it is modified, and how hard.
     private void Strike(ref Command order, Match match, Button first, Button last)
     {
-        var self = match.Players[match.Selected[away ? 1 : 0]];
+        var self = match.Players[match.Selected[Team]];
         bool lb = Held(Button.Switch), rb = Held(Button.Press);
         for (var b = first; b <= last; b++)
         {

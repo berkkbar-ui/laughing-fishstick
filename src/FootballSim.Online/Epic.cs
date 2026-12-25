@@ -10,7 +10,8 @@ using Epic.OnlineServices.Platform;
 
 namespace FootballSim.Online;
 
-// What identifies the game to Epic. The game ships with these, but the repository does not hold them.
+// What identifies the game to Epic. A build takes them from the environment of the machine that makes it, because the game ships with them. The
+// repository does not hold them. The client they belong to may do no more than what a player may: meet others and talk to them.
 public readonly record struct Keys(string Product, string Sandbox, string Deployment, string Client, string Secret)
 {
     private static readonly string[] Names = ["EOS_PRODUCT_ID", "EOS_SANDBOX_ID", "EOS_DEPLOYMENT_ID", "EOS_CLIENT_ID", "EOS_CLIENT_SECRET"];
@@ -23,6 +24,19 @@ public readonly record struct Keys(string Product, string Sandbox, string Deploy
         return new(v[0], v[1], v[2], v[3], v[4]);
     }
 
+    // Those that this build was made with.
+    public static Keys Shipped
+    {
+        get
+        {
+            var marks = typeof(Keys).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().ToDictionary(a => a.Key, a => a.Value ?? "");
+            string[] v = [.. Names.Select(n => marks.GetValueOrDefault(n, "").Trim())];
+            return new(v[0], v[1], v[2], v[3], v[4]);
+        }
+    }
+
+    public bool Complete => Product != "" && Sandbox != "" && Deployment != "" && Client != "" && Secret != "";
+
     // A message without any of them.
     public string Clean(string text)
     {
@@ -32,11 +46,9 @@ public readonly record struct Keys(string Product, string Sandbox, string Deploy
     }
 }
 
-public enum Stage { Idle, SigningIn, Ready, Opening, Waiting, Searching, Joining, Together, Failed }
-
 // One player at Epic Online Services: signs in without an account, opens a lobby for two or finds one by its code, and hands
 // over a channel to the other member. Call Tick often. Nothing here waits.
-public sealed class EpicPlayer : IDisposable
+public sealed class EpicPlayer : ILobby
 {
     private const string Bucket = "match", Code = "CODE", Version = "PROTOCOL", Socket = "match";
     private static bool running;
@@ -47,20 +59,20 @@ public sealed class EpicPlayer : IDisposable
     private ProductUserId? me, other;
     private string lobby = "";
 
-    public Stage Stage { get; private set; }
-    // Why the stage is Failed: the step and Epic's own word for the reason.
+    public LobbyStage Stage { get; private set; }
+    // The step that failed and Epic's own word for the reason.
     public string Trouble { get; private set; } = "";
     public string LobbyCode { get; private set; } = "";
     public bool Hosting { get; private set; }
-    // Whether the other member has left the lobby or lost touch with it.
     public bool Alone { get; private set; }
-    // The line to the other member once both are together.
     public IChannel? Channel { get; private set; }
 
     static EpicPlayer() => NativeLibrary.SetDllImportResolver(typeof(EpicPlayer).Assembly, (wanted, assembly, _) =>
     {
         if (wanted != Library.NAME) return 0;
-        string file = OperatingSystem.IsWindows() ? "EOSSDK-Win64-Shipping.dll" : OperatingSystem.IsMacOS() ? "libEOSSDK-Mac-Shipping.dylib" : "libEOSSDK-Linux-Shipping.so";
+        bool arm = RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
+        string file = OperatingSystem.IsWindows() ? arm ? "EOSSDK-Win64-Shippingarm64.dll" : "EOSSDK-Win64-Shipping.dll" : OperatingSystem.IsMacOS() ? "libEOSSDK-Mac-Shipping.dylib"
+            : arm ? "libEOSSDK-LinuxArm64-Shipping.so" : "libEOSSDK-Linux-Shipping.so";
         string beside = Path.Combine(Path.GetDirectoryName(assembly.Location) ?? "", file);
         return NativeLibrary.Load(File.Exists(beside) ? beside : Path.Combine(AppContext.BaseDirectory, file));
     });
@@ -104,7 +116,12 @@ public sealed class EpicPlayer : IDisposable
     // With the identity of this device, which Epic makes up and which says nothing about the person.
     public void SignIn()
     {
-        Stage = Stage.SigningIn;
+        if (me != null && platform.GetConnectInterface().GetLoginStatus(me) == LoginStatus.LoggedIn)
+        {
+            Stage = LobbyStage.Ready;
+            return;
+        }
+        Stage = LobbyStage.SigningIn;
         var options = new CreateDeviceIdOptions { DeviceModel = OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "Mac" : "Linux" };
         platform.GetConnectInterface().CreateDeviceId(ref options, null, (ref CreateDeviceIdCallbackInfo i) =>
         {
@@ -142,7 +159,8 @@ public sealed class EpicPlayer : IDisposable
 
     private void SignedIn(ProductUserId id)
     {
-        (me, Stage) = (id, Stage.Ready);
+        (me, Stage) = (id, LobbyStage.Ready);
+        if (requests != 0) return;
         var request = new AddNotifyPeerConnectionRequestOptions { LocalUserId = id };
         requests = platform.GetP2PInterface().AddNotifyPeerConnectionRequest(ref request, null, (ref OnIncomingConnectionRequestInfo i) => Accept(i.RemoteUserId));
     }
@@ -150,7 +168,7 @@ public sealed class EpicPlayer : IDisposable
     // Opens a lobby that others find by its code.
     public void Open(string code)
     {
-        (Stage, Hosting, LobbyCode, Alone) = (Stage.Opening, true, code, true);
+        (Stage, Hosting, LobbyCode, Alone) = (LobbyStage.Opening, true, code, true);
         var options = new CreateLobbyOptions
         {
             LocalUserId = me,
@@ -186,7 +204,7 @@ public sealed class EpicPlayer : IDisposable
             if (!Common.IsOperationComplete(i.ResultCode)) return;
             change.Release();
             if (i.ResultCode is not (Result.Success or Result.NoChange)) Fail("describe the lobby", i.ResultCode);
-            else if (Stage == Stage.Opening) Stage = Stage.Waiting;
+            else if (Stage == LobbyStage.Opening) Stage = LobbyStage.Waiting;
         });
     }
 
@@ -195,7 +213,7 @@ public sealed class EpicPlayer : IDisposable
     // Looks for the lobby with this code and joins it. If there is none, the stage is Ready again and Trouble says so.
     public void Join(string code)
     {
-        (Stage, Hosting, LobbyCode, Trouble) = (Stage.Searching, false, code, "");
+        (Stage, Hosting, LobbyCode, Trouble) = (LobbyStage.Searching, false, code, "");
         var options = new CreateLobbySearchOptions { MaxResults = 1 };
         var result = platform.GetLobbyInterface().CreateLobbySearch(ref options, out var search);
         if (result != Result.Success) { Fail("search", result); return; }
@@ -213,14 +231,14 @@ public sealed class EpicPlayer : IDisposable
             if (i.ResultCode == Result.Success) search.CopySearchResultByIndex(ref first, out found);
             search.Release();
             if (i.ResultCode is not (Result.Success or Result.NotFound)) Fail("search", i.ResultCode);
-            else if (found == null) (Stage, Trouble) = (Stage.Ready, "no such match");
+            else if (found == null) (Stage, Trouble) = (LobbyStage.Ready, "no such match");
             else Enter(found);
         });
     }
 
     private void Enter(LobbyDetails found)
     {
-        Stage = Stage.Joining;
+        Stage = LobbyStage.Joining;
         var owner = new LobbyDetailsGetLobbyOwnerOptions();
         var host = found.GetLobbyOwner(ref owner);
         var options = new JoinLobbyOptions { LobbyDetailsHandle = found, LocalUserId = me };
@@ -243,7 +261,7 @@ public sealed class EpicPlayer : IDisposable
 
     private void Meet(ProductUserId with)
     {
-        (other, Alone, Stage) = (with, false, Stage.Together);
+        (other, Alone, Stage) = (with, false, LobbyStage.Together);
         Channel = new Line(platform.GetP2PInterface(), me!, with);
         Accept(with);
     }
@@ -274,11 +292,11 @@ public sealed class EpicPlayer : IDisposable
             var options = new LeaveLobbyOptions { LocalUserId = me, LobbyId = lobby };
             platform.GetLobbyInterface().LeaveLobby(ref options, null, (ref LeaveLobbyCallbackInfo _) => { });
         }
-        (lobby, other, Channel, Trouble) = ("", null, null, "");
-        if (me != null) Stage = Stage.Ready;
+        (lobby, other, Channel, Trouble, Alone) = ("", null, null, "", false);
+        if (me != null) Stage = LobbyStage.Ready;
     }
 
-    private void Fail(string step, Result why) => (Stage, Trouble) = (Stage.Failed, $"{step}: {why}");
+    private void Fail(string step, Result why) => (Stage, Trouble) = (LobbyStage.Failed, $"{step}: {why}");
     private static void Must(Result result, string step)
     {
         if (result != Result.Success) throw new InvalidOperationException($"{step}: {result}");

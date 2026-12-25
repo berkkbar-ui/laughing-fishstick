@@ -1,6 +1,7 @@
 using Godot;
 using FootballSim;
 using System;
+using System.Linq;
 
 // What was on the pitch at one tick.
 internal sealed class Picture
@@ -14,7 +15,8 @@ internal sealed class Picture
 
 // Records the last twelve seconds of the match for the live picture and the replays. The live picture trails the
 // simulation by Lag ticks (42 ms), so that a wind-up can be shown before the touch the simulation has just resolved.
-// Input and simulation are not delayed, and replays never step or rewind the match.
+// Input and simulation are not delayed, and replays never step or rewind the match. An online match corrects its latest ticks when it hears
+// from the other side: the tape then goes back with it and records them again.
 internal sealed class Tape
 {
     public const int People = 22 + Officials.Count, Lag = 5, Length = 1440;
@@ -29,6 +31,27 @@ internal sealed class Tape
     private Vector3 impact;
     private int impactAt = -10000;
 
+    // What the recorder knew after a tick, with the pictures that a later tick may still have changed.
+    private sealed class Memory
+    {
+        public readonly Officials Officials = new();
+        public readonly Foresight Foresight = new();
+        public readonly Doing[] Players = new Doing[22];
+        public readonly BodyFrame[][] Pictures = [.. new BodyFrame[Lag][].Select(_ => new BodyFrame[People])];
+        public (Ball, bool, Vector3, int, int, int) Rest;
+    }
+
+    // One for each tick that an online match can go back to, and none for a match on this machine.
+    private Memory[] memories = [];
+    // How far the pictures are ahead of the match's own count of ticks.
+    private int offset;
+    // How far everybody, and last the ball, is still shown from where the match has moved him by a correction.
+    public readonly Vector3[] Slips = new Vector3[People + 1];
+    private readonly Vector3[] seen = new Vector3[People + 1];
+    private int seenAt = -1;
+    // The share of it left after a tick: most is gone in a tenth of a second. Beyond so many metres it is a cut and not a slip.
+    private const float Fade = .85f, Cut = 2.5f;
+
     // Ticks recorded so far, and the one at which the latest goal was scored.
     public int Now { get; private set; }
     public int GoalAt { get; private set; } = -1;
@@ -39,8 +62,10 @@ internal sealed class Tape
         for (int i = 0; i < Length; i++) frames[i] = new Picture();
     }
 
-    public void Load(Match m, Athlete[] people)
+    // online: the match may go back.
+    public void Load(Match m, Athlete[] people, bool online = false)
     {
+        memories = online ? [.. new Memory[Netplay.Horizon * 2].Select(_ => new Memory())] : [];
         match = m;
         cast = people;
         touch = null;
@@ -51,6 +76,54 @@ internal sealed class Tape
         m.Contacted += e => touch = e;
         m.Happened += officials.Hear;
         for (int i = 0; i <= Lag; i++) Record();
+        offset = Now - m.Tick;
+    }
+
+    // Back to the end of a tick. The ticks since then are recorded again.
+    public void Rewind(int tick)
+    {
+        // Whoever is in the picture right now should not jump.
+        if (seenAt < 0)
+        {
+            seenAt = Now - Lag;
+            for (int i = 0; i <= People; i++) seen[i] = Place(seenAt, i);
+        }
+        Now = tick + offset;
+        var memory = memories[tick % memories.Length];
+        memory.Officials.CopyTo(officials);
+        memory.Foresight.CopyTo(Foresight);
+        for (int i = 0; i < 22; i++) cast[i].Memory = memory.Players[i];
+        for (int j = 0; j < Lag; j++) memory.Pictures[j].CopyTo(At(Now - j).Bodies, 0);
+        (loose, showLoose, impact, impactAt, GoalAt, finished) = memory.Rest;
+        touch = null;
+    }
+
+    private void Remember()
+    {
+        var memory = memories[match.Tick % memories.Length];
+        officials.CopyTo(memory.Officials);
+        Foresight.CopyTo(memory.Foresight);
+        for (int i = 0; i < 22; i++) memory.Players[i] = cast[i].Memory;
+        for (int j = 0; j < Lag; j++) At(Now - j).Bodies.CopyTo(memory.Pictures[j], 0);
+        memory.Rest = (loose, showLoose, impact, impactAt, GoalAt, finished);
+    }
+
+    private Vector3 Place(int tick, int who)
+    {
+        var frame = At(tick);
+        return who < People ? frame.Bodies[who].Position : new(frame.Ball.P.X, frame.Ball.H, -frame.Ball.P.Y);
+    }
+
+    // Let what a correction has moved slide to its new place.
+    private void Settle()
+    {
+        for (int i = 0; i <= People; i++)
+        {
+            Slips[i] *= Fade;
+            if (seenAt >= 0) Slips[i] += seen[i] - Place(seenAt, i);
+            if (Slips[i].LengthSquared() > Cut * Cut) Slips[i] = default;
+        }
+        seenAt = -1;
     }
 
     private ref Picture At(int tick) => ref frames[(tick % Length + Length) % Length];
@@ -99,6 +172,9 @@ internal sealed class Tape
             BackFill(match.Players[i], frame.Bodies[i], hit?.Player == i);
         }
         officials.Step(match, frame.Bodies.AsSpan(22));
+        if (memories.Length == 0) return;
+        Remember();
+        if (seenAt < 0 || Now >= seenAt + Lag) Settle();
     }
 
     private static BodyFrame Towards(BodyFrame body, Meeting m, int tick) => body with { Due = (m.Tick - tick) / 120f, DueFoot = m.Foot, DueKind = m.Kind, Meet = m.Ball };

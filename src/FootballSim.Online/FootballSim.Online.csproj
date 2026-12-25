@@ -8,15 +8,23 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <EosSdk Condition="'$(EosSdk)' == ''">$(MSBuildThisFileDirectory)../../build/eos/SDK</EosSdk>
     <!-- One build serves every system: Epic.cs loads the library of the machine it runs on whatever name is compiled in. -->
     <DefineConstants>$(DefineConstants);EOS_PLATFORM_LINUX_64</DefineConstants>
     <NoWarn>$(NoWarn);CS1591;CS0618;CS0649;CS0168</NoWarn>
   </PropertyGroup>
 
+  <!-- See Keys in Epic.cs. Without them in the environment the build has no online play. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="EOS_PRODUCT_ID" Value="$(EOS_PRODUCT_ID)" />
+    <AssemblyMetadata Include="EOS_SANDBOX_ID" Value="$(EOS_SANDBOX_ID)" />
+    <AssemblyMetadata Include="EOS_DEPLOYMENT_ID" Value="$(EOS_DEPLOYMENT_ID)" />
+    <AssemblyMetadata Include="EOS_CLIENT_ID" Value="$(EOS_CLIENT_ID)" />
+    <AssemblyMetadata Include="EOS_CLIENT_SECRET" Value="$(EOS_CLIENT_SECRET)" />
+  </ItemGroup>
+
   <ItemGroup>
     <Compile Include="$(EosSdk)/Source/**/*.cs" LinkBase="Eos" />
-    <None Include="$(EosSdk)/Bin/EOSSDK-Win64-Shipping.dll;$(EosSdk)/Bin/libEOSSDK-Linux-Shipping.so;$(EosSdk)/Bin/libEOSSDK-Mac-Shipping.dylib" Visible="false" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(EosSdk)/Bin/*EOSSDK*" Visible="false" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../FootballSim.Core/FootballSim.Core.csproj" />
   </ItemGroup>
 

@@ -7,4 +7,10 @@
   <ItemGroup>
     <ProjectReference Include="../src/FootballSim.Core/FootballSim.Core.csproj" />
   </ItemGroup>
+  <PropertyGroup Condition="Exists('$(EosSdk)/Source')">
+    <DefineConstants>$(DefineConstants);EPIC</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(EosSdk)/Source')">
+    <ProjectReference Include="../src/FootballSim.Online/FootballSim.Online.csproj" />
+  </ItemGroup>
 </Project>

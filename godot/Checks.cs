@@ -95,7 +95,7 @@ internal sealed class Smoke : Checks
 // --stills=VIEW:TICK[,VIEW:TICK...]: pictures of a CPU match, saved to the user data folder as still-VIEW-TICK.png.
 // The views model, head and rear show one person alone, chosen by the tick: 0 to 24. --clubs=2,3 picks the clubs.
 // --hour=0, 1 or 2 plays it in the afternoon, evening or at night.
-//   menu, settings, pause: the menus     squad: the home squad with player TICK chosen     intro: TICK is hundredths of a second into the opening scenes
+//   menu, settings, online, pause: the menus     squad: the home squad with player TICK chosen     intro: TICK is hundredths of a second into the opening scenes
 //   live: the television picture         cam: the same without graphics
 //   goal, card, corner, freekick, half:  the first such incident of the match, plus TICK ticks
 //   wall, cross, spot, shootout:         a staged free kick at goal, wide free kick, penalty or shootout, plus TICK ticks
@@ -159,10 +159,11 @@ internal sealed class Stills : Checks
             Game.Enter(Game.Stage.Live);
             return;
         }
-        if (view is "menu" or "settings" or "squad")
+        if (view is "menu" or "settings" or "squad" or "online")
         {
             Game.Enter(Game.Stage.Menu);
             if (view == "settings") Game.menu.Open(Menu.Page.Settings);
+            if (view == "online") Game.menu.Open(Menu.Page.Online);
             if (view == "squad")
             {
                 Game.menu.Open(Menu.Page.Squad);

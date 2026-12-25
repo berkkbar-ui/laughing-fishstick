@@ -64,26 +64,30 @@ internal readonly record struct BodyFrame(Vector3 Position, float Heading, float
     }
 }
 
+// The action a player has under way, as the fields of Athlete below.
+internal readonly record struct Doing(Touch Action, Kick Kick, int Foot, float Duration, float Power, Style Style, Vector3 Contact, Vector3 TouchPoint,
+    int Tick, bool Sliding, float Dive, float Altitude, Tumble Tumble);
+
 internal sealed partial class Athlete
 {
     private Touch action;
     private Kick kick;
-    private int foot = 1;
+    private int foot, actionTick;
     private float duration, power;
     private Style style;
     private Vector3 contact, touchPoint;
-    private int actionTick = -1000;
     private bool sliding;
     private float dive, altitude;
     private Tumble tumble;
 
-    private void ResetAction()
+    // All that Capture remembers from one tick to the next.
+    public Doing Memory
     {
-        action = Touch.None;
-        kick = Kick.None;
-        actionTick = -1000;
-        sliding = false;
+        get => new(action, kick, foot, duration, power, style, contact, touchPoint, actionTick, sliding, dive, altitude, tumble);
+        set => (action, kick, foot, duration, power, style, contact, touchPoint, actionTick, sliding, dive, altitude, tumble) = value;
     }
+
+    private void ResetAction() => Memory = new Doing { Foot = 1, Tick = -1000 };
 
     private static Vector3 World(System.Numerics.Vector2 p, float h) => new(p.X, h, -p.Y);
 

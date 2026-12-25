@@ -20,6 +20,11 @@
 - Computer players ease into and out of their runs, jog when there is no hurry and keep their eyes on the ball while they adjust their position.
 - Home and away, the three formations and all four half lengths are balanced over hundreds of matches. 4-3-3 used to score 37 % of the goals against 4-4-2.
 
+### Online play
+- Two people play against each other over the internet, on any mix of Windows, macOS and Linux. One opens a match and passes on its code of five letters and figures, the other enters it. No account is needed, and neither side sees the other's address.
+- Each side plays at once and corrects itself when the other's buttons arrive, without anybody jumping in the picture. A display shows the time there and back. If the other one leaves or his line fails, the computer plays on for him. Afterwards the same two can play again.
+- When both choose the same club, the visitors wear its change colours.
+
 ### Presentation
 - Ten new footballers with their own faces, builds and heights of 1.75 to 1.92 m, moved by motion capture: gaits, kicks, headers, dives, skills and celebrations. The foot that carries the weight stays where it was set down, and the body leans and turns with inertia. Men push off low from a standstill, brake side on or square, lean into bends, and no two run quite alike. Shots, tackles and falls each have three or more forms, and whoever goes down gets up the way people do. Shoulders lean on each other, a knock sends the upper body the way it came from while the legs run on, and a goalkeeper pushes off, stretches and lands in free fall. A movement that interrupts another carries its speed over, knees and elbows bend only the way joints do, and the boot meets the ball.
 - Faces with eyes that follow the ball, blinking, effort, joy and grief. Kits with crests, numbers and names, draped shorts, knitted socks, sweat and grass stains. Matches in the afternoon, the evening or under floodlights.
@@ -29,7 +34,6 @@
 - New menus, scoreboard, radar and settings, with three levels of picture quality, vertical sync and a frame rate display.
 
 ### Engineering
-- Rollback netcode for two machines, tested over simulated lines. The online service and its menus follow in the next major update. See docs/multiplayer.md.
 - One pipeline tests the simulation and builds the game side by side, on current tools, and a release publishes that build without making it again.
 - Tests are grouped by subject. Every asset can be rebuilt from its sources with one script each.
 

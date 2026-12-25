@@ -49,7 +49,8 @@ internal sealed class Director
         broadcast = new(camera);
     }
 
-    public void Load(Match m, Tape t)
+    // known: the same match as far as it is certain.
+    public void Load(Match m, Match known, Tape t)
     {
         (match, tape) = (m, t);
         phase = m.State;
@@ -66,7 +67,7 @@ internal sealed class Director
         {
             if (e.Kind == Kick.Shot && m.Players[e.Player].KickStyle == Style.Power) joltAt = t.Now + 1;
         };
-        m.Happened += e =>
+        known.Happened += e =>
         {
             if (e.Kind is FootballSim.Moment.Foul or FootballSim.Moment.Yellow or FootballSim.Moment.Red) booking = e;
             if (e.Kind is FootballSim.Moment.Miss or FootballSim.Moment.Save) subject = e.Kind == FootballSim.Moment.Miss ? e.Player : e.Other;

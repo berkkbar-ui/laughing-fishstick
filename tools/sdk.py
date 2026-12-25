@@ -13,7 +13,7 @@ import zipfile
 
 REPO = "https://api.github.com/repos/berkkbar-ui/eos-sdk"
 OUT = pathlib.Path(__file__).resolve().parent.parent / "build" / "eos"
-KEEP = ("SDK/Source/", "SDK/Bin/EOSSDK-Win64-Shipping.dll", "SDK/Bin/libEOSSDK-Linux-Shipping.so", "SDK/Bin/libEOSSDK-Mac-Shipping.dylib", "ThirdPartyNotices/")
+KEEP = ("SDK/Source/", "SDK/Bin/EOSSDK-", "SDK/Bin/libEOSSDK-", "ThirdPartyNotices/")
 
 
 class Away(urllib.request.HTTPRedirectHandler):

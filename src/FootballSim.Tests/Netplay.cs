@@ -6,41 +6,6 @@ namespace FootballSim.Tests;
 // Two machines over a bad connection must play one and the same match.
 public class NetplayTests
 {
-    // A connection with a delay of its own for every packet, so that they also overtake each other, and with losses.
-    private sealed class Wan(int least, int spread, double loss, int seed)
-    {
-        private readonly Random dice = new(seed);
-        private readonly double loss = loss;
-        private int Way => least + dice.Next(spread + 1);
-        private readonly List<(int Due, int To, byte[] Data)> way = [];
-        public int Now, Bytes, Packets;
-        public bool Cut;
-
-        public IChannel End(int side) => new Side(this, side);
-
-        private sealed class Side(Wan wan, int side) : IChannel
-        {
-            public void Send(ReadOnlySpan<byte> packet)
-            {
-                Assert.InRange(packet.Length, 1, 1170);
-                wan.Bytes += packet.Length;
-                wan.Packets++;
-                if (wan.Cut || wan.dice.NextDouble() < wan.loss) return;
-                wan.way.Add((wan.Now + wan.Way, 1 - side, packet.ToArray()));
-            }
-
-            public int Receive(Span<byte> buffer)
-            {
-                int i = wan.way.FindIndex(p => p.To == side && p.Due <= wan.Now);
-                if (i < 0) return 0;
-                var data = wan.way[i].Data;
-                wan.way.RemoveAt(i);
-                data.CopyTo(buffer);
-                return data.Length;
-            }
-        }
-    }
-
     private static readonly MatchSetup Setup = new(77, Lineup.Of(0), Lineup.Of(1), 60, false, 2, 2);
 
     [Theory]
@@ -88,6 +53,38 @@ public class NetplayTests
         for (; wan.Now < 3000; wan.Now++) { host.Advance(Scenes.Hands(a, ref left)); guest.Advance(Scenes.Hands(b, ref right)); }
         Assert.Equal((0, 0), (host.Rollbacks, guest.Rollbacks));
         Assert.InRange(host.Ahead, 0, 4);
+    }
+
+    // Pictures and sound follow the World through these two calls alone.
+    [Fact]
+    public void WhoeverKeepsARecordIsToldOfEveryTickThatChanges()
+    {
+        var wan = new Wan(9, 6, .1, 5);
+        Netplay host = new(wan.End(0), Setup), guest = new(wan.End(1));
+        Random a = new(1), b = new(2);
+        Command left = default, right = default;
+        var record = new List<(Command? Home, Command? Away, uint Sum)> { default };
+        host.Returned = tick =>
+        {
+            Assert.InRange(record.Count - 1 - tick, 1, Netplay.Horizon);
+            Assert.Equal(tick, host.World!.Tick);
+            record.RemoveRange(tick + 1, record.Count - tick - 1);
+        };
+        host.Played = (home, away) =>
+        {
+            Assert.Equal(record.Count, host.World!.Tick);
+            record.Add((home, away, host.World.Checksum()));
+        };
+        for (; wan.Now < 6000; wan.Now++) { host.Advance(Scenes.Hands(a, ref left)); guest.Advance(Scenes.Hands(b, ref right)); }
+        Assert.True(host.Rollbacks > 100);
+        var match = Setup.Kickoff();
+        for (int tick = 1; tick <= host.Settled!.Tick; tick++)
+        {
+            match.Step(record[tick].Home, record[tick].Away);
+            Assert.Equal(match.Checksum(), record[tick].Sum);
+        }
+        // 9 to 15 ticks each way, and up to 2 until the next packet leaves.
+        Assert.InRange(host.Trip * 120, 18, 34);
     }
 
     [Fact]
@@ -146,6 +143,8 @@ public class NetplayTests
         int tick = host.World!.Tick;
         for (int i = 0; i < 100; i++) Assert.True(host.Advance(default));
         Assert.Equal(tick + 100, host.World.Tick);
+        // Nothing is left to be agreed on: the score is that of the match he sees.
+        Assert.Equal((host.World.Tick, host.World.Checksum()), (host.Settled!.Tick, host.Settled.Checksum()));
     }
 
     // A field added to the match and forgotten in Restore or Snapshot would split the two sides.

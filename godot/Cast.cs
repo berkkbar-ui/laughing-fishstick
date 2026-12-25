@@ -40,13 +40,17 @@ internal sealed class Cast
         for (int i = 0; i < People.Length; i++) People[i].Kit(i < 22 ? fixture.Club(i / 11) : null, shirts.Texture);
     }
 
-    // The recorded match between two pictures. marks: the marker under each player, see Athlete.Render.
-    public void Show(Picture a, Picture b, float t, double clock, float dt, float rate, ReadOnlySpan<int> marks, int receiver)
+    // The recorded match between two pictures. marks: the marker under each player, see Athlete.Render. slips: how far each is shown from his
+    // place, and last the ball.
+    public void Show(Picture a, Picture b, float t, double clock, float dt, float rate, ReadOnlySpan<int> marks, int receiver, ReadOnlySpan<Vector3> slips)
     {
         for (int i = 0; i < People.Length; i++)
-            People[i].Render(BodyFrame.Blend(a.Bodies[i], b.Bodies[i], t), (float)(clock / 120), i < 22 ? marks[i] : 0);
+        {
+            var frame = BodyFrame.Blend(a.Bodies[i], b.Bodies[i], t);
+            People[i].Render(frame with { Position = frame.Position + slips[i] }, (float)(clock / 120), i < 22 ? marks[i] : 0);
+        }
         Vector3 from = new(a.Ball.P.X, a.Ball.H, -a.Ball.P.Y), to = new(b.Ball.P.X, b.Ball.H, -b.Ball.P.Y);
-        ball.Position = from.DistanceSquaredTo(to) < 25 ? from.Lerp(to, t) : to;
+        ball.Position = (from.DistanceSquaredTo(to) < 25 ? from.Lerp(to, t) : to) + slips[People.Length];
         foreach (int keeper in new[] { 0, 11 })
             if (a.Bodies[keeper].Holding && People[keeper].Held is Vector3 held) ball.Position = held;
         var velocity = new Vector3(a.Ball.Velocity.X, 0, -a.Ball.Velocity.Y);

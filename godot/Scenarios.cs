@@ -6,7 +6,7 @@ using System.Linq;
 using V = System.Numerics.Vector2;
 
 // --scenarios: staged situations played through the real match, controls, menus and rig, then measured. --scenarios=Runs,Saves plays only these.
-internal sealed class Scenarios(Game game) : Checks(game)
+internal sealed partial class Scenarios(Game game) : Checks(game)
 {
     private readonly List<string> failures = [];
     private Match m = null!;
@@ -19,9 +19,13 @@ internal sealed class Scenarios(Game game) : Checks(game)
     public override void Frame()
     {
         Game.audio.Stop();
-        Action[] all = [Levels, Menus, Buttons, Runs, Everyone, Strikes, Skills, DeadBalls, Markers, Tackles, Header, Saves];
+        Action[] all = [Levels, Menus, Buttons, Runs, Everyone, Strikes, Skills, DeadBalls, Markers, Tackles, Header, Saves, Networked];
         foreach (var scenario in all)
-            if (Game.Option("--scenarios") is "" or null || Game.Option("--scenarios")!.Split(',').Contains(scenario.Method.Name)) scenario();
+            if (Game.Option("--scenarios") is "" or null || Game.Option("--scenarios")!.Split(',').Contains(scenario.Method.Name))
+            {
+                try { scenario(); }
+                catch (Exception e) { Check(false, $"{scenario.Method.Name} broke off: {e}"); }
+            }
         GD.Print(failures.Count == 0 ? "SCENARIOS PASSED" : $"SCENARIOS FAILED ({failures.Count})");
         foreach (string f in failures) GD.Print("  " + f);
         Finish(failures.Count == 0);
@@ -134,7 +138,7 @@ internal sealed class Scenarios(Game game) : Checks(game)
         Game.AddChild(layer);
         bool started = false, resumed = false;
         var squads = new Fixture();
-        var menu = new Menu(layer, squads, settings) { Start = () => started = true, Resume = () => resumed = true };
+        var menu = new Menu(layer, squads, settings, new Online(squads)) { Start = () => started = true, Resume = () => resumed = true };
         void Pad(JoyButton b) => menu.Input(Key.None, b);
         void Press(Key k) => menu.Input(k, JoyButton.Invalid);
         void Point(string row) { for (int i = 0; i == 0 || menu.RowName != row; i++) menu.Hover(i); }

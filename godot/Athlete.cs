@@ -137,7 +137,7 @@ internal sealed partial class Athlete
         var second = plain ? shirt.Lerp(Colors.Black, .45f) : club!.Second;
         var trim = plain ? shirt.Darkened(.72f) : club!.Trim;
         var print = plain ? new Color("fbfbf6") : club!.Print;
-        int sheet = plain ? Club.KeeperSheet : System.Array.IndexOf(Club.All, club);
+        int sheet = plain ? Club.KeeperSheet : club!.Index;
         for (int s = 0; s < slots.Length; s++) mesh.SetSurfaceOverrideMaterial(s, Dress(slots[s]));
 
         Material Dress(string slot)

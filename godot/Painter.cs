@@ -112,7 +112,7 @@ internal sealed class Painter
         Sheet(club.Trim, 1);
         Sheet(club.Shirt, .87f);
         var second = club.Second.IsEqualApprox(club.Trim) ? new Color("f4f7ff") : club.Second;
-        switch (System.Array.IndexOf(Club.All, club))
+        switch (club.Index)
         {
             case 0:
                 // A sail over water.

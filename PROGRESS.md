@@ -67,7 +67,7 @@ Done when:
 - [x] T5 Each change has a test and all existing tests pass
 - [ ] T6 Over **200 staged shots from 18 m**, power shots score within **5 percentage points** of normal shots
 - [x] T7 Computer-taken penalties score **70% to 85%**
-- [ ] T8 One clip each sent: power shot, free kick, penalty
+- [x] T8 One clip each sent: power shot, free kick, penalty
 
 ### O Online play, cross-play over Epic Online Services
 - [ ] O1 Same match on x64 and ARM64, Apple Silicon included (see below)
@@ -166,6 +166,6 @@ Shooting, by `Shooting.cs`, `SetPieces.cs` and the scenario `Markers`:
   Linux on ARM64, whose processors are of the same family as Apple's, and the Mac named as untested in the notes. Not changed without an answer.
 
 ## Needs the owner
-- Epic: ready, the credentials are in the repo's Actions secrets. To be checked with a small workflow before O starts: the secrets exist, the
-  SDK can be downloaded, a device signs in, two players share a lobby and send each other data.
+- Epic: all six secrets are set and the token reads the repo eos-sdk (run 51702866533), but release v1 there is still a draft, which a
+  read-only token cannot see. Publish it: Releases, v1, Edit, "Publish release". Sign-in, lobby and data are checked right after.
 - The public repo for releases, for L3 and L9.

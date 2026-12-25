@@ -4,17 +4,21 @@ using FootballSim;
 using FootballSim.Online;
 
 // One of two players at Epic Online Services, each on a machine of his own. The keys come from the environment and are never printed.
-//   Online keys                    whether all five are there
-//   Online check host|guest CODE   sign in, share a lobby, send each other data
+//   Online keys                             whether all five are there
+//   Online check host|guest CODE            sign in, share a lobby, send each other data
+//   Online play host|guest CODE MATCHES     whole matches with halves of three minutes at four times their speed. Every fourth one is on a poor
+//                                           line at normal speed: a tenth of the packets lost and the others 40 to 100 ms late. In the end the
+//                                           guest vanishes from a match without a word, and the host plays it to the end
 string[] missing = Keys.Missing;
 if (args is ["keys"])
 {
     Console.WriteLine(missing.Length == 0 ? "PASS the five EOS keys exist and are not empty" : $"FAIL missing or empty: {string.Join(", ", missing)}");
     return missing.Length == 0 ? 0 : 1;
 }
-if (args is not ["check", "host" or "guest", _] || missing.Length > 0)
+int matches = args is ["play", _, _, var count] ? int.Parse(count) : 0;
+if (args is not ["check", "host" or "guest", _] and not ["play", "host" or "guest", _, _] || missing.Length > 0)
 {
-    Console.WriteLine(missing.Length > 0 ? $"FAIL missing or empty: {string.Join(", ", missing)}" : "Online keys | Online check host|guest CODE");
+    Console.WriteLine(missing.Length > 0 ? $"FAIL missing or empty: {string.Join(", ", missing)}" : "Online keys | Online check host|guest CODE | Online play host|guest CODE MATCHES");
     return 1;
 }
 
@@ -34,29 +38,31 @@ catch (Exception e)
 using (player)
 {
     player.SignIn();
-    if (!Until(() => player.Stage == Stage.Ready, 60)) return Failed("sign in to Epic with a device ID");
+    if (!Until(() => player.Stage == LobbyStage.Ready, 60)) return Failed("sign in to Epic with a device ID");
     Passed("signed in to Epic with a device ID");
 
     if (host)
     {
         player.Open(args[2]);
-        if (!Until(() => player.Stage is Stage.Waiting or Stage.Together, 60)) return Failed("create a lobby");
+        if (!Until(() => player.Stage is LobbyStage.Waiting or LobbyStage.Together, 60)) return Failed("create a lobby");
         Passed("created a lobby");
         // The other machine may still be installing.
-        if (!Until(() => player.Stage == Stage.Together, 600)) return Failed("nobody joined the lobby");
+        if (!Until(() => player.Stage == LobbyStage.Together, 600)) return Failed("nobody joined the lobby");
         Passed("the other player joined the lobby");
     }
     else
     {
-        for (double end = clock.Elapsed.TotalSeconds + 600; player.Stage != Stage.Together;)
+        for (double end = clock.Elapsed.TotalSeconds + 600; player.Stage != LobbyStage.Together;)
         {
             player.Join(args[2]);
-            Until(() => player.Stage is Stage.Together or Stage.Ready, 60);
-            if (player.Stage == Stage.Failed || clock.Elapsed.TotalSeconds > end) return Failed("find and join the lobby");
-            if (player.Stage != Stage.Together) Until(() => false, 3);
+            Until(() => player.Stage is LobbyStage.Together or LobbyStage.Ready, 60);
+            if (player.Stage == LobbyStage.Failed || clock.Elapsed.TotalSeconds > end) return Failed("find and join the lobby");
+            if (player.Stage != LobbyStage.Together) Until(() => false, 3);
         }
         Passed("found the lobby by its code and joined it");
     }
+
+    if (matches > 0) return Play() ? 0 : 1;
 
     // Numbered packets of the size of a match's, 60 a second for ten seconds. Each side answers those of the other.
     const int Count = 600;
@@ -95,13 +101,58 @@ using (player)
 }
 return 0;
 
+// Both sides press buttons at random. Netplay itself compares the two matches once a second and stops when they differ.
+bool Play()
+{
+    var hands = new Monkey(host ? 1 : 2);
+    for (int number = 1; number <= matches + 1; number++)
+    {
+        bool poor = number % 4 == 0, last = number > matches;
+        IChannel line = poor ? new Poor(player.Channel!, clock, number) : player.Channel!;
+        var match = host ? new Netplay(line, new MatchSetup((uint)number, Lineup.Of(number % 4), Lineup.Of(0), 180, false, 2, 2)) : new Netplay(line, guest: Lineup.Of(number / 4 % 4));
+        double begun = clock.Elapsed.TotalSeconds, pace = 120 * (poor ? 1 : 4), trip = 0;
+        long due = 0;
+        int waits = 0, after = 0;
+        // A few seconds longer than the match, so that the other side hears of its end too.
+        bool done = Until(() =>
+        {
+            for (; due < (clock.Elapsed.TotalSeconds - begun) * pace; due++)
+            {
+                if (!match.Advance(hands.Next()) && match.Link == Link.Playing) waits++;
+                trip = Math.Max(trip, match.Trip);
+                if (match.Link is Link.Desynced or Link.Refused || match.Link == Link.Lost && !last) return true;
+                if (last && !host && match.World?.Tick > 6000) return true;
+                if (match.Settled?.State == Phase.Finished && ++after > 1000) return true;
+            }
+            return false;
+        }, 1500);
+        var end = match.Settled;
+        string what = $"match {number}{(poor ? " on a poor line" : "")}: {end?.Teams[0].Goals} - {end?.Teams[1].Goals}, checksum {end?.Checksum():x8} at tick {end?.Tick}, {match.Rollbacks} corrections of {match.Replayed / Math.Max(1.0, match.Rollbacks):F1} ticks, "
+            + $"at most {trip * 1000 * 120 / pace:F0} ms there and back, stood still for {waits / 120.0:F1} s";
+        if (last)
+        {
+            if (!host)
+            {
+                Console.WriteLine($"     vanishes at tick {match.World?.Tick}");
+                Environment.Exit(0);
+            }
+            if (!done || match.Link != Link.Lost || end?.State != Phase.Finished) return Failed($"play on when the other has vanished: {match.Link}, {what}") == 0;
+            Passed($"played on against the computer when the other had vanished, to the end: {what}");
+            return true;
+        }
+        if (!done || match.Link != Link.Playing || end?.State != Phase.Finished) return Failed($"{match.Link}, {what}") == 0;
+        Passed(what);
+    }
+    return true;
+}
+
 bool Until(Func<bool> ready, double seconds)
 {
     for (double end = clock.Elapsed.TotalSeconds + seconds; clock.Elapsed.TotalSeconds < end; Thread.Sleep(2))
     {
         player.Tick();
         if (ready()) return true;
-        if (player.Stage == Stage.Failed) return false;
+        if (player.Stage == LobbyStage.Failed) return false;
     }
     return false;
 }
@@ -110,4 +161,19 @@ int Failed(string what)
 {
     Console.WriteLine($"FAIL {(host ? "host" : "guest")}: {what}. Stage {player.Stage}. {player.Trouble}");
     return 1;
+}
+
+// Loses a tenth of what goes out and holds the rest back for 40 to 100 ms.
+sealed class Poor(IChannel line, Stopwatch clock, int seed) : IChannel
+{
+    private readonly Random dice = new(seed);
+    private readonly PriorityQueue<byte[], double> way = new();
+
+    public void Send(ReadOnlySpan<byte> packet)
+    {
+        if (dice.NextDouble() > .1) way.Enqueue(packet.ToArray(), clock.Elapsed.TotalSeconds + .04 + dice.NextDouble() * .06);
+        while (way.TryPeek(out _, out double due) && due <= clock.Elapsed.TotalSeconds) line.Send(way.Dequeue());
+    }
+
+    public int Receive(Span<byte> buffer) => line.Receive(buffer);
 }

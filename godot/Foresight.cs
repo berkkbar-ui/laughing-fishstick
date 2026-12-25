@@ -52,7 +52,7 @@ internal sealed class Foresight
         var (h, a) = (Held(home), Held(away));
         for (int i = 0; i < Ahead && copy.State == Phase.Play; i++)
         {
-            copy.Repeat(h, a);
+            copy.Step(h, a);
             foreach (var p in copy.Players)
             {
                 if (p.TouchTick == copy.Tick && next[p.Id].Tick == 0) next[p.Id] = Meeting.Of(p, copy);
@@ -60,6 +60,13 @@ internal sealed class Foresight
             }
         }
         foreach (var p in copy.Players) pace[p.Id] = p.Velocity;
+    }
+
+    public void CopyTo(Foresight other)
+    {
+        next.CopyTo(other.next, 0);
+        deeds.CopyTo(other.deeds, 0);
+        pace.CopyTo(other.pace, 0);
     }
 
     // The first touch after a tick, if one is in sight.

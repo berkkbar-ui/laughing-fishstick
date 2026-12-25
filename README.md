@@ -54,6 +54,14 @@ D-pad up offers the offside trap, wingers swapping sides, a team press and a cen
 
 A skips scenes and replays. Start or Escape pauses. With one gamepad in a two-player match, player 2 holds it. The number pad needs Num Lock.
 
+## Online
+
+Play online leads to a match against somebody on another machine, whatever system either of you has. Choose your club and squad. Then one opens a match and passes on the code, and the other enters or pastes it. Both need the same version of the game.
+
+The bars at the top right show the time a button takes to the other side and back. The menu does not stop an online match, and a scene is skipped when both press A. If the other one leaves or his line fails for six seconds, the computer plays on for him.
+
+Online play runs over Epic Online Services. Epic sees your internet address and a number that it makes up for your device. The game sends no name, and the other player does not see your address.
+
 ## Players
 
 Every player has the same stats in every match: 29 of them from 1 to 99 behind six main ones, or 12 for a goalkeeper, one to three positions with an overall for each, a role and up to two special strengths. The squad screen, reached from the menu, shows them all. Enter or A picks two players who change places, and left and right change a role. Out of position a player is worth less and strays from where he should be. Stats set how far, how fast and how exactly he does things. They never decide the outcome of a duel by themselves.
@@ -71,7 +79,7 @@ godot --headless --path godot --import
 godot --path godot
 ~~~
 
-AGENTS.md describes the layout, the rules of the code, the checks and the asset pipeline. docs/multiplayer.md is the design for online play, the next major update.
+AGENTS.md describes the layout, the rules of the code, the checks and the asset pipeline. docs/multiplayer.md describes online play. It needs Epic's SDK and keys, without which the game builds all the same.
 
 ## Releases
 

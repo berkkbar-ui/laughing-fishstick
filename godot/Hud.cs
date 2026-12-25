@@ -6,8 +6,9 @@ using System;
 internal sealed class Hud
 {
     private readonly Painter paint;
-    private readonly Controls[] controls;
-    private Match match = null!;
+    // Who plays each side.
+    private Controls[] controls = [];
+    private Match match = null!, known = null!;
     private Fixture fixture = null!;
     private Director director = null!;
     private Tape tape = null!;
@@ -26,32 +27,30 @@ internal sealed class Hud
     public float IntroTime = -1;
     private float ahead;
 
-    public Hud(CanvasLayer layer, Controls home, Controls away)
-    {
-        controls = [home, away];
-        paint = new Painter(layer, Draw);
-    }
+    public Hud(CanvasLayer layer) => paint = new Painter(layer, Draw);
 
-    public void Load(Match m, Fixture f, Director d, Tape t)
+    // known: the same match as far as it is certain, from which the score and the news come. pads: who plays each side.
+    public void Load(Match m, Match known, Fixture f, Director d, Tape t, Controls[] pads)
     {
-        (match, fixture, director, tape) = (m, f, d, t);
+        (match, this.known, fixture, director, tape, controls) = (m, known, f, d, t, pads);
+        (Line, Notice) = (null, "");
         newsAt = -10000;
         clockSeconds = -1;
         Array.Clear(reds);
         for (int side = 0; side < 2; side++) told[side] = (0, m.Strategy(side), "", -10000);
-        m.Happened += Hear;
+        known.Happened += Hear;
     }
 
     private void Hear(Incident e)
     {
         if (e.Kind == FootballSim.Moment.Red) reds[e.Player / 11]++;
         // The row of kicks tells the story of a shootout.
-        if (match.State == Phase.Shootout) return;
+        if (known.State == Phase.Shootout) return;
         if (e.Kind is not (FootballSim.Moment.Goal or FootballSim.Moment.Yellow or FootballSim.Moment.Red or FootballSim.Moment.Offside or FootballSim.Moment.Penalty)) return;
         news = e;
         newsAt = tape.Now;
-        minute = $"{(int)match.Minute + 1}'";
-        scoreline = $"{match.Teams[0].Goals} - {match.Teams[1].Goals}";
+        minute = $"{(int)known.Minute + 1}'";
+        scoreline = $"{known.Teams[0].Goals} - {known.Teams[1].Goals}";
     }
 
     // fraction: how far the picture is past the last tick.
@@ -61,11 +60,9 @@ internal sealed class Hud
         ahead = fraction;
         bool panel = match.State is Phase.Interval or Phase.Finished && director.Now == Director.View.Ground;
         reveal = panel ? Mathf.Clamp((director.Shown + fraction) / 60, 0, 1) : 0;
-        for (int t = 0; t < 2; t++) if (Playing(t)) Listen(t);
+        for (int t = 0; t < 2; t++) if (fixture.Ours(t)) Listen(t);
         paint.Board.QueueRedraw();
     }
-
-    private bool Playing(int team) => team == 0 || fixture.TwoPlayers;
 
     private static readonly string[] Mentalities = ["Ultra defensive", "Defensive", "Balanced", "Attacking", "Ultra attacking"];
     private static readonly Call[] Orders = [Call.Trap, Call.Hunt, Call.Swap, Call.Join];
@@ -119,7 +116,7 @@ internal sealed class Hud
                 if (director.Now == Director.View.Play) Radar();
                 PlayerCard(0, 40);
                 PlayerCard(1, 1240);
-                for (int t = 0; t < 2; t++) if (Playing(t)) Tactics(t, t == 0 ? 40 : 1240);
+                for (int t = 0; t < 2; t++) if (fixture.Ours(t)) Tactics(t, t == 0 ? 40 : 1240);
                 DeadBall();
             }
         }
@@ -127,6 +124,33 @@ internal sealed class Hud
         else if (!director.Replaying) Caption();
         if (match.Break > 60 && match.State is Phase.Goal or Phase.Interval) Hint("A", "Skip");
         Wipe();
+        if (Line != null) Connection();
+        if (Notice != "") Notify();
+    }
+
+    // The line of an online match, to show how good it is, and what there is to say about it.
+    public Netplay? Line;
+    public string Notice = "";
+
+    // Four bars, one less for each 50 ms that a command takes there and back, and the time itself.
+    private void Connection()
+    {
+        if (Line!.Link != Link.Playing) return;
+        int ms = (int)(Line.Trip * 1000), bars = Line.Waiting ? 0 : Math.Clamp(4 - ms / 50, 1, 4);
+        const float x = 1452, y = 96;
+        var ink = bars > 2 ? Painter.Accent : bars == 2 ? Painter.Yellow : Painter.Warning;
+        paint.Slant(x - 10, y, 116, 30, Painter.Panel);
+        for (int i = 0; i < 4; i++) paint.Box(x + 6 + i * 7, y + 20 - i * 4, 5, 5 + i * 4, i < bars ? ink : new Color("3a4870"), 1);
+        paint.Text(Painter.Number(Math.Min(ms, 999)), x + 66, y + 23, 21, Painter.Ice, -1, Painter.Bold);
+        paint.Text("ms", x + 70, y + 23, 19, Painter.Muted);
+    }
+
+    private void Notify()
+    {
+        float w = Painter.Width(Notice, 27) + 60;
+        paint.Slant(800 - w * .5f, 104, w, 46, Painter.Panel);
+        paint.Slant(800 - w * .5f, 104, 8, 46, Painter.Yellow);
+        paint.Text(Notice, 800 - w * .5f, 136, 27, Painter.Ice, w + 8);
     }
 
     public bool Meter;
@@ -162,8 +186,8 @@ internal sealed class Hud
             for (int i = 0; i < reds[t]; i++) paint.Box(left + 14 + i * 13, y + h + 5, 9, 13, Painter.Red, 1);
         }
         paint.Slant(x + 211, y, 120, h, Painter.Ice);
-        paint.Text(Painter.Number(match.Teams[0].Goals), x + 214, y + 34, 34, Painter.Ink, 58, Painter.Bold);
-        paint.Text(Painter.Number(match.Teams[1].Goals), x + 278, y + 34, 34, Painter.Ink, 58, Painter.Bold);
+        paint.Text(Painter.Number(known.Teams[0].Goals), x + 214, y + 34, 34, Painter.Ink, 58, Painter.Bold);
+        paint.Text(Painter.Number(known.Teams[1].Goals), x + 278, y + 34, 34, Painter.Ink, 58, Painter.Bold);
         paint.Box(x + 270, y + 21, 9, 3, Painter.Ink);
         if (!kicks && match.Added > 0 && match.Remaining <= match.Added)
         {
@@ -207,7 +231,7 @@ internal sealed class Hud
         if (newsAge < .35 || newsAge > hold) return;
         float open = Ease((newsAge - .35f) * 3) * Ease((hold - newsAge) * 3);
         bool goal = news.Kind == FootballSim.Moment.Goal;
-        int team = goal ? match.ScoringTeam : news.Player / 11;
+        int team = goal ? known.ScoringTeam : news.Player / 11;
         var club = fixture.Club(team);
         string headline = news.Kind switch
         {
@@ -242,7 +266,7 @@ internal sealed class Hud
             var p = match.Players[i];
             if (p.SentOff) continue;
             float px = x + w * (.5f + p.P.X / 105), py = y + h * (.5f - p.P.Y / 68);
-            if (i == match.Selected[p.Team] && (p.Team == 0 || fixture.TwoPlayers)) paint.Dot(px, py, 7, Painter.Ice);
+            if (i == match.Selected[p.Team] && fixture.Ours(p.Team)) paint.Dot(px, py, 7, Painter.Ice);
             paint.Dot(px, py, 5, Painter.Ink);
             paint.Dot(px, py, 4.1f, p.Keeper ? Club.KeeperShirt(p.Team) : fixture.Club(p.Team).Shirt);
         }
@@ -264,7 +288,7 @@ internal sealed class Hud
         paint.Slant(x - 1, y + 53, w, 7, new Color("0b143099"));
         paint.Slant(x - 1, y + 53, w * player.Stamina, 7, player.Stamina > .3f ? Painter.Accent : Painter.Warning);
         // Power of the kick being held.
-        float power = Playing(t) ? controls[t].Power : 0;
+        float power = fixture.Ours(t) ? controls[t].Power : 0;
         if (power <= 0) return;
         paint.Slant(x, y - 24, w, 14, new Color("0b1430d0"));
         paint.Slant(x + 2, y - 22, (w - 4) * power, 10, power > .82f ? Painter.Warning : power > .6f ? Painter.Yellow : Painter.Accent);
@@ -306,7 +330,7 @@ internal sealed class Hud
     private void DeadBall()
     {
         int side = match.State is Phase.Penalty or Phase.Shootout ? match.PenaltyTeam : match.Last / 11;
-        bool ours = Playing(side);
+        bool ours = fixture.Ours(side);
         var keys = match.State switch
         {
             Phase.Penalty or Phase.Shootout => ours ? FromSpot : OnLine,
@@ -364,7 +388,7 @@ internal sealed class Hud
 
     private void Statistics(float open)
     {
-        var (a, b) = (match.Teams[0], match.Teams[1]);
+        var (a, b) = (known.Teams[0], known.Teams[1]);
         float w = 760 * Ease(open), x = 800 - w * .5f, y = 214;
         paint.Box(x, y, w, 500, Painter.Panel, 10);
         if (open < .95f) return;

@@ -55,17 +55,6 @@ namespace FootballSim
             (routine, throwSpot, penaltyTeam, duel, flight) = (from.routine, from.throwSpot, from.penaltyTeam, from.duel, from.flight);
         }
 
-        // Step without telling anyone: for ticks that are played a second time.
-        public void Repeat(Command? home, Command? away)
-        {
-            var (contacted, happened) = (Contacted, Happened);
-            Contacted = null;
-            Happened = null;
-            Step(home, away);
-            Contacted = contacted;
-            Happened = happened;
-        }
-
         // Two copies of a match that differ anywhere soon differ here: every random draw and every collision feeds into it.
         public uint Checksum()
         {

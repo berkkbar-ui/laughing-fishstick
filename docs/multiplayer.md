@@ -1,6 +1,6 @@
 # Online play
 
-The next major update is a match between two machines over Epic Online Services. The simulation, the protocol and its tests exist. The Epic SDK, the lobby and the menus do not.
+Two people on two machines play a match over Epic Online Services, on any mix of Windows, macOS and Linux. One opens a match and gets a code of five letters and figures, the other enters it.
 
 ## How a match is played
 Both machines run the whole match. Only commands travel, eight bytes per tick, so there is no server to pay for and no player positions to correct.
@@ -20,32 +20,31 @@ The tests in `src/FootballSim.Tests/Netplay.cs` play over a simulated line with 
 ## Agreeing on a match
 The guest opens with `Join`: the protocol number and his line-up, which is eleven players with their stats, places and roles. The host answers with `Hello`: seed, half length, levels and both line-ups. The match begins when both have it. A line-up counts only if every player is in this copy's `Squads.txt` with the same stats. Otherwise the match is refused.
 
-## What the game has to do
+## What the game does
 | Part | Local match | Online match |
 |---|---|---|
 | Tick | `Match.Step(home, away)` | `Netplay.Advance(command)`, once per tick of real time |
 | Picture, input, camera | the match | `World`, which may correct itself |
-| Score, cards, replays, commentary | the match's incidents | `Settled`, so that no goal is announced and then taken back |
-| Sound of a kick | at the contact | at the contact in `World`. Replayed ticks raise no events |
+| Score, cards, whistle, crowd | the match's incidents | `Settled`, so that no goal is announced and then taken back |
+| Sound of a kick | at the contact | at the contact in `World`, once, even if a correction moves it by a few ticks |
 | Pause | stops the match | opens the menu while play goes on |
-| Player positions after a correction | none | the drawn position eases to the new one over about 0.1 s |
+| Skipping a scene | either button | both have to press it |
+| Player positions after a correction | none | the drawn position slides to the new one within a tenth of a second |
 
-`Tape` records from `World` today. For online play it must overwrite the ticks after a rollback.
+When the match goes back to a tick, `Netplay.Returned` says so, and `Netplay.Played` follows for every tick played again. `Tape.Rewind` then puts the recorder back to what it knew after that tick, and it records the ticks anew. The scenario `Networked` checks that the tape ends up the same, picture for picture, as that of a match without corrections.
+
+`Online` in the Godot project leads from the menu to the match: it signs in, opens or looks for a lobby and starts the netplay once both are there. After the match the same two can play again without a new code.
 
 ## Epic Online Services
-- **Identity**: Connect with a device ID first, Epic account login later. The game stores no password and no personal data.
-- **Lobby**: two members. Attributes hold the protocol number and half length. The line-ups follow in the first packets. Search only for the same `Netplay.Protocol`.
-- **Transport**: P2P with unreliable, unordered packets, on one socket. An `EpicChannel` implements `IChannel`: `Send` wraps `SendPacket`, `Receive` wraps `ReceivePacket` and drops packets from anyone but the lobby's other member. Packets stay below 1,170 bytes. Allow relays, which also keep players' addresses private.
-- **Result**: both sides report the settled score with its checksum. A result counts only when they agree.
-- **Keys**: product, sandbox, deployment and client IDs come from the developer portal. They are read from a file that is not in the repository. The client policy grants only lobbies, P2P and Connect.
+- **Identity**: a device ID that Epic makes up. No account, no name, no personal data.
+- **Lobby**: two members, found by the code and by `Netplay.Protocol`, so that two versions never meet. The line-ups follow in the first packets.
+- **Transport**: P2P with unreliable, unordered packets of at most 1,170 bytes on one socket, always over Epic's relays, which keep the players' addresses from each other. `EpicPlayer.Channel` drops packets from anyone but the other member.
+- **Keys**: a build takes the five EOS values from the environment (`src/FootballSim.Online/FootballSim.Online.csproj`). They are inside the game that ships, as Epic intends, but never in the repository. The client uses the policy Peer2Peer, which allows no more than a player needs.
+- **SDK**: `tools/sdk.py` fetches it from a private repository to `build/eos`. Its licence allows it only inside the finished game. Without it everything else still builds, and the menu says that there is no online play.
+
+The workflow `epic.yml` checks all this between two runners: with `matches=0` that they meet and send data, otherwise that they play so many whole matches, every fourth on a poor line, and that the host plays on when the guest vanishes.
 
 ## Limits
 - Each machine knows the whole match, so a changed client could read it. It cannot change it without a desync.
 - Two players only. More per side needs a command per person in `Match.Step`, which today takes one per team.
 - Matches between versions are refused, since any change to gameplay changes results.
-
-## Order of work
-1. `EpicChannel`, login and lobby, with two copies on one machine.
-2. `Game` drives `Netplay`. Presentation reads `World` and `Settled` as in the table.
-3. Menus: invite, join, connection quality, opponent left.
-4. Tests on real lines at 50, 100 and 200 ms.
