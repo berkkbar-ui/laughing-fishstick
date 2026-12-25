@@ -16,7 +16,7 @@ namespace FootballSim
 
         // Ticks from the strike to the first movement: 0.16 to 0.29 s by level, longer if he was still moving when it came.
         // Face to face with the striker he does not wait to read it but spreads himself as the foot comes through.
-        int ReactionTicks(Player k) => (int)((Level[k.Team] switch { 0 => 36, 1 => 31, 2 => 26, _ => 21 } - 6 * k.Is(Stat.Reading) - (k.Has(Talent.Cat) && Ball.Lift < 3 ? 3 : 0))
+        int ReactionTicks(Player k) => (int)((Awareness(k.Team) - 6 * k.Is(Stat.Reading) - (k.Has(Talent.Cat) && Ball.Lift < 3 ? 3 : 0))
             / (keeperGap < 5 ? 2 : 1) + Min(4, keeperPace) * 2);
         // The keeper's speed and his distance from the ball at the latest strike at his goal.
         float keeperPace, keeperGap;

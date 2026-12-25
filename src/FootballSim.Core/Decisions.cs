@@ -111,7 +111,7 @@ namespace FootballSim
             // From behind in his own box he stays on his feet: a mistimed tackle there is a penalty.
             if (InBox(carrier.P, Direction(carrier.Team)) && V.Dot(p.Face, carrier.Face) > .1f) return c;
             // The long backswing of a power shot leaves the ball to whoever sees it in time and is close enough.
-            if (carrier.Kicking(Tick) && carrier.KickKind == Kick.Shot && carrier.KickStyle == Style.Power && Tick - carrier.KickStart > 26 - 4 * Grade(p.Team) && toBall < 3.5f)
+            if (SeesKick(p, carrier) && carrier.KickKind == Kick.Shot && carrier.KickStyle == Style.Power && toBall < 3.5f)
             {
                 (c.Move, c.Jockey, c.Sprint) = (Unit(bp - p.P), false, true);
                 if (Dist(p.P + p.Velocity * soon, bp) < 1.15f && carrier.KickStrike - Tick > Lunge) (c.Action, c.Sprint) = (Act.Tackle, false);
@@ -126,7 +126,7 @@ namespace FootballSim
                 c.Sprint = false;
                 return c;
             }
-            if (Smothers(p, carrier, out V across) && Rand() < .1f + .05f * Grade(p.Team) + .06f * p.Is(Stat.Aggression)) return Lunging(p, c, across);
+            if (Smothers(p, carrier, out V across) && Rand() < .24f + .12f * Grade(p.Team) + .14f * p.Is(Stat.Aggression)) return Lunging(p, c, across);
             // Last-ditch slide: only when the boot will reach the ball's predicted position before the carrier's next touch.
             if (Len(p.Velocity) > 4 && toBall is > 1.8f and < 6f && (exposed > .75f || carrier.TouchKind == 2 && exposed > .6f) && Slide(p, out V aim))
             {
@@ -136,12 +136,21 @@ namespace FootballSim
             return c;
         }
 
+        // Ticks that the computer's players need to react to what somebody does: 0.30 s down to 0.18 s by level.
+        int Awareness(int team) => Level[team] switch { 0 => 36, 1 => 31, 2 => 26, _ => 21 };
+
+        // Whether a defender has had the time to see that the other one is about to kick.
+        bool SeesKick(Player p, Player carrier) => carrier.Kicking(Tick) && Tick - carrier.SwingStart >= Awareness(p.Team) - 4 * p.Is(Stat.Reactions);
+
+        // Where he thinks the ball will go. The body of the kicker deceives a beginner by up to 23 degrees and the best by up to 11.
+        V ReadKick(Player p, Player carrier) => Rotate(carrier.KickDir, carrier.KickFeint * (.42f - .06f * Grade(p.Team)));
+
         // Throwing himself in front of a shot or a cross: his boot must cross the line of the ball just as it comes past.
         bool Smothers(Player p, Player carrier, out V aim)
         {
             aim = default;
-            if (!carrier.Kicking(Tick) || carrier.KickKind is not (Kick.Shot or Kick.Cross) || carrier.P.X * Direction(carrier.Team) < 25) return false;
-            V to = Ball.P + carrier.KickDir * 1.6f - p.P;
+            if (!SeesKick(p, carrier) || carrier.KickKind is not (Kick.Shot or Kick.Cross) || carrier.P.X * Direction(carrier.Team) < 25) return false;
+            V to = Ball.P + ReadKick(p, carrier) * 1.6f - p.P;
             float t = (carrier.KickStrike - Tick + 9) * Dt, v0 = Max(Len(p.Velocity) * 1.1f, 7);
             aim = Unit(to);
             return V.Dot(aim, p.Face) > .3f && Abs(Len(to) - .92f - v0 * (1 - Exp(-1.1f * t)) / 1.1f) < .4f;

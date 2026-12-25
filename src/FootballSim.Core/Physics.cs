@@ -452,6 +452,8 @@ namespace FootballSim
         public int Clutch;
         // Direction of the strike chosen at wind-up (the body turns toward it).
         public V KickDir;
+        // How far his body deceives whoever tries to read the direction of a shot or cross from it: -1 to 1, mostly little.
+        public float KickFeint;
         // A pressed action waiting for the ball (one-touch passes, volleys, headers).
         public Command Intent;
         public int IntentUntil = -1;

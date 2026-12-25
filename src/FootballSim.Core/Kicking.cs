@@ -128,6 +128,7 @@ namespace FootballSim
             p.KickStyle = cmd.Style;
             p.KickDir = KickDirection(p, kind, cmd, human);
             if (p.KickDir == default) p.KickDir = p.Face;
+            if (kind is Kick.Shot or Kick.Cross) p.KickFeint = Rand() - Rand();
             V rel = Ball.P - p.P;
             p.KickFoot = kind is Kick.Header or Kick.Throw ? p.Foot : ChooseFoot(p, p.Face, rel, p.KickDir);
             p.IntentUntil = -1;
