@@ -1,0 +1,299 @@
+# What the commentator says. voice.py reads it out, one clip per line, and Commentary.cs chooses among the lines of a topic.
+# "Topic !" is said with excitement. {club} makes one line per club, spoken only about that club.
+# A line may only claim what its topic is certain of, because it is heard in every kind of match.
+
+Welcome
+Good to have you with us. The stage is set, and we are ready for kick-off.
+Welcome to the stadium. The teams are out, and the stands are full.
+Hello and welcome. Two good sides, one ball, and a crowd that cannot wait.
+The pitch looks perfect. Let's hope the football does too.
+Here we go, then. All the talking is over.
+
+SecondHalf
+We're back under way for the second half.
+On with the second half, then.
+The teams are out again. Here comes the second half.
+Forty-five more minutes to settle this.
+
+Goal !
+It's in! What a goal!
+Goal! Just listen to that noise!
+And it's there! Brilliantly done!
+He scores! The net is still shaking!
+Oh, that is wonderful! A goal to remember!
+It's a goal! They cut them open there!
+In it goes! Nobody was stopping that!
+Goal! Cool as you like!
+There it is! And what a moment to do it!
+He's done it! What a finish!
+Goal! The keeper had no answer!
+That's in! He makes it look so easy!
+Yes! It's a goal, and you can see what it means to them!
+Beaten! He found the gap, and he took it!
+
+GoalHeader !
+Goal! A towering header!
+He's headed it in! What a leap!
+In off the head! The defenders lost him completely!
+Up he goes, and it's in! What a header!
+
+GoalFar !
+Oh, what a strike! From all that way out!
+Goal! He hit it from distance, and it flew in!
+Have you ever seen it hit better than that? What a goal!
+From range! And it's in! That is sensational!
+
+GoalNear !
+Goal! He couldn't miss from there!
+Tapped in! He was in the right place at the right time!
+It's in, from close range! That's what strikers do!
+Goal! He was all alone in front of goal!
+
+GoalSpot !
+Scored! Straight from the spot, no trouble at all.
+He scores the penalty! Nerves of steel!
+Goal from the penalty spot! He never looked in doubt.
+And the penalty is in!
+
+GoalFree !
+Goal! Straight from the free kick!
+Oh, what a free kick! The keeper could only watch!
+Over the wall and in! Superb!
+
+GoalOwn !
+Oh no! He's put it into his own net!
+It's an own goal! What a dreadful moment for him!
+Off a defender, and in! Terrible luck!
+
+Lead
+{club} take the lead.
+{club} are in front.
+And {club} have the advantage.
+
+Level
+{club} are level. We start all over again.
+It's all square, thanks to {club}.
+{club} have found the equaliser.
+
+Extend
+{club} extend their lead.
+Another one for {club}. They are in control now.
+{club} are pulling away here.
+
+Reply
+{club} pull one back. Is there still time?
+A lifeline for {club}.
+
+Wide
+Wide! He'll want that one again.
+Just past the post!
+He's dragged it wide.
+Off target. That was a real chance.
+The keeper watched it go by. He had it covered.
+He pulled that one, and it's a goal kick.
+Not far away at all!
+He opened up his body, but it drifts wide.
+That's a waste. He had better options.
+Close, but not close enough.
+He snatched at it.
+Wide of the mark.
+He hit it well enough. It just wouldn't come back in.
+The idea was right. The finish wasn't.
+He shakes his head. He knows he should do better.
+Past the post, and the danger is gone.
+
+Over
+Over the bar!
+He leaned back, and it's gone into the crowd.
+Up and over. He got right underneath it.
+That's one for the supporters behind the goal.
+Too high. He'll be annoyed with that.
+It clears the bar by a yard or two.
+He went for power, and lost the target.
+Over the top. The keeper is happy to see it go.
+It rises, and it keeps on rising.
+He'll have to keep the next one down.
+
+Frame !
+Off the frame of the goal!
+He's hit the woodwork!
+It smacks against the post! So close!
+
+Save
+Saved!
+Good save.
+The keeper is equal to it.
+What a stop that is!
+Denied by the goalkeeper!
+He read it all the way.
+The keeper keeps them in it.
+Kept out! Terrific goalkeeping.
+He's beaten everyone but the keeper.
+The shot was good. The save was better.
+He won't be beaten by that one.
+He stands tall, and the chance is gone.
+The goalkeeper says no.
+They try their luck, and the keeper is awake.
+He was in exactly the right place.
+That needed saving, and he saved it.
+
+SaveHeld
+Safe pair of hands.
+Comfortable enough for the goalkeeper.
+A routine stop, but a clean one.
+Held. No rebound for anyone.
+He gathers it, and he can slow things down.
+Straight into his arms, in the end.
+He holds on to it. Good goalkeeping.
+
+SaveParried
+Pushed away. That was a fine save.
+He got a strong hand to it.
+He could only push it away, but it's enough.
+It comes off his gloves, and it stays out.
+He gets something on it!
+
+SpotSaved !
+He's saved it! He's saved the penalty!
+The penalty is stopped! The keeper guessed right!
+Saved! What a moment for the goalkeeper!
+
+SpotMissed !
+He's missed it! He's missed the penalty!
+Oh, he's thrown it away from the spot!
+The penalty doesn't go in! He can't believe it!
+
+Foul
+That's a foul.
+The referee has seen enough. Free kick.
+He caught him there. No argument about that.
+Late challenge, and the whistle goes.
+A free kick, and rightly so.
+He went through the man to get to the ball.
+Clumsy more than anything.
+The referee has a word. He should be careful now.
+He didn't get the ball.
+He goes down, and the referee gives it.
+That was always going to be a foul.
+Free kick given.
+A tired challenge, that one.
+
+Danger
+This is a good position for a free kick.
+He'll fancy this one from here.
+The goalkeeper is lining up his wall.
+The specialists are gathering round the ball.
+
+Penalty !
+Penalty! The referee points to the spot!
+He's given it! It's a penalty!
+That's a penalty! No doubt about it!
+It's a spot kick! What a chance this is!
+
+Yellow
+That's a yellow card.
+He goes into the book.
+Yellow card, and he can have no complaints.
+The referee reaches for his pocket. It's yellow.
+A booking. He'll have to watch himself from now on.
+Cautioned for that one.
+He took one for the team, and it costs him a yellow.
+That one had yellow card written all over it.
+The card is out, and it's only yellow.
+Booked. That was reckless.
+
+Red !
+Red card! He's off!
+He's been sent off! They're down a man!
+The referee shows him red! His match is over!
+That's a sending-off! What was he thinking?
+
+Offside
+The flag is up. Offside.
+He went too early.
+Offside, and the attack breaks down.
+The line held, and they caught him.
+Just off, according to the assistant.
+He'll have to time that run better.
+Good defending. They stepped up together.
+
+Corner
+Corner kick.
+It's behind for a corner.
+They'll send the big men up for this one.
+The defence has to concentrate here.
+A corner, and the crowd wants a goal from it.
+Another chance to put it in the box.
+Everyone knows his man. Do they?
+He raises his arm, and here it comes.
+
+Block
+Blocked! He threw himself in front of it.
+A brave block.
+It hits a defender, and it stays out.
+Good defending, right when they needed it.
+Charged down.
+
+Tackle
+Good tackle.
+He timed that perfectly.
+He wins it back, clean as a whistle.
+Strong in the challenge.
+Lovely bit of defending.
+He took the ball, and nothing but the ball.
+They've lost it there.
+He stood his ground, and he won the ball.
+
+Attack
+They're moving forward with some pace here.
+There's room to run into.
+The crowd can sense something.
+They have the numbers forward.
+This looks promising.
+He's looking for options in the middle.
+Here they come.
+They're asking questions of this defence.
+
+Quiet
+Patient football. They're waiting for the gap.
+Nothing hurried about this.
+They're happy to keep the ball for now.
+Both sides are feeling each other out.
+It's a battle in the middle of the pitch.
+Neat and tidy.
+They move it from side to side, and wait for a mistake.
+The defence is well organised.
+It's all about the next goal in a match like this.
+You can see how well they know each other.
+
+LateTight
+Not long to go now, and it's still anybody's match.
+Into the closing minutes. One goal could change everything.
+Time is running out, and nobody can relax.
+Look at the clock. This is where matches are won and lost.
+
+HalfTime
+And that's half-time.
+The referee blows for half-time. Time to draw breath.
+That's the end of the first half.
+Half-time, and there will be plenty to talk about in the dressing rooms.
+
+FullTime
+It's all over!
+There's the final whistle.
+That's it. The referee brings it to an end.
+And that is full time.
+
+Winner
+{club} have won it, and they deserve the applause.
+The points go to {club}.
+Victory for {club}.
+
+Draw
+Nothing between them in the end. It's a draw.
+Honours even.
+They share it, and that feels about right.
+
+Shootout
+It will be decided from the penalty spot.
+There is no harder way to win or lose than this. Penalties.

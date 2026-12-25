@@ -27,14 +27,35 @@ internal abstract class Checks(Game game)
 
     protected void Finish(bool passed) => Game.GetTree().Quit(passed ? 0 : 1);
 
-    // The keys held down on a side of the keyboard, from now on.
+    // The buttons held down from now on, on a side of the keyboard or on a gamepad.
     private Button[] down = [];
-    protected void Hold(Controls pad, Button[] held)
+    protected void Hold(Controls side, params Button[] held)
     {
-        foreach (var b in down.Except(held)) Input.ParseInputEvent(new InputEventKey { Keycode = pad.Bindings[(int)b], Pressed = false });
-        foreach (var b in held.Except(down)) Input.ParseInputEvent(new InputEventKey { Keycode = pad.Bindings[(int)b], Pressed = true });
+        bool pad = Controls.Pretended != null;
+        foreach (var b in down.Except(held)) Press(side, b, false, pad);
+        foreach (var b in held.Except(down)) Press(side, b, true, pad);
         Input.FlushBufferedEvents();
         down = held;
+    }
+
+    private static void Press(Controls side, Button b, bool on, bool pad)
+    {
+        float full = on ? 1 : 0;
+        Input.ParseInputEvent(!pad ? new InputEventKey { Keycode = side.Bindings[(int)b], Pressed = on } : b switch
+        {
+            Button.Sprint => Stick(JoyAxis.TriggerRight, full),
+            Button.Shield => Stick(JoyAxis.TriggerLeft, full),
+            Button.Up => Stick(JoyAxis.LeftY, -full),
+            Button.Down => Stick(JoyAxis.LeftY, full),
+            Button.Left => Stick(JoyAxis.LeftX, -full),
+            Button.Right => Stick(JoyAxis.LeftX, full),
+            Button.LookUp => Stick(JoyAxis.RightY, -full),
+            Button.LookDown => Stick(JoyAxis.RightY, full),
+            Button.LookLeft => Stick(JoyAxis.RightX, -full),
+            Button.LookRight => Stick(JoyAxis.RightX, full),
+            _ => new InputEventJoypadButton { ButtonIndex = Controls.OnPad(b), Pressed = on }
+        });
+        static InputEvent Stick(JoyAxis axis, float value) => new InputEventJoypadMotion { Axis = axis, AxisValue = value };
     }
 }
 
@@ -173,8 +194,8 @@ internal sealed class Meet : Checks
 
 // --stills=VIEW:TICK[,VIEW:TICK...]: pictures of a CPU match, saved to the user data folder as still-VIEW-TICK.png.
 // The views model, head and rear show one person alone, chosen by the tick: 0 to 24. --clubs=2,3 picks the clubs.
-// --hour=0, 1 or 2 plays it in the afternoon, evening or at night.
-//   menu, settings, credits, online, pause: the menus     squad: the home squad with player TICK chosen     intro: TICK is hundredths of a second into the opening scenes
+// --hour=0, 1 or 2 plays it in the afternoon, evening or at night. --camera=0 to 3 chooses the camera that follows play.
+//   menu, settings, keys, credits, online, pause: the menus     squad: the home squad with player TICK chosen     intro: TICK is hundredths of a second into the opening scenes
 //   live: the television picture         cam: the same without graphics
 //   goal, card, corner, freekick, half:  the first such incident of the match, plus TICK ticks
 //   wall, cross, spot, shootout:         a staged free kick at goal, wide free kick, penalty or shootout, plus TICK ticks
@@ -201,6 +222,11 @@ internal sealed class Stills : Checks
     {
         if (int.TryParse(Game.Option("--hour"), out int hour)) game.fixture.Hour = hour;
         if (Game.Option("--clubs") is string clubs) (game.fixture.Teams[0], game.fixture.Teams[1]) = (Lineup.Of(clubs[0] - '0'), Lineup.Of(clubs[2] - '0'));
+        if (int.TryParse(Game.Option("--camera"), out int camera))
+        {
+            game.settings.Camera = camera;
+            game.Apply();
+        }
         game.audio.Stop();
     }
 
@@ -238,10 +264,11 @@ internal sealed class Stills : Checks
             Game.Enter(Game.Stage.Live);
             return;
         }
-        if (view is "menu" or "settings" or "credits" or "squad" or "online")
+        if (view is "menu" or "settings" or "keys" or "credits" or "squad" or "online")
         {
             Game.Enter(Game.Stage.Menu);
             if (view == "settings") Game.menu.Open(Menu.Page.Settings);
+            if (view == "keys") Game.menu.Open(Menu.Page.Keys);
             if (view == "credits") Game.menu.Open(Menu.Page.Credits);
             if (view == "online") Game.menu.Open(Menu.Page.Online);
             if (view == "squad")

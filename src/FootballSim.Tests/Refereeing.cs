@@ -30,8 +30,13 @@ public class Refereeing
         var m = SlideFoul(0, 5);
         var victim = m.Players[9];
         float ball = m.Ball.P.X;
+        var told = new List<Moment>();
+        m.Happened += e => told.Add(e.Kind);
         m.Step(Run);
         Assert.Equal(1, m.Teams[1].Fouls);
+        // The slide from behind is a booking, and everybody hears of it although play goes on.
+        Assert.Equal(1, m.Players[12].Bookings);
+        Assert.Equal([Moment.Yellow], told);
         Assert.Equal(Phase.Play, m.State);
         Assert.True(m.Advantage);
         Assert.Equal(9, m.Carrier);

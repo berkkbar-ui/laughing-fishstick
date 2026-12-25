@@ -65,6 +65,8 @@ namespace FootballSim
             if (!box && victim.Velocity.X * Direction(victim.Team) > 3 && Space(victim.Team, victim.P + victim.Face * 4) > 3)
             {
                 advantageEnd = Tick + 100; advantageTeam = victim.Team; foulSpot = victim.P;
+                // Play goes on, but the card counts.
+                if (call != Moment.Foul) Tell(call, p.Id, victim.Id);
                 return false;
             }
             BringDown(victim);

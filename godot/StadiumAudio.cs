@@ -7,6 +7,7 @@ internal sealed class StadiumAudio
     private readonly AudioStreamPlayer crowd, terrace, boot, whistle, metal, net, tackle, clap, blast;
     // Whether a power shot can be heard.
     public bool Thumps => blast.Playing;
+    public readonly Crowd Stands;
     public float Crowd = .8f, Effects = .8f, Referee = .7f;
     private System.Numerics.Vector2 lastVelocity;
     private Phase last;
@@ -16,6 +17,7 @@ internal sealed class StadiumAudio
     private readonly Random noise = new(33);
     private Match match = null!;
     private double cheer, sigh;
+    private float duck;
 
     public StadiumAudio(Node parent)
     {
@@ -32,6 +34,7 @@ internal sealed class StadiumAudio
         boot = Voice(parent, .17, 98, -10);
         blast = Voice(parent, .42, 62, -4);
         crowd.Play();
+        Stands = new(parent);
     }
 
     private AudioStreamPlayer Voice(Node parent, double duration, int hz, float volume)
@@ -72,8 +75,9 @@ internal sealed class StadiumAudio
     }
 
     // Follow a new match. known: the same match as far as it is certain, for what the crowd and the referee make of it.
-    public void Load(Match match, Match known)
+    public void Load(Match match, Match known, Fixture fixture)
     {
+        Stands.Load(known, fixture);
         cheer = sigh = 0;
         match.Contacted += Strike;
         known.Happened += Hear;
@@ -164,15 +168,20 @@ internal sealed class StadiumAudio
         crowd.Stop(); terrace.Stop(); net.Stop(); metal.Stop(); clap.Stop(); tackle.Stop();
         boot.Stop(); blast.Stop();
         whistle.Stop();
+        Stands.Stop();
     }
 
-    public void Update(double dt)
+    // speaking: the commentator is, and the crowd gives way a little.
+    public void Update(double dt, bool speaking, bool playing)
     {
+        duck = Mathf.MoveToward(duck, speaking ? 1 : 0, (float)dt * 4);
+        Stands.Level = Crowd * (1 - .3f * duck);
+        Stands.Update((float)dt, pressure, playing);
         cheer = Math.Max(0, cheer - dt);
         sigh = Math.Max(0, sigh - dt);
         float excitement = (float)Math.Max(Math.Min(1, cheer * .5), .55 * Math.Min(1, sigh));
-        crowd.VolumeDb = Gain(Crowd) - 12 + 6 * pressure + 5 * excitement;
-        terrace.VolumeDb = Gain(Crowd) - 28 + 9 * pressure + 19 * excitement;
+        crowd.VolumeDb = Gain(Crowd) - 12 - 3 * duck + 6 * pressure + 5 * excitement;
+        terrace.VolumeDb = Gain(Crowd) - 28 - 3 * duck + 9 * pressure + 19 * excitement;
         whistle.VolumeDb = Gain(Referee) - 12;
         metal.VolumeDb = net.VolumeDb = clap.VolumeDb = tackle.VolumeDb = Gain(Effects) - 7;
     }

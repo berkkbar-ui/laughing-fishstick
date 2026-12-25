@@ -19,7 +19,7 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
     public override void Frame()
     {
         Game.audio.Stop();
-        Action[] all = [Levels, Menus, Buttons, Runs, Everyone, Strikes, Skills, DeadBalls, Markers, Tackles, Header, Saves, Networked];
+        Action[] all = [Levels, Menus, Buttons, Runs, Everyone, Strikes, Skills, DeadBalls, Markers, Tackles, Header, Saves, Voices, Cameras, Highlights, Networked];
         foreach (var scenario in all)
             if (Game.Option("--scenarios") is "" or null || Game.Option("--scenarios")!.Split(',').Contains(scenario.Method.Name))
             {
@@ -193,6 +193,9 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
         Pad(JoyButton.DpadLeft);
         Check(Mathf.IsEqualApprox(settings.Crowd, .9f) && Saved(), "a changed level is saved");
         Forget();
+        Point("Keys and buttons");
+        Pad(JoyButton.A);
+        Check(menu.Now == Menu.Page.Keys, "the keys have a page of their own");
         Point("Shoot / tackle");
         Pad(JoyButton.A);
         Press(Key.K);
@@ -200,7 +203,7 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
         Press(Key.Kp6);
         Check(menu.Listening && menu.Notice.Contains("player 2, shoot"), $"also one of the other side: {menu.Notice}");
         Press(Key.Escape);
-        Check(!menu.Listening && menu.Now == Menu.Page.Settings, "Escape only cancels the rebinding");
+        Check(!menu.Listening && menu.Now == Menu.Page.Keys, "Escape only cancels the rebinding");
         Pad(JoyButton.A);
         Press(Key.V);
         Check(home.Bindings[(int)Button.Shoot] == Key.V && Saved(), "a free key is bound and saved");
@@ -249,89 +252,6 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
         Check(Game.stage == Game.Stage.Paused && Game.menu.Notice != "", "a lost controller pauses the match and says why");
         Game.Recover(new InvalidOperationException("a test of what happens when the game fails"));
         Check(Game.stage == Game.Stage.Menu && Game.menu.Notice.Contains("went wrong"), "a failure leads back to the menu");
-    }
-
-    // Button sequences and the orders they must give.
-    private void Buttons()
-    {
-        GD.Print("Buttons");
-        var pad = new Controls(false);
-        // The style in which the kick was finally asked for.
-        var late = Style.Normal;
-        Command Play(int hold, params Button[] held) => Sequence((hold, held));
-        Command Sequence(params (int Ticks, Button[] Held)[] steps)
-        {
-            Arena();
-            pad.Clear();
-            var given = new Command();
-            late = Style.Normal;
-            void Keep(Command c)
-            {
-                if (c.Action != Act.None && given.Action == Act.None || c.Trick != Trick.None || c.Call != Call.None) given = c;
-                if (c.Style != Style.Normal) late = c.Style;
-                m.Step(new Command());
-            }
-            pad.Read(false, m);
-            foreach (var (ticks, held) in steps.Append((8, [])))
-            {
-                Hold(pad, held);
-                for (int i = 0; i < ticks; i++) Keep(pad.Read(false, m));
-            }
-            return given;
-        }
-        void Gives(string what, Command c, Act act, Style style = Style.Normal, Trick trick = Trick.None) =>
-            Check(c.Action == act && c.Style == style && c.Trick == trick, $"{what}: {c.Action} {c.Style} {c.Trick}");
-        Gives("pass", Play(6, Button.Pass), Act.Pass);
-        Gives("RB + pass", Play(6, Button.Press, Button.Pass), Act.Pass, Style.Driven);
-        Check(Play(6, Button.Switch, Button.Pass).GiveGo, "LB + pass runs on for the return");
-        Gives("through", Play(6, Button.Through), Act.Through);
-        Gives("RB + through", Play(6, Button.Press, Button.Through), Act.Through, Style.Driven);
-        Gives("LB + through", Play(6, Button.Switch, Button.Through), Act.Through, Style.Chip);
-        Gives("lob", Play(6, Button.Cross), Act.Loft);
-        var soft = Play(6, Button.Shoot);
-        var hard = Play(Controls.FullCharge, Button.Shoot);
-        Gives("shot", soft, Act.Shoot);
-        Check(hard.Power > .98f && soft.Power < .5f, $"holding longer shoots harder ({soft.Power:F2}, {hard.Power:F2})");
-        Gives("RB + shot", Play(6, Button.Press, Button.Shoot), Act.Shoot, Style.Finesse);
-        Gives("LB + shot", Play(6, Button.Switch, Button.Shoot), Act.Shoot, Style.Chip);
-        Gives("LB + RB + shot", Play(6, Button.Switch, Button.Press, Button.Shoot), Act.Shoot, Style.Power);
-        Gives("LB + RB + through", Play(6, Button.Switch, Button.Press, Button.Through), Act.Through, Style.Power);
-        Gives("RB + lob", Play(6, Button.Press, Button.Cross), Act.Loft, Style.Driven);
-        Gives("LB + lob", Play(6, Button.Switch, Button.Cross), Act.Cross);
-        Check(Sequence((6, [Button.Shoot]), (1, []), (3, [Button.Shoot])).Action == Act.Shoot && late == Style.Low, $"shot, shot: {late}");
-        Check(Sequence((6, [Button.Press, Button.Shoot]), (1, [Button.Press]), (3, [Button.Press, Button.Shoot])).Action == Act.Shoot && late == Style.Low, $"RB + shot, shot: {late}");
-        Check(Sequence((6, [Button.Switch, Button.Cross]), (1, [Button.Switch]), (3, [Button.Switch, Button.Cross])).Action == Act.Cross && late == Style.Low, $"cross, cross: {late}");
-        Check(Sequence((4, [Button.Switch, Button.Cross]), (1, [Button.Switch]), (2, [Button.Switch, Button.Cross]), (1, [Button.Switch]), (2, [Button.Switch, Button.Cross])).Action == Act.Cross && late == Style.Ground, $"cross three times: {late}");
-        Gives("RB alone", Play(6, Button.Press), Act.Support);
-        Gives("cross then pass", Sequence((6, [Button.Switch, Button.Cross]), (4, [Button.Cross, Button.Pass])), Act.None, trick: Trick.FakeShot);
-        Gives("shot then pass", Sequence((6, [Button.Shoot]), (4, [Button.Shoot, Button.Pass])), Act.None, trick: Trick.FakeShot);
-        Gives("LB alone", Play(6, Button.Switch), Act.Switch);
-        Gives("stick flicked sideways", Play(6, Button.LookUp), Act.None, trick: Trick.Feint);
-        Gives("stick held sideways", Play(40, Button.LookUp), Act.None, trick: Trick.Roll);
-        Gives("stick forward", Play(6, Button.LookRight), Act.None, trick: Trick.Stepover);
-        Gives("stick back", Play(6, Button.LookLeft), Act.None, trick: Trick.Drag);
-        Gives("LB + stick", Play(6, Button.Switch, Button.LookUp), Act.None, trick: Trick.Spin);
-        Gives("RT + stick", Play(6, Button.Sprint, Button.LookRight), Act.None, trick: Trick.Knock);
-        Check(Play(2, Button.TacticRight).Call == Call.Bolder && Play(2, Button.TacticLeft).Call == Call.Calmer, "right and left on the D-pad change the mentality");
-        Check(Sequence((2, [Button.TacticUp]), (2, []), (2, [Button.TacticUp])).Call == Call.Trap && Sequence((2, [Button.TacticDown]), (2, []), (2, [Button.TacticLeft])).Call == Call.Possession,
-            "up and down open the quick tactics");
-        // The same buttons in defence.
-        Command Defend(Button button, int ticks = 1)
-        {
-            Arena();
-            m.GiveBall(20);
-            pad.Clear();
-            pad.Read(false, m);
-            Input.ParseInputEvent(new InputEventKey { Keycode = pad.Bindings[(int)button], Pressed = true });
-            Input.FlushBufferedEvents();
-            for (int i = 0; i < ticks; i++) pad.Read(false, m);
-            var c = pad.Read(false, m);
-            Input.ParseInputEvent(new InputEventKey { Keycode = pad.Bindings[(int)button], Pressed = false });
-            Input.FlushBufferedEvents();
-            return c;
-        }
-        Check(Defend(Button.Pass).Contain && Defend(Button.Press).Press && Defend(Button.Through).Rush && Defend(Button.Shield).Jockey, "A contains, RB presses, Y calls the keeper, LT jockeys");
-        Check(Defend(Button.Shoot, 20).Pull && !Defend(Button.Shoot).Pull, "B held pulls the shirt, B tapped does not");
     }
 
     private static V Park(int id) => new(id * 2 - 22, id < 11 ? 31 : -31);

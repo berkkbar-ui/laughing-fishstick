@@ -1,10 +1,19 @@
 using Godot;
 
-// The main television camera: in the stand above the halfway line, on a long lens that travels with the play.
+// The camera that follows play: from the stand above the halfway line, or from behind the goal of whoever plays.
 internal sealed class BroadcastCamera(Camera3D camera)
 {
-    // Metres of picture height at the focus, normally and while the ball travels far or high.
-    private const float Frame = 18.5f, Wide = 24.5f;
+    public static readonly string[] Names = ["Television", "Close", "High", "Behind goal"];
+    // For each: its height and distance from the middle of the pitch, metres of picture height at the focus, normally and while the ball travels far
+    // or high, and how much of the way along the pitch it travels with the play.
+    private static readonly (float Height, float Back, float Frame, float Wide, float Travel)[] Views =
+        [(18.5f, 54.5f, 18.5f, 24.5f, .8f), (12.5f, 50, 13, 17.5f, .92f), (33, 56, 28, 33, .6f), (13.5f, 25, 15, 19, 1)];
+    // Which of them, and from 0 to 10 how high it stands and how near it shows the play.
+    public int View, Height = 5, Zoom = 5;
+    // The direction in which the camera behind the goal looks along the pitch.
+    public int Way = 1;
+    // Whether it looks along the pitch, so that the stick has to turn with it.
+    public bool Along => View == 3;
     private Vector3 focus, speed;
     private float zoom;
     private bool jump;
@@ -34,23 +43,26 @@ internal sealed class BroadcastCamera(Camera3D camera)
         float wide = Mathf.Clamp(Mathf.Clamp((velocity.Length() - 9) / 16, 0, 1) * .7f + Mathf.Clamp(ball.Y / 6, 0, 1) * .5f, 0, 1);
         zoom = jump ? wide : Mathf.Lerp(zoom, wide, 1 - Mathf.Exp(-1.8f * dt));
         jump = false;
-        camera.Position = new(focus.X * .80f, 18.5f, 54.5f + focus.Z * .03f);
+        var view = Views[View];
+        float height = view.Height * (1 + (Height - 5) * .07f), near = 1 - (Zoom - 5) * .055f;
+        // Behind the goal it stops in front of the stand.
+        camera.Position = Along ? new(Mathf.Clamp(focus.X - Way * view.Back, -63, 63), height, focus.Z * .7f) : new(focus.X * view.Travel, height, view.Back + focus.Z * .03f);
         float distance = camera.Position.DistanceTo(focus);
-        camera.Fov = Mathf.RadToDeg(2 * Mathf.Atan(Mathf.Lerp(Frame, Wide, zoom) * .5f / distance));
+        camera.Fov = Mathf.Min(70, Mathf.RadToDeg(2 * Mathf.Atan(Mathf.Lerp(view.Frame, view.Wide, zoom) * near * .5f / distance)));
         camera.LookAt(focus);
         KeepInFrame(ball);
     }
 
-    // The ball stays inside a safe part of the picture even while the spring is still catching up.
+    // The ball stays inside a safe part of the picture, also while the spring is catching up or the ball is high in the air: the camera turns by
+    // exactly as much as is missing.
     private void KeepInFrame(Vector3 ball)
     {
         var size = camera.GetViewport().GetVisibleRect().Size;
-        if (size.X < 1 || camera.IsPositionBehind(ball)) return;
-        var at = camera.UnprojectPosition(ball) / size;
-        float x = at.X - Mathf.Clamp(at.X, .16f, .84f), y = at.Y - Mathf.Clamp(at.Y, .16f, .78f);
-        if (x == 0 && y == 0) return;
-        float tall = 2 * camera.Position.DistanceTo(focus) * Mathf.Tan(Mathf.DegToRad(camera.Fov * .5f));
-        focus += new Vector3(x * tall * size.X / size.Y, 0, y * tall * 1.6f);
-        camera.LookAt(focus);
+        var at = camera.ToLocal(ball);
+        if (size.Y < 1 || at.Z > -1) return;
+        float tall = Mathf.Tan(Mathf.DegToRad(camera.Fov * .5f)), wide = tall * size.X / size.Y;
+        float right = at.X / -at.Z, up = at.Y / -at.Z;
+        camera.GlobalRotate(Vector3.Up, Mathf.Atan(Mathf.Clamp(right, -.68f * wide, .68f * wide)) - Mathf.Atan(right));
+        camera.RotateObjectLocal(Vector3.Right, Mathf.Atan(up) - Mathf.Atan(Mathf.Clamp(up, -.56f * tall, .68f * tall)));
     }
 }

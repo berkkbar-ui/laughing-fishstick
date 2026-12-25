@@ -7,22 +7,30 @@ using V = System.Numerics.Vector2;
 // stoppage lasts (Match.Break); the director only fills that time.
 internal sealed class Director
 {
-    // Taker: behind a free kick at goal or a penalty. Box: from above the taker of a cross into the box.
-    public enum View { Play, Taker, Box, Scorer, Booking, Reaction, HighReplay, LowReplay, Ground }
+    // Taker: behind a free kick at goal or a penalty. Box: from above the taker of a cross into the box. Party: the scorer among his team-mates, with
+    // the stand behind them. Best: a scene from the reel.
+    public enum View { Play, Taker, Box, Scorer, Party, Booking, Reaction, HighReplay, LowReplay, Best, Ground }
     // Length of the wipe between scenes in ticks. The screen is covered at its middle, where the picture changes.
     private const int WipeTicks = 60;
     private const int HighTicks = 640;
-    private const float HighRate = .62f, LowRate = .42f;
+    private const float HighRate = .62f, LowRate = .42f, BestRate = .9f;
+    // How long a scene of the reel lasts, and the parts of the intervals before the reel begins.
+    private const int BestTicks = (int)((Reel.Before + Reel.After) / BestRate), Pause = 160, Winners = 620;
+    private readonly Reel reel;
+    private Reel.Scene[] best = [];
+    private int bestAt;
+    // The scene of the reel that is shown, or null.
+    public Reel.Scene? Scene { get; private set; }
 
     private readonly Camera3D camera;
-    private readonly BroadcastCamera broadcast;
+    public readonly BroadcastCamera Broadcast;
     private readonly CameraAttributesPractical lens = new() { DofBlurAmount = .055f };
     private Match match = null!;
     private Tape tape = null!;
     private Phase phase;
     // Ticks the camera takes to travel from behind a set piece to its place in the stand.
     private const int GlideTicks = 100;
-    private int since, total, subject = -1, wipeAt = -1000, cutAt, struckAt, glideAt = -1000;
+    private int since, total, touched, subject = -1, wipeAt = -1000, cutAt, struckAt, glideAt = -1000;
     private Transform3D from;
     private float fromFov;
     private Incident booking;
@@ -33,8 +41,8 @@ internal sealed class Director
     public View Now { get; private set; }
     // The recorded tick to show, with its fraction.
     public double Moment { get; private set; }
-    public bool Replaying => Now is View.HighReplay or View.LowReplay;
-    public float Rate => Now == View.HighReplay ? HighRate : Now == View.LowReplay ? LowRate : 1;
+    public bool Replaying => Now is View.HighReplay or View.LowReplay or View.Best;
+    public float Rate => Now == View.HighReplay ? HighRate : Now == View.LowReplay ? LowRate : Now == View.Best ? BestRate : 1;
     // Close-ups blur the background.
     public bool Focus { get; set; } = true;
     // Ticks since the match entered its present phase.
@@ -42,11 +50,11 @@ internal sealed class Director
     // Ticks since the present view was cut to.
     public int Shown => tape.Now - cutAt;
 
-    public Director(Camera3D camera)
+    public Director(Camera3D camera, Reel reel)
     {
-        this.camera = camera;
+        (this.camera, this.reel) = (camera, reel);
         camera.Attributes = lens;
-        broadcast = new(camera);
+        Broadcast = new(camera);
     }
 
     // known: the same match as far as it is certain.
@@ -57,20 +65,24 @@ internal sealed class Director
         since = t.Now;
         total = m.Break;
         subject = -1;
-        wipeAt = glideAt = -1000;
+        wipeAt = glideAt = bestAt = -1000;
+        best = [];
         struckAt = t.Now;
         Now = View.Play;
+        Scene = null;
         fresh = true;
-        broadcast.Reset();
+        Broadcast.Reset();
         joltAt = -10000;
         m.Contacted += e =>
         {
             if (e.Kind == Kick.Shot && m.Players[e.Player].KickStyle == Style.Power) joltAt = t.Now + 1;
+            touched = e.Player;
         };
         known.Happened += e =>
         {
             if (e.Kind is FootballSim.Moment.Foul or FootballSim.Moment.Yellow or FootballSim.Moment.Red) booking = e;
-            if (e.Kind is FootballSim.Moment.Miss or FootballSim.Moment.Save) subject = e.Kind == FootballSim.Moment.Miss ? e.Player : e.Other;
+            if (e.Kind is FootballSim.Moment.Miss or FootballSim.Moment.Save or FootballSim.Moment.Offside or FootballSim.Moment.Foul)
+                subject = e.Kind is FootballSim.Moment.Save or FootballSim.Moment.Foul ? e.Other : e.Player;
         };
     }
 
@@ -96,10 +108,13 @@ internal sealed class Director
         return p is < 0 or > 1 ? -1 : p;
     }
 
-    // The stick in pitch directions. Behind the taker of a set piece it is turned with the camera.
+    // The team of the person at this machine: the camera behind the goal looks where it attacks.
+    public int Seat;
+
+    // The stick in pitch directions. Behind the taker of a set piece, or a goal, it is turned with the camera.
     public V Steer(V stick)
     {
-        if (Now is not (View.Taker or View.Box) && tape.Now - glideAt > GlideTicks) return stick;
+        if (!Broadcast.Along && Now is not (View.Taker or View.Box) && tape.Now - glideAt > GlideTicks) return stick;
         var right = camera.GlobalTransform.Basis.X;
         var x = MathGame.Unit(new V(right.X, -right.Z));
         return x * stick.X + new V(-x.Y, x.X) * stick.Y;
@@ -113,17 +128,51 @@ internal sealed class Director
             phase = match.State;
             since = tape.Now;
             total = match.Break;
+            // Nobody has done anything special: then the man who put it out of play.
+            if (phase is Phase.GoalKick or Phase.Corner && subject < 0) subject = touched;
+            best = [];
+        }
+        // The last scene has to be on the reel before the pictures are chosen.
+        if (phase is Phase.Interval or Phase.Finished && Age >= Pause && bestAt < since)
+        {
+            best = phase == Phase.Interval ? reel.Best(2, match.Period) : reel.Best(4);
+            bestAt = since + (phase == Phase.Finished && match.Winner >= 0 ? Winners : Pause) + WipeTicks / 2;
         }
         if (match.State != Phase.Play || match.Placed) struckAt = tape.Now;
         if (phase is Phase.Goal or Phase.Interval && match.Break <= WipeTicks / 2 || phase == Phase.Goal && ToReplay is > 0 and <= WipeTicks / 2) StartWipe();
         Moment = tape.Now - Tape.Lag + ahead;
+        var scene = Scene;
+        Scene = null;
         var next = Choose(ahead);
-        if (next == Now) return;
+        if (next == Now && scene == Scene) return;
         if (next == View.Play && Now is View.Taker or View.Box && match.State == Phase.Play) (glideAt, from, fromFov) = (tape.Now, camera.GlobalTransform, camera.Fov);
         Now = next;
         cutAt = tape.Now;
         fresh = true;
-        if (next == View.Play) broadcast.Reset();
+        if (next == View.Play) Broadcast.Reset();
+    }
+
+    // Leave out what is left of the reel after the final whistle. Returns whether there was any.
+    public bool SkipReel()
+    {
+        if (Now != View.Best || phase != Phase.Finished) return false;
+        best = [];
+        return true;
+    }
+
+    // The best moments, one after the other, then the ground.
+    private View Highlights(float ahead, View until)
+    {
+        if (best.Length == 0) return View.Ground;
+        float t = tape.Now - bestAt + ahead;
+        // A wipe hides every cut to and from a scene.
+        if (t < best.Length * BestTicks && Mathf.PosMod(t + WipeTicks / 2, BestTicks) < WipeTicks / 2) StartWipe();
+        if (t < 0) return until;
+        int i = (int)(t / BestTicks);
+        if (i >= best.Length) return View.Ground;
+        Scene = best[i];
+        Moment = Scene.Start + (t - i * BestTicks) * BestRate;
+        return View.Best;
     }
 
     private int ToReplay => match.Break - (Match.GoalBreak - Match.Celebration);
@@ -142,7 +191,7 @@ internal sealed class Director
             {
                 if (age < 120) return View.Play;
                 float replay = -ToReplay + ahead;
-                if (replay < 0) return View.Scorer;
+                if (replay < 0) return age < 430 ? View.Scorer : View.Party;
                 if (replay < HighTicks)
                 {
                     Moment = tape.GoalAt - 330 + replay * HighRate;
@@ -152,15 +201,18 @@ internal sealed class Director
                 return View.LowReplay;
             }
             case Phase.Stopped:
-                return total >= 300 && age > 70 ? View.Booking : View.Play;
+                return total >= 300 ? age > 70 ? View.Booking : View.Play : age > 50 && subject >= 0 ? View.Reaction : View.Play;
             case Phase.Interval:
-                return age > 160 ? View.Ground : View.Play;
+                return age < Pause ? View.Play : Highlights(ahead, View.Play);
             case Phase.Finished:
-                return age < 150 ? View.Play : age < 620 && match.Winner >= 0 ? View.Scorer : View.Ground;
+                return age < Pause ? View.Play : age < Winners && match.Winner >= 0 ? View.Scorer : Highlights(ahead, match.Winner >= 0 ? View.Scorer : View.Play);
             case Phase.Penalty or Phase.Shootout:
                 return View.Taker;
             case Phase.GoalKick or Phase.Corner when subject >= 0 && age < 185:
                 return age > 45 ? View.Reaction : View.Play;
+            // The man who was fouled or offside. A free kick at goal needs the time for aiming.
+            case Phase.FreeKick when subject >= 0 && age < 110 && !match.Shooting:
+                return View.Reaction;
             case Phase.FreeKick or Phase.Corner:
                 subject = -1;
                 return age < 40 ? Now : match.Shooting ? View.Taker : match.Crossing ? View.Box : View.Play;
@@ -183,7 +235,8 @@ internal sealed class Director
             case View.Play:
             {
                 var velocity = new Vector3(ballState.Velocity.X, 0, -ballState.Velocity.Y);
-                broadcast.Follow(fresh ? 0 : dt, ball, velocity, match.State == Phase.Play ? match.Direction(match.Last / 11) * 1.8f : 0);
+                Broadcast.Way = match.Direction(Seat);
+                Broadcast.Follow(fresh ? 0 : dt, ball, velocity, match.State == Phase.Play ? match.Direction(match.Last / 11) * 1.8f : 0);
                 Glide();
                 break;
             }
@@ -230,6 +283,15 @@ internal sealed class Director
                 focus = 4.9f;
                 break;
             }
+            case View.Party:
+            {
+                int hero = match.OwnGoal ? match.ScoringTeam * 11 + 9 : match.Last;
+                var who = cast.People[hero];
+                if (fresh) look = new Vector3(-Math.Sign(who.Position.X) * 7.5f, 0, -Math.Sign(who.Position.Z) * 7.5f);
+                // Slowly nearer, with the nearest supporters over the shoulders of the players.
+                Close(who.Position, look * (1 - .0004f * Shown), 1.9f, 1.55f, 38, dt, .5f);
+                break;
+            }
             case View.Booking:
             {
                 Vector3 player = cast.People[booking.Player].Position, referee = cast.People[22].Position;
@@ -249,9 +311,9 @@ internal sealed class Director
                 focus = 3;
                 break;
             }
-            case View.HighReplay:
+            case View.HighReplay or View.Best:
             {
-                float side = Math.Sign(impact.X == 0 ? ball.X : impact.X);
+                float side = Scene?.Side ?? Math.Sign(impact.X == 0 ? ball.X : impact.X);
                 Track(ball, dt, .22f);
                 camera.Position = new(side * 63.5f, 7.6f, anchor.Z * .35f + 5);
                 camera.Fov = Mathf.Clamp(Mathf.RadToDeg(2 * Mathf.Atan(6.5f / camera.Position.DistanceTo(anchor))), 16, 46);

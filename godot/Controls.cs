@@ -65,9 +65,14 @@ internal sealed class Controls(bool away)
     // The quick tactics on offer while the menu of the D-pad is open.
     public Call[]? Offer => page;
 
+    // Stands for the gamepads that are connected while the tests play without any.
+    internal static Godot.Collections.Array<int>? Pretended;
+
+    internal static JoyButton OnPad(Button b) => (int)b < PadButtons.Length ? PadButtons[(int)b] : b >= Button.TacticUp ? Cross[b - Button.TacticUp] : JoyButton.Invalid;
+
     private int Pad(bool shared)
     {
-        var ids = Input.GetConnectedJoypads();
+        var ids = Pretended ?? Input.GetConnectedJoypads();
         // A single gamepad belongs to the away side when two play.
         if (ids.Count == 0 || shared && !away && ids.Count == 1) return -1;
         return ids[away && ids.Count > 1 ? 1 : 0];
@@ -115,7 +120,7 @@ internal sealed class Controls(bool away)
         held.CopyTo(before, 0);
         for (int i = 0; i < Count; i++)
         {
-            var button = i < PadButtons.Length ? PadButtons[i] : i >= (int)Button.TacticUp ? Cross[i - (int)Button.TacticUp] : JoyButton.Invalid;
+            var button = OnPad((Button)i);
             held[i] = Input.IsKeyPressed(Bindings[i]) || pad >= 0 && button != JoyButton.Invalid && Input.IsJoyButtonPressed(pad, button);
         }
         held[(int)Button.Sprint] |= Axis(pad, JoyAxis.TriggerRight) > .4f;

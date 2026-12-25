@@ -72,6 +72,14 @@ internal sealed class Stadium
         foreach (var flood in floods) flood.DirectionalShadowSplit1 = reach == 0 ? .4f : reach / flood.DirectionalShadowMaxDistance;
     }
 
+    // Where a scorer celebrates, and how much the people near him surge towards him, from 0 to 1.
+    public void Surge(float dt, Vector3 scorer, bool now)
+    {
+        surge = Mathf.MoveToward(surge, now ? 1 : 0, dt * .8f);
+        crowd.SetShaderParameter("scorer", new Vector3(scorer.X, scorer.Z, surge));
+    }
+    private float surge;
+
     // excitement: 0 quiet, 1 a goal. impact and age: where and how long ago the ball met the net.
     public void Update(float dt, float excitement, Vector3 impact, float age)
     {

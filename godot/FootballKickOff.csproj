@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../CREDITS.txt" LogicalName="credits" />
+    <EmbeddedResource Include="sounds/commentary.txt" LogicalName="commentary" />
     <ProjectReference Include="../src/FootballSim.Core/FootballSim.Core.csproj" />
   </ItemGroup>
   <PropertyGroup Condition="Exists('$(EosSdk)/Source')">

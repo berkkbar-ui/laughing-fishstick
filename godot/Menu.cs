@@ -7,7 +7,7 @@ using System.Linq;
 // All menus: a list of rows per page, each with a value to change or an action to run. Drawn by hand over the 3D picture.
 internal sealed class Menu
 {
-    public enum Page { None, Setup, Online, Squad, Settings, Credits, Pause, Result }
+    public enum Page { None, Setup, Online, Squad, Settings, Keys, Credits, Pause, Result }
 
     private sealed record Row(Rect2 Area, string Name, Func<string>? Value, Action<int> Act, bool Main = false, Action<int>? Turn = null);
 
@@ -25,7 +25,7 @@ internal sealed class Menu
 
     public Page Now { get; private set; } = Page.None;
     public int Cursor { get; private set; }
-    // The row of the first button on the settings page.
+    // The row of the first button on the page of keys.
     private int keys;
     // The key row waiting for a key, and why the last one was refused.
     public bool Listening { get; private set; }
@@ -59,7 +59,7 @@ internal sealed class Menu
         Notice = "";
         Typing = false;
         moving = -1;
-        if (page == Page.Settings) side = 0;
+        if (page == Page.Keys) side = 0;
         Build();
         Cursor = page == Page.Setup ? rows.Count - 1 : page == Page.Online ? FirstOnline : 0;
         paint.Board.Visible = page != Page.None;
@@ -114,26 +114,34 @@ internal sealed class Menu
                 Add(70, 760, 560, 56, "Back", null, _ => Leave(), true);
                 break;
             case Page.Settings:
-                Add(70, 160, 480, 46, "Picture quality", () => Settings.Qualities[settings.Quality], d => Set(() => settings.Quality = Turn(settings.Quality, d, 3)));
-                Add(70, 211, 480, 46, "Full screen", () => OnOff(settings.Full), _ => Set(() => settings.Full = !settings.Full));
-                Add(70, 262, 480, 46, "Vertical sync", () => OnOff(settings.Sync), _ => Set(() => settings.Sync = !settings.Sync));
-                Add(70, 313, 480, 46, "Show frame rate", () => OnOff(settings.Meter), _ => Set(() => settings.Meter = !settings.Meter));
-                Add(70, 364, 480, 46, "Camera shake", () => OnOff(settings.Shake), _ => Set(() => settings.Shake = !settings.Shake));
-                Add(70, 415, 480, 46, "Passing help", () => Settings.Assists[settings.Assist], d => Set(() => settings.Assist = Turn(settings.Assist, d, 3)));
-                Add(70, 466, 480, 46, "Crowd", () => Percent(settings.Crowd), d => Set(() => settings.Crowd = Step(settings.Crowd, d)));
-                Add(70, 517, 480, 46, "Effects", () => Percent(settings.Effects), d => Set(() => settings.Effects = Step(settings.Effects, d)));
-                Add(70, 568, 480, 46, "Whistle", () => Percent(settings.Whistle), d => Set(() => settings.Whistle = Step(settings.Whistle, d)));
-                Add(620, 160, 910, 50, "Keys of", () => $"Player {side + 1}", _ => side = 1 - side);
+                Add(70, 190, 700, 50, "Picture quality", () => Settings.Qualities[settings.Quality], d => Set(() => settings.Quality = Turn(settings.Quality, d, 3)));
+                Add(70, 246, 700, 50, "Full screen", () => OnOff(settings.Full), _ => Set(() => settings.Full = !settings.Full));
+                Add(70, 302, 700, 50, "Vertical sync", () => OnOff(settings.Sync), _ => Set(() => settings.Sync = !settings.Sync));
+                Add(70, 358, 700, 50, "Show frame rate", () => OnOff(settings.Meter), _ => Set(() => settings.Meter = !settings.Meter));
+                Add(70, 470, 700, 50, "Camera", () => BroadcastCamera.Names[settings.Camera], d => Set(() => settings.Camera = Turn(settings.Camera, d, BroadcastCamera.Names.Length)));
+                Add(70, 526, 700, 50, "Camera height", () => settings.Height.ToString(), d => Set(() => settings.Height = Math.Clamp(settings.Height + d, 0, 10)));
+                Add(70, 582, 700, 50, "Camera zoom", () => settings.Zoom.ToString(), d => Set(() => settings.Zoom = Math.Clamp(settings.Zoom + d, 0, 10)));
+                Add(70, 638, 700, 50, "Camera shake", () => OnOff(settings.Shake), _ => Set(() => settings.Shake = !settings.Shake));
+                Add(830, 190, 700, 50, "Commentary", () => Percent(settings.Commentary), d => Set(() => settings.Commentary = Step(settings.Commentary, d)));
+                Add(830, 246, 700, 50, "Crowd", () => Percent(settings.Crowd), d => Set(() => settings.Crowd = Step(settings.Crowd, d)));
+                Add(830, 302, 700, 50, "Effects", () => Percent(settings.Effects), d => Set(() => settings.Effects = Step(settings.Effects, d)));
+                Add(830, 358, 700, 50, "Whistle", () => Percent(settings.Whistle), d => Set(() => settings.Whistle = Step(settings.Whistle, d)));
+                Add(830, 470, 700, 50, "Passing help", () => Settings.Assists[settings.Assist], d => Set(() => settings.Assist = Turn(settings.Assist, d, 3)));
+                Add(830, 526, 700, 50, "Keys and buttons", null, _ => Enter(Page.Keys));
+                Add(830, 582, 700, 50, "Credits and licences", null, _ => Enter(Page.Credits));
+                Add(830, 638, 700, 50, "Show the log file", null, _ => OS.ShellOpen(ProjectSettings.GlobalizePath("user://logs")));
+                Add(70, 760, 480, 56, "Back", null, _ => Leave(), true);
+                break;
+            case Page.Keys:
+                Add(70, 160, 1460, 50, "Keys of", () => $"Player {side + 1}", _ => side = 1 - side);
                 keys = rows.Count;
                 for (int i = 0; i < Settings.ButtonNames.Length; i++)
                 {
                     int button = i;
-                    Add(620 + i / 10 * 460, 218 + i % 10 * 51, 450, 46, Settings.ButtonNames[i], () => Listening && Cursor == keys + button ? "press a key" : KeyName(settings.Side(side).Bindings[button]),
+                    Add(70 + i / 10 * 735, 222 + i % 10 * 48, 725, 43, Settings.ButtonNames[i], () => Listening && Cursor == keys + button ? "press a key" : KeyName(settings.Side(side).Bindings[button]),
                         _ => { Listening = true; Notice = ""; });
                 }
-                Add(70, 625, 480, 46, "Credits and licences", null, _ => Enter(Page.Credits));
-                Add(70, 676, 480, 46, "Show the log file", null, _ => OS.ShellOpen(ProjectSettings.GlobalizePath("user://logs")));
-                Add(70, 746, 480, 56, "Back", null, _ => Leave(), true);
+                Add(70, 790, 360, 56, "Back", null, _ => Leave(), true);
                 break;
             case Page.Credits:
                 Add(70, 800, 360, 56, "Back", null, _ => Leave(), true);
@@ -256,9 +264,9 @@ internal sealed class Menu
     // Change a setting, save it if it moved, and put it to work.
     private void Set(Action change)
     {
-        var before = (settings.Quality, settings.Full, settings.Sync, settings.Meter, settings.Shake, settings.Assist, settings.Crowd, settings.Effects, settings.Whistle);
+        var before = settings.All;
         change();
-        if (before == (settings.Quality, settings.Full, settings.Sync, settings.Meter, settings.Shake, settings.Assist, settings.Crowd, settings.Effects, settings.Whistle)) return;
+        if (before == settings.All) return;
         settings.Save();
         Applied();
     }
@@ -327,7 +335,7 @@ internal sealed class Menu
     private void Sideways(int by)
     {
         if (rows[Cursor].Turn is Action<int> turn) turn(by);
-        else if (rows[Cursor].Value != null && !(Now == Page.Settings && Cursor >= keys)) rows[Cursor].Act(by);
+        else if (rows[Cursor].Value != null && !(Now == Page.Keys && Cursor >= keys)) rows[Cursor].Act(by);
         else Move(by, 0);
     }
 
@@ -410,10 +418,19 @@ internal sealed class Menu
             case Page.Settings:
                 paint.Box(0, 0, 1600, 900, new Color("070c1ce0"));
                 paint.Text("SETTINGS", 70, 112, 60, Painter.Ice, 0, Painter.Bold);
-                paint.Text(Listening ? Notice == "" ? "Press the new key, or Escape to keep the old one" : Notice : "", 620, 740, 27, Notice == "" ? Painter.Muted : Painter.Warning);
-                paint.Text("On a gamepad: A pass, B shoot, X lob or cross, Y through ball, RT sprint, LT shield, LB run or switch,", 620, 790, 23, Painter.Muted);
-                paint.Text("RB finesse or second presser, right stick for skill moves. On the D-pad left and right set the mentality,", 620, 818, 23, Painter.Muted);
-                paint.Text("up and down the quick tactics.", 620, 846, 23, Painter.Muted);
+                paint.Text("PICTURE", 70, 176, 26, Painter.Accent, 0, Painter.Bold);
+                paint.Text("CAMERA", 70, 456, 26, Painter.Accent, 0, Painter.Bold);
+                paint.Text("SOUND", 830, 176, 26, Painter.Accent, 0, Painter.Bold);
+                paint.Text("GAME", 830, 456, 26, Painter.Accent, 0, Painter.Bold);
+                Keys(868);
+                break;
+            case Page.Keys:
+                paint.Box(0, 0, 1600, 900, new Color("070c1ce0"));
+                paint.Text("KEYS AND BUTTONS", 70, 112, 60, Painter.Ice, 0, Painter.Bold);
+                paint.Text(Listening ? Notice == "" ? "Press the new key, or Escape to keep the old one" : Notice : "", 70, 740, 27, Notice == "" ? Painter.Muted : Painter.Warning, 1460);
+                paint.Text("On a gamepad: A pass, B shoot, X lob or cross, Y through ball, RT sprint, LT shield, LB run or switch,", 470, 802, 23, Painter.Muted);
+                paint.Text("RB finesse or second presser, right stick for skill moves. On the D-pad left and right set the mentality,", 470, 830, 23, Painter.Muted);
+                paint.Text("up and down the quick tactics.", 470, 858, 23, Painter.Muted);
                 break;
             case Page.Credits:
                 paint.Box(0, 0, 1600, 900, new Color("070c1cf4"));

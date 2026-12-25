@@ -46,7 +46,7 @@ Done when:
 - [x] A5 Weight and momentum in starting, stopping, turning, dribbling, first touches, passing and shooting; players do not all run alike
 - [x] A6 Believable shoulder challenges, tackles, stumbles, falls and getting up
 - [x] A7 Better goalkeeper dives, catches and recoveries
-- [ ] A8 Judged from rendered frames as well as numbers: before and after, match camera and close up, at 30, 60 and 120 fps,
+- [x] A8 Judged from rendered frames as well as numbers: before and after, match camera and close up, at 30, 60 and 120 fps,
   until the clips could be shown to a FIFA 18 player. Best clips sent.
 
 ### F Players' looks
@@ -56,7 +56,7 @@ Done when:
 - [ ] V1 The **five most noticeable** presentation gaps from R1 closed
 
 ### C Controls
-- [ ] C1 **Every move in the README** works on keyboard and on controller, checked by automated tests
+- [x] C1 **Every move in the README** works on keyboard and on controller, checked by automated tests
 
 ### T Shooting
 - [x] T1 Low finesse removed: RB + B, then B gives a normal low shot

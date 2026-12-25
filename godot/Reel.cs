@@ -1,0 +1,81 @@
+using FootballSim;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+// The best moments of a match, copied from the tape for half-time and full time.
+internal sealed class Reel
+{
+    // Ticks before and after the moment itself, and how many scenes are kept.
+    public const int Before = 330, After = 160, Most = 6;
+
+    // What: the incident. Minute: when it was, as text. Side: the end of the pitch where it happened. Frames: the pictures from Start on.
+    public sealed record Scene(Incident What, string Minute, int Period, int Side, float Worth, int Start, Picture[] Frames)
+    {
+        public (Picture A, Picture B, float T) Read(double moment)
+        {
+            double at = Math.Clamp(moment - Start, 0, Frames.Length - 1);
+            int i = (int)at;
+            return (Frames[i], Frames[Math.Min(i + 1, Frames.Length - 1)], (float)(at - i));
+        }
+    }
+
+    private readonly List<Scene> scenes = [];
+    // Moments whose end is still to be recorded, by the tick of the tape at which they happened.
+    private readonly List<(int At, Incident What, string Minute, int Period, int Side, float Worth)> coming = [];
+    private Match match = null!, known = null!;
+    private Tape tape = null!;
+
+    public void Load(Match match, Match known, Tape tape)
+    {
+        (this.match, this.known, this.tape) = (match, known, tape);
+        scenes.Clear();
+        coming.Clear();
+        known.Happened += Hear;
+    }
+
+    private void Hear(Incident e)
+    {
+        // A shoot-out has been seen from close up already.
+        if (known.State == Phase.Shootout) return;
+        var ball = known.Ball;
+        float worth = e.Kind switch
+        {
+            Moment.Goal => 100,
+            // The harder the shot, the better the save.
+            Moment.Save => 30 + ball.Velocity.Length(),
+            // Close to the frame of the goal.
+            Moment.Miss => 40 - 6 * Math.Max(0, Math.Max(Math.Abs(ball.P.Y) - 3.7f, ball.H - 2.4f)),
+            Moment.Red => 45,
+            _ => 0
+        };
+        if (worth <= 25) return;
+        coming.Add((tape.Now - (match.Tick - e.Tick), e, $"{(int)known.Minute + 1}'", known.Period, Math.Sign(ball.P.X), worth));
+    }
+
+    // Once a tick, after the tape has recorded it.
+    public void Tick()
+    {
+        for (int i = coming.Count - 1; i >= 0; i--)
+        {
+            var (at, what, minute, period, side, worth) = coming[i];
+            if (tape.Now < at + After + Tape.Lag) continue;
+            coming.RemoveAt(i);
+            // A save or a miss that led to a goal is seen with the goal.
+            if (scenes.Any(s => Math.Abs(s.Start + Before - at) < After + Before / 2 && s.Worth >= worth)) continue;
+            scenes.RemoveAll(s => Math.Abs(s.Start + Before - at) < After + Before / 2);
+            if (scenes.Count == Most)
+            {
+                var least = scenes.MinBy(s => s.Worth)!;
+                if (least.Worth >= worth) continue;
+                scenes.Remove(least);
+            }
+            int start = Math.Max(at - Before, 0);
+            scenes.Add(new(what, minute, period, side, worth, start, [.. Enumerable.Range(start, at + After - start).Select(t => tape.Read(t).A.Copy())]));
+        }
+    }
+
+    // The best few of a period, or of the whole match, in the order in which they happened.
+    public Scene[] Best(int count, int? period = null) =>
+        [.. scenes.Where(s => period == null || s.Period == period).OrderByDescending(s => s.Worth).Take(count).OrderBy(s => s.Start)];
+}

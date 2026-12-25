@@ -11,6 +11,13 @@ internal sealed class Picture
     // Where the ball last hit a net, and how many seconds ago.
     public Vector3 Impact;
     public float Ripple = 9;
+
+    public Picture Copy()
+    {
+        var copy = new Picture { Ball = Ball, Impact = Impact, Ripple = Ripple };
+        Bodies.CopyTo(copy.Bodies, 0);
+        return copy;
+    }
 }
 
 // Records the last twelve seconds of the match for the live picture and the replays. The live picture trails the

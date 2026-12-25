@@ -8,6 +8,8 @@ uniform vec3 home : source_color = vec3(.1, .3, .8);
 uniform vec3 away : source_color = vec3(.8, .1, .1);
 // 0 quiet, 1 a goal.
 uniform float mood = 0.;
+// Where a scorer celebrates (x and z), and how much the people near him surge towards him.
+uniform vec3 scorer = vec3(0.);
 varying flat vec3 shirt;
 varying flat vec3 scarf;
 varying flat float sky_share;
@@ -21,6 +23,10 @@ void vertex() {
 	float taken = step(.06, d);
 	// Each supporter has a threshold for clapping and one for jumping up. The visitors are always livelier.
 	float heat = mood * (seat.z > .5 ? .55 : 1.) + (seat.z > .5 ? .18 : 0.) + .10 * sin(TIME * .31 + floor(MODEL_MATRIX[3].x * .12) * 1.7);
+	// The nearest ones all jump up and crowd towards the front.
+	vec2 there = scorer.xy - MODEL_MATRIX[3].xz;
+	float close = scorer.z * smoothstep(32., 14., length(there)) * smoothstep(10., 3., MODEL_MATRIX[3].y);
+	heat += close * 1.1;
 	bool up = heat > .10 + .75 * c;
 	float beat = fract(TIME * (1.4 + .8 * b) + a);
 	float row = up ? (b > .55 || heat > .75 ? 3. : 2.) : (c > .62 ? 1. : 0.);
@@ -37,6 +43,7 @@ void vertex() {
 	scarf = mix(club, vec3(.8), step(.7, b));
 	sky_share = seat.y;
 	vec3 root = MODEL_MATRIX[3].xyz + vec3(MODEL_MATRIX[2].x, 0., MODEL_MATRIX[2].z) * (up ? .28 : .02);
+	root.xz += normalize(there + vec2(.001)) * close * (.15 + .3 * c);
 	vec3 view = CAMERA_POSITION_WORLD - root;
 	vec2 to = normalize(view.xz);
 	float tall = (.95 + .1 * d) * taken, sway = up ? sin(TIME * 2.1 + a * 6.28) * .03 : sin(TIME * .7 + a * 40.) * .012;

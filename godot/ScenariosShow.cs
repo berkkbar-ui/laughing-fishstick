@@ -1,0 +1,178 @@
+using Godot;
+using FootballSim;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+// What surrounds the match: the commentary and the crowd, the cameras, and the pictures at the breaks.
+internal sealed partial class Scenarios
+{
+    // Whole matches without pictures: every event is spoken about in time, no sentence is heard twice, and the crowd answers.
+    private void Voices()
+    {
+        GD.Print("Commentary and crowd");
+        ulong start = Time.GetTicksMsec();
+        const int matches = 6;
+        var commentary = new Commentary(Game) { Level = 0 };
+        var crowd = new Crowd(Game) { Level = .01f };
+        var (words, calls) = (new List<(int Tick, string Topic, string Words)>(), new List<(int Tick, string Name)>());
+        Match match = null!;
+        commentary.Said += (topic, line) => words.Add((match.Tick, topic, line));
+        crowd.Called += name => calls.Add((match.Tick, name));
+        int events = 0, silent = 0, unanswered = 0, twice = 0, spoken = 0, chants = 0, overlaps = 0;
+        double busy = 0, ticks = 0;
+        for (uint seed = 1; seed <= matches; seed++)
+        {
+            var fixture = new Fixture();
+            (fixture.Teams[0], fixture.Teams[1]) = (Lineup.Of((int)seed % 4), Lineup.Of((int)seed / 4 % 4));
+            match = fixture.Kickoff(seed);
+            words.Clear();
+            calls.Clear();
+            commentary.Load(match, fixture);
+            crowd.Load(match, fixture);
+            commentary.Welcome();
+            var heard = new List<Incident>();
+            match.Happened += heard.Add;
+            for (int rest = 1200; rest > 0;)
+            {
+                if (match.State == Phase.Finished) rest--;
+                match.Step();
+                commentary.Tick();
+                if (match.Tick % 4 == 0) crowd.Update(4 / 120f, 0, match.State == Phase.Play);
+                if (commentary.Speaking) busy++;
+                ticks++;
+            }
+            foreach (var e in heard)
+            {
+                string[]? about = e.Kind switch
+                {
+                    Moment.Goal => ["Goal", "Shout."],
+                    Moment.Yellow => ["Yellow", "Name."],
+                    Moment.Red => ["Red", "Name."],
+                    Moment.Save => ["Save", "SpotSaved", "Shout."],
+                    Moment.Miss => ["Over", "Wide", "SpotMissed", "Name."],
+                    Moment.Penalty => ["Penalty"],
+                    Moment.HalfTime => ["HalfTime"],
+                    Moment.FullTime => ["FullTime"],
+                    _ => null
+                };
+                if (about == null) continue;
+                events++;
+                // Something that matters as much may overtake it, such as a goal from the rebound.
+                bool overtaken = heard.Any(o => o.Tick > e.Tick && o.Tick - e.Tick < 200 && o.Kind is Moment.Goal or Moment.Save or Moment.Miss or Moment.Red or Moment.Penalty or Moment.FullTime);
+                if (words.Any(w => w.Tick >= e.Tick && w.Tick - e.Tick < 480 && about.Any(w.Topic.StartsWith))) { }
+                else if (overtaken) overlaps++;
+                else
+                {
+                    silent++;
+                    GD.Print($"    match {seed}: nothing about {e.Kind} at {e.Tick}, but: {string.Join(" | ", words.Where(w => Math.Abs(w.Tick - e.Tick) < 700).Select(w => $"{w.Tick} {w.Words}"))}");
+                }
+                if (e.Kind != Moment.Penalty && !calls.Any(c => Math.Abs(c.Tick - e.Tick) < 3)) unanswered++;
+            }
+            twice += words.Where(w => !w.Topic.StartsWith("Name.") && !w.Topic.StartsWith("Shout.")).GroupBy(w => w.Words).Count(g => g.Count() > 1);
+            spoken += words.Count;
+            chants += calls.Count(c => c.Name.StartsWith("Chant"));
+        }
+        GD.Print($"  {Time.GetTicksMsec() - start} ms");
+        GD.Print($"  {events} events in {matches} matches, {overlaps} overtaken by the next one. {spoken / matches} remarks a match, he speaks {100 * busy / ticks:F0} % of the time. {chants / matches} chants a match");
+        Check(silent == 0, $"every goal, card, save, miss and penalty is spoken about ({silent} missed)");
+        Check(overlaps <= events / 10, "few events are overtaken by the next one");
+        Check(twice == 0, $"no sentence is heard twice in a match ({twice})");
+        Check(unanswered == 0, $"the crowd answers each of them ({unanswered} missed)");
+        Check(busy / ticks is > .2 and < .7, "he neither falls silent nor talks all the time");
+        Check(chants >= matches * 2, "the stands sing");
+        commentary.Hush();
+        crowd.Stop();
+    }
+
+    // Each camera, height and zoom: the ball stays in the picture during a match, and the stick goes where the picture points.
+    private void Cameras()
+    {
+        GD.Print("Cameras");
+        var (settings, director, camera) = (Game.settings, Game.director, Game.GetViewport().GetCamera3D());
+        var before = settings.All.Item7;
+        var size = Game.GetViewport().GetVisibleRect().Size;
+        for (int view = 0; view < BroadcastCamera.Names.Length; view++)
+            foreach (var (height, zoom) in new[] { (0, 0), (5, 5), (10, 10) })
+            {
+                (settings.Camera, settings.Height, settings.Zoom) = (view, height, zoom);
+                Game.Apply();
+                Game.Prepare(3);
+                Game.Enter(Game.Stage.Live);
+                m = Game.match;
+                int lost = 0, frames = 0, wrong = 0;
+                float tall = 0;
+                while (frames < 900)
+                {
+                    m.Step();
+                    Game.tape.Record();
+                    if (m.Tick % 2 != 0) continue;
+                    Game.Picture(1 / 60f, 0);
+                    if (m.State != Phase.Play || director.Now != Director.View.Play) continue;
+                    frames++;
+                    var ball = Game.cast.Ball;
+                    var at = camera.UnprojectPosition(ball) / size;
+                    if (camera.IsPositionBehind(ball) || at.X is < .02f or > .98f || at.Y is < .02f or > .98f) lost++;
+                    // Up on the stick is away from the camera, and right is right.
+                    var (up, right) = (director.Steer(new(0, 1)), director.Steer(new(1, 0)));
+                    Vector2 Seen(float x, float height, float y) => camera.UnprojectPosition(new(ball.X + x, height, ball.Z - y)) / size;
+                    var foot = Seen(0, 0, 0);
+                    if (Seen(right.X, 0, right.Y).X < foot.X + .005f || Seen(up.X, 0, up.Y).Y > foot.Y - .002f) wrong++;
+                    tall += foot.Y - Seen(0, 1.8f, 0).Y;
+                }
+                GD.Print($"  {BroadcastCamera.Names[view]}, height {height}, zoom {zoom}: a man is {100 * tall / frames:F1} % of the picture, ball lost in {lost} of {frames} pictures, stick wrong in {wrong}");
+                Check(lost == 0 && wrong == 0, $"{BroadcastCamera.Names[view]}, height {height}, zoom {zoom}: follows the ball, and the stick matches the picture");
+            }
+        (settings.Camera, settings.Height, settings.Zoom) = before;
+        Game.Apply();
+        Game.Enter(Game.Stage.Menu);
+    }
+
+    // A whole short match: the best moments are shown at half-time and at the end, close-ups fill the stoppages, and the scorer is mobbed.
+    private void Highlights()
+    {
+        GD.Print("Pictures at the breaks");
+        var (views, scenes) = (new Dictionary<(Phase, Director.View), int>(), new List<Reel.Scene>());
+        int shots = 0, goals = 0, mobbed = 0, stoppages = 0, faces = 0;
+        Game.Prepare(uint.Parse(Game.Option("--seed") ?? "10"));
+        m = Game.match;
+        m.Happened += e =>
+        {
+            if (e.Kind is Moment.Goal or Moment.Save or Moment.Miss) shots++;
+        };
+        var state = m.State;
+        bool face = false;
+        for (int after = 0; after < 3600;)
+        {
+            if (m.State == Phase.Finished) after++;
+            Game.Step(null, null);
+            if (m.State == Phase.Goal && m.Break == Match.GoalBreak - 700 && !m.OwnGoal)
+            {
+                goals++;
+                if (m.Players.Count(p => p.Team == m.ScoringTeam && p.Id != m.Last && MathGame.Dist(p.P, m.Players[m.Last].P) < 2.5f) >= 3) mobbed++;
+            }
+            if (m.State != state)
+            {
+                if (state is Phase.FreeKick or Phase.GoalKick or Phase.Corner)
+                {
+                    stoppages++;
+                    if (face) faces++;
+                }
+                // The players take their places for a free kick in the same stoppage.
+                if (state != Phase.Stopped) face = false;
+                state = m.State;
+            }
+            Game.director.Cue(0);
+            var now = Game.director.Now;
+            face |= now is Director.View.Reaction;
+            views[(m.State, now)] = views.GetValueOrDefault((m.State, now)) + 1;
+            if (Game.director.Scene is Reel.Scene scene && (scenes.Count == 0 || scenes[^1] != scene)) scenes.Add(scene);
+        }
+        foreach (var ((phase, view), ticks) in views.OrderBy(v => v.Key.Item1).Where(v => v.Key.Item1 != Phase.Play)) GD.Print($"  {phase}: {view} {ticks / 120f:F1} s");
+        GD.Print($"  {shots} goals, saves and misses, scenes {string.Join(", ", scenes.Select(s => $"{s.What.Kind} {s.Minute}"))}. {faces} of {stoppages} stoppages with a close-up, {mobbed} of {goals} scorers mobbed");
+        Check(views.ContainsKey((Phase.Interval, Director.View.Best)) && views.ContainsKey((Phase.Finished, Director.View.Best)), "the best moments are shown at half-time and at the end");
+        Check(scenes.Distinct().All(s => s.Frames.Length > Reel.After && s.Frames[^1].Ball.P != s.Frames[0].Ball.P), "each scene is a moving one");
+        Check(goals > 0 && mobbed == goals, "team-mates reach the scorer before the replays");
+        Check(faces * 2 >= stoppages, "most stoppages show the man concerned");
+    }
+}

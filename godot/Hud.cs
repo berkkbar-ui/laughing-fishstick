@@ -371,6 +371,15 @@ internal sealed class Hud
         paint.Slant(1384, 40, 150, 42, Painter.Panel);
         paint.Slant(1384, 40, 8, 42, Painter.Accent);
         paint.Text("REPLAY", 1390, 71, 29, Painter.Ice, 150, Painter.Bold);
+        if (director.Scene is not Reel.Scene scene) return;
+        // Whose moment it was: of a save the keeper's.
+        var club = fixture.Club(scene.What.Player / 11);
+        const float x = 44, y = 790, w = 520;
+        paint.Slant(x, y, w, 54, Painter.Panel);
+        paint.Slant(x, y, 12, 54, club.Shirt);
+        paint.Crest(club, x + 56, y + 27, .4f);
+        paint.Text(fixture.Player(scene.What.Player).ToUpperInvariant(), x + 94, y + 39, 34, Painter.Ice, 0, Painter.Bold);
+        paint.Text(scene.Minute, x + w - 22, y + 38, 30, Painter.Accent, -1, Painter.Bold);
     }
 
     // Slanted bands in the club's colours cross the picture and hide the cut.

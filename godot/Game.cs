@@ -18,8 +18,10 @@ public partial class Game : Node3D
     internal Tape tape = null!;
     internal Cast cast = null!;
     internal Director director = null!;
+    internal readonly Reel reel = new();
     internal Stadium stadium = null!;
     internal StadiumAudio audio = null!;
+    internal Commentary commentary = null!;
     internal Hud hud = null!;
     internal Menu menu = null!;
     // The match on show and, online, the same match as far as both sides know it.
@@ -46,8 +48,9 @@ public partial class Game : Node3D
         camera.Current = true;
         stadium = new Stadium(this);
         cast = new Cast(this);
-        director = new Director(camera);
+        director = new Director(camera, reel);
         audio = new StadiumAudio(this);
+        commentary = new Commentary(this);
         var layer = new CanvasLayer();
         AddChild(layer);
         hud = new Hud(layer);
@@ -73,7 +76,7 @@ public partial class Game : Node3D
         Input.JoyConnectionChanged += Plugged;
     }
 
-    private void Apply() => settings.Apply(GetViewport(), stadium, director, hud, audio);
+    internal void Apply() => settings.Apply(GetViewport(), stadium, director, hud, audio, commentary);
 
     // The value of a command-line option after "--", or null.
     internal static string? Option(string name)
@@ -106,9 +109,12 @@ public partial class Game : Node3D
         stadium.Dress(fixture.Club(0).Shirt, fixture.Club(1).Shirt);
         stadium.Time = fixture.Hour;
         tape.Load(match, cast.People, match != known);
+        reel.Load(match, known, tape);
         director.Load(match, known, tape);
+        director.Seat = fixture.Seat;
+        commentary.Load(known, fixture);
         hud.Load(match, known, fixture, director, tape, pads);
-        audio.Load(match, known);
+        audio.Load(match, known, fixture);
         shown = (-1, -1);
     }
 
@@ -153,6 +159,7 @@ public partial class Game : Node3D
         away.Clear();
         hud.Shown = next is Stage.Intro or Stage.Live or Stage.Result;
         hud.IntroTime = next == Stage.Intro ? 0 : -1;
+        if (next == Stage.Intro) commentary.Welcome();
         if (next == Stage.Menu) menu.Open(page);
         else if (next == Stage.Paused) menu.Open(Menu.Page.Pause, () => $"{known.Teams[0].Goals} - {known.Teams[1].Goals}");
         else if (next == Stage.Result) menu.Open(Menu.Page.Result);
@@ -176,6 +183,7 @@ public partial class Game : Node3D
         bool skip = key is Key.Enter or Key.Space || pad == JoyButton.A;
         if (stage == Stage.Intro && (skip || key == Key.Escape || pad == JoyButton.Start)) Enter(Stage.Live);
         else if (stage == Stage.Live && (key == Key.Escape || pad == JoyButton.Start)) Enter(Stage.Paused);
+        else if (stage == Stage.Live && skip && director.SkipReel()) return;
         else if (stage == Stage.Live && key == Key.Enter) cut = true;
     }
     // Enter was pressed: cut the stoppage at the next tick.
@@ -238,6 +246,7 @@ public partial class Game : Node3D
     private void Tick()
     {
         if (checks is not { Stepping: false }) online.Tick();
+        if (stage is not (Stage.Menu or Stage.Paused) && checks is not { Stepping: false }) commentary.Tick();
         if (online.Line is { World: not null } line && checks is not { Stepping: false })
         {
             Advance(line, stage == Stage.Live ? home.Read(false, match, director.Steer) : default);
@@ -259,7 +268,7 @@ public partial class Game : Node3D
         if (Over) Enter(Stage.Result);
     }
 
-    private bool Over => match.State == Phase.Finished && director.Now == Director.View.Ground && director.Age > 700;
+    private bool Over => match.State == Phase.Finished && director.Now == Director.View.Ground && director.Shown > 80;
 
     // One tick of the match and everything that listens to it.
     internal void Step(Command? h, Command? a)
@@ -279,6 +288,7 @@ public partial class Game : Node3D
             kicked = match.Tick;
         }
         tape.Record(h, a);
+        reel.Tick();
         audio.Tick();
     }
     private int kicked;
@@ -314,7 +324,8 @@ public partial class Game : Node3D
             checks.Frame();
             return;
         }
-        audio.Update(delta);
+        audio.Update(delta, commentary.Speaking, stage is Stage.Live or Stage.Intro && match.State is not (Phase.Goal or Phase.Interval));
+        commentary.Update(stage == Stage.Paused);
         menu.Refresh();
         if (stage != Stage.Paused || match != known)
         {
@@ -354,11 +365,12 @@ public partial class Game : Node3D
         // Bodies move in steps of a sixtieth of a second or less, however few pictures are drawn, so that a boot meets the ball at any rate.
         double gone = director.Moment - drawn;
         int steps = gone is > 0 and < 12 ? (int)Math.Ceiling(gone / 2.2) : 1;
-        Picture a = tape.Read(director.Moment).A;
+        (Picture A, Picture B, float T) Read(double moment) => director.Scene?.Read(moment) ?? tape.Read(moment);
+        Picture a = Read(director.Moment).A;
         for (int i = 1; i <= steps; i++)
         {
             double moment = director.Moment - gone * (steps - i) / steps;
-            (a, var b, float t) = tape.Read(moment);
+            (a, var b, float t) = Read(moment);
             cast.Show(a, b, t, moment, dt / steps, director.Rate, marks, receiver, live ? tape.Slips : inPlace);
         }
         drawn = director.Moment;
@@ -372,6 +384,8 @@ public partial class Game : Node3D
         shown = score;
         stadium.Near(director.Subject);
         stadium.Update(dt, Tension(), a.Impact, a.Ripple);
+        // Behind a scene from earlier they are as they are now.
+        stadium.Surge(dt, cast.People[match.Last].Position, match.State == Phase.Goal && !match.OwnGoal && !director.Replaying && director.Age > 200);
         hud.Update(ahead);
     }
 

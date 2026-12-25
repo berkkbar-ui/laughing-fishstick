@@ -17,7 +17,9 @@ internal sealed class Settings(Controls home, Controls away)
     public bool Sync = true, Meter;
     // The jolt of the camera at a power shot.
     public bool Shake = true;
-    public float Crowd = .8f, Effects = .8f, Whistle = .7f;
+    public float Commentary = .8f, Crowd = .8f, Effects = .8f, Whistle = .7f;
+    // The camera that follows play, see BroadcastCamera.
+    public int Camera, Height = 5, Zoom = 5;
     private readonly ConfigFile file = new();
     // Whether this is a test, which always begins with the same match and picture, in a window of its own.
     public static readonly bool Tested = OS.GetCmdlineUserArgs().Length > 0;
@@ -34,6 +36,10 @@ internal sealed class Settings(Controls home, Controls away)
         Sync = file.GetValue("game", "sync", true).AsBool();
         Meter = file.GetValue("game", "meter", false).AsBool();
         Shake = file.GetValue("game", "shake", true).AsBool();
+        Camera = Whole("game", "camera", 0, BroadcastCamera.Names.Length);
+        Height = Whole("game", "height", 5, 11);
+        Zoom = Whole("game", "zoom", 5, 11);
+        Commentary = Mathf.Clamp(file.GetValue("game", "commentary", .8f).AsSingle(), 0, 1);
         Crowd = Mathf.Clamp(file.GetValue("game", "crowd", .8f).AsSingle(), 0, 1);
         Effects = Mathf.Clamp(file.GetValue("game", "effects", .8f).AsSingle(), 0, 1);
         Whistle = Mathf.Clamp(file.GetValue("game", "whistle", .7f).AsSingle(), 0, 1);
@@ -107,6 +113,10 @@ internal sealed class Settings(Controls home, Controls away)
         file.SetValue("game", "sync", Sync);
         file.SetValue("game", "meter", Meter);
         file.SetValue("game", "shake", Shake);
+        file.SetValue("game", "camera", Camera);
+        file.SetValue("game", "height", Height);
+        file.SetValue("game", "zoom", Zoom);
+        file.SetValue("game", "commentary", Commentary);
         file.SetValue("game", "crowd", Crowd);
         file.SetValue("game", "effects", Effects);
         file.SetValue("game", "whistle", Whistle);
@@ -115,6 +125,10 @@ internal sealed class Settings(Controls home, Controls away)
                 file.SetValue(Section(side), ((Button)i).ToString(), (long)Side(side).Bindings[i]);
         file.Save(Path);
     }
+
+    // Everything on the settings page, to see whether something moved.
+    public (int, bool, bool, bool, bool, int, (int, int, int), (float, float, float, float)) All =>
+        (Quality, Full, Sync, Meter, Shake, Assist, (Camera, Height, Zoom), (Commentary, Crowd, Effects, Whistle));
 
     private static string Section(int side) => side == 0 ? "home buttons" : "away buttons";
 
@@ -130,7 +144,7 @@ internal sealed class Settings(Controls home, Controls away)
         return null;
     }
 
-    public void Apply(Viewport view, Stadium stadium, Director director, Hud hud, StadiumAudio audio)
+    public void Apply(Viewport view, Stadium stadium, Director director, Hud hud, StadiumAudio audio, Commentary commentary)
     {
         if (!Tested)
         {
@@ -152,7 +166,8 @@ internal sealed class Settings(Controls home, Controls away)
         stadium.Detail = Quality;
         director.Focus = Quality > 0;
         director.Shakes = Shake;
+        (director.Broadcast.View, director.Broadcast.Height, director.Broadcast.Zoom) = (Camera, Height, Zoom);
         home.Assist = away.Assist = (FootballSim.Assist)Assist;
-        (audio.Crowd, audio.Effects, audio.Referee) = (Crowd, Effects, Whistle);
+        (audio.Crowd, audio.Effects, audio.Referee, commentary.Level) = (Crowd, Effects, Whistle, Commentary);
     }
 }

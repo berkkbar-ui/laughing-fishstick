@@ -10,8 +10,8 @@ namespace FootballSim
     public sealed partial class Match
     {
         // A goal: the celebration, then the time for its replays.
-        public const int Celebration = 420, GoalBreak = Celebration + 1260;
-        const int IntervalBreak = 1080, SkippedBreak = 32;
+        public const int Celebration = 780, GoalBreak = Celebration + 1260;
+        const int IntervalBreak = 1800, SkippedBreak = 32;
         // Ticks left of the current stoppage.
         public int Break => State is Phase.Play or Phase.Finished ? 0 : Math.Max(0, pause);
         // The ball is dead, or placed and not yet struck.
@@ -250,7 +250,7 @@ namespace FootballSim
             }
         }
 
-        // The scorer runs to the corner with his team-mates after him; the others trudge back.
+        // The scorer runs to the corner, where his team-mates close in around him. The others trudge back.
         void Celebrate()
         {
             BallInNet();
@@ -270,7 +270,7 @@ namespace FootballSim
                 V gap = to - p.P;
                 float far = Len(gap);
                 bool glad = p.Team == scorers;
-                float hurry = p == hero ? age < 300 ? 1 : 0 : glad ? far < .8f ? 0 : 1 : age < 150 ? 0 : .3f;
+                float hurry = p == hero ? far > 1 ? 1 : 0 : glad ? far < .8f ? 0 : 1 : age < 150 ? 0 : .3f;
                 p.Move(new Command { Move = far < .3f ? default : Unit(gap) * hurry, Sprint = glad && far > 3 }, hero.P);
             }
             Separate();
