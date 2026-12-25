@@ -4,13 +4,12 @@ Needs numpy and Pillow: python tools/blender/textures.py. Writes godot/textures.
 """
 import math
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import human, kit
+import kit
 
 ROOT = Path(__file__).resolve().parents[2]
 PACK, OUT = ROOT / "build" / "sources" / "makehuman", ROOT / "godot" / "textures"
@@ -45,117 +44,6 @@ def soft(a, r):
 def ramp(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
-
-
-def skins(size=2048):
-    """Six skin tones, and masks of the cropped scalp (red), the beard (green) and the lips (blue)."""
-    first, second, third, dark, older, darker = (load(f"skins/{path}.png", size) for path in (
-        "young_caucasian_male/young_lightskinned_male_diffuse", "young_caucasian_male2/young_lightskinned_male_diffuse2", "young_asian_male/young_lightskinned_male_diffuse3",
-        "young_african_male/young_darkskinned_male_diffuse", "middleage_caucasian_male/middleage_lightskinned_male_diffuse", "middleage_african_male/middleage_darkskinned_male_diffuse"))
-    light = first
-    y, x = np.mgrid[0:size, 0:size] / size
-    # The head lies on the right edge. The dark skin's painted crop is far darker than its face.
-    head = ramp(.62, .64, x) * ramp(.16, .19, y) * (1 - ramp(.846, .85, y))
-    dy = np.abs(y - .516)
-    scalp = head * (1 - ramp(.10, .21, blur(dark.mean(2), 4))) * np.clip(ramp(.10, .125, dy) + 1 - ramp(.785, .80, x), 0, 1)
-    # The painted hairline leaves the temples bare. Draw one straight across the forehead, 62 mm above the eyes, with corners at the temples, and from there
-    # down in front of the ears.
-    noise = np.random.default_rng(5).random((size, size))
-    ragged = sum((a - a.mean()) / a.std() * far for a, far in ((soft(noise, 5), .0014), (soft(noise, 20), .0030)))
-    line = np.interp(dy, (0, .02, .035, .05, .06, .07, .078, .085, .091, .097, .104, .112, .118),
-                     (.782, .779, .776, .772, .771, .775, .784, .796, .812, .832, .843, .846, .838))
-    scalp = np.where(dy < .118, head * (1 - ramp(-.006, .006, x - line + ragged)), scalp)
-    # The painting is thin above the ears. Close the gaps, or the skin shows through short hair.
-    closed = Image.fromarray(np.clip(scalp * 255, 0, 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(41)).filter(ImageFilter.MinFilter(41))
-    scalp = np.where(dy < .118, scalp, np.maximum(scalp, np.asarray(closed, float) / 255))
-    # Red says how deep in the hair a place is. Over the forehead it rises within a centimetre, and above the ears and the nape, where a barber
-    # tapers it, within four.
-    # Only the head counts: fingers and hips lie right beside it on the sheet, and no hair must grow there.
-    sheet, ear, base = Image.new("L", (size, size)), Image.new("L", (size, size)), human.base()
-    ears = {i for side in "lr" for i, far in zip(*human.target(f"ears/{side}-ear-scale-incr")) if np.linalg.norm(far) > .02}
-    throat = human.joint(base.v, "neck")[1]
-    for corners, face, group in zip(base.faces, base.face_uv, base.groups):
-        if group == "body" and base.v[list(corners), 1].mean() > throat:
-            corner = [(base.uv[i][0] * size, (1 - base.uv[i][1]) * size) for i in face]
-            ImageDraw.Draw(sheet).polygon(corner, fill=1)
-            if ears.issuperset(corners):
-                ImageDraw.Draw(ear).polygon(corner, fill=1)
-    # What lies beside the skin on the sheet does not count, and the seams of the painting are not to be trusted.
-    skin, sure = np.asarray(sheet, float), np.asarray(sheet.filter(ImageFilter.MinFilter(31)), float)
-    within = lambda a, r, known: soft(a * known, r * size / 2048) / np.maximum(soft(known, r * size / 2048), 1e-4)
-    scalp = np.where(sure > 0, scalp, np.where(np.abs(x - .74) < .13, within(scalp, 14, sure), scalp))
-    near = lambda r: within(scalp, r, skin)
-    brow, taper = near(15), np.clip(near(58) * 1.55 - .55, 0, 1)
-    depth = (brow + (np.minimum(taper, brow) - brow) * ramp(.092, .118, dy)) * np.asarray(sheet.filter(ImageFilter.MaxFilter(5)), float)
-    lips = ramp(.045, .11, blur((light[..., 0] - light[..., 1]) - blur(light[..., 0] - light[..., 1], 80), 3)) * (np.hypot((x - .912) / .024, dy / .034) < 1)
-    # The face lies sideways: mouth at (.912, .516), ears at .14 to each side, chin towards the right edge.
-    # The beard's upper edge runs over the lip, round the corner of the mouth and up to the ear in one line, and is softer than the lower one.
-    # On the cheeks it fades out over two centimetres, and in front of the ears it runs into the sideburns.
-    top = np.interp(dy, (0, .004, .012, .022, .034, .048, .062, .078, .090, .100, .112), (.893, .889, .8875, .890, .895, .897, .892, .878, .855, .832, .812))
-    jaw = np.interp(dy, (0, .05, .09, .115, .125), (.966, .957, .932, .892, .85))
-    out = ramp(.018, .050, dy)
-    beard = ramp(-.003 - .013 * out, .009 + .007 * out, x - soft(top, 6) + ragged * (.5 + .5 * out)) * ramp(-.004, .014, jaw - x) * (1 - ramp(.112, .124, dy))
-    beard *= 1 - np.clip(lips * 5, 0, 1)
-    # It is thin in the hollow under the lower lip, on either side of its middle.
-    beard *= 1 - .55 * np.exp(-((x - .932) / .006) ** 2 - ((dy - .017) / .009) ** 2)
-    save("skin_masks.png", np.stack((depth, np.clip(beard, 0, 1), np.clip(lips, 0, 1)), -1)[::2, ::2])
-
-    # Where the skin around the lips is, and where that around the scalp: not the ears, which are red.
-    face = sure * (1 - np.clip(lips * 3, 0, 1)) * (x > .88) * (dy < .06)
-    bare = sure * (1 - ramp(.0, .06, scalp)) * head * (1 - (dy > .105) * (dy < .20) * (x < .90))
-    # The paintings have shaved hair at the temples, along the jaw and on the nape, which leaves grey skin. The blood gives the head one hue, and the change to
-    # the scalp takes two centimetres.
-    grey, edge = head * (1 - np.clip(lips * 3, 0, 1)) * (1 - ramp(.02, .008, np.hypot(x - .83, dy - .034))), ramp(.0, .5, np.maximum(scalp, soft(scalp, 24) * 1.4))
-    # Shaved stubble makes the painted cheeks rough and patchy in front of the ears and along the jaw.
-    cheek = head * ramp(.030, .055, dy) * (1 - ramp(.108, .118, dy)) * ramp(.80, .86, x)
-    close, far = (np.clip(soft(bare, r) * 4, 0, 1)[..., None] for r in (12, 45))
-
-    rim = np.clip(4 * soft(np.clip(lips, 0, 1), 6) * (1 - soft(np.clip(lips, 0, 1), 6)), 0, 1)
-
-    def even(c):
-        """Lips closer to the skin around them, and a scalp without the painted stubble: the skin of the forehead and the neck runs on over it. The game's
-        shader adds the crop in the hair's colour."""
-        shine = c.mean(2, keepdims=True)
-        hue = np.average((c / np.maximum(shine, .02)).reshape(-1, 3), 0, (bare * (x < .95)).ravel())
-        c = c + (shine * hue - c) * (.55 * grey)[..., None]
-        spread = lambda r, known: np.stack([within(c[..., k], r, known) for k in range(3)], -1)
-        c = c + (spread(22, face) - c) * (.50 * lips)[..., None]
-        # The red of the lips runs out over three millimetres instead of ending in a line.
-        c = c + (np.stack([soft(c[..., k], 5) for k in range(3)], -1) - c) * rim[..., None]
-        c = c + (spread(9, sure) - c) * (.6 * cheek)[..., None]
-        fill = np.average(c.reshape(-1, 3), 0, bare.ravel())
-        for r, share in ((45, far), (12, close)):
-            fill = fill + (spread(r, bare) - fill) * share
-        return c + (fill - c) * edge[..., None]
-    with ThreadPoolExecutor() as pool:
-        fair, sallow, golden, deep, brown = pool.map(even, (first, second, third, dark, dark * .5 + darker * .5))
-    # Blood shows through the cheeks, the nose, the ears, the lids and the chin. Skin has no one colour besides: it is redder here and yellower there, in
-    # spots of a millimetre, of half a centimetre and of three.
-    place = lambda a, b, wide, high: np.exp(-((x - a) / wide) ** 2 - ((dy - b) / high) ** 2)
-    blood = .85 * place(.880, .054, .028, .034) + .95 * place(.873, 0, .012, .013) + .45 * place(.884, .014, .010, .010) + .45 * place(.952, 0, .012, .020) + .35 * place(.838, .034, .012, .020)
-    blood = np.clip(blood + .8 * soft(np.asarray(ear, float), 9), 0, 1.2) * head * (1 - np.clip(lips * 2, 0, 1))
-    chance = np.random.default_rng(6)
-    spots = [(a - a.mean()) / a.std() for a in (soft(chance.random((size, size)), r) for r in (1.2, 5, 28))]
-    red, pale = (sum(np.roll(a, turn, (0, 1)) * far for a, far in zip(spots, shares)) for turn, shares in ((0, (.016, .007, .006)), (size // 3, (.020, .006, .005))))
-    for i, (c, mix, gain, warm) in enumerate(((fair, 0, 1.0, 1.0), (sallow, .08, .99, 1.03), (golden, .30, .98, 1.05), (sallow, .55, 1.0, 1.05), (fair, .80, 1.02, 1.03), (deep, 1, 1.05, 1.0))):
-        # Mix in linear light, where absorption adds up.
-        c = np.exp(np.log(c ** 2.2 + .004) * (1 - mix) + np.log((brown if mix < 1 else deep) ** 2.2 + .004) * mix) ** (1 / 2.2) * gain
-        # The darker the skin, the less of the blood is seen.
-        flush = 1 - .60 * mix
-        c = c * np.array([warm, 1, 2 - warm]) * (1 + pale)[..., None] * np.exp((red * (.5 + .5 * head) + blood * .13)[..., None] * flush * np.array([.10, -1, -.95]))
-        save(f"skin{i}.jpg", c, quality=92)
-    # Relief from the paint: creases and pores are darker than their surroundings at every scale.
-    height = np.zeros((size, size))
-    for c, share in ((first, .55), (third, .25), (dark, .40)):
-        tone = np.log(c.mean(2) + .06)
-        for near, far, gain in ((.8, 3, .9), (2.5, 9, .8), (7, 26, .3)):
-            band = soft(tone, near) - soft(tone, far)
-            height += np.clip(band, -.10, .06) * gain * share * .7
-    height += (soft(noise, .9) - soft(noise, 2.4)) * .10
-    height *= (1 - scalp * .8) * (1 - .75 * cheek)
-    dy, dx = np.gradient(height)
-    n = np.stack((-dx * 9, -dy * -9, np.ones_like(dx)), -1)
-    save("skin_normal.jpg", n / np.linalg.norm(n, axis=-1, keepdims=True) * .5 + .5, quality=88)
 
 
 def hairs(size=512):
@@ -407,5 +295,5 @@ def concrete(size=1024):
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    skins(), hairs(), brows(), kits(), boots(), concrete()
+    hairs(), brows(), kits(), boots(), concrete()
     print(sum(f.stat().st_size for f in OUT.iterdir() if f.suffix in (".png", ".jpg")) // 1024, "KiB")

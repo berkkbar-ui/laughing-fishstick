@@ -109,7 +109,7 @@ def locks(scalp, style):
     # Where hair is short there are more locks and they are narrower.
     cells, chosen, apart = {}, [], .0046
     room = apart * (.70 + .30 * ramp(.40, .66, high))
-    for i in np.where(rng.random(len(root)) < ramp(0, .4, deep))[0]:
+    for i in np.where(rng.random(len(root)) < ramp(-.1, .15, deep))[0]:
         cell = tuple((root[i] / apart).astype(int))
         near = [k for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1) for k in cells.get((cell[0] + dx, cell[1] + dy, cell[2] + dz), ())]
         if not near or ((root[near] - root[i]) ** 2).sum(1).min() > room[i] ** 2:
@@ -130,7 +130,7 @@ def locks(scalp, style):
         n /= np.linalg.norm(n, axis=1, keepdims=True)
         return ((q - foot) * n).sum(1), n
     # On the sides and the nape hair falls down and back, on top the way it is combed. Neighbours lean the same way.
-    length = long(high, fore) * (.65 + .35 * ramp(.35, .90, deep)) * rng.uniform(.80, 1.12, count)
+    length = long(high, fore) * (.65 + .35 * ramp(0, .6, deep)) * rng.uniform(.80, 1.12, count)
     top = ramp(.42, .72, high)[:, None]
     lean = sum(np.sin(root @ rng.normal(0, 130, 3) + rng.uniform(0, 6.3)) for _ in range(4)) * .10 + rng.normal(0, .10, count)
     way = np.array(comb) * top + np.array([0, -.45, -1.]) * (1 - top)

@@ -127,9 +127,12 @@ def ear():
     return out
 
 
+# The scanned people looked into a ring of cameras with wide eyes, 10.9 mm open over the pupil in our pictures. Men of 20 to 40 have 9.8 mm (PMC9759541): the lids
+# come down by this share of a blink.
+RELAXED = .14
 # Faces the game can make, as shares of the model's own expressions, which come from scans as well. Names without a side stand for both. AthletePose.cs mixes them.
 EXPRESSIONS = dict(
-    Blink=dict(eyeBlink=1),
+    Blink=dict(eyeBlink=1 - RELAXED),
     Strain=dict(browDown=.75, eyeSquint=.7, cheekSquint=.4, noseSneer=.5, mouthStretch=.5, mouthUpperUp=.35, mouthLowerDown=.5, jawOpen=.12),
     Joy=dict(mouthSmile=.95, cheekSquint=.6, eyeSquint=.35, browOuterUp=.35, browInnerUp=.2, mouthUpperUp=.30, mouthLowerDown=.25, jawOpen=.42),
     Grief=dict(browInnerUp=.9, browDown=.25, mouthFrown=.65, mouthShrugLower=.35, eyeSquint=.15, mouthPress=.2))
@@ -181,7 +184,7 @@ class Head:
 
     def __init__(self, spec, crown, axis, radius):
         """crown: how high the top of the skull is. axis: the middle of the body's neck at a height. radius: how far the body's skin is from it that way."""
-        raw = head(fit(spec["background"], spec["seed"])) + shift(MOODS[spec["mood"]])
+        raw = head(fit(spec["background"], spec["seed"])) + shift(MOODS[spec["mood"]] | dict(eyeBlink=RELAXED))
         # Some of the scanned people held their lips a little apart. The jaw closes until they meet.
         upper, lower = MARKS[62], MARKS[66]
         jaw = shift(dict(jawOpen=1))

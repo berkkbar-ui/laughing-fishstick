@@ -190,9 +190,10 @@ internal sealed class Stadium
         return new(c.R, c.G, c.B);
     }
 
-    // How steeply the floodlights shine down, in degrees, and their light: 6000 K, inside the 4200 to 6200 K that UEFA asks for (Stadium Lighting Guide 2023).
+    // How steeply the floodlights shine down, in degrees. Real ones have 4200 to 6200 K (UEFA Stadium Lighting Guide 2023), and the cameras are balanced to
+    // them, so that on television they are white.
     private const float FloodDrop = 44;
-    private const string FloodColor = "f1f5ff";
+    private const string FloodColor = "ffffff";
 
     private (DirectionalLight3D, DirectionalLight3D[], DirectionalLight3D, ShaderMaterial, Godot.Environment) Light()
     {

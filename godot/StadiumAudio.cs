@@ -20,11 +20,14 @@ internal sealed class StadiumAudio
     private const int Rate = 24000;
     private readonly Random noise = new(33);
     private Match match = null!;
-    private double cheer, sigh;
+    private double cheer, sigh, blowIn;
+    private int blows;
+    private System.Numerics.Vector2 blowAt;
     private float duck;
 
     public StadiumAudio(Node parent)
     {
+        Echo();
         var recording = GD.Load<AudioStreamOggVorbis>("res://Terrace.ogg");
         recording.Loop = true;
         crowd = new AudioStreamPlayer { Stream = recording, VolumeDb = -13 };
@@ -34,7 +37,7 @@ internal sealed class StadiumAudio
         net = Voice(parent, .39, 24);
         tackle = Voice(parent, .32, 50);
         clap = Voice(parent, .21, 164);
-        whistle = Voice(parent, .47, 1880);
+        whistle = Voice(parent, .55, Whistle);
         boot = Voice(parent, .17, 98);
         blast = Voice(parent, .42, 62);
         parent.AddChild(step = new AudioStreamPlayer { Stream = Sound(.06, 1175) });
@@ -43,10 +46,23 @@ internal sealed class StadiumAudio
         Stands = new(parent);
     }
 
+    // What is heard on the pitch comes back from the stands: the nearest are some 45 m from the middle, the furthest three times as far.
+    private const string Pitch = "Pitch";
+    private const float Speed = 343, Stand = 45;
+    private static void Echo()
+    {
+        if (AudioServer.GetBusIndex(Pitch) >= 0) return;
+        int bus = AudioServer.BusCount;
+        AudioServer.AddBus(bus);
+        AudioServer.SetBusName(bus, Pitch);
+        // Crowds and cloth swallow the high notes, and the open roof lets most of the rest out: how much of it stays is a guess that nobody has heard yet.
+        AudioServer.AddBusEffect(bus, new AudioEffectReverb { PredelayMsec = 1000 * 2 * Stand / Speed, PredelayFeedback = .22f, RoomSize = .82f, Damping = .72f, Hipass = .12f, Wet = .16f, Dry = 1, Spread = 1 });
+    }
+
     // As loud as it is from the camera that follows play, a little louder close by, and fainter from the far end.
     private AudioStreamPlayer3D Voice(Node parent, double duration, int hz)
     {
-        var voice = new AudioStreamPlayer3D { Stream = Sound(duration, hz), MaxPolyphony = 3, UnitSize = 60, MaxDb = 4, AttenuationFilterDb = 0 };
+        var voice = new AudioStreamPlayer3D { Stream = Sound(duration, hz), MaxPolyphony = 3, UnitSize = 60, MaxDb = 4, AttenuationFilterDb = 0, Bus = Pitch };
         parent.AddChild(voice);
         return voice;
     }
@@ -80,7 +96,7 @@ internal sealed class StadiumAudio
                 1175 => Math.Sin(2 * Math.PI * hz * t) * Math.Exp(-90 * t) * Math.Min(1, t * 900),
                 784 => (.6 * Math.Sin(2 * Math.PI * hz * t) + .4 * Math.Sin(3 * Math.PI * hz * t)) * Math.Exp(-26 * t) * Math.Min(1, t * 600),
                 98 => (.65 * Math.Sin(2 * Math.PI * (hz + 45 * Math.Exp(-40 * t)) * t) + filtered) * envelope,
-                _ => Math.Sin(2 * Math.PI * hz * t + 3 * Math.Sin(84 * t)) * envelope
+                _ => Blow(t, filtered) * envelope
             };
             short sample = (short)(Math.Clamp(value, -1, 1) * short.MaxValue);
             bytes[i * 2] = (byte)sample;
@@ -92,6 +108,22 @@ internal sealed class StadiumAudio
             MixRate = Rate,
             Data = bytes
         };
+    }
+
+    // A referee's whistle has no pea any more, but three short pipes of slightly different length, closed at one end (US patent 5086726). Each sounds with a wave
+    // four times as long as it is, and together they beat, which makes the trill. 24 to 27 mm fit into such a whistle.
+    private const int Whistle = 3300;
+    private static readonly double[] Pipes = [.0268, .0255, .0243];
+    private static double Blow(double t, double breath)
+    {
+        // The pressure of the breath takes some 30 ms to build up, and the note rises with it.
+        double sum = 0, rise = 1 - .04 * Math.Exp(-t / .012);
+        foreach (double length in Pipes)
+        {
+            double turns = Speed / (4 * length) * rise * t;
+            sum += Math.Sin(2 * Math.PI * turns) + .12 * Math.Sin(6 * Math.PI * turns);
+        }
+        return .27 * sum + .10 * breath;
     }
 
     // The cursor of a menu has moved, or something was chosen.
@@ -107,6 +139,7 @@ internal sealed class StadiumAudio
     {
         Stands.Load(known, fixture);
         cheer = sigh = 0;
+        blows = 0;
         match.Contacted += Strike;
         known.Happened += Hear;
         this.match = match;
@@ -146,7 +179,10 @@ internal sealed class StadiumAudio
                 sigh = 1.6;
                 break;
             case Moment.Foul or Moment.Offside or Moment.Penalty or Moment.KickOff or Moment.HalfTime or Moment.FullTime:
-                Play(whistle, match.Ball.P, 1.7f);
+                // Once for a stop, twice for the break and three times for the end.
+                blows = e.Kind == Moment.FullTime ? 3 : e.Kind == Moment.HalfTime ? 2 : 1;
+                blowIn = 0;
+                blowAt = match.Ball.P;
                 break;
         }
     }
@@ -216,6 +252,11 @@ internal sealed class StadiumAudio
         duck = Mathf.MoveToward(duck, speaking ? 1 : 0, (float)dt * 4);
         Stands.Level = Crowd * (1 - .3f * duck);
         Stands.Update((float)dt, pressure, playing);
+        if (blows > 0 && (blowIn -= dt) <= 0)
+        {
+            Play(whistle, blowAt, 1.7f);
+            (blows, blowIn) = (blows - 1, .75);
+        }
         cheer = Math.Max(0, cheer - dt);
         sigh = Math.Max(0, sigh - dt);
         float excitement = (float)Math.Max(Math.Min(1, cheer * .5), .55 * Math.Min(1, sigh));

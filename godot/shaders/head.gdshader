@@ -52,7 +52,7 @@ void fragment() {
 	// A shaved head has stubble and a shadow instead of hair.
 	float long_ = step(.7, crop);
 	// COLOR.r is how full it stands: a barber fades the sides.
-	float scalp = smoothstep(.0, mix(1., .75, long_), m.r) * mix(.75 + .5 * tuft.b, 1., long_) * crop * COLOR.r, cropped = mix(grown(tuft.g, scalp, middling * .6 * long_), grown(mix(fine.r, fine.g, long_), scalp, 1.), near);
+	float scalp = smoothstep(.0, mix(1., .75, long_), m.r) * crop * COLOR.r, cropped = mix(grown(tuft.g, scalp, middling * .6 * long_), grown(mix(fine.r, fine.g, long_), scalp, 1.), near);
 	// A beard is fine, short hairs over their own soft shadow. The thinner it is, the wider it runs out.
 	float grows = mix(textureLod(masks, UV, 4.6).g, m.g, smoothstep(.25, .55, beard));
 	float stubble = grows * beard * (goatee ? smoothstep(.125, .095, abs(UV.x - .5)) : 1.), whiskers = mix(grown(tuft.r, stubble, middling * .7), grown(fine.r, stubble, 1.), near);

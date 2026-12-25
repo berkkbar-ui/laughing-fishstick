@@ -19,14 +19,14 @@ OUT = Path(__file__).resolve().parents[2] / "godot" / "textures"
 WIDTH, HEIGHT, CELL = 1.05, 2.1, (128, 256)
 CLOTHES = human.PACK / "clothes"
 PEOPLE = [
-    dict(sex="male", build=(.5, .55, .55, .6), race=dict(caucasian=1), suit="male_casualsuit01", hair="short03", skin=0, tint=(.05, .03, .02)),
-    dict(sex="female", build=(.4, .5, .5, .7), race=dict(caucasian=1), suit="female_casualsuit02", shorts=True, hair="long01", skin=0, tint=(.25, .13, .05)),
-    dict(sex="male", build=(.5, .72, .5, .5), race=dict(african=1), suit="male_casualsuit04", hair=None, skin=4, tint=(.02, .015, .01)),
-    dict(sex="male", build=(.5, .45, .6, .6), race=dict(asian=1), suit="male_casualsuit03", hair="short02", skin=1, tint=(.02, .015, .012)),
-    dict(sex="female", build=(.4, .55, .45, .6), race=dict(african=.7, asian=.3), suit="female_casualsuit01", hair="ponytail01", skin=3, tint=(.03, .02, .015)),
-    dict(sex="male", build=(.45, .8, .55, .4), race=dict(caucasian=1), suit="male_casualsuit06", hair="short01", skin=0, tint=(.22, .2, .18)),
-    dict(sex="male", build=(.55, .5, .5, .6), race=dict(caucasian=.6, african=.4), suit="male_casualsuit02", hair="short04", skin=2, tint=(.04, .025, .015)),
-    dict(sex="female", build=(.4, .48, .5, .6), race=dict(caucasian=.8, asian=.2), suit="female_casualsuit01", hair="bob01", skin=1, tint=(.12, .06, .03)),
+    dict(sex="male", build=(.5, .55, .55, .6), race=dict(caucasian=1), suit="male_casualsuit01", hair="short03", skin="young_caucasian_male", tint=(.05, .03, .02)),
+    dict(sex="female", build=(.4, .5, .5, .7), race=dict(caucasian=1), suit="female_casualsuit02", shorts=True, hair="long01", skin="young_caucasian_male", tint=(.25, .13, .05)),
+    dict(sex="male", build=(.5, .72, .5, .5), race=dict(african=1), suit="male_casualsuit04", hair=None, skin="young_african_male", tint=(.02, .015, .01)),
+    dict(sex="male", build=(.5, .45, .6, .6), race=dict(asian=1), suit="male_casualsuit03", hair="short02", skin="young_asian_male", tint=(.02, .015, .012)),
+    dict(sex="female", build=(.4, .55, .45, .6), race=dict(african=.7, asian=.3), suit="female_casualsuit01", hair="ponytail01", skin="young_african_male", tint=(.03, .02, .015)),
+    dict(sex="male", build=(.45, .8, .55, .4), race=dict(caucasian=1), suit="male_casualsuit06", hair="short01", skin="young_caucasian_male", tint=(.22, .2, .18)),
+    dict(sex="male", build=(.55, .5, .5, .6), race=dict(caucasian=.6, african=.4), suit="male_casualsuit02", hair="short04", skin="middleage_asian_male", tint=(.04, .025, .015)),
+    dict(sex="female", build=(.4, .48, .5, .6), race=dict(caucasian=.8, asian=.2), suit="female_casualsuit01", hair="bob01", skin="young_asian_male", tint=(.12, .06, .03)),
 ]
 
 
@@ -162,7 +162,7 @@ def person(k):
         bare |= centre[:, 2] < p["Hips"][2] - .16
     faces, uv = footballer.pick(base.faces, base.face_uv, base.uv, [i for i, b in zip(body, bare) if b])
     shoes = human.Fitted(CLOTHES / "shoes04" / "shoes04.mhclo")
-    pieces = [("skin", v, w, faces, uv, material("skin", OUT / f"skin{spec['skin']}.jpg")),
+    pieces = [("skin", v, w, faces, uv, material("skin", next((human.PACK / "skins" / spec["skin"]).glob("*.png")))),
               ("clothes", cloth_v, cloth_w, suit.obj.faces, footballer.pick(suit.obj.faces, suit.obj.face_uv, suit.obj.uv, range(len(suit.obj.faces)))[1], [top, legs]),
               ("shoes", game(shoes.place(raw)), shoes.carry(w), shoes.obj.faces, None, material("shoes", colour=(.05, .05, .055)))]
     if spec["hair"]:

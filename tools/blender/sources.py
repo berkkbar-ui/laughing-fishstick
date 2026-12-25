@@ -1,4 +1,4 @@
-"""Downloads what the asset scripts read into build/sources: about 450 MB, once.
+"""Downloads what the asset scripts read into build/sources: about 600 MB, once.
 
     python sources.py
 
@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MPFB = "30c159e4632ce72a6c0c6ec9650987cf432608cc"
+ICT = "da5f95a607f5e6b37755b38d3385d7f2853732e5"
 CMU = "09a07f54f3bbb58797325f009282d0b2048a2871"
 PACK = ("https://github.com/Makehuman-2/MH2_Asset_Repository_CCO/releases/download/CC0/legacy-mh_system_CC0.zip",
         "d38970b0a2a06dbcb2d3f55aa3d673c45bc88e7bd1f4afa0368a0782938d55bc")
@@ -49,6 +50,16 @@ def body(folder):
                 tar.extract(member, folder, filter="data")
 
 
+def scans(folder):
+    """ICT-FaceKit: the statistical model of scanned heads."""
+    inside = f"ICT-FaceKit-{ICT}/FaceXModel/"
+    with tarfile.open(fileobj=io.BytesIO(fetch(f"https://codeload.github.com/USC-ICT/ICT-FaceKit/tar.gz/{ICT}"))) as tar:
+        for member in tar.getmembers():
+            if member.isfile() and member.name.startswith(inside):
+                member.name = member.name[len(inside):]
+                tar.extract(member, folder, filter="data")
+
+
 def pack(folder):
     """MakeHuman's own skins, eyes, hair and clothes."""
     data = fetch(PACK[0])
@@ -69,4 +80,5 @@ if __name__ == "__main__":
     home = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "build" / "sources"
     fill(home / "mpfb", body)
     fill(home / "makehuman", pack)
+    fill(home / "ict", scans)
     fill(home / "cmu", takes)

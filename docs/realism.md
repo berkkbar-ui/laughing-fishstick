@@ -52,7 +52,7 @@ Light passes the epidermis, whose melanin absorbs it (1.3 to 6 % of its volume i
 ## Television
 - 42 cameras at the World Cup of 2022, eight of them for slow and four for very slow motion [4] [19]. The director of its final wants fewer cuts away from the main camera, because
   the picture is sharp enough to see the players, and often one slow replay is enough [20]. Ours cuts only when play stops.
-- Floodlights: 4200 to 6200 K [21]. Ours are 6000 K.
+- Floodlights: 4200 to 6200 K [21], and the cameras are balanced to them. Ours are white for that reason; they were bluish.
 
 ## What could not be found
 How FIFA 18's ordinary players look close up, in numbers: only words. Lengths and order of FIFA 18's replays. Measured spectra of referees' whistles. A free recording of a boot

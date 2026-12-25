@@ -548,7 +548,7 @@ internal sealed class Stills : Checks
 }
 
 // --film=MOVE[:N],MOVE[:N]...: every picture of the Nth such move of a CPU match, saved to the user data folder as film-MOVE-N-0001.png and so on.
-// MOVE is a kick (pass, through, loft, cross, shot, clear), power (a power shot), header, save, dive, catch (in a dive), chest, block, stab, slide, duel, fall, stumble, cheer, touch, start, stop, turn, run or a tick.
+// MOVE is a kick (pass, through, loft, cross, shot, clear), power (a power shot), header, save, dive, catch (in a dive), chest, block, stab, slide, duel, fall, stumble, cheer, goal, touch, start, stop, turn, run or a tick.
 // Or else one of the kicks that somebody at the keyboard takes, with everything on the screen: freekick, penalty or powershot.
 // --fps=30, 60 or 120 (60)     --from=side, front, back or television (side)     --before=1.0 --after=1.2 seconds     --alone hides everybody else     --seed, --clubs, --hour as for --stills
 internal sealed class Film : Checks
@@ -688,6 +688,7 @@ internal sealed class Film : Checks
             "fall" => b.Fall < .004f,
             "stumble" => b.Stumble < .004f,
             "cheer" => b.Cheer >= 0 && just.Cheer < 0,
+            "goal" => i == 0 && Game.match.State == Phase.Goal && Game.match.Break == Match.GoalBreak,
             "touch" => b.Tap < .004f && b.TouchKind == 3,
             "start" => b.Speed > 3 && just.Speed <= 3 && old.Speed < .8f,
             "stop" => b.Speed < 1 && just.Speed >= 1 && old.Speed > 4,
@@ -716,7 +717,7 @@ internal sealed class Film : Checks
         for (int i = 0; i < 120 / fps; i++) Game.Step(Hands(), null);
         Game.Picture(1f / fps, 0);
         saved++;
-        Game.hud.Shown = take.Played;
+        Game.hud.Shown = take.Played || from == "television";
         if (from == "television" || take.Played && take.Name != "powershot") return;
         if (take.Played) (take.Who, take.Spot, take.Ahead) = (9, Game.cast.People[9].Position, Vector3.Right);
         // A camera on the grass that follows the player only by turning, so that a sliding foot shows. It runs along with a staged shot.

@@ -35,7 +35,7 @@ void fragment() {
 	float cover = mix(mix(one.w, four.w, smoothstep(.35, 1., fine)), dense * .85, smoothstep(1.4, 4., fine));
 	vec3 h = mix(one.xyz, four.xyz, smoothstep(.35, 1., fine));
 	// Fewer strands towards the hairline.
-	cover *= step(h.z, smoothstep(.45, .90, 1. - UV2.y) * 1.1 - .02);
+	cover *= step(h.z, smoothstep(-.15, .40, 1. - UV2.y) * 1.1 - .02);
 	ALPHA = clamp(cover, 0., 1.);
 	ALPHA_SCISSOR_THRESHOLD = .42;
 	ALPHA_ANTIALIASING_EDGE = .3;
