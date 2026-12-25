@@ -91,6 +91,8 @@ internal sealed class Smoke : Checks
     public Smoke(Game game) : base(game)
     {
         game.audio.Stop();
+        // From the first page to a match in two presses.
+        game.menu.Input(Key.Enter, JoyButton.Invalid);
         game.menu.Input(Key.Enter, JoyButton.Invalid);
         if (game.stage != Game.Stage.Intro) throw new InvalidOperationException("Kick off does not start the match");
         game.Enter(Game.Stage.Live);
@@ -329,7 +331,13 @@ internal sealed class Stills : Checks
         friend.Ready = true;
         online.Room!.Say(true);
         while (online.Line == null) Pass(1);
-        for (int i = 0; i < 200000 && Game.stage != Game.Stage.Result; i++) { friend.Tick(); Game.Advance(online.Line, default); }
+        Game.tape.Foresight.Blind = true;
+        for (int i = 0; i < 200000 && Game.stage != Game.Stage.Result; i++)
+        {
+            friend.Tick();
+            Game.Advance(online.Line, default);
+            if (i % 60 == 0) Game.Picture(.5f, 0);
+        }
         friend.Again(false);
         for (int i = 0; i < 60; i++) { friend.Tick(); Game.Advance(online.Line, default); }
     }
@@ -408,6 +416,8 @@ internal sealed class Stills : Checks
 
     private void Show(string view, int tick)
     {
+        // In the menus everything has had time to move to its place, and elsewhere they are gone.
+        Game.menu.Refresh(1);
         if (view is "model" or "head" or "profile" or "joy" or "rear" or "legs" or "hands")
         {
             Game.hud.Shown = false;
@@ -423,9 +433,7 @@ internal sealed class Stills : Checks
             return;
         }
         if (view == "intro") Game.StageTime = tick / 100.0;
-        // In the menus everything has had time to move to its place.
         bool menu = Game.stage == Game.Stage.Menu;
-        if (menu) Game.menu.Refresh(1);
         if (view is not "pause") Game.Picture(menu ? 1 : view == "intro" ? 0 : 1e-5f, 0);
         if (view is not ("body" or "face" or "back" or "side" or "keeper" or "someone"))
         {
