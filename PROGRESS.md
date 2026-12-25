@@ -11,13 +11,15 @@ Written so that a fresh session can go on from this file and AGENTS.md alone. Ta
 - Squads are edited only while a match is set up (Kick Off, or the break online), never from the main menu, and are kept for the club.
 - Commit and push working steps often. **Never run a git command that can discard changes without committing first.**
 - Do not publish until 0.4.0 is finished and the final build has passed everything. Then it may go out as a beta: the public repository and its token are there and checked.
-- **Faces (20:50 UTC, replaces everything before):** go back to the **soft head shapes of commit 9fac439** and keep the new hair. No quarter back towards the bones.
-  Slimmer lower face for all: narrower jaw, less flat cheek, a softer line down to the chin. Eyes slightly bigger and more open, less shadow above them, awake and friendly,
-  not staring. Brows keep thickness and hair colour, but softer and flatter, nobody angry. Different mouths: smaller, thinner, wider, fuller, relaxed, corners slightly up.
-  Skin: fine pores, redder cheeks, nose and ears, small changes of colour, less wax, visible from the replay camera too. A light natural expression, different per player.
-  The shaved head no swimming cap, the jaws not all leaning to one side. No asset of EA, no copy of one real face, reference pictures never in the repository.
-  **First four players**, three versions of each side by side (soft, now, new), from a slight angle and in a replay view. "Does he look like a living, good-looking 23 year
-  old, or like a statue?" The other eight only when the answer is clear.
+- **Faces (21:10 UTC, replaces everything before):** soft (9fac439) and now (b5ecda9) both still look like mannequins. From soft: the rounder face, bigger eyes, friendlier
+  brows and freckles. From now: hair, fades, hairline and beard. New besides:
+  eyes, nose and mouth a bit larger, the side of the face narrower, jaw and ear closer to the front (compare the **three-quarter view** with FIFA 21); a soft cheekbone, a
+  gentle fold beside nose and mouth, pores and redness instead of one flat cheek; lips that blend into the skin, of different sizes; no hard edge of colour from the ear to
+  the jaw (face 0); a small natural expression for each; brows soft and flat, nobody angry; the shaved head no swimming cap; jaws not all leaning to one side.
+  Nobody rugged. No asset of EA, no copy of one real face, reference pictures never in the repository.
+  **First four players (6, 1, 0, 9): soft, now and new of all four in one picture, in the test view and in the match, judged in the light of the stadium.** "Does he look like
+  a living, good-looking 23 year old, or like a statue?" The other eight only when the answer is clear.
+- The game can hang when it is closed while the renderer still compiles (seen with `--stills`): to be mended before the release.
 - **M1 in this order, with Godot 4.8:** vibration of the controller for shots, tackles, the post and goals, with a setting to turn it off; bounced light; contact shadows under feet
   and ball; the stadium in the reflections of ball and boots; calmer edges on hair, nets and lines (TAA or FSR 2, no trail behind the ball); sound from where it happens;
   light beams and haze at night. Add what else brings it closer to FIFA 18, leave out what does not, blurs the ball or costs too much, and say why. Expensive ones only on High,
