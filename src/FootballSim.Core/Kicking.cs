@@ -286,7 +286,7 @@ namespace FootballSim
         // How cleanly he can strike the ball here. What he makes of it depends on the kind of kick.
         float Composed(Player p, Kick kind)
         {
-            float pressure = Max(0, 1 - Space(p.Team, p.P) / 4), execution = p.KickHuman ? 1 : .8f + .1f * Level[p.Team];
+            float pressure = Max(0, 1 - Space(p.Team, p.P) / 4), execution = p.KickHuman ? 1 : .8f + .1f * Grade(p.Team);
             bool weak = p.KickFoot != p.Foot && kind is not (Kick.Header or Kick.Throw);
             return execution * p.Balance * (weak ? .78f + .22f * p.WeakFoot : 1)
                 * (1 - (.34f - .25f * p.Is(Stat.Composure)) * pressure) * (kind == Kick.Volley ? .86f : kind == Kick.Header ? .82f : 1)
@@ -331,7 +331,7 @@ namespace FootballSim
             float aim = ShotAim(p, kind, toGoal, distance);
             // From long range a shot at full pace gives accuracy away: about one in three is on target from 25 m.
             float beyond = Max(0, distance - 16), spread = (1.88f + distance * .188f + .033f * beyond * beyond) * (1.65f - composure) * (1 - .12f * eye)
-                * (human ? .43f : Level[t] switch { 0 => .8f, 1 => .62f, 2 => .5f, _ => .43f });
+                * (human ? .43f : Level[t] switch { 0 => .75f, 1 => .62f, 2 => .5f, _ => .43f });
             float error = Math.Clamp((Rand() + Rand() + Rand() - 1.5f) * 2 * spread, -Post * 2.2f, Post * 2.2f);
             error *= Min(1.3f, distance / Max(1, Abs(toGoal.X)));
             float power = human ? p.KickPower : Math.Clamp(.45f + .3f * composure + Max(0, distance - 14) * .02f, 0, 1);

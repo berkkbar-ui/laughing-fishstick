@@ -77,28 +77,30 @@ namespace FootballSim
                 Gather(p, speed);
                 return;
             }
-            bool fresh = Last != p.Id, shot = shooter >= 0, struck = TooSoon(p);
+            bool fresh = Last != p.Id, struck = TooSoon(p);
+            // Hit hard past him, a shot or an opponent's cross.
+            bool shot = shooter >= 0 || passer >= 0 && passer / 11 != t && Players[passer].KickKind == Kick.Cross;
             if (passer >= 0 && passer != p.Id && passer / 11 == t) stats.Completed++;
             else if (passer >= 0 && passer / 11 != t) stats.Interceptions++;
             Last = p.Id;
             Receiver = passer = shooter = -1;
             p.LastAction = Tick;
             // Time on the ball: a receiver in space settles and looks up before choosing; a pressed one acts quickly.
-            if (fresh) p.Decision = Tick + (human ? 0 : (int)((14 + 10 * (3 - Level[t]) + Rand() * 22) * (1 - .15f * p.Is(Stat.Reactions)) + Math.Min(Space(t, p.P), 8) * 7));
+            if (fresh) p.Decision = Tick + (human ? 0 : (int)((14 + 10 * (3 - Grade(t)) + Rand() * 22) * (1 - .15f * p.Is(Stat.Reactions)) + Math.Min(Space(t, p.P), 8) * 7));
             if (fresh && (struck && speed > 6 || speed > (shot ? 12 : 18))) Block(p, shot);
             else if (Ball.H > 1.55f) NodOn(p, speed);
             else Cushion(p, cmd, human, speed);
         }
 
-        // A fast ball into a body is a block, not a controlled touch. A shot is often only deflected and runs on.
+        // A fast ball into a body is a block, not a controlled touch. A shot or a cross often only glances off him and runs on.
         void Block(Player p, bool shot)
         {
             p.Contact = Touch.Block;
             p.Cooldown = 22;
             Teams[p.Team].Blocks++;
-            if (shot && Rand() < .6f)
+            if (shot && Rand() < .75f)
             {
-                Ball.Velocity = Rotate(Ball.Velocity, (Rand() < .5f ? -1 : 1) * (.65f + .8f * Rand())) * (.4f + .25f * Rand());
+                Ball.Velocity = Rotate(Ball.Velocity, (Rand() < .5f ? -1 : 1) * (.4f + 1.05f * Rand())) * (.4f + .25f * Rand());
                 Ball.Lift = 1 + Rand() * 4;
                 return;
             }
@@ -106,13 +108,13 @@ namespace FootballSim
             Ball.Lift = Rand() * 3;
         }
 
-        // Unplanned header: nod it on toward the attacking direction or away from goal.
+        // Unplanned header: nod it on toward the attacking direction or away from goal. It keeps some of the way it came.
         void NodOn(Player p, float speed)
         {
             p.Contact = Touch.Header;
             p.Cooldown = 30;
             V away = Unit(new V(Direction(p.Team) * 2, (Rand() - .5f) * 2));
-            Ball.Velocity = away * Math.Clamp(speed * .5f + 4, 6, 12);
+            Ball.Velocity = away * Math.Clamp(speed * .35f + 3.5f, 5, 10) + Ball.Velocity * .4f;
             Ball.Lift = 2 + Rand() * 2;
         }
 

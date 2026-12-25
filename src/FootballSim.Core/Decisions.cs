@@ -25,6 +25,7 @@ namespace FootballSim
                 V meet = Intercept(p, out float when, p.Id == Receiver && through && attack ? Direction(p.Team) : 0);
                 V to = meet - p.P;
                 c = Go(p, to, default, Len(to) > 2.5f || when > .6f || !attack, 16);
+                if (!pending && !attack) ClearBox(p, ref c);
                 if (!pending && (!attack || p.Id != Receiver)) return c;
             }
             if (pending)
@@ -36,22 +37,28 @@ namespace FootballSim
             if (p.Keeper) return c;
             if (attack) return Carrier < 0 && Receiver == p.Id ? MeetCross(p, c) : c;
             if (Carrier >= 0) return p.Cooldown <= 0 && p.Slide == 0 ? Challenge(p, c, Players[Carrier]) : c;
-            if (ClearAir(p, ref c)) return c;
-            return chasing ? ChaseDown(p, c) : c;
+            if (!ClearBox(p, ref c) && chasing) return ChaseDown(p, c);
+            return c;
         }
 
-        // A high ball coming down in his own box is headed away, by whoever can get to it.
-        bool ClearAir(Player p, ref Command c)
+        // A high ball coming down in his own box is headed away, by whoever can get to it. A low one is struck away first time when an
+        // opponent is there too.
+        bool ClearBox(Player p, ref Command c)
         {
-            if (p.Cooldown > 0 || p.Slide > 0 || Ball.H <= .5f && Ball.Lift <= 1 || Tick - Players[Last].LastAction < Reflex) return false;
+            bool high = Ball.H > .5f || Ball.Lift > 1;
+            if (p.Cooldown > 0 || p.Slide > 0 || !high && Len(Ball.Velocity) < 8 || Tick - Players[Last].LastAction < Reflex) return false;
             int dir = Direction(p.Team);
             if (Dist(Ball.P + Ball.Velocity * .3f, p.P) > 4.5f) return false;
-            var arrive = Ball.After(36);
-            if (!InBox(arrive.P, -dir) || arrive.H is < 1 or > 4 || Dist(arrive.P, p.P) > 3) return false;
+            var arrive = Ball.After(high ? 36 : 22);
+            float space = Space(p.Team, arrive.P);
+            if (!InBox(arrive.P, -dir) || (high ? arrive.H is < 1 or > 4 : space > 2.2f) || Dist(arrive.P, p.P) > (high ? 3 : 1.8f)) return false;
             c.Action = Act.Loft;
             p.PlanTarget = -1;
-            // Away from the middle, back towards the side it came from unless that is where the danger is.
-            p.PlanDest = p.P + new V(dir * 20, p.P.Y >= 0 ? 11 : -11);
+            // Away from the middle, back towards the side it came from unless that is where the danger is. Pressed beside his goal and with his
+            // back to the pitch he can only put it behind.
+            float side = p.P.Y >= 0 ? 1 : -1;
+            bool behind = space < 2.2f && p.Face.X * dir < -.1f && Abs(arrive.P.Y) > Post + 1 && arrive.P.X * dir < -End + 12;
+            p.PlanDest = behind ? new V(-dir * (End + 9), p.P.Y + side * 5) : p.P + new V(dir * 20, side * 11);
             p.PlanAct = Act.Loft;
             p.PlanPower = .7f;
             return true;
@@ -104,13 +111,13 @@ namespace FootballSim
             // From behind in his own box he stays on his feet: a mistimed tackle there is a penalty.
             if (InBox(carrier.P, Direction(carrier.Team)) && V.Dot(p.Face, carrier.Face) > .1f) return c;
             // The long backswing of a power shot leaves the ball to whoever sees it in time and is close enough.
-            if (carrier.Kicking(Tick) && carrier.KickKind == Kick.Shot && carrier.KickStyle == Style.Power && Tick - carrier.KickStart > 26 - 4 * Level[p.Team] && toBall < 3.5f)
+            if (carrier.Kicking(Tick) && carrier.KickKind == Kick.Shot && carrier.KickStyle == Style.Power && Tick - carrier.KickStart > 26 - 4 * Grade(p.Team) && toBall < 3.5f)
             {
                 (c.Move, c.Jockey, c.Sprint) = (Unit(bp - p.P), false, true);
                 if (Dist(p.P + p.Velocity * soon, bp) < 1.15f && carrier.KickStrike - Tick > Lunge) (c.Action, c.Sprint) = (Act.Tackle, false);
                 return c;
             }
-            float rate = (.0025f + .0015f * Level[p.Team]) * (1 + .7f * p.Is(Stat.Aggression));
+            float rate = (.0025f + .0015f * Grade(p.Team)) * (1 + .7f * p.Is(Stat.Aggression));
             if ((chasing || p.Id == sides[p.Team].Cover) && Dist(p.P + p.Velocity * soon, bp) < 1.2f
                 && (exposed > .6f || carrier.Shield < .2f && V.Dot(p.P - carrier.P, carrier.Face) > .3f)
                 && Rand() < rate * (exposed > .8f ? 6 : 1))
@@ -119,12 +126,12 @@ namespace FootballSim
                 c.Sprint = false;
                 return c;
             }
-            if (Smothers(p, carrier, out V across) && Rand() < .1f + .05f * Level[p.Team] + .06f * p.Is(Stat.Aggression)) return Lunging(p, c, across);
+            if (Smothers(p, carrier, out V across) && Rand() < .1f + .05f * Grade(p.Team) + .06f * p.Is(Stat.Aggression)) return Lunging(p, c, across);
             // Last-ditch slide: only when the boot will reach the ball's predicted position before the carrier's next touch.
             if (Len(p.Velocity) > 4 && toBall is > 1.8f and < 6f && (exposed > .75f || carrier.TouchKind == 2 && exposed > .6f) && Slide(p, out V aim))
             {
                 bool danger = carrier.P.X * Direction(carrier.Team) > 15 || V.Dot(carrier.P - p.P, new V(-Direction(p.Team), 0)) > 0;
-                if (danger && Rand() < .36f + .12f * Level[p.Team] + .1f * p.Is(Stat.Aggression)) return Lunging(p, c, aim);
+                if (danger && Rand() < .36f + .12f * Grade(p.Team) + .1f * p.Is(Stat.Aggression)) return Lunging(p, c, aim);
             }
             return c;
         }
@@ -240,7 +247,7 @@ namespace FootballSim
         }
 
         // Judgement varies from choice to choice, less at higher difficulty.
-        float Jitter(int team) => 1 + (.12f * (3 - Level[team]) + .06f) * (Rand() - .5f);
+        float Jitter(int team) => 1 + Max(.02f, .12f * (3 - Grade(team)) + .06f) * (Rand() - .5f);
 
         // The CPU carrier compares shooting, passing, crossing and dribbling by the value each is likely to produce.
         Command Carry(Player p, Command c)
@@ -272,7 +279,7 @@ namespace FootballSim
             p.PlanAct = plan.Action;
             p.PlanPower = plan.Power;
             giveGo = plan.Action == Act.Pass && plan.Target >= 0 && Ball.P.X * Direction(p.Team) > 10 && Rand() < .3f ? p.Id : -1;
-            p.Decision = Tick + 8 + 5 * (3 - Level[p.Team]) + (int)(Rand() * 6);
+            p.Decision = Tick + 8 + (int)(5 * (3 - Grade(p.Team)) + Rand() * 6);
             if (plan.Action == Act.None)
             {
                 p.Target = plan.Point;
@@ -328,7 +335,7 @@ namespace FootballSim
                 near = d;
                 foe = o;
             }
-            if (foe == null || Rand() > .12f + .07f * Level[p.Team] + .05f * p.Is(Stat.Dribbling) + (p.Has(Talent.Showman) ? .12f : 0)) return;
+            if (foe == null || Rand() > .12f + .07f * Grade(p.Team) + .05f * p.Is(Stat.Dribbling) + (p.Has(Talent.Showman) ? .12f : 0)) return;
             V gap = Unit(foe.P - p.P), forward = new V(Direction(p.Team), 0);
             float ahead = V.Dot(gap, p.Face);
             if (ahead > .55f && near > 1.1f)

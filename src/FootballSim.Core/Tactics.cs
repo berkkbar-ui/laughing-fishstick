@@ -53,7 +53,7 @@ namespace FootballSim
         static bool Plays(Player p, Role role) => p.Role == role && p.Strange < .5f;
 
         // How gladly a man runs in behind, in metres of open space he would forgo for it.
-        static float Eager(Player p) => 1.7f * p.Is(Stat.Movement) - 4 * p.Strange + (p.Strange >= .5f ? 0 : p.Role switch
+        static float Eager(Player p) => 2.1f * p.Is(Stat.Movement) - 4 * p.Strange + (p.Strange >= .5f ? 0 : p.Role switch
         {
             Role.Runner => 2.5f, Role.Attacks or Role.CutsInside => 1, Role.TracksBack => -1.5f, Role.Target or Role.Link => -3, _ => 0
         });
@@ -97,7 +97,7 @@ namespace FootballSim
                     sides[team].Cover = i;
                 }
             }
-            if (Carrier < 0 && !Dead && Receiver >= 0 && Receiver / 11 != team && Tick - Players[Last].LastAction >= 28 - 5 * Level[team]) StepIn(team);
+            if (Carrier < 0 && !Dead && Receiver >= 0 && Receiver / 11 != team && Tick - Players[Last].LastAction >= 28 - 5 * Grade(team)) StepIn(team);
         }
 
         // Reading a pass: the defender who can get to its path before the receiver does steps in and goes for it.
@@ -142,7 +142,7 @@ namespace FootballSim
                 if (Players[i].RunUntil > Tick) runners++;
             bool breaking = Breaking(team);
             if (runners >= (breaking || sides[team].Mentality > 0 ? 3 : 2) || bx <= -30 || V.Dot(carrier.Face, new V(dir, 0)) <= .2f
-                || Tick < sides[team].NextRun || Rand() >= (.32f + .06f * Level[team]) * (breaking ? 2 : 1)) return;
+                || Tick < sides[team].NextRun || Rand() >= (.32f + .06f * Grade(team)) * (breaking ? 2 : 1)) return;
             Player? runner = null;
             float bestGap = 3, across = 0;
             for (int i = team * 11 + 1; i < team * 11 + 11; i++)
@@ -327,7 +327,7 @@ namespace FootballSim
             float w = Bursting(mark) ? .84f : own < -30 ? .8f : own < -10 ? .7f : .4f;
             w += .24f * p.Is(Stat.Marking) - .35f * p.Strange + (Plays(p, Role.StepsOut) ? .15f : 0);
             if (Dist(mark.P, b) > 30) w *= .4f;
-            return Lerp(zone, goalSide, Math.Clamp(w + .04f * (Level[team] - 2), 0, .9f));
+            return Lerp(zone, goalSide, Math.Clamp(w + .04f * (Grade(team) - 2), 0, .9f));
         }
 
         // Running in behind, by plan or by pace toward the other goal.

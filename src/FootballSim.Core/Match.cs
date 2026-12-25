@@ -81,6 +81,10 @@ namespace FootballSim
         // CPU difficulty per team: 0 Beginner, 1 Amateur, 2 Professional (baseline), 3 World Class.
         // Decision tempo, reading of the game, execution and keeper reactions change; physical attributes do not.
         public int[] Level = { 2, 2 };
+        // How much a level counts for where it acts by degrees: reactions, judgement and daring. The steps are chosen so that each level scores about
+        // as much more against the one below it (Lab -- play 2400 240 HIGHER LOWER).
+        static readonly float[] Grades = { .3f, 1, 2, 3.6f };
+        float Grade(int team) => Grades[Level[team]];
         uint seed;
         public int Tick, Period, Clock, Added, Last, Receiver = -1;
         public int Direction(int team) => (team + Period) % 2 == 0 ? 1 : -1;
@@ -116,7 +120,7 @@ namespace FootballSim
         // For a few seconds after winning the ball a team breaks forward, and after losing it high up a team hunts to win it back.
         bool Breaking(int team) => holders == team && Tick - turnover < (sides[team].Plan switch { Call.Counter => 960, Call.Possession => 240, _ => 600 }) && Ball.P.X * Direction(team) < 25;
         bool Hunting(int team) => holders != team && (InForce(team, Call.Hunt) || sides[team].Plan == Call.Pressure && Ball.P.X * Direction(team) > -10
-            || Level[team] > 0 && Tick - turnover < (420 + 60 * Level[team]) * (sides[team].Plan == Call.Counter ? .5f : 1) && Ball.P.X * Direction(team) > -5);
+            || Level[team] > 0 && Tick - turnover < (420 + 60 * Grade(team)) * (sides[team].Plan == Call.Counter ? .5f : 1) && Ball.P.X * Direction(team) > -5);
         // The tick of the latest shot strike and the team that took it (for keepers and statistics).
         int shotTick = -1000;
         public int ShotTick => shotTick;

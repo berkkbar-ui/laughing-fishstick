@@ -103,7 +103,7 @@ namespace FootballSim
                 var o = Players[i];
                 V gap = o.P - p.P;
                 if (o.SentOff || o.Keeper || gap.LengthSquared() > 7.5f || V.Dot(gap, p.TrickFrom) < -.3f) continue;
-                float chance = .43f + .14f * p.Is(Stat.Dribbling) + (p.Has(Talent.Showman) ? .15f : 0) - .1f * o.Is(Stat.Reactions) + .07f * (3 - Level[o.Team]);
+                float chance = .43f + .14f * p.Is(Stat.Dribbling) + (p.Has(Talent.Showman) ? .15f : 0) - .1f * o.Is(Stat.Reactions) + .07f * (3 - Grade(o.Team));
                 if (Rand() >= chance) continue;
                 o.FooledUntil = Tick + (int)((34 + Rand() * 22) * (1 - .15f * o.Is(Stat.Reactions)));
                 float away = Cross2(p.TrickFrom, p.TrickExit) >= 0 ? -1 : 1;

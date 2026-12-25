@@ -290,7 +290,7 @@ namespace FootballSim
         {
             keeper.DiveFor = shotTick;
             float side = Rand();
-            side = side < .08f ? 0 : side < .3f + .06f * Level[keeper.Team] + (keeper.Has(Talent.Mindreader) ? .2f : 0) ? routine.Mark.Y : Rand() < .5f ? -1 : 1;
+            side = side < .08f ? 0 : side < .3f + .06f * Grade(keeper.Team) + (keeper.Has(Talent.Mindreader) ? .2f : 0) ? routine.Mark.Y : Rand() < .5f ? -1 : 1;
             Dive(keeper, Abs(side) < .3f ? 0 : Sign(side), .3f + 1.1f * Rand());
         }
 

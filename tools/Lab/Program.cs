@@ -144,11 +144,19 @@ sealed class Tally
             if (e.Save) Count(m.Players[e.Player].Slide > 0 ? "saves diving" : "saves standing");
             else if (e.Kind == Kick.Shot) Count("shots " + m.Players[e.Player].KickStyle);
         };
-        m.Happened += e => { if (m.Period < 2) Count("incident " + e.Kind); };
+        // The last man on the ball before this tick: what a corner came off.
+        var last = m.Players[0];
+        m.Happened += e =>
+        {
+            if (m.Period > 1) return;
+            Count("incident " + e.Kind);
+            if (e.Kind == Moment.Corner) Count("corner off a " + last.Contact);
+        };
         int holder = -1;
         bool ended = false;
         while (m.State != Phase.Finished && !ended)
         {
+            last = m.Players[m.Last];
             m.Step();
             ended = m.Period == 1 && m.State == Phase.Interval;
             Count("ticks");
