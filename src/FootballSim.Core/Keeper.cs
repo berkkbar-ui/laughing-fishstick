@@ -14,9 +14,9 @@ namespace FootballSim
         // Hands stay inside these heights: rolling on the turf, and fingertips over the bar.
         const float LowHands = .15f, HighHands = 2.5f, JumpHands = 2.75f;
 
-        // Ticks from the strike to the first movement: 0.16 to 0.28 s by level, longer if he was still moving when it came.
+        // Ticks from the strike to the first movement: 0.16 to 0.29 s by level, longer if he was still moving when it came.
         // Face to face with the striker he does not wait to read it but spreads himself as the foot comes through.
-        int ReactionTicks(Player k) => (int)((Level[k.Team] switch { 0 => 33, 1 => 28, 2 => 23, _ => 18 } - 6 * k.Is(Stat.Reading) - (k.Has(Talent.Cat) && Ball.Lift < 3 ? 3 : 0))
+        int ReactionTicks(Player k) => (int)((Level[k.Team] switch { 0 => 34, 1 => 29, 2 => 24, _ => 19 } - 6 * k.Is(Stat.Reading) - (k.Has(Talent.Cat) && Ball.Lift < 3 ? 3 : 0))
             / (keeperGap < 5 ? 2 : 1) + Min(4, keeperPace) * 2);
         // The keeper's speed and his distance from the ball at the latest strike at his goal.
         float keeperPace, keeperGap;
@@ -309,7 +309,7 @@ namespace FootballSim
             }
             float side = Abs(Ball.P.Y - k.P.Y) > .1f ? Sign(Ball.P.Y - k.P.Y) : Rand() < .5f ? -1 : 1;
             // Turned round the post when he is near his line, otherwise out to the side.
-            float ahead = k.P.X * g > End - 5 && Abs(Ball.P.Y) > 1.2f && Rand() < .7f + .2f * k.Is(Stat.Parrying) ? -.7f : (.3f + .6f * Rand()) * (1 - .5f * k.Is(Stat.Parrying));
+            float ahead = k.P.X * g > End - 5 && Abs(Ball.P.Y) > 1.2f && Rand() < .6f + .2f * k.Is(Stat.Parrying) ? -.7f : (.3f + .6f * Rand()) * (1 - .5f * k.Is(Stat.Parrying));
             Ball.Velocity = Unit(new V(-g * ahead, side)) * Math.Clamp(speed * .42f, 6, 12);
             Ball.Lift = Ball.H > 1.4f ? 3.5f + Rand() : 1.5f + 2 * Rand();
         }

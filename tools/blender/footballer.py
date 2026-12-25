@@ -356,7 +356,10 @@ def build(number, fine=True):
     below_cuff = np.where(arm, np.where(centre[:, 0] < 0, below_cuff[0], below_cuff[1]), 0)        # 0 at the shoulder, 1 at the elbow
     everything = [base.faces[i] for i in body]
     outward = normals(v, everything)
-    bare = (arm & (hand < .5) & ~leg & ~np.full(len(arm), keeper)) | leg | neck
+    # The inside of the mouth has its own patch on the sheet of the base mesh.
+    lining = np.array([np.mean([base.uv[k] for k in base.face_uv[i]], 0) for i in body])
+    lining = (lining[:, 0] > .755) & (lining[:, 1] < .135) & (np.abs(centre[:, 0]) < .1)
+    bare = ((arm & (hand < .5) & ~leg & ~np.full(len(arm), keeper)) | leg | neck) & ~lining
     for slot, mask in (("Skin", bare), ("Hand", (hand >= .5) | (arm & keeper & (reach > -.05)))):
         faces, uv = pick(base.faces, base.face_uv, base.uv, chosen(mask))
         part = Part(slot, v.copy(), faces, uv, uv, w, moves={k: place(x) - v for k, x in faces_of.items()} if slot == "Skin" else None)
@@ -378,11 +381,16 @@ def build(number, fine=True):
         return part
 
     parts.append(eyes([place(human.joint(raw, side + "-eye")) for side in ("r", "l")], .01496 * size))
-    # The teeth share the material of the eyes. The shader finds them by a U above 2.
-    grin = [i for i, g in enumerate(base.groups) if g in ("helper-upper-teeth", "helper-lower-teeth")]
-    faces, _ = pick(base.faces, base.face_uv, base.uv, grin)
-    ivory = [[(3, 0)] * len(f) for f in faces]
-    parts.append(compact(Part("Eye", v.copy(), faces, ivory, ivory, w, moves={k: place(x) - v for k, x in faces_of.items()})))
+    # Teeth, tongue and the inside of the mouth share the material of the eyes. The shader knows them by a U of 3, 4 and 5. V counts the teeth
+    # from the middle outwards, from 20 for the lower ones. All of them stand 3 mm lower than in the base mesh, where the lip hides them.
+    of = lambda name: [i for i, g in enumerate(base.groups) if g == name]
+    upper = of("helper-upper-teeth")
+    arch = v[np.unique([i for f in upper for i in base.faces[f]]), 1]
+    count = np.arctan2(v[:, 0], v[:, 1] - arch.min()) * np.ptp(arch) / .0085
+    for mark, first, drop, shown in ((3, 0, .003, upper), (3, 20, .003, of("helper-lower-teeth")), (4, 0, 0, of("helper-tongue")), (5, 0, 0, chosen(lining))):
+        faces, _ = pick(base.faces, base.face_uv, base.uv, shown)
+        sheet = [[(mark, first + count[i]) for i in f] for f in faces]
+        parts.append(compact(Part("Eye", v - (0, 0, drop), faces, sheet, sheet, w, moves={k: place(x) - v for k, x in faces_of.items()})))
     asset("Brow", f"eyebrows/eyebrow{spec['brow']:03d}/eyebrow{spec['brow']:03d}.mhclo", shape=brow)
     asset("Brow", "eyelashes/eyelashes01/eyelashes01.mhclo", shape=lash)
     if spec["hair"] != "none":
@@ -435,7 +443,23 @@ def build(number, fine=True):
     trunk = np.where((column(*[b for b in rig.BONES if b.startswith(("Arm", "Biceps", "Fore", "Twist", "Hand", "Finger", "Bend"))]) < .3) & np.isin(np.arange(len(v)), np.unique(np.concatenate(everything)))
                      & (v[:, 2] > knee) & (v[:, 2] < p["Neck"][2]))[0]
     under = np.concatenate((v[trunk], below.v)), np.concatenate((w[trunk], below.w))
-    asset("Shirt", suit, top, lambda part: shirt(part, p, under, (v[skin], outward[skin]), unit, keeper))
+    collar = []
+    asset("Shirt", suit, top, lambda part: collar.append(shirt(part, p, under, (v[skin], outward[skin]), unit, keeper)))
+    # Skin just under the collar gives way and ends a little further down, so that it does not come through when the shoulders rise.
+    ring, up = collar[0]
+    bared, out, below = parts[0], normals(parts[0].v, parts[0].faces), np.zeros(len(parts[0].v))
+    for i in np.where((bared.v[:, 2] > p["Chest"][2]) & (np.abs(bared.v[:, 0]) < .16))[0]:
+        near = np.argmin(((ring - bared.v[i]) ** 2).sum(1))
+        away, aside = bared.v[i] - ring[near], ring[near] - ring.mean(0)
+        aside = aside - aside @ up * up
+        below[i] = away @ up
+        # On the shoulder the collar covers what lies outside it as well.
+        if below[i] < .010:
+            below[i] = min(below[i], -2 * (away @ aside) / np.linalg.norm(aside))
+        bared.v[i] -= out[i] * .008 * ramp(.002, -.010, below[i])
+    shown = [i for i, f in enumerate(bared.faces) if below[list(f)].max() > -.016]
+    bared.faces, bared.uv, bared.sheet = ([x[i] for i in shown] for x in (bared.faces, bared.uv, bared.sheet))
+    compact(bared)
 
     # Socks follow the lower leg, with a guard under the front and a turned band below the knee.
     low = [body[i] for i in np.where((centre[:, 2] < knee - .045) & (centre[:, 2] > p["Foot1"][2] - .025) & (hand < .2) & (np.abs(centre[:, 0]) < .4)
@@ -495,7 +519,8 @@ def build(number, fine=True):
 
 
 def shirt(part, p, under, skin, unit, keeper):
-    """Turns the jumper into a football shirt: it hangs straight from the chest and over the shorts, with a collar and turned hems."""
+    """Turns the jumper into a football shirt: it hangs straight from the chest and over the shorts, with a collar and turned hems. Returns
+    the edge of the collar and the way it stands up."""
     v, n = part.v, normals(part.v, part.faces)
     arms = [np.zeros(len(v), bool), np.zeros(len(v), bool)]
     kind = []
@@ -581,6 +606,7 @@ def shirt(part, p, under, skin, unit, keeper):
             out = q - centre
             out = out - (out @ up)[:, None] * up
             out /= np.linalg.norm(out, axis=1, keepdims=True)
+            collar = q.copy(), up
             rings = [q + out * a + up * b for a, b in ((.0030, .001), (.0032, .006), (.0005, .015), (-.0025, .0185), (-.0060, .017), (-.0075, .006))]
             border(part, loop, rings, lambda k, i: (i / len(loop), kit.COLLAR + .003 + .028 * k / 6))
         elif abs(centre[0]) > .15:
@@ -593,6 +619,7 @@ def shirt(part, p, under, skin, unit, keeper):
         else:
             out = (centre - q) * (1, 1, 0)
             hem(part, loop, out / np.linalg.norm(out, axis=1, keepdims=True), np.array([0, 0, 1.]))
+    return collar
 
 
 def around(q, p, j, long=False):

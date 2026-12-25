@@ -41,8 +41,8 @@ namespace FootballSim
             return c;
         }
 
-        // A high ball coming down in his own box is headed away, by whoever can get to it. A low one is struck away first time when an
-        // opponent is there too.
+        // A high ball coming down in his own box is headed away, by whoever can get to it. A low one is struck away first time by
+        // the nearest when an opponent is there too.
         bool ClearBox(Player p, ref Command c)
         {
             bool high = Ball.H > .5f || Ball.Lift > 1;
@@ -51,7 +51,7 @@ namespace FootballSim
             if (Dist(Ball.P + Ball.Velocity * .3f, p.P) > 4.5f) return false;
             var arrive = Ball.After(high ? 36 : 22);
             float space = Space(p.Team, arrive.P);
-            if (!InBox(arrive.P, -dir) || (high ? arrive.H is < 1 or > 4 : space > 2.2f) || Dist(arrive.P, p.P) > (high ? 3 : 1.8f)) return false;
+            if (!InBox(arrive.P, -dir) || (high ? arrive.H is < 1 or > 4 : space > 2.2f) || Dist(arrive.P, p.P) > (high ? 3 : Min(1.8f, Space(1 - p.Team, arrive.P) + .01f))) return false;
             c.Action = Act.Loft;
             p.PlanTarget = -1;
             // Away from the middle, back towards the side it came from unless that is where the danger is. Pressed beside his goal and with his

@@ -134,7 +134,10 @@ internal sealed partial class Scenarios
         GD.Print("Pictures at the breaks");
         var (views, scenes) = (new Dictionary<(Phase, Director.View), int>(), new List<Reel.Scene>());
         int shots = 0, goals = 0, mobbed = 0, stoppages = 0, faces = 0;
-        Game.Prepare(uint.Parse(Game.Option("--seed") ?? "10"));
+        // Half-time needs something to show, and there is a goal to celebrate.
+        uint seed = 10;
+        while (!Eventful(Game.fixture.Kickoff(seed))) seed++;
+        Game.Prepare(seed);
         m = Game.match;
         m.Happened += e =>
         {
@@ -174,5 +177,17 @@ internal sealed partial class Scenarios
         Check(scenes.Distinct().All(s => s.Frames.Length > Reel.After && s.Frames[^1].Ball.P != s.Frames[0].Ball.P), "each scene is a moving one");
         Check(goals > 0 && mobbed == goals, "team-mates reach the scorer before the replays");
         Check(faces * 2 >= stoppages, "most stoppages show the man concerned");
+
+        static bool Eventful(Match m)
+        {
+            int before = 0, goals = 0;
+            m.Happened += e =>
+            {
+                if (m.Period == 0 && e.Kind is Moment.Goal or Moment.Save or Moment.Miss) before++;
+                if (e.Kind == Moment.Goal && !m.OwnGoal) goals++;
+            };
+            while (m.State != Phase.Finished) m.Step(null, null);
+            return before > 0 && goals > 0;
+        }
     }
 }

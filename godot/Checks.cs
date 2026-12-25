@@ -201,7 +201,7 @@ internal sealed class Meet : Checks
 }
 
 // --stills=VIEW:TICK[,VIEW:TICK...]: pictures of a CPU match, saved to the user data folder as still-VIEW-TICK.png.
-// The views model, head and rear show one person alone, chosen by the tick: 0 to 24. --clubs=2,3 picks the clubs.
+// The views model, head, joy (the head with a cheering face) and rear show one person alone, chosen by the tick: 0 to 24. --clubs=2,3 picks the clubs.
 // --hour=0, 1 or 2 plays it in the afternoon, evening or at night. --camera=0 to 3 chooses the camera that follows play.
 //   menu, settings, keys, credits, online, pause: the menus     squad: the home squad with player TICK chosen     intro: TICK is hundredths of a second into the opening scenes
 //   live: the television picture         cam: the same without graphics
@@ -268,7 +268,7 @@ internal sealed class Stills : Checks
 
     private void Arrange(string view, int tick)
     {
-        if (view is "model" or "head" or "rear" or "legs")
+        if (view is "model" or "head" or "joy" or "rear" or "legs")
         {
             // tick is the number of the person here: 0 to 10 at home, 11 to 21 away, then the officials.
             Game.Enter(Game.Stage.Live);
@@ -330,16 +330,18 @@ internal sealed class Stills : Checks
 
     private void Show(string view, int tick)
     {
-        if (view is "model" or "head" or "rear" or "legs")
+        if (view is "model" or "head" or "joy" or "rear" or "legs")
         {
             Game.hud.Shown = false;
-            Game.director.SetFocus(view == "head" ? 1.1f : view == "legs" ? 2 : 4.2f);
+            Game.director.SetFocus(view is "head" or "joy" ? 1.1f : view == "legs" ? 2 : 4.2f);
             Game.stadium.Near(Game.director.Subject);
             var hidden = BodyFrame.Standing(new(0, 0, 300), 0) with { Hidden = true };
-            Game.cast.Stage(i => i == tick ? BodyFrame.Standing(Vector3.Zero, Mathf.Pi - .35f + (view == "rear" ? Mathf.Pi : 0)) : hidden, new(-.5f, .11f, .1f), .5f);
-            Game.camera.Position = view switch { "head" => new(0, 1.70f, 1.05f), "legs" => new(0, .75f, 2), _ => new(0, 1.15f, 4.2f) };
-            Game.camera.LookAt(new Vector3(0, view == "head" ? 1.665f : view == "legs" ? .55f : .95f, 0));
-            Game.camera.Fov = view == "head" ? 24 : 29;
+            // The scorer's face, while his arms stay out of the way.
+            float cheer = view == "joy" ? 2 : -1;
+            Game.cast.Stage(i => i == tick ? BodyFrame.Standing(Vector3.Zero, Mathf.Pi - .35f + (view == "rear" ? Mathf.Pi : 0)) with { Cheer = cheer, Speed = cheer > 0 ? 1.6f : 0 } : hidden, new(-.5f, .11f, .1f), .5f);
+            Game.camera.Position = view switch { "head" or "joy" => new(0, 1.70f, 1.05f), "legs" => new(0, .75f, 2), _ => new(0, 1.15f, 4.2f) };
+            Game.camera.LookAt(new Vector3(0, view is "head" or "joy" ? 1.665f : view == "legs" ? .55f : .95f, 0));
+            Game.camera.Fov = view is "head" or "joy" ? 24 : 29;
             return;
         }
         if (view == "intro") Game.StageTime = tick / 100.0;
