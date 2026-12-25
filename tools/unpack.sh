@@ -6,7 +6,8 @@ openssl enc -d -aes-256-cbc -pbkdf2 -pass env:EOS_SDK_TOKEN -in packages.sealed 
 case "$(uname -s)" in
   Linux) tar xzf build/packages/*-linux.tar.gz -C build/try; game="build/try/Football Kick Off/FootballKickOff.x86_64" ;;
   Darwin) ditto -x -k build/packages/*-macos.zip build/try; game="build/try/Football Kick Off.app/Contents/MacOS/Football Kick Off" ;;
-  *) unzip -q build/packages/*-windows.zip -d build/try; game="build/try/Football Kick Off/FootballKickOff.exe" ;;
+  # The runner has no unzip, but the tar of Windows itself opens zip files.
+  *) "$SYSTEMROOT/System32/tar.exe" -xf build/packages/*-windows.zip -C build/try; game="build/try/Football Kick Off/FootballKickOff.exe" ;;
 esac
 test -x "$game"
 echo "$PWD/$game"
