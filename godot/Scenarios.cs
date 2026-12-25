@@ -19,7 +19,7 @@ internal sealed class Scenarios(Game game) : Checks(game)
     public override void Frame()
     {
         Game.audio.Stop();
-        Action[] all = [Levels, Menus, Buttons, Runs, Everyone, Strikes, Skills, DeadBalls, Tackles, Header, Saves];
+        Action[] all = [Levels, Menus, Buttons, Runs, Everyone, Strikes, Skills, DeadBalls, Markers, Tackles, Header, Saves];
         foreach (var scenario in all)
             if (Game.Option("--scenarios") is "" or null || Game.Option("--scenarios")!.Split(',').Contains(scenario.Method.Name)) scenario();
         GD.Print(failures.Count == 0 ? "SCENARIOS PASSED" : $"SCENARIOS FAILED ({failures.Count})");
@@ -176,7 +176,13 @@ internal sealed class Scenarios(Game game) : Checks(game)
         Check(resumed && !Saved(), "B resumes from pause, and looking around saves nothing");
 
         menu.Open(Menu.Page.Settings);
-        for (int i = 0; i < 4; i++) Pad(JoyButton.DpadDown);
+        Point("Camera shake");
+        Pad(JoyButton.A);
+        var fresh = new Settings(home, away) { Path = path };
+        fresh.Load();
+        Check(!settings.Shake && !fresh.Shake, "the shake of the camera can be turned off, and stays off");
+        Forget();
+        Point("Crowd");
         settings.Crowd = 1;
         Pad(JoyButton.DpadRight);
         Check(menu.RowName == "Crowd" && !Saved(), "a level at its limit saves nothing");
@@ -215,7 +221,6 @@ internal sealed class Scenarios(Game game) : Checks(game)
             pad.Clear();
             var given = new Command();
             late = Style.Normal;
-            var before = Array.Empty<Button>();
             void Keep(Command c)
             {
                 if (c.Action != Act.None && given.Action == Act.None || c.Trick != Trick.None || c.Call != Call.None) given = c;
@@ -225,10 +230,7 @@ internal sealed class Scenarios(Game game) : Checks(game)
             pad.Read(false, m);
             foreach (var (ticks, held) in steps.Append((8, [])))
             {
-                foreach (var b in before.Except(held)) Input.ParseInputEvent(new InputEventKey { Keycode = pad.Bindings[(int)b], Pressed = false });
-                foreach (var b in held.Except(before)) Input.ParseInputEvent(new InputEventKey { Keycode = pad.Bindings[(int)b], Pressed = true });
-                Input.FlushBufferedEvents();
-                before = held;
+                Hold(pad, held);
                 for (int i = 0; i < ticks; i++) Keep(pad.Read(false, m));
             }
             return given;
@@ -253,7 +255,7 @@ internal sealed class Scenarios(Game game) : Checks(game)
         Gives("RB + lob", Play(6, Button.Press, Button.Cross), Act.Loft, Style.Driven);
         Gives("LB + lob", Play(6, Button.Switch, Button.Cross), Act.Cross);
         Check(Sequence((6, [Button.Shoot]), (1, []), (3, [Button.Shoot])).Action == Act.Shoot && late == Style.Low, $"shot, shot: {late}");
-        Check(Sequence((6, [Button.Press, Button.Shoot]), (1, [Button.Press]), (3, [Button.Press, Button.Shoot])).Action == Act.Shoot && late == Style.LowFinesse, $"RB + shot, shot: {late}");
+        Check(Sequence((6, [Button.Press, Button.Shoot]), (1, [Button.Press]), (3, [Button.Press, Button.Shoot])).Action == Act.Shoot && late == Style.Low, $"RB + shot, shot: {late}");
         Check(Sequence((6, [Button.Switch, Button.Cross]), (1, [Button.Switch]), (3, [Button.Switch, Button.Cross])).Action == Act.Cross && late == Style.Low, $"cross, cross: {late}");
         Check(Sequence((4, [Button.Switch, Button.Cross]), (1, [Button.Switch]), (2, [Button.Switch, Button.Cross]), (1, [Button.Switch]), (2, [Button.Switch, Button.Cross])).Action == Act.Cross && late == Style.Ground, $"cross three times: {late}");
         Gives("RB alone", Play(6, Button.Press), Act.Support);
@@ -500,6 +502,95 @@ internal sealed class Scenarios(Game game) : Checks(game)
             m.Step(home, away);
             return Show(home, away);
         }
+    }
+
+    // The marker of a shot, and the jolt and the thump of a power shot, with the whole game running and real keys.
+    private void Markers()
+    {
+        GD.Print("Markers and power shots");
+        var (match, sight) = (Game.match, Game.cast.Sight);
+        void Begin(bool two)
+        {
+            Game.fixture.TwoPlayers = two;
+            Game.Prepare(7);
+            Game.Enter(Game.Stage.Live);
+            match = Game.match;
+            while (match.State != Phase.Play) match.Step(default(Command), two ? default(Command) : null);
+        }
+        void Go(int ticks, params Button[] held)
+        {
+            Hold(Game.home, held);
+            for (int i = 0; i < ticks; i++)
+            {
+                Game.Step(Game.home.Read(Game.fixture.TwoPlayers, match, Game.director.Steer), Game.fixture.TwoPlayers ? default(Command) : null);
+                Game.Picture(1 / 120f, 0);
+            }
+        }
+
+        foreach (bool two in new[] { false, true })
+        {
+            Begin(two);
+            match.Stage(Phase.FreeKick, 0, new V(30, 5));
+            for (int i = 0; i < 1500 && !match.Placed; i++) Go(1);
+            Go(60);
+            float quiet = sight.Wide;
+            bool shown = sight.Shown;
+            Go(Controls.FullCharge - 4, Button.Shoot);
+            Check(shown && sight.Shown && sight.Wide > 1.3f * quiet, $"free kick, {(two ? "two players" : "one player")}: the marker grows from {quiet:F2} to {sight.Wide:F2} m");
+            for (int i = 0; i < 300 && match.Placed; i++) Go(1);
+            Go(2);
+            Check(!sight.Shown, "and is gone once the ball is away");
+        }
+
+        Begin(false);
+        match.Stage(Phase.Penalty, 0, default);
+        Go(70);
+        float small = sight.Wide;
+        bool seen = sight.Shown;
+        Go(Controls.FullCharge, Button.Shoot);
+        float full = sight.Wide;
+        Go(30, Button.Shoot);
+        Check(seen && sight.Shown && full > 1.3f * small && sight.Wide > 1.3f * full, $"penalty: the marker grows from {small:F2} to {full:F2} m with power, and to {sight.Wide:F2} m when the button is held on");
+        Go(1);
+
+        bool any = false;
+        foreach (bool two in new[] { false, true })
+            for (int team = two ? 0 : 1; team < 2; team++)
+            {
+                Begin(two);
+                match.Stage(Phase.Penalty, team, default);
+                for (int i = 0; i < 200; i++) { Go(1); any |= sight.Shown; }
+            }
+        Check(!any, "nobody sees a marker at the other side's penalty or with two players at one screen");
+
+        // The same power shot with and without the shake.
+        var looks = new System.Collections.Generic.List<Vector3>[2];
+        int struck = 0;
+        bool thump = false;
+        for (int k = 0; k < 2; k++)
+        {
+            Begin(false);
+            Game.director.Shakes = k == 1;
+            foreach (var p in match.Players.Where(p => p.Id != 9 && !p.Keeper)) (p.P, p.Velocity) = (Park(p.Id), default);
+            match.Players[9].P = new V(28, 0);
+            match.Ball = new Ball { P = new V(28.5f, 0), H = MathGame.R };
+            match.GiveBall(9);
+            looks[k] = [];
+            Go(1);
+            Go(20, Button.Switch, Button.Press, Button.Shoot);
+            for (int i = 0; i < 200; i++)
+            {
+                Go(1);
+                if (match.Players[9].LastAction == match.Tick) (struck, thump) = (i, Game.audio.Thumps);
+                looks[k].Add(Game.camera.GlobalTransform.Basis.Z);
+            }
+        }
+        float Apart(int from, int to) => Enumerable.Range(from, to - from).Max(i => looks[0][i].DistanceTo(looks[1][i]));
+        Check(struck > 0 && thump, "a power shot has a sound of its own");
+        Check(Apart(0, struck) < 1e-6f && Apart(struck, struck + 40) > .0015f && Apart(struck + 70, 200) < 1e-6f,
+            $"the camera jolts by {Mathf.RadToDeg(Apart(struck, struck + 40)):F2} degrees and is still again within half a second");
+        Game.director.Shakes = true;
+        Game.fixture.TwoPlayers = false;
     }
 
     // Away player 12 stands on the ball and home player 9 meets him from the front, from close by or at pace.

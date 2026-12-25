@@ -11,7 +11,7 @@ internal sealed partial class Athlete
         Upright = Motions.Get("Upright"), Driving = Motions.Get("Driving"),
         Launch = Motions.Get("Start"), Stop = Motions.Get("Stop"), Skid = Motions.Get("Skid"), Bend = Motions.Get("Bend"),
         WalkBack = Motions.Get("WalkBack"), JogBack = Motions.Get("JogBack"), StepRight = Motions.Get("StepRight"), Shuffle = Motions.Get("Shuffle"),
-        Shot = Motions.Get("Shot"), Shot2 = Motions.Get("Shot2"), Shot3 = Motions.Get("Shot3"), Snap = Motions.Get("Snap"), Drive = Motions.Get("Drive"), Lob = Motions.Get("Lob"), Pass = Motions.Get("Pass"), Volley = Motions.Get("Volley"),
+        Shot = Motions.Get("Shot"), Shot2 = Motions.Get("Shot2"), Shot3 = Motions.Get("Shot3"), Snap = Motions.Get("Snap"), Blast = Motions.Get("Blast"), Drive = Motions.Get("Drive"), Lob = Motions.Get("Lob"), Pass = Motions.Get("Pass"), Volley = Motions.Get("Volley"),
         Header = Motions.Get("Header"), Nod = Motions.Get("Nod"), Chest = Motions.Get("Chest"), Trap = Motions.Get("Trap"),
         Stab = Motions.Get("Stab"), Lunge = Motions.Get("Lunge"), Block = Motions.Get("Block"), Slide = Motions.Get("Slide"), Hook = Motions.Get("Hook"),
         Fall = Motions.Get("Fall"), Tumbling = Motions.Get("Tumble"), Topple = Motions.Get("Topple"), Stumble = Motions.Get("Stumble"),
@@ -307,7 +307,7 @@ internal sealed partial class Athlete
     private static MotionClip KickClip(BodyFrame p) => p.Kick switch
     {
         Kick.Volley or Kick.Punt => p.Target.Y > .45f ? Volley : Shot,
-        Kick.Shot => p.Style switch { Style.Finesse or Style.LowFinesse => Drive, Style.Chip => Lob, _ => p.Take % 4 == 0 ? Snap : p.Take % 4 == 1 ? Shot3 : p.Take % 4 == 2 ? Shot2 : Shot },
+        Kick.Shot => p.Style switch { Style.Finesse => Drive, Style.Power => Blast, Style.Chip => Lob, _ => p.Take % 4 == 0 ? Snap : p.Take % 4 == 1 ? Shot3 : p.Take % 4 == 2 ? Shot2 : Shot },
         Kick.Cross => Drive,
         Kick.Loft => Lob,
         _ => p.Power > .72f ? Drive : Pass
@@ -316,7 +316,7 @@ internal sealed partial class Athlete
     private void PlayKick(BodyFrame p)
     {
         var clip = KickClip(p);
-        float t = p.Age, lead = Mathf.Clamp(p.Duration, .12f, .42f);
+        float t = p.Age, lead = Mathf.Clamp(p.Duration, .12f, clip == Blast ? .56f : .42f);
         // Running players flow back into their stride sooner.
         float finish = Mathf.Lerp(clip.End, .30f, Ease(2.5f, 6, p.Speed));
         float weight = Window(-lead - .02f, -lead * .45f, finish - .2f, finish, t);

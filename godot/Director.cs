@@ -61,11 +61,31 @@ internal sealed class Director
         Now = View.Play;
         fresh = true;
         broadcast.Reset();
+        joltAt = -10000;
+        m.Contacted += e =>
+        {
+            if (e.Kind == Kick.Shot && m.Players[e.Player].KickStyle == Style.Power) joltAt = t.Now + 1;
+        };
         m.Happened += e =>
         {
             if (e.Kind is FootballSim.Moment.Foul or FootballSim.Moment.Yellow or FootballSim.Moment.Red) booking = e;
             if (e.Kind is FootballSim.Moment.Miss or FootballSim.Moment.Save) subject = e.Kind == FootballSim.Moment.Miss ? e.Player : e.Other;
         };
+    }
+
+    // Whether the picture shakes when a power shot is struck.
+    public bool Shakes = true;
+    private const float Jolt = .4f;
+    private int joltAt = -10000;
+
+    // A jolt of a few thousandths of the picture that dies away within half a second.
+    private void Shake()
+    {
+        float t = (float)(Moment - joltAt) / 120;
+        if (!Shakes || t is < 0 or > Jolt) return;
+        float swing = Mathf.DegToRad(camera.Fov) * .014f * Mathf.Exp(-9 * t);
+        camera.RotateObjectLocal(Vector3.Right, swing * Mathf.Sin(t * 95));
+        camera.RotateObjectLocal(Vector3.Up, .6f * swing * Mathf.Sin(t * 71 + 1));
     }
 
     // How far a wipe has crossed the screen (0 to 1), or -1.
@@ -257,6 +277,7 @@ internal sealed class Director
                 break;
             }
         }
+        if (Now is View.Play or View.Taker) Shake();
         if (Now != View.Ground) zoom = 0;
         fresh = false;
         SetFocus(focus);

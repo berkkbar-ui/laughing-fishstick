@@ -45,14 +45,6 @@ public class Moves(ITestOutputHelper log)
     }
 
     [Fact]
-    public void ALowFinesseShotBendsAndStaysDown()
-    {
-        Ball low = Strike(new V(34, 4), new Command { Action = Act.Shoot, Power = .6f, Style = Style.LowFinesse }), high = Strike(new V(34, 4), new Command { Action = Act.Shoot, Power = .9f, Style = Style.Finesse });
-        Assert.True(Math.Abs(low.Spin) > 20);
-        Assert.True(Peak(low) < Peak(high));
-    }
-
-    [Fact]
     public void AShotFromTheOwnHalfIsAClearance()
     {
         var ball = Strike(new V(-35, 5), new Command { Action = Act.Shoot, Power = .6f, Move = V.UnitX });

@@ -164,7 +164,12 @@ namespace FootballSim
             ref var order = ref routine.Order;
             routine.Mark.Y += (c.Move.Y * 4.3f - routine.Mark.Y) * 8 * Dt;
             (order.Jockey, order.Sprint) = (c.Jockey, c.Sprint);
-            if (c.Action == Act.Shoot) (order.Power, order.Style) = (c.Power, c.Style);
+            if (c.Action == Act.Shoot)
+            {
+                if (order.Power >= 1 && c.Power >= 1) routine.Late += Dt;
+                (order.Power, order.Style) = (c.Power, c.Style);
+            }
+            else if (c.Style == Style.Low) order.Style = Style.Low;
         }
 
         // The CPU: mostly hard and low into a corner, now and then up high, from the inside of the foot or down the middle.
@@ -211,20 +216,10 @@ namespace FootballSim
         void StrikePenalty(Player taker)
         {
             int dir = PenaltyEnd;
-            var order = routine.Order;
-            float held = Math.Clamp((order.Power - .34f) / .66f, 0, 1), run = Len(taker.Velocity) - 4;
-            float inside = taker.KickFoot == 1 ? 1 : -1, wild = (.48f - .28f * taker.Is(Stat.Penalties)) * (taker.Has(Talent.Specialist) ? .75f : 1) + .08f * Max(0, run);
-            // A longer and faster run-up puts more on the ball, and makes it harder to place.
-            float speed = 20 + 1.5f * taker.Is(Stat.Penalties) + 6.5f * held + .9f * run + .7f * (routine.Back - 3), height = .2f + 2.75f * held;
-            Ball.Spin = Ball.Top = 0;
-            if (order.Style is Style.Finesse or Style.LowFinesse) { speed -= 3; wild *= .65f; Ball.Spin = 30 * inside; }
-            // The chip down the middle.
-            if (order.Style == Style.Chip) { speed = 10 + 2 * held; height = .7f + 1.2f * held; Ball.Top = -20; }
-            if (order.Style == Style.Low) height = .16f;
-            float across = (Rand() + Rand() + Rand() - 1.5f) * 1.6f * wild;
             Contacted?.Invoke(new ContactEvent(Tick, taker.Id, Kick.Shot, false, ContactPoint(taker.P, taker.Face, taker.KickFoot, Kick.Shot), R,
                 Ball.P, Ball.H, taker.Face, new V(dir, 0), taker.KickFoot));
-            Ball.Launch(new V(dir * End, routine.Mark.Y + across), Max(R + .02f, height + (Rand() + Rand() - 1) * wild), speed);
+            float across = Rand() + Rand() + Rand() - 1.5f;
+            Ball = PenaltyKick(taker, across, Rand() + Rand() - 1, out _);
             taker.LastAction = Tick;
             taker.Contact = Touch.Laces;
             taker.KickKind = Kick.None;
@@ -240,6 +235,27 @@ namespace FootballSim
             stats.ShotDistance += 11;
             stats.Xg += .76f;
             if (OnTarget(dir)) stats.ShotsOnTarget++;
+        }
+
+        // The ball as it leaves the boot. across and up say how luck has it, from -1.5 to 1.5 and from -1 to 1. spread: see Preview.
+        Ball PenaltyKick(Player taker, float across, float up, out V spread)
+        {
+            var order = routine.Order;
+            var ball = Ball;
+            float held = Held(order.Power), run = Len(taker.Velocity) - 4;
+            // Power costs him accuracy, and so does holding on to it for too long.
+            float wild = ((.44f - .26f * taker.Is(Stat.Penalties)) * (taker.Has(Talent.Specialist) ? .75f : 1) + .08f * Max(0, run)) * (1 + .5f * held + 2 * routine.Late);
+            // A longer and faster run-up puts more on the ball, and makes it harder to place.
+            float speed = 20 + 1.5f * taker.Is(Stat.Penalties) + 6.5f * held + .9f * run + .7f * (routine.Back - 3), height = .2f + 2.75f * held;
+            ball.Spin = ball.Top = 0;
+            if (order.Style == Style.Finesse) { speed -= 3; wild *= .65f; ball.Spin = taker.Foot == 1 ? 30 : -30; }
+            if (order.Style == Style.Power) { speed += 4; wild *= 1.35f; }
+            // The chip down the middle.
+            if (order.Style == Style.Chip) { speed = 10 + 2 * held; height = .7f + 1.2f * held; ball.Top = -20; }
+            if (order.Style == Style.Low) height = .16f;
+            spread = new V(1.65f, .85f) * wild;
+            ball.Launch(new V(PenaltyEnd * End, routine.Mark.Y + across * 1.6f * wild), Max(R + .02f, height + up * wild), speed);
+            return ball;
         }
 
         // Before the strike the keeper sways along his line. The right stick throws him to a side, high or low.

@@ -95,7 +95,7 @@ public class NetplayTests
     {
         var c = new Command
         {
-            Move = new V(.6f, -.8f), Look = new V(-1, 0), Action = Act.Slide, Power = .4f, Trick = Trick.Knock, Style = Style.LowFinesse,
+            Move = new V(.6f, -.8f), Look = new V(-1, 0), Action = Act.Slide, Power = .4f, Trick = Trick.Knock, Style = Style.Ground,
             Assist = Assist.Manual, Call = Call.Join, Sprint = true, Contain = true, Rush = true, Pull = true, Skip = true
         };
         var d = Wire.Unpack(Wire.Pack(c));

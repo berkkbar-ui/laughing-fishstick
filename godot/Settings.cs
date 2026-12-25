@@ -11,6 +11,8 @@ internal sealed class Settings(Controls home, Controls away)
     public int Quality = 2, Assist;
     // Wait for the screen before each picture, and show how many pictures a second there are.
     public bool Sync = true, Meter;
+    // The jolt of the camera at a power shot.
+    public bool Shake = true;
     public float Crowd = .8f, Effects = .8f, Whistle = .7f;
     private readonly ConfigFile file = new();
 
@@ -24,6 +26,7 @@ internal sealed class Settings(Controls home, Controls away)
         Assist = file.GetValue("game", "assist", 0).AsInt32();
         Sync = file.GetValue("game", "sync", true).AsBool();
         Meter = file.GetValue("game", "meter", false).AsBool();
+        Shake = file.GetValue("game", "shake", true).AsBool();
         Crowd = file.GetValue("game", "crowd", .8f).AsSingle();
         Effects = file.GetValue("game", "effects", .8f).AsSingle();
         Whistle = file.GetValue("game", "whistle", .7f).AsSingle();
@@ -38,6 +41,7 @@ internal sealed class Settings(Controls home, Controls away)
         file.SetValue("game", "assist", Assist);
         file.SetValue("game", "sync", Sync);
         file.SetValue("game", "meter", Meter);
+        file.SetValue("game", "shake", Shake);
         file.SetValue("game", "crowd", Crowd);
         file.SetValue("game", "effects", Effects);
         file.SetValue("game", "whistle", Whistle);
@@ -77,6 +81,7 @@ internal sealed class Settings(Controls home, Controls away)
         hud.Meter = Meter;
         stadium.Detail = Quality;
         director.Focus = Quality > 0;
+        director.Shakes = Shake;
         home.Assist = away.Assist = (FootballSim.Assist)Assist;
         (audio.Crowd, audio.Effects, audio.Referee) = (Crowd, Effects, Whistle);
     }

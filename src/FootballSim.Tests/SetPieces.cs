@@ -29,17 +29,6 @@ public class SetPieces(ITestOutputHelper log)
         throw new InvalidOperationException("The set piece was not taken");
     }
 
-    // Where a ball gets to the goal line, just before it could touch the frame.
-    private static (float Y, float H) AtGoal(Ball ball)
-    {
-        for (int i = 0; i < 400; i++)
-        {
-            ball.Step();
-            if (Math.Abs(ball.P.X) >= MathGame.End - .3f) return (ball.P.Y, ball.H);
-        }
-        return (99, 0);
-    }
-
     [Fact]
     public void TheTakerWaitsForAnOrderAndAimsWithTheSticks()
     {
@@ -199,7 +188,7 @@ public class SetPieces(ITestOutputHelper log)
     {
         int goals = 0, kicks = 0;
         var gate = new object();
-        Parallel.For(0, 400, i =>
+        Parallel.For(0, 2000, i =>
         {
             var m = new Match((uint)(i * 13 + 5));
             while (m.State != Phase.Play) m.Step();
@@ -208,7 +197,7 @@ public class SetPieces(ITestOutputHelper log)
             lock (gate) { kicks++; goals += m.State == Phase.Goal ? 1 : 0; }
         });
         log.WriteLine($"{goals} of {kicks} penalties scored");
-        Assert.InRange(goals / (double)kicks, .7, .87);
+        Assert.InRange(goals / (double)kicks, .7, .85);
     }
 
     [Fact]

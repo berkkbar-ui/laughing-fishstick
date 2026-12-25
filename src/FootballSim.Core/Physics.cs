@@ -30,8 +30,7 @@ namespace FootballSim
         Power,
         Chip,
         Driven,
-        Ground,
-        LowFinesse
+        Ground
     }
 
     // Skill moves on the ball (see Skills.cs).
@@ -191,7 +190,7 @@ namespace FootballSim
 
         // Wind-up length in ticks (120 Hz) from the start of the backswing to boot-ball contact.
         public static int WindUp(Kick kind, float power, Style style) =>
-            WindUp(kind, power) + (style == Style.Power && kind == Kick.Shot ? 24 : 0);
+            WindUp(kind, power) + (style == Style.Power && kind == Kick.Shot ? 30 : 0);
 
         public static int WindUp(Kick kind, float power) => kind switch
         {

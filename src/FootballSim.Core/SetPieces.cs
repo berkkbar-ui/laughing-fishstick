@@ -16,6 +16,8 @@ namespace FootballSim
         public Command Order;
         // Extra bend put on during the run-up, from -1 (to the right) to 1 (to the left).
         public float Curl;
+        // At a penalty: seconds for which the button has been held on at full power. It costs him his aim.
+        public float Late;
         // The team-mate taken over by the taker's controller, who calls for the ball himself, and the one asked to come short.
         public int Caller, Short;
 
@@ -257,25 +259,48 @@ namespace FootballSim
             p.Face = Unit(Rotate(p.Face, Math.Clamp(angle, -rate * Dt, rate * Dt)));
         }
 
+        // The share of a button's full charge in the power of a shot (see Controls), from 0 to 1.
+        static float Held(float power) => Math.Clamp((power - .34f) / .66f, 0, 1);
+
         // A free kick at goal. The CPU works out the bend beforehand. A human aims the first metres and lets the bend do the rest.
         void ShootFreeKick(Player p, float composure)
         {
-            int dir = Direction(p.Team);
             CountShot(p, Kick.Shot, composure);
-            float inside = p.KickFoot == 1 ? 1 : -1, distance = Dist(Ball.P, routine.Mark);
-            float held = Math.Clamp((p.KickPower - .34f) / .66f, 0, 1), power = p.KickHuman ? held : p.KickPower;
-            // With LB (or RB, as in open play) it is driven: hard, with little spin.
-            bool driven = p.KickStyle is Style.Power or Style.Chip or Style.Driven;
-            float ideal = .3f + .008f * distance, scatter = distance * (p.KickHuman ? .055f : .1f) * (1.6f - composure) * (1 - .15f * p.Is(Stat.FreeKicks)) * (p.Has(Talent.Specialist) ? .75f : 1);
-            float height = Max(.2f, 1.95f + (power - ideal) * (driven ? 6 : 7.5f)) + (Rand() + Rand() - 1) * scatter;
-            float across = (Rand() + Rand() + Rand() - 1.5f) * 1.3f * scatter;
-            // The wider he comes, the more the inside of the foot wraps round the ball.
-            Ball.Spin = driven ? 10 * routine.Curl : Bend(p) * (inside * (30 + 16 * Min(1, Abs(routine.Angle))) + 26 * routine.Curl);
-            Ball.Top = driven ? 0 : 14;
-            float speed = driven ? 25 + 7 * power : 17 + 9 * power;
-            Ball.Launch(new V(dir * End, routine.Mark.Y + across), Max(R, height), speed, p.KickHuman);
+            float scatter = FreeKickScatter(p, p.KickPower, p.KickHuman, composure), up = (Rand() + Rand() - 1) * scatter;
+            Ball = FreeKick(p, p.KickPower, p.KickStyle, p.KickHuman, (Rand() + Rand() + Rand() - 1.5f) * 1.3f * scatter, up);
             HoldWall();
-            if (OnTarget(dir)) Teams[p.Team].ShotsOnTarget++;
+            if (OnTarget(Direction(p.Team))) Teams[p.Team].ShotsOnTarget++;
+        }
+
+        // How far a free kick strays, in metres on the goal line. The harder it is struck, the further.
+        float FreeKickScatter(Player p, float power, bool human, float composure) =>
+            Dist(Ball.P, routine.Mark) * (human ? .044f + .03f * Held(power) : .1f) * (1.6f - composure) * (1 - .15f * p.Is(Stat.FreeKicks)) * (p.Has(Talent.Specialist) ? .75f : 1);
+
+        // The ball as it leaves the boot, straying by so much across and up.
+        Ball FreeKick(Player p, float power, Style style, bool human, float across, float up)
+        {
+            var ball = Ball;
+            float inside = p.Foot == 1 ? 1 : -1, ideal = .3f + .008f * Dist(ball.P, routine.Mark);
+            if (human) power = Held(power);
+            // With LB (or RB, as in open play) it is driven: hard, with little spin.
+            bool driven = style is Style.Power or Style.Chip or Style.Driven;
+            float height = Max(.2f, 1.95f + (power - ideal) * (driven ? 6 : 7.5f)) + up;
+            // The wider he comes, the more the inside of the foot wraps round the ball.
+            ball.Spin = driven ? 10 * routine.Curl : Bend(p) * (inside * (30 + 16 * Min(1, Abs(routine.Angle))) + 26 * routine.Curl);
+            ball.Top = driven ? 0 : 14;
+            ball.Launch(new V(Direction(p.Team) * End, routine.Mark.Y + across), Max(R, height), driven ? 25 + 7 * power : 17 + 9 * power, human);
+            return ball;
+        }
+
+        // A free kick at goal or a penalty as it would leave the taker's boot with this power, without what chance adds to it.
+        // spread: how far across and up it may stray where it crosses the goal line. Nine out of ten stay within that ellipse.
+        public Ball Preview(float power, Style style, out V spread)
+        {
+            var taker = Players[Last];
+            if (!Shooting) return PenaltyKick(taker, 0, 0, out spread);
+            float scatter = FreeKickScatter(taker, power, true, Composed(taker, Kick.Shot) * taker.Rate(Stat.FreeKicks));
+            spread = new V(1.35f, .85f) * scatter;
+            return FreeKick(taker, power, style, true, 0, 0);
         }
 
         // A cross to the mark: looped, driven the longer the button was held, low, or along the ground.

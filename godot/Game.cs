@@ -46,7 +46,7 @@ public partial class Game : Node3D
             Start = () => { Prepare(); Enter(Stage.Intro); },
             Resume = () => Enter(Stage.Live),
             Quit = () => { Prepare(); Enter(Stage.Menu); },
-            Changed = Prepare,
+            Changed = () => Prepare(),
             Applied = Apply
         };
         settings.Load();
@@ -73,9 +73,9 @@ public partial class Game : Node3D
     private static uint Seed() => uint.TryParse(Option("--seed"), out uint seed) ? seed : (uint)(Time.GetUnixTimeFromSystem() * 1000) | 1;
 
     // A new match with the chosen clubs, ready for kick-off.
-    internal void Prepare()
+    internal void Prepare(uint? seed = null)
     {
-        match = fixture.Kickoff(Seed());
+        match = fixture.Kickoff(seed ?? Seed());
         tape = new Tape();
         cast.Dress(fixture);
         stadium.Dress(fixture.Club(0).Shirt, fixture.Club(1).Shirt);
@@ -207,6 +207,7 @@ public partial class Game : Node3D
         }
         drawn = director.Moment;
         cast.Mark(match.Crossing && director.Now == Director.View.Box && Ours(match.Last / 11) ? match.Routine.Mark : null);
+        Aim(live);
         director.Film(dt, cast, a.Ball, a.Impact);
         cast.Soil(Mathf.Min(match.Minute / 90, 1));
         cast.StepAside(camera.Position);
@@ -216,6 +217,21 @@ public partial class Game : Node3D
         stadium.Near(director.Subject);
         stadium.Update(dt, Tension(), a.Impact, a.Ripple);
         hud.Update(ahead);
+    }
+
+    // The marker of a free kick at goal or a penalty, for the person who takes it. With two people at one screen the keeper would see where a penalty
+    // is going, so then neither does.
+    private void Aim(bool live)
+    {
+        int team = match.Last / 11;
+        bool shown = live && match.Lining && Ours(team) && director.Now == Director.View.Taker && (match.Shooting || !fixture.TwoPlayers);
+        if (!shown)
+        {
+            cast.Sight.Hide();
+            return;
+        }
+        var order = match.Routine.Running ? match.Routine.Order : (team == 0 ? home : away).Shot;
+        cast.Sight.Show(match, order.Power, order.Style);
     }
 
     private void Intro(float dt)

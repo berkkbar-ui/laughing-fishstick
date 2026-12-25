@@ -15,7 +15,7 @@ internal enum Button
 //            RB + A driven pass, RB + X bouncing lob, RB + Y threaded through ball, RB + B finesse shot
 //            LB + A pass and go, LB + X early cross, LB + Y lofted through ball, LB + B chip
 //            LB + RB + Y threaded and lofted, LB + RB + B power shot
-//            B twice keeps a shot or header down, X twice crosses low, X three times along the ground, B or X then A a fake
+//            B twice keeps any shot or header down, X twice crosses low, X three times along the ground, B or X then A a fake
 //            LB alone sends a team-mate on a run, RB alone asks one to come short, RB held lets the ball run through
 //            LT shields the ball, LT + RT runs with it facing the man
 //   skills   right stick flicked sideways a feint, held sideways a ball roll, up a stepover, down a drag back, LB + any a spin,
@@ -26,7 +26,8 @@ internal enum Button
 //   dead ball  left stick aims, right stick moves the start of the run-up, B shot, LB + B driven, X cross, A short, LT calls a man
 //            short, LB takes over a man in the box. During the run-up the left stick bends the ball
 //   wall     Y jumps, A sends a man out, RB creeps forward, LT and RT move across
-//   penalty  right stick chooses the run-up, left stick forward starts it and then aims, LT holds back, RT sprints, B shoots.
+//   penalty  right stick chooses the run-up, left stick forward starts it and then aims, LT holds back, RT sprints, B shoots: held longer it goes
+//            harder and higher, held too long the aim is gone.
 //            The keeper moves with the left stick and dives with the right one
 //   D-pad    left and right the mentality, up and down open the quick tactics
 // RT sprints. A kick pressed before the ball arrives is played first time.
@@ -50,12 +51,15 @@ internal sealed class Controls(bool away)
     private Act charging = Act.None;
     private Style style;
     private float released;
-    private bool go, combined, turning, knocking, alone;
+    private bool go, combined, turning, knocking, alone, spent;
     private Call[]? page;
     private V look;
     public Assist Assist = Assist.Assisted;
     public float Power => charge / (float)FullCharge;
     public V Aim { get; private set; }
+    // The shot being charged, as Send would give it. Power is .34 before the button is pressed.
+    public Command Shot => charging == Act.Shoot || buffer.Pending == Act.Shoot
+        ? new() { Power = .34f + .66f * (charging == Act.Shoot ? Power : released), Style = style } : new() { Power = .34f };
     // The quick tactics on offer while the menu of the D-pad is open.
     public Call[]? Offer => page;
 
@@ -86,6 +90,7 @@ internal sealed class Controls(bool away)
         buffer.Clear();
         look = default;
         page = null;
+        spent = false;
         // A button still down from a menu does not count as pressed.
         Array.Fill(before, true);
         Array.Fill(held, true);
@@ -97,6 +102,7 @@ internal sealed class Controls(bool away)
         if (touch is not (Touch.Laces or Touch.Instep or Touch.Header or Touch.Tackle)) return;
         charge = 0;
         charging = Act.None;
+        spent = false;
         buffer.Clear();
     }
 
@@ -136,8 +142,8 @@ internal sealed class Controls(bool away)
         if (dead && ours || penalty) order.Look = right;
         if (penalty)
         {
-            if (match.PenaltyTeam == team) Strike(ref order, match, Button.Shoot, Button.Shoot);
-            return Send(order);
+            if (match.PenaltyTeam == team) FromSpot(ref order, match);
+            return order;
         }
         bool defending = dead ? !ours : match.Carrier >= 0 && match.Players[match.Carrier].Team != team;
         if (defending) Defend(ref order, right, dead);
@@ -211,7 +217,7 @@ internal sealed class Controls(bool away)
             }
             if (b == Button.Shoot && (under == Act.Shoot || buffer.Pending == Act.Shoot))
             {
-                order.Style = style = rb || style is Style.Finesse or Style.LowFinesse ? Style.LowFinesse : Style.Low;
+                order.Style = style = Style.Low;
                 continue;
             }
             bool wide = Crossing(match, self) || lb;
@@ -236,7 +242,7 @@ internal sealed class Controls(bool away)
         }
         // The shoulder buttons count at any time while the kick is charged.
         if (lb) combined = true;
-        if ((lb || rb) && style is not (Style.Low or Style.LowFinesse or Style.Ground))
+        if ((lb || rb) && style is not (Style.Low or Style.Ground))
             style = charging switch
             {
                 Act.Shoot => lb && rb ? Style.Power : lb ? Style.Chip : Style.Finesse,
@@ -250,6 +256,25 @@ internal sealed class Controls(bool away)
         released = Power;
         buffer.Queue(charging);
         charging = Act.None;
+    }
+
+    // A penalty: the press starts the run-up, on which the power grows for as long as the button is held. Held on beyond that it spoils the aim.
+    // Pressed once more it keeps the ball down.
+    private void FromSpot(ref Command order, Match match)
+    {
+        if (Pressed(Button.Shoot))
+        {
+            if (spent) order.Style = Style.Low;
+            else (charging, charge, style) = (Act.Shoot, 0, Style.Normal);
+        }
+        if (charging != Act.Shoot) return;
+        bool lb = Held(Button.Switch), rb = Held(Button.Press);
+        if (lb || rb) style = lb && rb ? Style.Power : lb ? Style.Chip : Style.Finesse;
+        if (match.Routine.Running) charge = Math.Min(charge + 1, FullCharge);
+        (order.Action, order.Power, order.Style) = (Act.Shoot, .34f + .66f * Power, style);
+        if (Held(Button.Shoot)) return;
+        charging = Act.None;
+        spent = true;
     }
 
     private void Attack(ref Command order, V right, Match match, int team)

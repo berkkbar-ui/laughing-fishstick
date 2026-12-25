@@ -4,7 +4,9 @@ using System;
 
 internal sealed class StadiumAudio
 {
-    private readonly AudioStreamPlayer crowd, terrace, boot, whistle, metal, net, tackle, clap;
+    private readonly AudioStreamPlayer crowd, terrace, boot, whistle, metal, net, tackle, clap, blast;
+    // Whether a power shot can be heard.
+    public bool Thumps => blast.Playing;
     public float Crowd = .8f, Effects = .8f, Referee = .7f;
     private System.Numerics.Vector2 lastVelocity;
     private float pressure;
@@ -27,6 +29,7 @@ internal sealed class StadiumAudio
         clap = Voice(parent, .21, 164, -15);
         whistle = Voice(parent, .47, 1880, -18);
         boot = Voice(parent, .17, 98, -10);
+        blast = Voice(parent, .42, 62, -4);
         crowd.Play();
     }
 
@@ -46,6 +49,9 @@ internal sealed class StadiumAudio
                 24 => filtered * 2.3 * envelope * (.7 + .3 * Math.Sin(146 * t)),
                 50 => (filtered * 1.6 + .32 * Math.Sin(330 * t)) * envelope,
                 164 => (filtered + .42 * Math.Sin(1030 * t)) * Math.Exp(-28 * t),
+                // A deep thump that sinks, and the crack of leather on top of it.
+                62 => 1.5 * Math.Sin(2 * Math.PI * (44 * t + 1.6 * (1 - Math.Exp(-22 * t)))) * Math.Exp(-9 * t) * Math.Min(1, t * 400)
+                    + (3.2 * filtered + .35 * Math.Sin(1900 * t)) * Math.Exp(-55 * t),
                 98 => (.65 * Math.Sin(2 * Math.PI * (hz + 45 * Math.Exp(-40 * t)) * t) + filtered) * envelope,
                 _ => Math.Sin(2 * Math.PI * hz * t + 3 * Math.Sin(84 * t)) * envelope
             };
@@ -100,6 +106,12 @@ internal sealed class StadiumAudio
             return;
         }
         if (e.Kind == Kick.Throw) return;
+        if (e.Kind == Kick.Shot && match.Players[e.Player].KickStyle == Style.Power)
+        {
+            blast.VolumeDb = Gain(Effects) - 3;
+            blast.Play();
+            return;
+        }
         float speed = match.Ball.Velocity.Length();
         boot.PitchScale = 1.25f - .018f * Math.Min(26, speed);
         boot.VolumeDb = Gain(Effects) - 16 + .4f * Math.Min(26, speed);
@@ -129,7 +141,7 @@ internal sealed class StadiumAudio
     public void Stop()
     {
         crowd.Stop(); terrace.Stop(); net.Stop(); metal.Stop(); clap.Stop(); tackle.Stop();
-        boot.Stop();
+        boot.Stop(); blast.Stop();
         whistle.Stop();
     }
 

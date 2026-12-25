@@ -68,7 +68,7 @@ namespace FootballSim
     public sealed class Netplay
     {
         // Raise this whenever the simulation or a packet changes: two versions cannot play each other.
-        public const int Protocol = 4;
+        public const int Protocol = 5;
         // Local commands take effect a little later, which hides most of the way to the opponent without being felt.
         public const int Delay = 4;
         // The furthest the present may run ahead of what both sides know. Beyond it the match waits.

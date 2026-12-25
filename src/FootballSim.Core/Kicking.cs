@@ -274,19 +274,23 @@ namespace FootballSim
             p.Contact = TouchFor(kind);
             p.Cooldown = FollowThrough(kind);
             p.Decision = Tick + 40;
-            float pressure = Max(0, 1 - Space(t, p.P) / 4);
-            float execution = p.KickHuman ? 1 : .8f + .1f * Level[t];
-            bool weak = p.KickFoot != p.Foot && kind is not (Kick.Header or Kick.Throw);
-            // How cleanly he can strike it here. What he makes of it depends on the kind of kick.
-            float composure = execution * p.Balance * (weak ? .78f + .22f * p.WeakFoot : 1)
-                * (1 - (.34f - .25f * p.Is(Stat.Composure)) * pressure) * (kind == Kick.Volley ? .86f : kind == Kick.Header ? .82f : 1)
-                * (1 - .1f * Len(p.Velocity) / 8);
+            float composure = Composed(p, kind);
             if (aimed && kind == Kick.Shot) ShootFreeKick(p, composure * p.Rate(Stat.FreeKicks));
             else if (aimed && kind == Kick.Cross) Deliver(p, composure * p.Rate(origin == Phase.Corner ? Stat.Crossing : Stat.FreeKicks), origin);
             else if (kind == Kick.Shot || kind is Kick.Volley or Kick.Header && p.KickAct == Act.Shoot)
                 Shoot(p, kind, composure);
             else
                 Send(p, kind, composure, origin);
+        }
+
+        // How cleanly he can strike the ball here. What he makes of it depends on the kind of kick.
+        float Composed(Player p, Kick kind)
+        {
+            float pressure = Max(0, 1 - Space(p.Team, p.P) / 4), execution = p.KickHuman ? 1 : .8f + .1f * Level[p.Team];
+            bool weak = p.KickFoot != p.Foot && kind is not (Kick.Header or Kick.Throw);
+            return execution * p.Balance * (weak ? .78f + .22f * p.WeakFoot : 1)
+                * (1 - (.34f - .25f * p.Is(Stat.Composure)) * pressure) * (kind == Kick.Volley ? .86f : kind == Kick.Header ? .82f : 1)
+                * (1 - .1f * Len(p.Velocity) / 8);
         }
 
         // The books and the keeper's view of a shot as it leaves the boot.
@@ -334,15 +338,15 @@ namespace FootballSim
             var shot = Technique(p, kind, distance, power, composure);
             // A human who holds the button too long leans back and sends it over.
             float height = shot.Height + (Rand() + Rand() - 1) * spread * shot.Error * .55f
-                + (human && p.KickStyle is not (Style.Low or Style.LowFinesse) ? Max(0, power - .82f) * 11 * Min(1.4f, distance / 16) : 0);
+                + (human && p.KickStyle != Style.Low ? Max(0, power - .82f) * 11 * Min(1.4f, distance / 16) : 0);
             Ball.Spin = shot.Spin;
             Ball.Top = shot.Top;
             V target = new V(dir * End, Ball.P.Y + toGoal.Y + aim + error * shot.Error);
             // A header pressed down hits the ground a few steps in front of the line.
             if (kind == Kick.Header && p.KickStyle == Style.Low) (target, height) = (Lerp(Ball.P, target, Math.Clamp(1 - 2.5f / distance, .3f, 1)), R);
             Ball.Launch(target, Max(R, height), shot.Speed);
-            // The run-up adds a little, up to what the hardest strikers reach: about 120 km/h.
-            Ball.Velocity = Limit(Ball.Velocity + p.Velocity * .1f, 33.5f);
+            // The run-up adds a little, up to what the hardest strikers reach: about 120 km/h, or 135 with a full backswing.
+            Ball.Velocity = Limit(Ball.Velocity + p.Velocity * .1f, p.KickStyle == Style.Power ? 37.5f : 33.5f);
             if (OnTarget(dir)) Teams[t].ShotsOnTarget++;
         }
 
@@ -368,7 +372,6 @@ namespace FootballSim
             return p.KickStyle switch
             {
                 Style.Finesse => new ShotShape((15.5f + 7 * power + 3 * composure) * hard, .5f + 1.4f * power, 50 * inside, 8, .68f * (1 - .08f * p.Is(Stat.Curve)) * (p.Has(Talent.Curler) ? .75f : 1)),
-                Style.LowFinesse => new ShotShape((16 + 6 * power + 3 * composure) * hard, .17f, 38 * inside, 14, .78f * (1 - .08f * p.Is(Stat.Curve)) * (p.Has(Talent.Curler) ? .75f : 1)),
                 Style.Low => new ShotShape((19 + 9 * power + 2 * composure) * hard, .18f, 4 * inside, 25, .9f),
                 Style.Power => new ShotShape((24 + 9 * power + 2 * composure) * hard, .5f + 1.2f * power, 0, 0, p.Has(Talent.Hammer) ? .95f : 1.35f),
                 // Over the keeper and down under the bar.

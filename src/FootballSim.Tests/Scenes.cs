@@ -86,10 +86,21 @@ public static class Scenes
         if (dice.Next(45) == 0) (c.Action, c.Power) = ((Act)dice.Next(1, 10), dice.NextSingle());
         if (dice.Next(200) == 0) (c.Trick, c.Look) = ((Trick)dice.Next(1, 8), MathGame.Unit(new V(dice.NextSingle() - .5f, dice.NextSingle() - .5f)));
         if (dice.Next(400) == 0) c.Call = (Call)dice.Next(1, (int)Call.Join + 1);
-        if (dice.Next(3) == 0) c.Style = (Style)dice.Next(0, 8);
+        if (dice.Next(3) == 0) c.Style = (Style)dice.Next(0, 7);
         (c.GiveGo, c.Press, c.Pull, c.Rush, c.Jockey) = (dice.Next(9) == 0, dice.Next(9) == 0, dice.Next(40) == 0, dice.Next(60) == 0, dice.Next(9) == 0);
         c.Skip = dice.Next(60) == 0;
         return c;
+    }
+
+    // Where a ball gets to the goal line, just before it could touch the frame.
+    public static (float Y, float H) AtGoal(Ball ball)
+    {
+        for (int i = 0; i < 400; i++)
+        {
+            ball.Step();
+            if (Math.Abs(ball.P.X) >= MathGame.End - .3f) return (ball.P.Y, ball.H);
+        }
+        return (99, 0);
     }
 
     public static void Invoke(Match m, string name, params object[] args) =>

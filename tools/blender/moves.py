@@ -389,6 +389,10 @@ def library(ref):
     # Kicks with the right foot, time 0 at contact.
     put("Shot", kick("", "11_01", ref, .45, .60)), put("Shot2", kick("", "10_01", ref, .45, .60)), put("Shot3", kick("", "10_05", ref, .45, .55))
     put("Snap", kick("", "74_04", ref, .36, .50)), put("Drive", kick("", "10_02", ref, .45, .55))
+    # With everything he has: the leg drawn far back and the arms flung out, then high through the ball.
+    wide = ("Thigh1", "Leg1", "Arm0", "Arm1", "Spine", "Ribs")
+    back, through = compact(kick("", "10_03", ref, .60, .60), wide, 1.15), compact(kick("", "11_01", ref, .60, .60), wide, 1.2)
+    put("Blast", mix(back, through, envelope(back, (-.60, 0), (-.13, 0), (.02, 1), (.60, 1))))
     put("Lob", kick("", "10_06", ref, .45, .55)), put("Pass", compact(kick("", "74_05", ref, .36, .45), ("Thigh1", "Leg1", "Foot1", "Toe1"), .6))
     # Volley: the shot, hit waist high with the trunk falling away.
     v = kick("", "11_01", ref, .45, .60)

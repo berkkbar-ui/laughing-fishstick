@@ -97,10 +97,11 @@ internal sealed class Menu
                 Add(70, 160, 480, 50, "Picture quality", () => Settings.Qualities[settings.Quality], d => Set(() => settings.Quality = Turn(settings.Quality, d, 3)));
                 Add(70, 218, 480, 50, "Vertical sync", () => OnOff(settings.Sync), _ => Set(() => settings.Sync = !settings.Sync));
                 Add(70, 276, 480, 50, "Show frame rate", () => OnOff(settings.Meter), _ => Set(() => settings.Meter = !settings.Meter));
-                Add(70, 334, 480, 50, "Passing help", () => Settings.Assists[settings.Assist], d => Set(() => settings.Assist = Turn(settings.Assist, d, 3)));
-                Add(70, 392, 480, 50, "Crowd", () => Percent(settings.Crowd), d => Set(() => settings.Crowd = Step(settings.Crowd, d)));
-                Add(70, 450, 480, 50, "Effects", () => Percent(settings.Effects), d => Set(() => settings.Effects = Step(settings.Effects, d)));
-                Add(70, 508, 480, 50, "Whistle", () => Percent(settings.Whistle), d => Set(() => settings.Whistle = Step(settings.Whistle, d)));
+                Add(70, 334, 480, 50, "Camera shake", () => OnOff(settings.Shake), _ => Set(() => settings.Shake = !settings.Shake));
+                Add(70, 392, 480, 50, "Passing help", () => Settings.Assists[settings.Assist], d => Set(() => settings.Assist = Turn(settings.Assist, d, 3)));
+                Add(70, 450, 480, 50, "Crowd", () => Percent(settings.Crowd), d => Set(() => settings.Crowd = Step(settings.Crowd, d)));
+                Add(70, 508, 480, 50, "Effects", () => Percent(settings.Effects), d => Set(() => settings.Effects = Step(settings.Effects, d)));
+                Add(70, 566, 480, 50, "Whistle", () => Percent(settings.Whistle), d => Set(() => settings.Whistle = Step(settings.Whistle, d)));
                 Add(620, 160, 910, 50, "Keys of", () => $"Player {side + 1}", _ => side = 1 - side);
                 keys = rows.Count;
                 for (int i = 0; i < Settings.ButtonNames.Length; i++)
@@ -164,9 +165,9 @@ internal sealed class Menu
     // Change a setting, save it if it moved, and put it to work.
     private void Set(Action change)
     {
-        var before = (settings.Quality, settings.Sync, settings.Meter, settings.Assist, settings.Crowd, settings.Effects, settings.Whistle);
+        var before = (settings.Quality, settings.Sync, settings.Meter, settings.Shake, settings.Assist, settings.Crowd, settings.Effects, settings.Whistle);
         change();
-        if (before == (settings.Quality, settings.Sync, settings.Meter, settings.Assist, settings.Crowd, settings.Effects, settings.Whistle)) return;
+        if (before == (settings.Quality, settings.Sync, settings.Meter, settings.Shake, settings.Assist, settings.Crowd, settings.Effects, settings.Whistle)) return;
         settings.Save();
         Applied();
     }

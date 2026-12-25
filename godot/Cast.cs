@@ -9,6 +9,7 @@ internal sealed class Cast
     private readonly Node3D ball;
     private readonly Shirts shirts;
     private readonly MeshInstance3D target, mark;
+    public readonly Sight Sight;
 
     public Cast(Node3D parent)
     {
@@ -22,6 +23,7 @@ internal sealed class Cast
         target.Scale = new Vector3(.8f, .42f, .8f);
         // Where a cross from a set piece comes down.
         mark = Athlete.Ring(parent, "ffd21f", 1.1f, .24f);
+        Sight = new Sight(parent);
     }
 
     public Vector3 Ball => ball.Position;
@@ -76,5 +78,6 @@ internal sealed class Cast
         for (int i = 0; i < People.Length; i++) People[i].Render(pose(i), time, 0);
         ball.Position = ballAt;
         target.Visible = mark.Visible = false;
+        Sight.Hide();
     }
 }

@@ -25,6 +25,16 @@ internal abstract class Checks(Game game)
     }
 
     protected void Finish(bool passed) => Game.GetTree().Quit(passed ? 0 : 1);
+
+    // The keys held down on a side of the keyboard, from now on.
+    private Button[] down = [];
+    protected void Hold(Controls pad, Button[] held)
+    {
+        foreach (var b in down.Except(held)) Input.ParseInputEvent(new InputEventKey { Keycode = pad.Bindings[(int)b], Pressed = false });
+        foreach (var b in held.Except(down)) Input.ParseInputEvent(new InputEventKey { Keycode = pad.Bindings[(int)b], Pressed = true });
+        Input.FlushBufferedEvents();
+        down = held;
+    }
 }
 
 // --smoke: the menu, a pass from real key presses, then a goal, its celebration and both replays.
@@ -231,7 +241,8 @@ internal sealed class Stills : Checks
 }
 
 // --film=MOVE[:N],MOVE[:N]...: every picture of the Nth such move of a CPU match, saved to the user data folder as film-MOVE-N-0001.png and so on.
-// MOVE is a kick (pass, through, loft, cross, shot, clear), header, save, dive, catch (in a dive), chest, block, stab, slide, duel, fall, stumble, cheer, touch, start, stop, turn, run or a tick.
+// MOVE is a kick (pass, through, loft, cross, shot, clear), power (a power shot), header, save, dive, catch (in a dive), chest, block, stab, slide, duel, fall, stumble, cheer, touch, start, stop, turn, run or a tick.
+// Or else one of the kicks that somebody at the keyboard takes, with everything on the screen: freekick or penalty.
 // --fps=30, 60 or 120 (60)     --from=side, front, back or television (side)     --before=1.0 --after=1.2 seconds     --alone hides everybody else     --seed, --clubs, --hour as for --stills
 internal sealed class Film : Checks
 {
@@ -239,6 +250,22 @@ internal sealed class Film : Checks
     {
         public int Found, Tick = int.MaxValue, Who;
         public Vector3 Spot, Ahead;
+        public bool Played => Name is "freekick" or "penalty";
+    }
+
+    // Which keys are held from when to when, in ticks after the taker is ready.
+    private static readonly (int From, int To, Button Key)[] FreeKick = [(30, 118, Button.Down), (150, 183, Button.Shoot), (215, 260, Button.Left)],
+        Penalty = [(60, 104, Button.Shoot), (75, 260, Button.Up)];
+    private int ready;
+
+    // What the person at the keyboard does at this tick of a take.
+    private Command? Hands()
+    {
+        var take = takes[now];
+        if (!take.Played) return null;
+        if (take.Name == "penalty" || Game.match.Placed) ready++;
+        Hold(Game.home, [.. (take.Name == "penalty" ? Penalty : FreeKick).Where(k => ready >= k.From && ready < k.To).Select(k => k.Key)]);
+        return Game.home.Read(false, Game.match, Game.director.Steer);
     }
 
     private readonly Take[] takes;
@@ -253,11 +280,11 @@ internal sealed class Film : Checks
         takes = [.. moves.ToLowerInvariant().Split(',').Select(m => m.Split(':')).Select(m => new Take(m[0], m.Length > 1 ? int.Parse(m[1]) : 1))];
         Stills.Choose(game);
         Restart();
-        while (takes.Any(t => t.Found < t.Number) && game.match.State != Phase.Finished)
+        while (takes.Any(t => !t.Played && t.Found < t.Number) && game.match.State != Phase.Finished)
         {
             game.Step(null, null);
             foreach (var take in takes)
-                for (int i = 0; i < 22 && take.Found < take.Number; i++)
+                for (int i = 0; i < 22 && !take.Played && take.Found < take.Number; i++)
                 {
                     if (!(int.TryParse(take.Name, out int tick) ? game.match.Tick == tick && i == game.match.Last : Starts(take.Name, i)) || ++take.Found < take.Number) continue;
                     var body = game.tape.Read(game.tape.Now).A.Bodies[i];
@@ -265,7 +292,7 @@ internal sealed class Film : Checks
                     GD.Print($"{take.Name} {take.Number}: player {i}, tick {take.Tick}, {body.Speed:F1} m/s");
                 }
         }
-        takes = [.. takes.Where(t => t.Tick < int.MaxValue).OrderBy(t => t.Tick)];
+        takes = [.. takes.Where(t => t.Played || t.Tick < int.MaxValue).OrderBy(t => t.Tick)];
         if (from != "television")
         {
             game.stadium.Detail = 0;
@@ -285,6 +312,22 @@ internal sealed class Film : Checks
     // Play on, or once more from the start, to where the next take begins. The poses settle over half a second before the first picture.
     private void Wind()
     {
+        saved = -1;
+        if (takes[now].Played)
+        {
+            Restart();
+            while (Game.match.State != Phase.Play) Game.match.Step(null, null);
+            bool spot = takes[now].Name == "penalty";
+            Game.match.Stage(spot ? Phase.Penalty : Phase.FreeKick, 0, spot ? default : new(31, 7));
+            ready = 0;
+            while (!spot && !Game.match.Placed)
+            {
+                Game.Step(default(Command), null);
+                Game.Picture(1 / 120f, 0);
+            }
+            takes[now].Tick = Game.match.Tick;
+            return;
+        }
         int first = takes[now].Tick - before;
         if (Game.match.Tick > first - 80) Restart();
         // The tape needs only the last seconds before it.
@@ -295,7 +338,6 @@ internal sealed class Film : Checks
             Game.Step(null, null);
             if (Game.match.Tick > first - 60) Game.Picture(1 / 120f, 0);
         }
-        saved = -1;
     }
 
     public override bool Stepping => false;
@@ -329,6 +371,7 @@ internal sealed class Film : Checks
             "stop" => b.Speed < 1 && just.Speed >= 1 && old.Speed > 4,
             "turn" => Turned(b) && !Turned(just),
             "run" => b.Speed > 7 && just.Speed <= 7,
+            "power" => now && b.Contact == Touch.Laces && b.Style == Style.Power,
             _ => now && b.Contact is Touch.Instep or Touch.Laces && b.Kick.ToString().Equals(name, StringComparison.OrdinalIgnoreCase)
         };
     }
@@ -348,11 +391,11 @@ internal sealed class Film : Checks
             if (++now < takes.Length) Wind();
             return;
         }
-        for (int i = 0; i < 120 / fps; i++) Game.Step(null, null);
+        for (int i = 0; i < 120 / fps; i++) Game.Step(Hands(), null);
         Game.Picture(1f / fps, 0);
         saved++;
-        Game.hud.Shown = false;
-        if (from == "television") return;
+        Game.hud.Shown = take.Played;
+        if (from == "television" || take.Played) return;
         // A camera on the grass that follows the player only by turning, so that a sliding foot shows.
         var side = take.Ahead.Cross(Vector3.Up);
         var place = take.Spot + (from switch { "front" => take.Ahead * 5, "back" => take.Ahead * -5, _ => side * 5.2f + take.Ahead }) + Vector3.Up * 1.1f;

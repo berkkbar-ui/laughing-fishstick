@@ -103,6 +103,13 @@ namespace FootballSim
             float exposed = Dist(bp, carrier.P + carrier.Velocity * soon);
             // From behind in his own box he stays on his feet: a mistimed tackle there is a penalty.
             if (InBox(carrier.P, Direction(carrier.Team)) && V.Dot(p.Face, carrier.Face) > .1f) return c;
+            // A leg drawn back for a shot leaves the ball to whoever sees it in time and is close enough. That takes a long backswing.
+            if (carrier.Kicking(Tick) && carrier.KickKind == Kick.Shot && Tick - carrier.KickStart > 26 - 4 * Level[p.Team] && toBall < 3.5f)
+            {
+                (c.Move, c.Jockey, c.Sprint) = (Unit(bp - p.P), false, true);
+                if (Dist(p.P + p.Velocity * soon, bp) < 1.15f && carrier.KickStrike - Tick > Lunge) (c.Action, c.Sprint) = (Act.Tackle, false);
+                return c;
+            }
             float rate = (.0025f + .0015f * Level[p.Team]) * (1 + .7f * p.Is(Stat.Aggression));
             if ((chasing || p.Id == sides[p.Team].Cover) && Dist(p.P + p.Velocity * soon, bp) < 1.2f
                 && (exposed > .6f || carrier.Shield < .2f && V.Dot(p.P - carrier.P, carrier.Face) > .3f)

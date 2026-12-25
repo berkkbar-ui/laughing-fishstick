@@ -115,8 +115,7 @@ namespace FootballSim
         bool Restyle(Player p, Command order, int left, bool own)
         {
             if (left < 5) return false;
-            if (p.KickAct == Act.Shoot && order.Style is Style.Low or Style.LowFinesse)
-                p.KickStyle = p.KickStyle is Style.Finesse or Style.LowFinesse ? Style.LowFinesse : Style.Low;
+            if (p.KickAct == Act.Shoot && order.Style == Style.Low) p.KickStyle = Style.Low;
             if (p.KickKind == Kick.Cross && order.Style is Style.Low or Style.Ground) p.KickStyle = order.Style;
             if (order.Trick != Trick.FakeShot || p.KickKind is not (Kick.Shot or Kick.Cross or Kick.Loft) || !own || setPiece) return false;
             p.KickKind = Kick.None;
