@@ -63,17 +63,12 @@ def bake(values, size=SIZE):
 
 # The hairline round the head, by the angle from straight ahead in degrees: how high it lies. Over the forehead 60 mm above the root of the nose (men of 18 to 25
 # have 65 mm to it along the skin, PMC5878156), back at the temples, down as a sideburn to the middle of the ear, round the ear and low on the nape.
-HAIRLINE = np.array([(0, 57), (14, 58), (28, 56), (38, 50), (46, 36), (52, 18), (57, 4), (63, -14), (72, -20), (80, -18), (92, 4), (104, 10), (113, -6), (122, -34), (135, -58), (155, -66), (180, -68)])
+HAIRLINE = np.array([(0, 57), (14, 58), (28, 56), (38, 50), (46, 36), (52, 18), (57, 4), (63, -14), (72, -20), (80, -18), (92, 2), (104, -2), (113, -14), (122, -36), (135, -58), (155, -66), (180, -68)])
 AXIS = -78              # the middle of the skull lies this far behind the eyes
 
 
 def bearing(p):
     return np.degrees(np.abs(np.arctan2(p[..., 0], p[..., 2] - AXIS)))
-
-
-def ears(p):
-    """How far a place is from the ears, 0 on them: they stand out from the side of the head."""
-    return np.maximum(np.hypot((p[..., 1] + 22) / 36, (p[..., 2] + 68) / 24), 0) * 30 - 30
 
 
 def hair(p, ear):
@@ -165,9 +160,9 @@ def head():
     noise = [chance.random((SIZE, SIZE)) for _ in range(5)]
     with ThreadPoolExecutor() as pool:
         spots = [(a - a.mean()) / a.std() for a in pool.map(soft, noise, (1.5, 6, 30, 3, 14))]
-    ragged = spots[3] * .9 + spots[4] * 1.6
+    ragged = spots[3] * .5 + spots[4] * .9
     # The nape and the sides are tapered over three centimetres, the front of the hair is closed within one.
-    taper = np.interp(bearing(p), (0, 40, 60, 100, 180), (9, 11, 20, 26, 32))
+    taper = np.interp(bearing(p), (0, 40, 60, 100, 180), (12, 13, 13, 13, 24))
     scalp = np.clip((depth + ragged) / taper, 0, 1) * (1 - ear)
     beard = growth(p + ragged[..., None] * (0, .8, 0), normal, lips)
     # Blood, 1 on average: more where vessels lie close under thin skin. The places are those of the haemoglobin maps of J. Jimenez et al., ACM Trans. Graph. 29
@@ -177,13 +172,12 @@ def head():
     blood = 1 + .75 * at(40, -30, 22, 17) + 1.0 * at(0, tip[1], tip[2], 11) + .8 * at(13, tip[1] - 6, tip[2] - 14, 7) + .35 * at(0, marks[8][1] + 8, marks[8][2], 14) + 1.1 * ear
     lids = np.min([np.linalg.norm(p - marks[i], axis=-1) for i in range(36, 48)], 0)
     blood += .9 * np.exp(-(lids / 3.2) ** 2) - .25 * ramp(20, 45, y)
-    blood = blood * (1 + .10 * spots[0] + .07 * spots[1] + .08 * spots[2])
-    blood = blood * (1 - lips) + 5.0 * lips * (1 + .06 * spots[1])
+    blood = blood * (1 + .10 * spots[0] + .06 * spots[1] + .05 * spots[2])
+    blood = blood * (1 - lips) + 7.0 * lips * (1 + .06 * spots[1])
     # Pigment: a little more on the forehead, under the eyes and where the beard grows, less in the lips.
     pigment = 1 + .10 * ramp(15, 40, y) + .22 * np.exp(-(((np.abs(x) - 30) / 15) ** 2 + ((y + 13) / 7) ** 2)) * (z > -20) + .10 * beard + .35 * np.exp(-(lids / 2.5) ** 2)
-    pigment = pigment * (1 - np.roll(spots[0], 700, 0) * .05 + np.roll(spots[1], 700, 1) * .06 + np.roll(spots[2], 300, 0) * .06)
-    pigment = pigment * (1 - .45 * lips)
-    save("head_maps.png", np.stack((np.sqrt(np.clip(blood, 0, None) / 6), np.sqrt(np.clip(pigment, 0, None) / 2), free), -1))
+    pigment = pigment * (1 - np.roll(spots[0], 700, 0) * .04 + np.roll(spots[1], 700, 1) * .03 + np.roll(spots[2], 300, 0) * .025)
+    save("head_maps.png", np.stack((np.sqrt(np.clip(blood, 0, None) / 12), np.sqrt(np.clip(pigment, 0, None) / 2), free), -1))
     save("head_masks.png", np.stack((scalp, beard, lips), -1)[::2, ::2])
     # Relief in millimetres. Pores lie .5 to 1 mm apart and are wider beside the nose; fine lines join them; the lips have creases from rim to rim.
     dot = 330 / SIZE

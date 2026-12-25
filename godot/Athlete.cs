@@ -11,25 +11,26 @@ internal sealed partial class Athlete
     private static readonly int[] Outfield = [0, 1, 2, 3, 5, 6, 7, 8, 10, 11], Keepers = [4, 9];
     // What sets a face apart besides its shape: its skin tone and the colour of its hair and eyes, one for each team, how tightly the hair curls (below 0:
     // shaved), how much beard and how many freckles show, 0 to 1, and its moles: where on the head's sheet and
-    // how wide in millimetres. Melanin is its share of the epidermis: 1.3 to 6 % in light, 11 to 16 % in brown and 18 to 43 % in dark skin.
+    // how wide in millimetres. Melanin is its share of the epidermis: 1.3 to 6 % in light skin, 11 to 16 % in brown and 18 to 43 % in dark skin, and a little more in anybody who trains
+    // outdoors.
     private sealed record Features(float[] Melanin, int[] Hair, int[] Eyes, float Curl = 0, float Beard = 0, bool Goatee = false, float Freckles = 0, params Vector3[] Moles);
     private static readonly Features[] Looks =
     [
-        new([.050f, .035f], [1, 0], [1, 2], Beard: .36f, Moles: [new(.62f, .43f, 1.1f)]),
-        new([.300f, .360f], [0, 0], [0, 1], .8f),
-        new([.036f, .045f], [0, 0], [0, 1], Moles: [new(.40f, .47f, .9f)]),
-        new([.020f, .028f], [2, 3], [4, 2], Beard: .80f),
-        new([.026f, .032f], [0, 1], [0, 5], Beard: .20f, Moles: [new(.61f, .50f, 1.2f), new(.37f, .35f, .8f), new(.57f, .18f, .7f)]),
-        new([.130f, .180f], [1, 0], [5, 0], 1, Moles: [new(.62f, .40f, 1), new(.39f, .33f, .8f), new(.46f, .56f, .9f)]),
-        new([.015f, .018f], [5, 3], [3, 4], Freckles: 1),
+        new([.075f, .055f], [1, 0], [1, 2], Beard: .36f, Moles: [new(.62f, .43f, 1.1f)]),
+        new([.340f, .400f], [0, 0], [0, 1], .8f),
+        new([.052f, .064f], [0, 0], [0, 1], Moles: [new(.40f, .47f, .9f)]),
+        new([.040f, .050f], [2, 3], [4, 2], Beard: .80f),
+        new([.045f, .055f], [0, 1], [0, 5], Beard: .20f, Moles: [new(.61f, .50f, 1.2f), new(.37f, .35f, .8f), new(.57f, .18f, .7f)]),
+        new([.150f, .200f], [1, 0], [5, 0], 1, Moles: [new(.62f, .40f, 1), new(.39f, .33f, .8f), new(.46f, .56f, .9f)]),
+        new([.030f, .036f], [5, 3], [3, 4], Freckles: 1),
         new([.240f, .320f], [0, 0], [1, 0], 1, .78f),
-        new([.017f, .022f], [6, 4], [6, 3], Beard: .10f, Freckles: .4f),
+        new([.034f, .042f], [6, 4], [6, 3], Beard: .10f, Freckles: .4f),
         new([.280f, .220f], [0, 0], [5, 2], -1, .70f),
-        new([.070f, .095f], [0, 1], [2, 0], Beard: .22f, Moles: [new(.60f, .39f, .9f)]),
-        new([.034f, .055f], [1, 0], [0, 1], Beard: .80f, Goatee: true)
+        new([.095f, .120f], [0, 1], [2, 0], Beard: .22f, Moles: [new(.60f, .39f, .9f)]),
+        new([.058f, .080f], [1, 0], [0, 1], Beard: .80f, Goatee: true)
     ];
     // Blood takes about a fiftieth of the dermis at rest and more of it in a man who runs (tools/blender/optics.py).
-    private const float Blood = .026f;
+    private const float Blood = .045f;
     // From black over brown to blond, then red and straw.
     private static readonly Color[] HairColors = [new("17110d"), new("241710"), new("3a2618"), new("523a25"), new("7a6040"), new("5c3521"), new("967c50")];
     private static readonly Color[] EyeColors = [new("2b180d"), new("3d2614"), new("4b4227"), new("3a4e5c"), new("434f49"), new("4c331b"), new("5d7a8c")];

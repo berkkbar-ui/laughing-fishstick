@@ -222,7 +222,20 @@ def brows():
                 x, y = to
                 angle -= math.radians(5)
         sheet.paste(cell.resize((wide, high), Image.LANCZOS), (number % 2 * wide, number // 2 * high))
-    sheet.paste(Image.open(PACK / "eyelashes/eyelashes01/eyelashes01.png").convert("RGBA").getchannel("A").resize((256, 256), Image.LANCZOS), (0, 768))
+    # Lashes on 45 by 10 mm in the last row, the upper ones in its upper half. A man has some ninety of 8 to 10 mm above and seventy of 6 to 8 mm below. They grow in
+    # small tufts, thin out towards the nose and lean outwards.
+    cell = Image.new("L", (1024, 1024))
+    pen = ImageDraw.Draw(cell)
+    for count, foot, reach, dark in ((230, 508, 430, 255), (90, 1020, 250, 110)):
+        for _ in range(count):
+            t = chance.random() ** .85
+            x, lean = 24 + 976 * (t + math.sin(t * 95) * .006), math.radians(chance.normal(90 - 34 * (t - .35), 8))
+            length, y = reach * chance.uniform(.55, 1) * np.interp(t, (0, .25, .8, 1), (.45, .85, 1, .8)), foot
+            for step in range(8):
+                to = x + math.cos(lean) * length / 8, y - math.sin(lean) * length / 8
+                pen.line([(x, y), to], dark, max(1, round(9 * (1 - step / 8.5))))
+                (x, y), lean = to, lean - math.radians(4)
+    sheet.paste(cell.resize((256, 256), Image.LANCZOS), (0, 768))
     sheet.save(OUT / "brows.png")
 
 

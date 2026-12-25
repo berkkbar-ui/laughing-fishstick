@@ -112,12 +112,18 @@ def polygons(start, end):
 
 @cache
 def ear():
-    """1 for the vertices of both ears: they lie at the edges of the face's unwrap."""
-    m = model()
-    out = np.zeros(len(m["mean"]))
-    middle = m["uv"][m["corners"][:9230]].mean(1)
-    on = (np.abs(middle[:, 0] - .5) > .395) & (middle[:, 1] > .42) & (middle[:, 1] < .70)
-    out[np.unique(m["faces"][:9230][on])] = 1
+    """1 for the vertices of both ears: they stand out from the side of the skull, whose curve runs on underneath them."""
+    v = model()["mean"] - model()["mean"][SELLION] * (0, 1, 1)
+    skin = np.unique([i for f in polygons(0, SKIN) for i in f])
+    x, y, z = v[skin].T
+    x = np.abs(x)
+    beside = (z > -150) & (z < -45) & (y > -95) & (y < 45) & (x > 45)
+    box = (z > -130) & (z < -62) & (y > -74) & (y < 12)
+    terms = lambda y, z: np.stack((np.ones_like(y), y, z, y * y, y * z, z * z, y ** 3, z ** 3), 1)
+    plain = beside & ~box
+    curve = np.linalg.lstsq(terms(y[plain] / 50, (z[plain] + 100) / 50), x[plain], rcond=None)[0]
+    out = np.zeros(len(v))
+    out[skin[box & beside]] = (x - terms(y / 50, (z + 100) / 50) @ curve)[box & beside] > 3
     return out
 
 
@@ -176,6 +182,10 @@ class Head:
     def __init__(self, spec, crown, axis, radius):
         """crown: how high the top of the skull is. axis: the middle of the body's neck at a height. radius: how far the body's skin is from it that way."""
         raw = head(fit(spec["background"], spec["seed"])) + shift(MOODS[spec["mood"]])
+        # Some of the scanned people held their lips a little apart. The jaw closes until they meet.
+        upper, lower = MARKS[62], MARKS[66]
+        jaw = shift(dict(jawOpen=1))
+        raw -= jaw * (raw[upper, 1] - raw[lower, 1] + .5) / (jaw[upper, 1] - jaw[lower, 1])
         self.v, self.faces = game(raw), polygons(0, SKIN)
         self.moves = {name: game(shift(shares)) for name, shares in EXPRESSIONS.items()}
         used = np.unique([i for f in self.faces for i in f])
@@ -251,6 +261,8 @@ class Head:
         out, faces, weight, moved = [], [], [], {k: [] for k in self.moves}
         for marks in (self.marks[21:16:-1], self.marks[22:27]):
             line = np.stack([np.polyval(np.polyfit(np.linspace(0, 1, 5), marks[:, k], 3), along) for k in range(3)], 1)
+            # The landmarks are set along the upper edge of the brow, and men's lie lower over the eye than that.
+            line -= (0, 0, .0045)
             way = np.gradient(line, axis=0)
             faces += [tuple(len(out) + a for a in f) for f in cells]
             for at, ahead in zip(line, way):

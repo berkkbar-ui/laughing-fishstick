@@ -20,7 +20,13 @@ float noise(vec2 p) {
 }
 
 // Neighbouring curls lean together into tufts.
-float tufts(vec2 at) { return smoothstep(.22, .78, noise(at * 150.) * .6 + noise(at * 330. + 5.7) * .4); }
+// Tufts of curls are round. Straight hair lies in strands that run outwards from the crown, which is the middle of the unwrap: where they are cut they part a little.
+float tufts(vec2 at) {
+	vec2 out_ = at - .25;
+	float far = length(out_), way = atan(out_.y, out_.x) + .35 * noise(at * 22.);
+	float strands = noise(vec2(way * 46. * (.35 + far * 4.), far * 95.)) * .55 + noise(vec2(way * 120. * (.35 + far * 4.), far * 210. + 9.)) * .45;
+	return smoothstep(.22, .78, mix(strands, noise(at * 150.) * .6 + noise(at * 330. + 5.7) * .4, curl));
+}
 
 void fragment() {
 	vec2 at = UV * .5;
@@ -42,7 +48,7 @@ void fragment() {
 	// Towards the hairline there are fewer hairs. The last centimetre is short ones that lie on the skin: see scalp in skin.gdshader.
 	// Where the sides are faded they thin out the same way.
 	float line = min(texture(masks, UV2).r, mix(.40, .95, COLOR.b));
-	float dense = smoothstep(.40, .92, line) * 1.04 - .04;
+	float dense = smoothstep(.10, .85, line) * 1.04 - .04;
 	cover *= mix(step(h.z, dense), dense, smoothstep(.45, 1.3, length(fwidth(grid))));
 	ALPHA = clamp(cover, 0., 1.);
 	ALPHA_SCISSOR_THRESHOLD = .45;

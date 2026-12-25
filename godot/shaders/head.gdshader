@@ -2,7 +2,7 @@ shader_type spatial;
 // The skin of a head: pigment and blood under it, cropped hair and beard in the hair's colour, and light that scatters inside.
 render_mode diffuse_burley, specular_schlick_ggx, sss_mode_skin;
 #include "pigment.gdshaderinc"
-// All sheets are made by tools/blender/skins.py. Blood (red) and melanin (green), as roots of a sixth and of a half, and how open a place lies to the sky (blue).
+// All sheets are made by tools/blender/skins.py. Blood (red) and melanin (green), as roots of a twelfth and of a half, and how open a place lies to the sky (blue).
 uniform sampler2D maps : hint_default_white, filter_linear_mipmap_anisotropic;
 // The scalp (red), the beard (green) and the lips (blue).
 uniform sampler2D masks : hint_default_black, filter_linear_mipmap_anisotropic;
@@ -35,7 +35,7 @@ void fragment() {
 	// Millimetres of skin in one dot of the picture. From further away, where single hairs are too thin to see, tufts of them stand for them.
 	float dot_ = length(fwidth(at)), near = clamp(1.6 - dot_ * 3.2, 0., 1.), middling = clamp(1.6 - dot_ * .9, 0., 1.);
 	vec3 fine = texture(detail, at / 24.).rgb, tuft = texture(detail, at / 78. + .37).rgb;
-	float dark = map.g * 1.4142, red = map.r * 2.4495;
+	float dark = map.g * 1.4142, red = map.r * 3.4641;
 	if (freckles > 0.) {
 		// Little islands of pigment, one to four millimetres wide.
 		vec2 cell = at / 2.6, spot = floor(cell), face = vec2(abs(UV.x - .5), UV.y);
@@ -50,7 +50,7 @@ void fragment() {
 	// A shaved head has stubble and a shadow instead of hair.
 	float long_ = step(.7, crop);
 	// COLOR.r is how full it stands: a barber fades the sides.
-	float scalp = smoothstep(.02, mix(.9, .45, long_), m.r) * mix(.75 + .5 * tuft.b, 1., long_) * crop * COLOR.r, cropped = mix(grown(tuft.g, scalp, middling * .6 * long_), grown(mix(fine.r, fine.g, long_), scalp, 1.), near);
+	float scalp = smoothstep(.0, mix(1., .75, long_), m.r) * mix(.75 + .5 * tuft.b, 1., long_) * crop * COLOR.r, cropped = mix(grown(tuft.g, scalp, middling * .6 * long_), grown(mix(fine.r, fine.g, long_), scalp, 1.), near);
 	// A beard is fine, short hairs over their own soft shadow. The thinner it is, the wider it runs out.
 	float grows = mix(textureLod(masks, UV, 4.6).g, m.g, smoothstep(.25, .55, beard));
 	float stubble = grows * beard * (goatee ? smoothstep(.125, .095, abs(UV.x - .5)) : 1.), whiskers = mix(grown(tuft.r, stubble, middling * .7), grown(fine.r, stubble, 1.), near);
