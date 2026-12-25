@@ -6,8 +6,8 @@ uniform sampler2D people : source_color, filter_linear_mipmap;
 uniform sampler2D masks : filter_linear_mipmap;
 uniform vec3 home : source_color = vec3(.1, .3, .8);
 uniform vec3 away : source_color = vec3(.8, .1, .1);
-// 0 quiet, 1 a goal.
-uniform float mood = 0.;
+// The supporters of the home side and the visitors: 0 quiet, 1 a goal.
+uniform vec2 mood = vec2(0.);
 // Where a scorer celebrates (x and z), and how much the people near him surge towards him.
 uniform vec3 scorer = vec3(0.);
 varying flat vec3 shirt;
@@ -22,10 +22,10 @@ void vertex() {
 	// Some seats stay empty.
 	float taken = step(.06, d);
 	// Each supporter has a threshold for clapping and one for jumping up. The visitors are always livelier.
-	float heat = mood * (seat.z > .5 ? .55 : 1.) + (seat.z > .5 ? .18 : 0.) + .10 * sin(TIME * .31 + floor(MODEL_MATRIX[3].x * .12) * 1.7);
+	float heat = (seat.z > .5 ? mood.y : mood.x) + (seat.z > .5 ? .18 : 0.) + .10 * sin(TIME * .31 + floor(MODEL_MATRIX[3].x * .12) * 1.7);
 	// The nearest ones all jump up and crowd towards the front.
 	vec2 there = scorer.xy - MODEL_MATRIX[3].xz;
-	float close = scorer.z * smoothstep(32., 14., length(there)) * smoothstep(10., 3., MODEL_MATRIX[3].y);
+	float close = scorer.z * step(.5, seat.z > .5 ? mood.y : mood.x) * smoothstep(32., 14., length(there)) * smoothstep(10., 3., MODEL_MATRIX[3].y);
 	heat += close * 1.1;
 	bool up = heat > .10 + .75 * c;
 	float beat = fract(TIME * (1.4 + .8 * b) + a);

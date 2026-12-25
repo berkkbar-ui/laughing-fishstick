@@ -9,11 +9,21 @@ uniform float crop = .8;
 uniform float beard = 0.;
 // Only around the mouth and on the chin.
 uniform bool goatee = false;
+// Long sleeves and trousers instead of bare limbs, for the people beside the pitch.
+uniform bool suited = false;
+uniform vec3 suit : source_color = vec3(.1);
 // Sweat, 0 to 1.
 instance uniform float dirt : instance_index(0) = 0.;
 
 float noise(vec2 p) {
 	return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+// Where the sheet shows neither the head nor hands and feet.
+bool clothed(vec2 uv) { return suited && (uv.x < .635 && uv.y < .865 || uv.y < .20); }
+
+void vertex() {
+	if (clothed(UV)) VERTEX += NORMAL * .016;
 }
 
 void fragment() {
@@ -41,4 +51,10 @@ void fragment() {
 	NORMAL_MAP = texture(relief, UV).rgb;
 	NORMAL_MAP_DEPTH = .38;
 	SSS_STRENGTH = .16 * (1. - cover);
+	if (clothed(UV)) {
+		ALBEDO = suit;
+		ROUGHNESS = .85;
+		SPECULAR = .2;
+		SSS_STRENGTH = 0.;
+	}
 }

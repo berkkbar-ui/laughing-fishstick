@@ -28,7 +28,7 @@ internal sealed partial class Athlete
     private readonly MeshInstance3D? prop;
     private readonly int id, face;
 
-    // id: 0 to 21 are the players, then the referee and his assistants.
+    // id: 0 to 21 are the players, then the referee and his assistants, then the coaches and substitutes.
     public Athlete(Node3D parent, int id)
     {
         this.id = id;
@@ -70,7 +70,7 @@ internal sealed partial class Athlete
             Visible = false
         };
         parent.AddChild(chevron);
-        if (!official) return;
+        if (id is < 22 or >= Tape.People) return;
         // A card for the referee, a flag for the assistants.
         prop = new MeshInstance3D
         {
@@ -123,8 +123,9 @@ internal sealed partial class Athlete
         if (!on) ring.Visible = nextRing.Visible = chevron.Visible = false;
     }
 
-    // Dress a player of a club, or an official when there is no club. glaring: the colour of a goalkeeper, or null for the others.
-    public void Kit(Club? club, Color? glaring, Texture2D letters)
+    // Dress a player of a club, or an official when there is no club. glaring: the colour of a goalkeeper, or null for the others. suit: the colour of
+    // somebody in long clothes beside the pitch.
+    public void Kit(Club? club, Color? glaring, Texture2D letters, Color? suit = null)
     {
         ResetAction();
         ResetPose();
@@ -132,9 +133,9 @@ internal sealed partial class Athlete
         int team = id / 11 % 2;
         int tone = Tones[face][team];
         var hair = HairColors[Hair[face][team]];
-        var shirt = glaring ?? club?.Shirt ?? Club.Official;
+        var shirt = glaring ?? club?.Shirt ?? suit ?? Club.Official;
         bool plain = keeper || club == null;
-        var shorts = club == null ? new Color("15171b") : keeper ? shirt.Darkened(.55f) : club.Shorts;
+        var shorts = club == null ? suit?.Darkened(.2f) ?? new Color("15171b") : keeper ? shirt.Darkened(.55f) : club.Shorts;
         var second = plain ? shirt.Lerp(Colors.Black, .45f) : club!.Second;
         var trim = plain ? shirt.Darkened(.72f) : club!.Trim;
         var print = !plain ? club!.Print : shirt.Luminance > .42f ? new Color("10141c") : new Color("fbfbf6");
@@ -221,6 +222,8 @@ internal sealed partial class Athlete
                     m.SetShaderParameter("crop", Curl[face] < 0 ? .30f : 1);
                     m.SetShaderParameter("beard", Stubble[face]);
                     m.SetShaderParameter("goatee", face == 11);
+                    m.SetShaderParameter("suited", suit != null);
+                    m.SetShaderParameter("suit", shorts);
                     return m;
                 }
             }

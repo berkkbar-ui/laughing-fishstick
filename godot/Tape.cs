@@ -198,10 +198,14 @@ internal sealed class Tape
         else return -1;
         float age = since / 120f - .3f;
         if (age < 0) return -1;
-        if (p.Team == side) return age;
+        // Nobody makes much of a goal that changes nothing: the scorer clenches his fist, and they go back to the middle.
+        if (p.Team == side) return match.State == Phase.Goal && Vain && (p.Id != match.Last || age > 1.6f) ? -1 : age;
         gloom = age;
         return -1;
     }
+
+    // A goal after which the side is still two or more behind.
+    public bool Vain => match.Teams[1 - match.ScoringTeam].Goals - match.Teams[match.ScoringTeam].Goals >= 2;
 
     private void TrackGoal()
     {

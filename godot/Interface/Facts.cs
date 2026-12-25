@@ -6,6 +6,40 @@ internal static class Facts
 {
     public const float Height = 520;
 
+    private static readonly string[] Names = ["Possession", "Shots", "On target", "Pass accuracy", "Tackles won", "Saves", "Fouls"];
+    private static string Unit(int row) => row is 0 or 3 ? "%" : "";
+
+    private static (int, int) Figures(Match match, int row)
+    {
+        var (a, b) = (match.Teams[0], match.Teams[1]);
+        int share = (int)Math.Round(100.0 * a.Possession / Math.Max(1, a.Possession + b.Possession));
+        return row switch
+        {
+            0 => (share, 100 - share),
+            1 => (a.Shots, b.Shots),
+            2 => (a.ShotsOnTarget, b.ShotsOnTarget),
+            3 => (a.Completed * 100 / Math.Max(1, a.Attempts), b.Completed * 100 / Math.Max(1, b.Attempts)),
+            4 => (a.StandingWon + a.SlidesWon, b.StandingWon + b.SlidesWon),
+            5 => (a.Saves, b.Saves),
+            _ => (a.Fouls, b.Fouls)
+        };
+    }
+
+    // The first few of them one at a time, on a strip under the score while the ball is out of play. open: how far it has come out, from 0 to 1.
+    public const int Strips = 5;
+    public static void Strip(Painter paint, Fixture fixture, Match match, int row, float x, float y, float open)
+    {
+        const float w = 464, h = 42;
+        paint.Box(x, y, w * open, h, Palette.Panel);
+        if (open < .9f) return;
+        var (left, right) = Figures(match, row);
+        paint.Box(x, y, 6, h, fixture.Club(0).Shirt);
+        paint.Box(x + w - 6, y, 6, h, fixture.Club(1).Shirt);
+        paint.Text(Painter.Number(left) + Unit(row), x + 24, y + 31, 29, Palette.Ice, 0, Painter.Bold);
+        paint.Text(Painter.Number(right) + Unit(row), x + w - 24, y + 31, 29, Palette.Ice, -1, Painter.Bold);
+        paint.Text(Names[row], x, y + 30, 25, Palette.Muted, w);
+    }
+
     public static void Draw(Painter paint, Fixture fixture, Match match, float x, float y, float w, string title)
     {
         var (a, b) = (match.Teams[0], match.Teams[1]);
@@ -22,14 +56,11 @@ internal static class Facts
         paint.Box(middle - 13, y + 111, 26, 6, Palette.Muted);
         paint.Text(Painter.Number(b.Goals), middle + 30, y + 146, 92, Palette.Ice, 110, Painter.Bold);
         if (a.Kicks + b.Kicks > 0) paint.Text($"{a.Penalties} - {b.Penalties} on penalties", x, y + 180, 25, Palette.Muted, w);
-        int held = Math.Max(1, a.Possession + b.Possession), share = (int)Math.Round(100.0 * a.Possession / held);
-        Row(0, "Possession", share, 100 - share, "%");
-        Row(1, "Shots", a.Shots, b.Shots);
-        Row(2, "On target", a.ShotsOnTarget, b.ShotsOnTarget);
-        Row(3, "Pass accuracy", a.Completed * 100 / Math.Max(1, a.Attempts), b.Completed * 100 / Math.Max(1, b.Attempts), "%");
-        Row(4, "Tackles won", a.StandingWon + a.SlidesWon, b.StandingWon + b.SlidesWon);
-        Row(5, "Saves", a.Saves, b.Saves);
-        Row(6, "Fouls", a.Fouls, b.Fouls);
+        for (int i = 0; i < Names.Length; i++)
+        {
+            var (left, right) = Figures(match, i);
+            Row(i, Names[i], left, right, Unit(i));
+        }
 
         // Whoever has more has the longer bar.
         void Row(int row, string name, int left, int right, string unit = "")

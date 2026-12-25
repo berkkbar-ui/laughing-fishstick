@@ -8,12 +8,14 @@ using V = System.Numerics.Vector2;
 internal sealed class Director
 {
     // Taker: behind a free kick at goal or a penalty. Box: from above the taker of a cross into the box. Party: the scorer among his team-mates, with
-    // the stand behind them. Best: a scene from the reel.
-    public enum View { Play, Taker, Box, Scorer, Party, Booking, Reaction, HighReplay, LowReplay, Best, Ground }
+    // the stand behind them. Bench: a coach. Stand: the supporters who have something to cheer. ShotReplay: from behind the man who shoots. Best: a scene
+    // from the reel.
+    public enum View { Play, Taker, Box, Scorer, Party, Bench, Stand, Booking, Reaction, HighReplay, ShotReplay, LowReplay, Best, Ground }
     // Length of the wipe between scenes in ticks. The screen is covered at its middle, where the picture changes.
     private const int WipeTicks = 60;
-    private const int HighTicks = 640;
-    private const float HighRate = .62f, LowRate = .42f, BestRate = .9f;
+    // The three angles of a goal, in ticks of the picture. Each runs slower around its moment: the first two around the strike, the last around the line.
+    private static readonly Slow High = new(430, 190, 60, .95f, .40f), Shot = new(400, 150, 90, .75f, .22f), Low = new(430, 210, 100, .70f, .20f);
+    private const float BestRate = .9f;
     // How long a scene of the reel lasts, and the parts of the intervals before the reel begins.
     private const int BestTicks = (int)((Reel.Before + Reel.After) / BestRate), Pause = 160, Winners = 620;
     private readonly Reel reel;
@@ -41,8 +43,9 @@ internal sealed class Director
     public View Now { get; private set; }
     // The recorded tick to show, with its fraction.
     public double Moment { get; private set; }
-    public bool Replaying => Now is View.HighReplay or View.LowReplay or View.Best;
-    public float Rate => Now == View.HighReplay ? HighRate : Now == View.LowReplay ? LowRate : Now == View.Best ? BestRate : 1;
+    public bool Replaying => Now is View.HighReplay or View.ShotReplay or View.LowReplay or View.Best;
+    // How fast the moment moves on.
+    public float Rate { get; private set; } = 1;
     // Close-ups blur the background.
     public bool Focus { get; set; } = true;
     // Ticks since the match entered its present phase.
@@ -65,6 +68,7 @@ internal sealed class Director
         since = t.Now;
         total = m.Break;
         subject = -1;
+        (calls, coach) = (0, -1);
         wipeAt = glideAt = bestAt = -1000;
         best = [];
         struckAt = t.Now;
@@ -82,7 +86,11 @@ internal sealed class Director
         {
             if (e.Kind is FootballSim.Moment.Foul or FootballSim.Moment.Yellow or FootballSim.Moment.Red) booking = e;
             if (e.Kind is FootballSim.Moment.Miss or FootballSim.Moment.Save or FootballSim.Moment.Offside or FootballSim.Moment.Foul)
+            {
                 subject = e.Kind is FootballSim.Moment.Save or FootballSim.Moment.Foul ? e.Other : e.Player;
+                // Every third time his coach has something to say about it.
+                coach = e.Kind is not FootballSim.Moment.Foul && ++calls % 3 == 2 ? subject / 11 : -1;
+            }
         };
     }
 
@@ -130,6 +138,7 @@ internal sealed class Director
             total = match.Break;
             // Nobody has done anything special: then the man who put it out of play.
             if (phase is Phase.GoalKick or Phase.Corner && subject < 0) subject = touched;
+            if (phase == Phase.Goal) Praise();
             best = [];
         }
         // The last scene has to be on the reel before the pictures are chosen.
@@ -141,6 +150,7 @@ internal sealed class Director
         if (match.State != Phase.Play || match.Placed) struckAt = tape.Now;
         if (phase is Phase.Goal or Phase.Interval && match.Break <= WipeTicks / 2 || phase == Phase.Goal && ToReplay is > 0 and <= WipeTicks / 2) StartWipe();
         Moment = tape.Now - Tape.Lag + ahead;
+        Rate = 1;
         var scene = Scene;
         Scene = null;
         var next = Choose(ahead);
@@ -172,7 +182,49 @@ internal sealed class Director
         if (i >= best.Length) return View.Ground;
         Scene = best[i];
         Moment = Scene.Start + (t - i * BestTicks) * BestRate;
+        Rate = BestRate;
         return View.Best;
+    }
+
+    // A replay that slows down around one moment. At: when that comes. Wide: how long it stays slow on either side.
+    private sealed record Slow(int Length, int At, int Wide, float Fast, float Slowest)
+    {
+        // How many ticks of the match lie between the moment and time t of the replay, and how fast they go by.
+        public (float Off, float Rate) Read(float t)
+        {
+            float x = t - At, far = Mathf.Abs(x), ease = Mathf.Clamp((far - Wide * .5f) / Wide, 0, 1);
+            // The integral of a rate that rises evenly from the slowest to the fast one between half and one and a half times the width.
+            float off = far * Slowest + (Fast - Slowest) * (ease * ease * Wide * .5f + Mathf.Max(0, far - Wide * 1.5f));
+            return (Mathf.Sign(x) * off, Mathf.Lerp(Slowest, Fast, ease));
+        }
+    }
+
+    private View Again(View view, Slow slow, int mark, float t)
+    {
+        (float off, Rate) = slow.Read(t);
+        Moment = mark + off;
+        return view;
+    }
+
+    // Every goal has a story of its own, and the pictures between it and the replay tell that.
+    private View first, second, third;
+    private int strike, calls, coach = -1;
+    private void Praise()
+    {
+        int side = match.ScoringTeam, lead = match.Teams[side].Goals - match.Teams[1 - side].Goals;
+        // The shot, or for an own goal and the like the last moment before the line.
+        int ago = match.Tick - match.ShotTick;
+        strike = tape.Now - (match.OwnGoal || ago is < 0 or > 170 ? 60 : ago);
+        coach = side;
+        (first, second, third) = match.OwnGoal ? (View.Reaction, View.Stand, View.Party)
+            // Far behind or far ahead: it matters less and less.
+            : tape.Vain ? (View.Scorer, View.Bench, View.Play)
+            : lead >= 3 ? (View.Scorer, View.Bench, View.Party)
+            // Late, and it turns the match.
+            : match.Minute >= 80 && lead is 0 or 1 ? (View.Scorer, View.Stand, View.Bench)
+            : (View.Scorer, View.Party, View.Party);
+        if (tape.Vain) coach = 1 - side;
+        if (match.OwnGoal) subject = match.Last;
     }
 
     private int ToReplay => match.Break - (Match.GoalBreak - Match.Celebration);
@@ -191,14 +243,10 @@ internal sealed class Director
             {
                 if (age < 120) return View.Play;
                 float replay = -ToReplay + ahead;
-                if (replay < 0) return age < 430 ? View.Scorer : View.Party;
-                if (replay < HighTicks)
-                {
-                    Moment = tape.GoalAt - 330 + replay * HighRate;
-                    return View.HighReplay;
-                }
-                Moment = tape.GoalAt - 170 + (replay - HighTicks) * LowRate;
-                return View.LowReplay;
+                if (replay < 0) return age < 380 ? first : age < 560 ? second : third;
+                if (replay < High.Length) return Again(View.HighReplay, High, strike, replay);
+                if (replay < High.Length + Shot.Length) return Again(View.ShotReplay, Shot, strike, replay - High.Length);
+                return Again(View.LowReplay, Low, tape.GoalAt, replay - High.Length - Shot.Length);
             }
             case Phase.Stopped:
                 return total >= 300 ? age > 70 ? View.Booking : View.Play : age > 50 && subject >= 0 ? View.Reaction : View.Play;
@@ -209,7 +257,7 @@ internal sealed class Director
             case Phase.Penalty or Phase.Shootout:
                 return View.Taker;
             case Phase.GoalKick or Phase.Corner when subject >= 0 && age < 185:
-                return age > 45 ? View.Reaction : View.Play;
+                return age <= 45 ? View.Play : coach >= 0 ? View.Bench : View.Reaction;
             // The man who was fouled or offside. A free kick at goal needs the time for aiming.
             case Phase.FreeKick when subject >= 0 && age < 110 && !match.Shooting:
                 return View.Reaction;
@@ -291,6 +339,24 @@ internal sealed class Director
                 Close(who.Position, look * (1 - .0004f * Shown), 1.9f, 1.55f, 38, dt, .5f);
                 break;
             }
+            case View.Bench:
+            {
+                var who = cast.Line.Coach(coach);
+                // From the side of the pitch where the play is, so that he looks past the camera.
+                if (fresh) look = new Vector3(Math.Sign(ball.X - who.Position.X) * 1.2f, 0, 3.1f);
+                Close(who.Position, look, 1.62f, 1.38f, 30, dt, .4f);
+                focus = 3.4f;
+                break;
+            }
+            case View.Stand:
+            {
+                // The home end or the visitors' corner, slowly along the rows.
+                bool visitors = match.ScoringTeam == 1;
+                camera.Position = visitors ? new(18, 3.4f, -24) : new(-30, 3.4f, -20);
+                camera.Fov = 27;
+                camera.LookAt(new Vector3((visitors ? 30 : -34) + Shown * .012f, 6.2f, -46));
+                break;
+            }
             case View.Booking:
             {
                 Vector3 player = cast.People[booking.Player].Position, referee = cast.People[22].Position;
@@ -317,6 +383,24 @@ internal sealed class Director
                 camera.Position = new(side * 63.5f, 7.6f, anchor.Z * .35f + 5);
                 camera.Fov = Mathf.Clamp(Mathf.RadToDeg(2 * Mathf.Atan(6.5f / camera.Position.DistanceTo(anchor))), 16, 46);
                 camera.LookAt(anchor + Vector3.Up * .7f);
+                break;
+            }
+            case View.ShotReplay:
+            {
+                // Over the shoulder of the man who shoots, a little to the side on which he stands.
+                float side = Math.Sign(impact.X == 0 ? ball.X : impact.X);
+                if (fresh)
+                {
+                    var (a, _, _) = tape.Read(strike);
+                    var from = new Vector3(a.Ball.P.X, 0, -a.Ball.P.Y);
+                    look = from;
+                    anchor = ball;
+                }
+                var line = (new Vector3(side * MathGame.End, 0, 0) - look).Normalized();
+                Track(ball, dt, .10f);
+                camera.Position = look - line * 7.5f + line.Cross(Vector3.Up) * (look.Z * side > 0 ? 1.8f : -1.8f) + Vector3.Up * 2.1f;
+                camera.Fov = 34;
+                camera.LookAt(anchor.Lerp(look + line * 9, .45f) + Vector3.Up * .9f);
                 break;
             }
             case View.LowReplay:

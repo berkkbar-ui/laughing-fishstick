@@ -2,8 +2,8 @@ using Godot;
 using FootballSim;
 using System;
 
-// What an official signals.
-internal enum Gesture { None, Point, YellowCard, RedCard, Flag }
+// What an official signals. A coach points as well, and substitutes sit.
+internal enum Gesture { None, Point, YellowCard, RedCard, Flag, Sit }
 
 // How somebody goes down: flat on his chest, over his shoulder and up again, or backwards on his seat.
 internal enum Tumble { Flat, Roll, Back }

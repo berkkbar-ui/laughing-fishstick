@@ -34,8 +34,9 @@ internal sealed class Hud
     {
         (match, this.known, fixture, director, tape, controls) = (m, known, f, d, t, pads);
         (Line, Notice) = (null, "");
-        newsAt = -10000;
-        clockSeconds = -1;
+        newsAt = factAt = -10000;
+        (clockSeconds, fact, factMinute) = (-1, -1, 0);
+        Array.Clear(goals);
         Array.Clear(reds);
         for (int side = 0; side < 2; side++) told[side] = (0, m.Strategy(side), "", -10000);
         known.Happened += Hear;
@@ -49,6 +50,7 @@ internal sealed class Hud
         if (e.Kind is not (FootballSim.Moment.Goal or FootballSim.Moment.Yellow or FootballSim.Moment.Red or FootballSim.Moment.Offside or FootballSim.Moment.Penalty)) return;
         news = e;
         newsAt = tape.Now;
+        if (e.Kind == FootballSim.Moment.Goal) headline = Headline(e);
         minute = $"{(int)known.Minute + 1}'";
         scoreline = $"{known.Teams[0].Goals} - {known.Teams[1].Goals}";
     }
@@ -118,6 +120,7 @@ internal sealed class Hud
                 PlayerCard(1, 1236);
                 for (int t = 0; t < 2; t++) if (fixture.Ours(t)) Tactics(t, t == 0 ? 44 : 1236);
                 DeadBall();
+                if (match.State != Phase.Shootout) Fact();
             }
         }
         if (reveal > 0) Facts.Draw(paint, fixture, known, 420, 196 + 40 * (1 - Ease(reveal)), 760, match.State == Phase.Finished ? "FULL TIME" : match.IntervalTitle);
@@ -233,6 +236,30 @@ internal sealed class Hud
         }
     }
 
+    // What a goal means: how many the scorer has now, or what it does to the match.
+    private readonly int[] goals = new int[22];
+    private string headline = "";
+    private string Headline(Incident e)
+    {
+        int side = known.ScoringTeam, lead = known.Teams[side].Goals - known.Teams[1 - side].Goals;
+        if (e.Player / 11 != side) return "OWN GOAL";
+        int mine = ++goals[e.Player];
+        return mine == 3 ? "HAT-TRICK" : mine > 3 ? $"{mine} GOALS TODAY" : lead == 0 ? "EQUALISER" : lead == 1 && known.Minute >= 80 ? "LATE GOAL" : mine == 2 ? "SECOND GOAL TODAY" : "GOAL";
+    }
+
+    // Every ten minutes or so, when the ball is out of play, one figure of the match under the score.
+    private int fact, factAt;
+    private float factMinute;
+    private void Fact()
+    {
+        double age = (tape.Now - factAt + ahead) / 120.0;
+        if (age > 4.5 && known.Minute - factMinute >= 10 && match.State is Phase.GoalKick or Phase.Corner or Phase.Throw or Phase.FreeKick && newsAge > 5)
+        {
+            (factAt, factMinute, fact, age) = (tape.Now, (float)known.Minute, (fact + 1) % Facts.Strips, 0);
+        }
+        if (age < 4.5) Facts.Strip(paint, fixture, known, fact, 44, 118, Ease(age * 4) * Ease((4.5 - age) * 4));
+    }
+
     // Name and news slide in at the bottom for a few seconds.
     private void Caption()
     {
@@ -242,9 +269,9 @@ internal sealed class Hud
         bool goal = news.Kind == FootballSim.Moment.Goal;
         int team = goal ? known.ScoringTeam : news.Player / 11;
         var club = fixture.Club(team);
-        string headline = news.Kind switch
+        string title = news.Kind switch
         {
-            FootballSim.Moment.Goal => news.Player / 11 != team ? "OWN GOAL" : "GOAL",
+            FootballSim.Moment.Goal => headline,
             FootballSim.Moment.Yellow => "YELLOW CARD",
             FootballSim.Moment.Red => "RED CARD",
             FootballSim.Moment.Penalty => "PENALTY",
@@ -262,7 +289,7 @@ internal sealed class Hud
         paint.Text(goal ? scoreline : Painter.Number(fixture.Number(news.Player)), x + w - 24, y + 46, 40, goal ? Palette.Ice : Palette.Muted, -1, Painter.Bold);
         if (news.Kind is FootballSim.Moment.Yellow or FootballSim.Moment.Red)
             paint.Box(x + w - 100, y + 14, 26, 36, news.Kind == FootballSim.Moment.Red ? Palette.Red : Palette.Yellow, 3);
-        paint.Text(headline, x + 24, y + 90, 26, Palette.Ink, 0, Painter.Bold);
+        paint.Text(title, x + 24, y + 90, 26, Palette.Ink, 0, Painter.Bold);
         paint.Text(minute, x + w - 24, y + 90, 26, Palette.Ink, -1, Painter.Bold);
     }
 

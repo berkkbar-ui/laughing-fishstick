@@ -11,6 +11,7 @@ internal sealed class Cast
     private readonly MeshInstance3D target, mark;
     private readonly Shade shade;
     public readonly Sight Sight;
+    public readonly Touchline Line;
 
     public Cast(Node3D parent)
     {
@@ -26,6 +27,7 @@ internal sealed class Cast
         mark = Athlete.Ring(parent, Palette.Yellow, 1.1f, .24f);
         shade = new Shade(parent);
         Sight = new Sight(parent);
+        Line = new Touchline(parent);
     }
 
     public Vector3 Ball => ball.Position;
@@ -35,6 +37,8 @@ internal sealed class Cast
     {
         foreach (var who in People) who.Soil(share);
     }
+
+    public Texture2D Letters => shirts.Texture;
 
     public void Dress(Fixture fixture)
     {
@@ -87,5 +91,6 @@ internal sealed class Cast
         shade.Cast(People, ballAt);
         target.Visible = mark.Visible = false;
         Sight.Hide();
+        Line.Hide();
     }
 }

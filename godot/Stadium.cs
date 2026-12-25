@@ -15,7 +15,8 @@ internal sealed class Stadium
     private readonly StandardMaterial3D lamps = new() { AlbedoColor = new Color("f4f7ff"), EmissionEnabled = true, Emission = new Color("eaf1ff"), Roughness = .3f };
     private readonly Label score;
     private readonly SubViewport screen;
-    private float mood, near;
+    private readonly float[] mood = new float[2];
+    private float near;
 
     public Stadium(Node3D parent)
     {
@@ -90,12 +91,16 @@ internal sealed class Stadium
     }
     private float surge;
 
-    // excitement: 0 quiet, 1 a goal. impact and age: where and how long ago the ball met the net.
-    public void Update(float dt, float excitement, Vector3 impact, float age)
+    // home and away: how excited the supporters of each side are, from 0, quiet, to 1, a goal. impact and age: where and how long ago the ball met the net.
+    public void Update(float dt, float home, float away, Vector3 impact, float age)
     {
         // Supporters rise faster than they settle.
-        mood = Mathf.Lerp(mood, excitement, 1 - Mathf.Exp(-dt * (excitement > mood ? 5 : .7f)));
-        crowd.SetShaderParameter("mood", mood);
+        for (int t = 0; t < 2; t++)
+        {
+            float to = t == 0 ? home : away;
+            mood[t] = Mathf.Lerp(mood[t], to, 1 - Mathf.Exp(-dt * (to > mood[t] ? 5 : 1.1f)));
+        }
+        crowd.SetShaderParameter("mood", new Vector2(mood[0], mood[1]));
         net.SetShaderParameter("impact", impact);
         net.SetShaderParameter("age", age);
     }
@@ -370,8 +375,8 @@ internal sealed class Stadium
             float x = Metres(0), y = Metres(1), z = Metres(2), turn = Metres(3) / 100 * Mathf.Tau, sky = raw[i * 10 + 8] / 255f;
             int row = raw[i * 10 + 9];
             float cos = Mathf.Cos(turn), sin = Mathf.Sin(turn), angle = Mathf.Atan2(z, x) / Mathf.Tau + .5f;
-            // The away supporters fill one corner of the upper tier.
-            bool visitors = row >= 32 && angle is > .60f and < .70f;
+            // The away supporters have the corner beside their bench, across from the camera.
+            bool visitors = angle is > .30f and < .385f;
             places[Math.Min((int)(angle * sectors), sectors - 1)].AddRange([cos, 0, sin, x, 0, 1, 0, y, -sin, 0, cos, z,
                 rng.NextSingle(), sky, visitors ? 1 : 0, rng.NextSingle()]);
         }

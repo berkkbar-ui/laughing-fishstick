@@ -87,7 +87,7 @@ public partial class Game : Node3D
         Input.JoyConnectionChanged += Plugged;
     }
 
-    internal void Apply() => settings.Apply(GetViewport(), stadium, director, hud, audio, commentary);
+    internal void Apply() => settings.Apply(GetViewport(), stadium, cast.Line, director, hud, audio, commentary);
 
     // The value of a command-line option after "--", or null.
     internal static string? Option(string name)
@@ -127,7 +127,9 @@ public partial class Game : Node3D
         hud.Load(match, known, fixture, director, tape, pads);
         menu.Load(fixture, known);
         audio.Load(match, known, fixture);
-        shown = (-1, -1);
+        cast.Line.Load(known, fixture, cast.Letters);
+        known.Happened += Gasp;
+        (shown, chance) = ((-1, -1), (0, -1000));
     }
 
     // The two teams in the kits of this match. dressed: those that are in them.
@@ -405,6 +407,7 @@ public partial class Game : Node3D
             var shown = room ? online.Meeting : fixture;
             if (dressed != (shown.Teams[0], shown.Teams[1])) Dress(shown);
             bool met = !room || online.Room?.Theirs != null;
+            cast.Line.Hide();
             studio.Film(cast, camera, met || shown.Seat == 0, met || shown.Seat == 1, (float)StageTime, dt);
             director.SetFocus(0);
             return;
@@ -434,6 +437,7 @@ public partial class Game : Node3D
         drawn = director.Moment;
         cast.Mark(match.Crossing && director.Now == Director.View.Box && playing.Ours(match.Last / 11) ? match.Routine.Mark : null);
         Aim(live);
+        cast.Line.Show(dt, camera, cast.Ball);
         director.Film(dt, cast, a.Ball, a.Impact);
         cast.Soil(Mathf.Min(match.Minute / 90, 1));
         cast.StepAside(camera.Position);
@@ -441,7 +445,7 @@ public partial class Game : Node3D
         if (score != shown) stadium.Show($"{playing.Club(0).Short}  {score.Item1} - {score.Item2}  {playing.Club(1).Short}");
         shown = score;
         stadium.Near(director.Subject);
-        stadium.Update(dt, Tension(), a.Impact, a.Ripple);
+        stadium.Update(dt, Tension(0), Tension(1), a.Impact, a.Ripple);
         // Behind a scene from earlier they are as they are now.
         stadium.Surge(dt, cast.People[match.Last].Position, match.State == Phase.Goal && !match.OwnGoal && !director.Replaying && director.Age > 200);
         hud.Update(ahead);
@@ -474,7 +478,7 @@ public partial class Game : Node3D
         cast.Stage(walk < 0 ? i => Parade.Walk(i, 0) : walk < Parade.Walkout ? i => Parade.Walk(i, walk) : i => Parade.LineUp(i, t), new(0, MathGame.R, 0), t);
         director.SetFocus(Parade.Film(camera, t));
         stadium.Near(director.Subject);
-        stadium.Update(dt, .55f, default, 9);
+        stadium.Update(dt, .55f, .55f, default, 9);
         hud.IntroTime = t;
         hud.Update(0);
     }
@@ -495,12 +499,20 @@ public partial class Game : Node3D
         return match.PreviewTarget(match.Carrier, pad.Aim, pad.Power, pad.Assist);
     }
 
-    // How excited the crowd is: a goal, a shot near the goal or an attack.
-    private float Tension()
+    // How excited the supporters of a side are: their goal or victory, a chance just missed, their own attack. The others hold their breath.
+    private float Tension(int team)
     {
-        if (match.State == Phase.Goal) return 1;
-        if (match.State == Phase.Finished) return .8f;
+        if (match.State == Phase.Goal) return match.ScoringTeam == team ? tape.Vain ? .6f : 1 : 0;
+        if (match.State == Phase.Finished) return match.Winner == team ? .9f : match.Winner < 0 ? .3f : .05f;
+        if (chance.Team == team && tape.Now - chance.At < 100) return .85f;
         float near = Mathf.Clamp((Mathf.Abs(match.Ball.P.X) - 22) / 26, 0, 1);
-        return .18f + .45f * near;
+        return .12f + (match.Last / 11 == team && match.Ball.P.X * match.Direction(team) > 0 ? .5f : .15f) * near;
+    }
+
+    // The latest shot that a goalkeeper saved or that went past, and whose it was.
+    private (int Team, int At) chance;
+    private void Gasp(Incident e)
+    {
+        if (e.Kind is Moment.Miss or Moment.Save) chance = (e.Kind == Moment.Miss ? e.Player / 11 : 1 - e.Player / 11, tape.Now);
     }
 }

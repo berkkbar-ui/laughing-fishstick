@@ -121,6 +121,7 @@ internal sealed partial class Athlete
         Shoulder(p);
         Reel(p);
         rig.Move(shift);
+        Sit(p, dt, jump);
         ReachBall(p, promised, dt);
         Swing(dt, jump);
         Signal(p, dt, jump);
@@ -216,7 +217,7 @@ internal sealed partial class Athlete
                 pose.BlendUpper(layer, w * .9f * Ease(1, 2, distance));
                 return;
             }
-            if (p.Carry || id % 3 == 0 && p.Cheer < 2.4f)
+            if (p.Carry || id < 22 && id % 3 == 0 && p.Cheer < 2.4f)
             {
                 Knees.Sample(p.Cheer - .1f, layer);
                 pose.Blend(layer, w);
@@ -599,17 +600,37 @@ internal sealed partial class Athlete
 
     // An official's arm: out towards the goal, or up with a card or the flag.
     private float signal;
+    // On the bench: the hips on the seat, the feet on the ground in front of it and the hands on the thighs.
+    private void Sit(BodyFrame p, float dt, bool jump)
+    {
+        bool sits = p.Gesture == Gesture.Sit;
+        seated = jump ? sits ? 1 : 0 : Mathf.MoveToward(seated, sits ? 1 : 0, dt * 2.5f);
+        if (seated <= 0) return;
+        float down = Ease(0, 1, seated), wide = .13f + id * 5 % 4 * .02f;
+        rig.Turn(Bone.Spine, new Quaternion(Vector3.Right, -down * (.10f + id * 3 % 5 * .05f)));
+        rig.Move(Vector3.Down * down * (rig.At[0].Y - .66f));
+        for (int j = 0; j < 2; j++)
+        {
+            float side = j == 0 ? -1 : 1;
+            rig.ReachFoot(j, rig.At[Bone.Foot(j)].Lerp(new(side * wide, rig.AnkleHeight, -.44f - (id + j) % 3 * .05f), down), 0);
+            rig.ReachHand(j, rig.At[Bone.Hand(j)].Lerp(new(side * (wide + .04f), .74f, -.36f), down));
+        }
+        footless = 1;
+    }
+    private float seated;
+
     private void Signal(BodyFrame p, float dt, bool jump)
     {
-        if (prop == null) return;
+        if (id < 22) return;
         signal = jump ? 0 : Mathf.MoveToward(signal, p.Gesture == Gesture.None ? 0 : 1, dt * 4);
         bool card = p.Gesture is Gesture.YellowCard or Gesture.RedCard;
-        if (signal > 0)
+        if (signal > 0 && p.Gesture != Gesture.Sit)
         {
             var shoulder = rig.At[Bone.Arm(1)];
             var to = p.Gesture == Gesture.Point ? new Vector3(.34f, .06f, -.42f) : new Vector3(.10f, .52f, -.10f);
             rig.ReachHand(1, rig.At[Bone.Hand(1)].Lerp(shoulder + to, Ease(0, 1, signal)));
         }
+        if (prop == null) return;
         if (id == 22)
         {
             prop.Visible = card && signal > .5f;

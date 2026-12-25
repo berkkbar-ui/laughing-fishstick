@@ -192,7 +192,7 @@ internal sealed class Settings
         Keep();
     }
 
-    public void Apply(Viewport view, Stadium stadium, Director director, Hud hud, StadiumAudio audio, Commentary commentary)
+    public void Apply(Viewport view, Stadium stadium, Touchline line, Director director, Hud hud, StadiumAudio audio, Commentary commentary)
     {
         if (!Tested)
         {
@@ -214,6 +214,7 @@ internal sealed class Settings
         DisplayServer.WindowSetVsyncMode(Sync.On ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
         hud.Meter = Meter.On;
         stadium.Detail = quality;
+        line.Full = quality > 0;
         director.Focus = quality > 0;
         director.Shakes = Shake.On;
         (director.Broadcast.View, director.Broadcast.Height, director.Broadcast.Zoom) = (Camera.Value, Height.Value, Zoom.Value);
