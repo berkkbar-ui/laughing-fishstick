@@ -10,9 +10,10 @@ internal enum Tumble { Flat, Roll, Back }
 
 // Everything the rig needs to show one player at one tick. Soon is how fast he will go the same way 0.12 seconds later,
 // and Take is a number that stays the same for a whole action, to choose one of several clips with. Held counts the seconds a ball has been in his hands
-// and is below 0 without one; Caught says so a moment before. Ages are seconds since an event; negative ages lead up to it.
+// and is below 0 without one; Caught says so a moment before. Brace points from his body to the opponent he leans on, as far as he does,
+// and Knock the way the last knock sent him. Ages are seconds since an event; negative ages lead up to it.
 internal readonly record struct BodyFrame(Vector3 Position, float Heading, float Speed, float Course, float Soon,
-    float Stride, float Lean, float Pitch, float Shield, float Brace, bool Carry, bool Alert,
+    float Stride, float Lean, float Pitch, float Shield, Vector3 Brace, Vector3 Knock, bool Carry, bool Alert,
     Touch Contact, Kick Kick, float Age, float Duration, float Power, Style Style, int Foot, Vector3 Target,
     bool Keeper, bool Slide, float Dive, float Altitude, int Hands, float Grip, float Held, bool Caught,
     float Gaze, float Nod, float Cheer, float Gloom, float Fall, float Stumble,
@@ -24,7 +25,7 @@ internal readonly record struct BodyFrame(Vector3 Position, float Heading, float
     public bool Holding => Held >= 0;
 
     // Someone who only stands or walks.
-    public static BodyFrame Standing(Vector3 position, float heading) => new(position, heading, 0, heading, 0, 0, 0, 0, 0, 0, false, false,
+    public static BodyFrame Standing(Vector3 position, float heading) => new(position, heading, 0, heading, 0, 0, 0, 0, 0, default, default, false, false,
         Touch.None, Kick.None, 99, 1, 0, Style.Normal, 1, default, false, false, 0, 0, 0, 0, -1, false, 0, 0, -1, -1, 99, 99, 0, 99, 0, default, Trick.None, 99,
         99, 0, 0, default,
         0, Tumble.Flat,
@@ -45,7 +46,7 @@ internal readonly record struct BodyFrame(Vector3 Position, float Heading, float
             Stride = Mathf.PosMod(a.Stride + d * t, Mathf.Tau),
             Lean = Mathf.Lerp(a.Lean, b.Lean, t),
             Pitch = Mathf.Lerp(a.Pitch, b.Pitch, t),
-            Brace = Mathf.Lerp(a.Brace, b.Brace, t),
+            Brace = a.Brace.Lerp(b.Brace, t),
             Course = Mathf.LerpAngle(a.Course, b.Course, t),
             Gaze = Mathf.Lerp(a.Gaze, b.Gaze, t),
             Nod = Mathf.Lerp(a.Nod, b.Nod, t),
@@ -132,7 +133,7 @@ internal sealed partial class Athlete
         int leap = match.Tick - p.LeapTick;
         bool alert = leap is > -24 and < 0 or > Match.LeapTicks and < Match.LeapTicks + 16 || p.Keeper ? far < 34 && match.Carrier != p.Id : p.Jockeying || p.Rushing && far < 3.5f;
         return new BodyFrame(World(p.P, Match.Rise(p, match.Tick)), Mathf.Atan2(-face.X, face.Y), speed, speed > .05f ? Mathf.Atan2(-p.Velocity.X, p.Velocity.Y) : Mathf.Atan2(-face.X, face.Y), speed,
-            p.Stride, Mathf.Atan(across) * .66f, Mathf.Atan(along) * .4f, p.Shield, p.Brace * p.BraceSide, p.Id == match.Carrier, alert,
+            p.Stride, Mathf.Atan(across) * .66f, Mathf.Atan(along) * .4f, p.Shield, Pressed(p, match), Turned(p, p.StumbleDir), p.Id == match.Carrier, alert,
             action, kick, (match.Tick - actionTick) / 120f, duration, power, style, foot, target,
             p.Keeper, sliding, dive, altitude, hands, grip, held, p.Holding,
             gaze, nod, cheer, gloom, (match.Tick - p.FallTick) / 120f, (match.Tick - p.StumbleTick) / 120f,
@@ -153,7 +154,7 @@ internal sealed partial class Athlete
         float way = deed.Contact == Touch.Save ? Reach(side) : 0;
         return now with
         {
-            Contact = deed.Contact, Kick = Kick.None, Age = (way != 0 ? Stretch : 0) - left, Slide = false, Target = deed.Ball,
+            Contact = deed.Contact, Kick = Kick.None, Age = (way != 0 ? Stretch : 0) - left, Slide = false, Target = deed.Ball, Foot = side < 0 ? 0 : 1,
             Dive = way, Altitude = Mathf.Clamp((deed.Ball.Y - .15f) / 1.8f, 0, 1)
         };
     }
@@ -212,6 +213,9 @@ internal sealed partial class Athlete
             if (!underway && !struck)
             {
                 Begin(p.Contact, match.Tick);
+                // A touch he did not plan happens where the ball is now.
+                if (action is Touch.Header or Touch.Chest or Touch.Block) contact = World(match.Ball.P, match.Ball.H);
+                if (action == Touch.Block) foot = Side(p, match.Ball.P) < 0 ? 0 : 1;
                 if (action == Touch.Save)
                 {
                     sliding = false;
@@ -247,7 +251,27 @@ internal sealed partial class Athlete
         sliding = false;
     }
 
-    // Signed lateral offset (positive = the keeper's right) of a point in the keeper's frame.
+    // A direction on the pitch as his body sees it: x to his right, z behind him.
+    private static Vector3 Turned(Player p, System.Numerics.Vector2 way) =>
+        new(way.X * p.Face.Y - way.Y * p.Face.X, 0, -way.X * p.Face.X - way.Y * p.Face.Y);
+
+    // Where the opponent is who leans on him.
+    private static Vector3 Pressed(Player p, Match match)
+    {
+        if (p.Brace <= .01f) return default;
+        System.Numerics.Vector2 best = default;
+        float near = 1.4f;
+        for (int i = 11 - p.Team * 11; i < 22 - p.Team * 11; i++)
+        {
+            var to = match.Players[i].P - p.P;
+            float far = to.Length();
+            if (far >= near || far < .01f) continue;
+            (near, best) = (far, to / far);
+        }
+        return Turned(p, best) * p.Brace;
+    }
+
+    // How far a point lies to his right, or to his left below 0.
     private static float Side(Player p, System.Numerics.Vector2 point) =>
         (point.X - p.P.X) * p.Face.Y - (point.Y - p.P.Y) * p.Face.X;
 }

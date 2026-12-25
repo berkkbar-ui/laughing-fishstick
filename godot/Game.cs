@@ -169,6 +169,9 @@ public partial class Game : Node3D
         checks?.Frame();
     }
 
+    // The moment of the match in the last picture.
+    private double drawn;
+
     // Draw one frame. ahead: the fraction of a tick since the last one.
     internal void Picture(float dt, float ahead)
     {
@@ -187,13 +190,22 @@ public partial class Game : Node3D
             return;
         }
         director.Cue(ahead);
-        var (a, b, t) = tape.Read(director.Moment);
         bool live = !director.Replaying;
         // Behind the taker of a free kick or penalty the marker would hang in the middle of the picture.
         bool marked = live && director.Now != Director.View.Taker;
         for (int i = 0; i < 22; i++) marks[i] = marked ? Mark(i) : 0;
         int receiver = live && match.State == Phase.Play && Ours(match.Last / 11) && match.Carrier == match.Selected[match.Last / 11] ? Target(match.Last / 11) : -1;
-        cast.Show(a, b, t, director.Moment, dt, director.Rate, marks, receiver);
+        // Bodies move in steps of a sixtieth of a second or less, however few pictures are drawn, so that a boot meets the ball at any rate.
+        double gone = director.Moment - drawn;
+        int steps = gone is > 0 and < 12 ? (int)Math.Ceiling(gone / 2.2) : 1;
+        Picture a = tape.Read(director.Moment).A;
+        for (int i = 1; i <= steps; i++)
+        {
+            double moment = director.Moment - gone * (steps - i) / steps;
+            (a, var b, float t) = tape.Read(moment);
+            cast.Show(a, b, t, moment, dt / steps, director.Rate, marks, receiver);
+        }
+        drawn = director.Moment;
         cast.Mark(match.Crossing && director.Now == Director.View.Box && Ours(match.Last / 11) ? match.Routine.Mark : null);
         director.Film(dt, cast, a.Ball, a.Impact);
         cast.Soil(Mathf.Min(match.Minute / 90, 1));

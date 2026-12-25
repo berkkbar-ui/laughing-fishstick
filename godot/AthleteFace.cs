@@ -35,7 +35,7 @@ internal sealed partial class Athlete
         bool struck = p.Contact != Touch.None;
         float down = p.Fall < 3 ? Window(0, .15f, 1.2f, 3, p.Fall) : 0;
         float effort = Mathf.Max(struck ? Mathf.Lerp(.35f, 1, p.Power) * Window(-.3f, -.05f, .12f, .5f, p.Age) : 0, .5f * Ease(6, 9, p.Speed));
-        effort = Mathf.Max(effort, Mathf.Max(.7f * p.Brace, Mathf.Max(p.Slide || p.Dive != 0 ? .9f : 0, .8f * down)));
+        effort = Mathf.Max(effort, Mathf.Max(.7f * p.Brace.Length(), Mathf.Max(p.Slide || p.Dive != 0 ? .9f : 0, .8f * down)));
         bool happy = p.Cheer >= 0, sad = p.Gloom >= 0;
         Feel(Strain, happy ? 0 : effort, 9);
         Feel(Joyful, happy ? 1 : 0, 4);

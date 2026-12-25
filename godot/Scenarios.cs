@@ -63,7 +63,9 @@ internal sealed class Scenarios(Game game) : Checks(game)
         tape.Load(m, People);
         var (sole, chest, pace) = (new Vector3[22, 2], new Vector3[22], new Vector3[22]);
         var (joint, turning) = (new Quaternion[22, Bone.Count], new Vector3[22, Bone.Count]);
-        int steps = 0, jumps = 0, snaps = 0, ticks = 0, live = 0;
+        // How far each sole has slid since it touched the grass, and how often that was far enough to see.
+        var slid = new float[22, 2];
+        int steps = 0, jumps = 0, snaps = 0, ticks = 0, live = 0, slides = 0;
         double slip = 0;
         while (ticks < 3600)
         {
@@ -78,7 +80,16 @@ internal sealed class Scenarios(Game game) : Checks(game)
                 for (int f = 0; f < 2; f++)
                 {
                     var at = who.SoleAt(f);
-                    if (who.SoleHeight(f) < .012f) least = Mathf.Min(least, new Vector2(at.X - sole[i, f].X, at.Z - sole[i, f].Z).Length() * 120);
+                    float way = new Vector2(at.X - sole[i, f].X, at.Z - sole[i, f].Z).Length();
+                    if (who.SoleHeight(f) < .012f) least = Mathf.Min(least, way * 120);
+                    // Faster than 5 m/s it is no longer a slide but the start of a step.
+                    if (live <= 60 || p.Slide > 0 || p.Grounded(m.Tick) || p.Kicking(m.Tick)) slid[i, f] = 0;
+                    else if (who.SoleHeight(f) < .012f && way * 120 < 5) slid[i, f] += way;
+                    else
+                    {
+                        if (slid[i, f] > .08f) slides++;
+                        slid[i, f] = 0;
+                    }
                     sole[i, f] = at;
                 }
                 var now = (who.ChestAt - chest[i]) * 120;
@@ -103,8 +114,9 @@ internal sealed class Scenarios(Game game) : Checks(game)
             }
         }
         float minutes = 22 * ticks / 7200f;
-        GD.Print($"  slip under a running player {slip / steps:F2} m/s, jumps {jumps / minutes:F1} and snaps of a joint {snaps / minutes:F0} a player and minute");
-        Check(slip / steps < .35, "running feet hold the ground");
+        GD.Print($"  slip under a running player {slip / steps:F2} m/s, slides of a boot over 8 cm {slides / minutes:F1}, jumps {jumps / minutes:F1} and snaps of a joint {snaps / minutes:F0} a player and minute");
+        Check(slip / steps < .2, "running feet hold the ground");
+        Check(slides / minutes < 2, "no boot slides over the grass where it should stand");
         Check(jumps / minutes < 4, "bodies move without jumps");
         Check(snaps / minutes <= 10, "joints turn no harder than a human's");
     }

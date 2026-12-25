@@ -231,7 +231,7 @@ internal sealed class Stills : Checks
 }
 
 // --film=MOVE[:N],MOVE[:N]...: every picture of the Nth such move of a CPU match, saved to the user data folder as film-MOVE-N-0001.png and so on.
-// MOVE is a kick (pass, through, loft, cross, shot, clear), header, save, dive, catch (in a dive), chest, block, stab, slide, fall, stumble, cheer, start, stop, turn, run or a tick.
+// MOVE is a kick (pass, through, loft, cross, shot, clear), header, save, dive, catch (in a dive), chest, block, stab, slide, duel, fall, stumble, cheer, start, stop, turn, run or a tick.
 // --fps=30, 60 or 120 (60)     --from=side, front, back or television (side)     --before=1.0 --after=1.2 seconds     --alone hides everybody else     --seed, --clubs, --hour as for --stills
 internal sealed class Film : Checks
 {
@@ -320,6 +320,7 @@ internal sealed class Film : Checks
             "block" => now && b.Contact == Touch.Block,
             "stab" => now && b.Contact is Touch.Tackle or Touch.Block && !b.Slide,
             "slide" => now && b.Contact == Touch.Tackle && b.Slide,
+            "duel" => b.Brace.Length() > .5f && old.Brace.Length() < .1f && just.Brace.Length() <= .5f && b.Speed > 2.5f,
             "fall" => b.Fall < .004f,
             "stumble" => b.Stumble < .004f,
             "cheer" => b.Cheer >= 0 && just.Cheer < 0,

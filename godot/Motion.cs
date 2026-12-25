@@ -51,6 +51,16 @@ internal sealed class Pose
         Weight = Weight.Lerp(to.Weight, weight);
     }
 
+    // Blend all but the trunk and arms.
+    public void BlendLegs(Pose to, float weight)
+    {
+        if (weight <= 0) return;
+        for (int i = 0; i < Bone.Count; i++)
+            if (!Bone.Upper(i)) Q[i] = Mix(Q[i], to.Q[i], weight);
+        Hips = Hips.Lerp(to.Hips, weight);
+        Weight = Weight.Lerp(to.Weight, weight);
+    }
+
     // Blend the trunk and arms only, or the arms only.
     public void BlendUpper(Pose to, float weight, bool arms = false)
     {
