@@ -135,6 +135,7 @@ public partial class Game : Node3D
         hud.Load(match, known, fixture, director, tape, pads);
         menu.Load(fixture, known);
         audio.Load(match, known, fixture);
+        audio.Rumble.Load(match, fixture.TwoPlayers ? [home, away] : [home]);
         cast.Line.Load(known, fixture, cast.Letters);
         known.Happened += Gasp;
         (shown, chance) = ((-1, -1), (0, -1000));
@@ -262,6 +263,7 @@ public partial class Game : Node3D
     internal void Leave(int code)
     {
         if (closing > 0) return;
+        audio.Stop();
         foreach (var voice in GetChildren().OfType<AudioStreamPlayer>()) voice.Stop();
         (closing, leaving) = (Time.GetTicksMsec() + Silence, code);
     }

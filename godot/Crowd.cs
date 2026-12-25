@@ -9,7 +9,7 @@ internal sealed class Crowd
 {
     private static readonly string[] Calls = ["Roar", "Groan", "Jeer", "Applause"];
     private readonly Dictionary<string, AudioStreamPlayer> calls = [];
-    private readonly AudioStreamPlayer[] chants = new AudioStreamPlayer[2];
+    private readonly AudioStreamPlayer3D[] chants = new AudioStreamPlayer3D[2];
     // How loud each chant is now and shall become, from 0 to 1.
     private readonly float[] heard = new float[2], wanted = new float[2];
     private readonly Random chance = new();
@@ -24,7 +24,9 @@ internal sealed class Crowd
     public Crowd(Node parent)
     {
         foreach (string name in Calls) parent.AddChild(calls[name] = new AudioStreamPlayer { Stream = GD.Load<AudioStream>($"res://sounds/{name}.ogg"), MaxPolyphony = 2 });
-        for (int t = 0; t < 2; t++) parent.AddChild(chants[t] = new AudioStreamPlayer());
+        // The home side sings in the stand across from the camera, the visitors in their corner beside it.
+        for (int t = 0; t < 2; t++)
+            parent.AddChild(chants[t] = new AudioStreamPlayer3D { Position = t == 0 ? new(-25, 12, -60) : new(45, 12, -60), UnitSize = 110, MaxDb = 0, AttenuationFilterDb = 0 });
     }
 
     // known: the match as far as it is certain.

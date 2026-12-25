@@ -4,7 +4,11 @@ using System;
 
 internal sealed class StadiumAudio
 {
-    private readonly AudioStreamPlayer crowd, terrace, boot, whistle, metal, net, tackle, clap, blast, step, choice;
+    // The stadium all around, and the ticks of the menus.
+    private readonly AudioStreamPlayer crowd, terrace, step, choice;
+    // What happens on the pitch is heard from where it happens.
+    private readonly AudioStreamPlayer3D boot, whistle, metal, net, tackle, clap, blast;
+    public readonly Rumble Rumble = new();
     // Whether a power shot can be heard.
     public bool Thumps => blast.Playing;
     public readonly Crowd Stands;
@@ -26,20 +30,34 @@ internal sealed class StadiumAudio
         crowd = new AudioStreamPlayer { Stream = recording, VolumeDb = -13 };
         terrace = new AudioStreamPlayer { Stream = recording, VolumeDb = -27, PitchScale = .95f };
         parent.AddChild(crowd); parent.AddChild(terrace); terrace.Play(79);
-        metal = Voice(parent, .62, 680, -10);
-        net = Voice(parent, .39, 24, -14);
-        tackle = Voice(parent, .32, 50, -12);
-        clap = Voice(parent, .21, 164, -15);
-        whistle = Voice(parent, .47, 1880, -18);
-        boot = Voice(parent, .17, 98, -10);
-        blast = Voice(parent, .42, 62, -4);
-        step = Voice(parent, .06, 1175, -24);
-        choice = Voice(parent, .16, 784, -20);
+        metal = Voice(parent, .62, 680);
+        net = Voice(parent, .39, 24);
+        tackle = Voice(parent, .32, 50);
+        clap = Voice(parent, .21, 164);
+        whistle = Voice(parent, .47, 1880);
+        boot = Voice(parent, .17, 98);
+        blast = Voice(parent, .42, 62);
+        parent.AddChild(step = new AudioStreamPlayer { Stream = Sound(.06, 1175) });
+        parent.AddChild(choice = new AudioStreamPlayer { Stream = Sound(.16, 784) });
         crowd.Play();
         Stands = new(parent);
     }
 
-    private AudioStreamPlayer Voice(Node parent, double duration, int hz, float volume)
+    // As loud as it is from the camera that follows play, a little louder close by, and fainter from the far end.
+    private AudioStreamPlayer3D Voice(Node parent, double duration, int hz)
+    {
+        var voice = new AudioStreamPlayer3D { Stream = Sound(duration, hz), MaxPolyphony = 3, UnitSize = 60, MaxDb = 4, AttenuationFilterDb = 0 };
+        parent.AddChild(voice);
+        return voice;
+    }
+
+    private static void Play(AudioStreamPlayer3D voice, System.Numerics.Vector2 at, float height = .2f)
+    {
+        voice.Position = new(at.X, height, -at.Y);
+        voice.Play();
+    }
+
+    private AudioStreamWav Sound(double duration, int hz)
     {
         int count = (int)(Rate * duration);
         var bytes = new byte[count * 2];
@@ -68,15 +86,12 @@ internal sealed class StadiumAudio
             bytes[i * 2] = (byte)sample;
             bytes[i * 2 + 1] = (byte)(sample >> 8);
         }
-        var stream = new AudioStreamWav
+        return new AudioStreamWav
         {
             Format = AudioStreamWav.FormatEnum.Format16Bits,
             MixRate = Rate,
             Data = bytes
         };
-        var voice = new AudioStreamPlayer { Stream = stream, VolumeDb = volume, MaxPolyphony = 3 };
-        parent.AddChild(voice);
-        return voice;
     }
 
     // The cursor of a menu has moved, or something was chosen.
@@ -123,14 +138,15 @@ internal sealed class StadiumAudio
         {
             case Moment.Goal:
                 cheer = 7;
-                net.Play();
+                Play(net, match.Ball.P, 1);
+                Rumble.Goal(match.ScoringTeam);
                 terrace.Play(112);
                 break;
             case Moment.Miss or Moment.Save:
                 sigh = 1.6;
                 break;
             case Moment.Foul or Moment.Offside or Moment.Penalty or Moment.KickOff or Moment.HalfTime or Moment.FullTime:
-                whistle.Play();
+                Play(whistle, match.Ball.P, 1.7f);
                 break;
         }
     }
@@ -140,20 +156,22 @@ internal sealed class StadiumAudio
         if (!New(ref struck[e.Player])) return;
         if (e.Save || e.Kind == Kick.Header)
         {
-            clap.Play();
+            Play(clap, e.Point, e.PointHeight);
             return;
         }
         if (e.Kind == Kick.Throw) return;
-        if (e.Kind == Kick.Shot && match.Players[e.Player].KickStyle == Style.Power)
+        bool power = e.Kind == Kick.Shot && match.Players[e.Player].KickStyle == Style.Power;
+        if (e.Kind == Kick.Shot) Rumble.Shot(e.Player, power);
+        if (power)
         {
             blast.VolumeDb = Gain(Effects) - 3;
-            blast.Play();
+            Play(blast, e.Point);
             return;
         }
         float speed = match.Ball.Velocity.Length();
         boot.PitchScale = 1.25f - .018f * Math.Min(26, speed);
         boot.VolumeDb = Gain(Effects) - 16 + .4f * Math.Min(26, speed);
-        boot.Play();
+        Play(boot, e.Point);
     }
 
     public void Tick()
@@ -162,7 +180,11 @@ internal sealed class StadiumAudio
         pressure = match.State == Phase.Play ? Math.Clamp((Math.Abs(b.P.X) - 25) / 22, 0, 1) : pressure * .995f;
         // Post or bar: the ball changes course sharply at the frame of the goal.
         if (last == Phase.Play && Math.Abs(b.P.X) > 52.2f && Math.Abs(b.P.Y) < 4.2f && match.State == Phase.Play &&
-            System.Numerics.Vector2.Distance(lastVelocity, b.Velocity) > 11 && New(ref rang)) metal.Play();
+            System.Numerics.Vector2.Distance(lastVelocity, b.Velocity) > 11 && New(ref rang))
+        {
+            Play(metal, b.P, b.H);
+            Rumble.Frame();
+        }
         (lastVelocity, last) = (b.Velocity, match.State);
         foreach (var p in match.Players)
         {
@@ -170,9 +192,13 @@ internal sealed class StadiumAudio
             {
                 boot.PitchScale = 1.3f;
                 boot.VolumeDb = Gain(Effects) - 22;
-                boot.Play();
+                Play(boot, b.P);
             }
-            if (p.LastAction == match.Tick && p.Contact == Touch.Tackle && New(ref tackled[p.Id])) tackle.Play();
+            if (p.LastAction == match.Tick && p.Contact == Touch.Tackle && New(ref tackled[p.Id]))
+            {
+                Play(tackle, b.P);
+                Rumble.Tackle(p.Id);
+            }
         }
     }
 

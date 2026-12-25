@@ -11,10 +11,13 @@ Written so that a fresh session can go on from this file and AGENTS.md alone. Ta
 - Squads are edited only while a match is set up (Kick Off, or the break online), never from the main menu, and are kept for the club.
 - Commit and push working steps often. **Never run a git command that can discard changes without committing first.**
 - Do not publish until 0.4.0 is finished and the final build has passed everything. Then it may go out as a beta: the public repository and its token are there and checked.
-- **Faces:** they should look like FIFA 21's made-up players, from pictures found on the web that never go into the repository. No model or texture of EA, no copy of one face.
-  About half soft and youthful, half balanced, **none rugged**: a gentle brow, a slim jaw, a relaxed mouth, a bit of cheekbone, a clear chin, natural skulls of
-  different length and width, short athletic necks. They differ by eyes, nose, lips, length, skin tone, freckles or moles, brows, hair and beard, not by heavy bones.
-  Eyes: the lower lid touches the iris, the upper covers a little of it, calm whites. Beards of fine hairs over a soft shadow, soft hairlines, brows in the hair's colour.
+- **Faces (20:50 UTC, replaces everything before):** go back to the **soft head shapes of commit 9fac439** and keep the new hair. No quarter back towards the bones.
+  Slimmer lower face for all: narrower jaw, less flat cheek, a softer line down to the chin. Eyes slightly bigger and more open, less shadow above them, awake and friendly,
+  not staring. Brows keep thickness and hair colour, but softer and flatter, nobody angry. Different mouths: smaller, thinner, wider, fuller, relaxed, corners slightly up.
+  Skin: fine pores, redder cheeks, nose and ears, small changes of colour, less wax, visible from the replay camera too. A light natural expression, different per player.
+  The shaved head no swimming cap, the jaws not all leaning to one side. No asset of EA, no copy of one real face, reference pictures never in the repository.
+  **First four players**, three versions of each side by side (soft, now, new), from a slight angle and in a replay view. "Does he look like a living, good-looking 23 year
+  old, or like a statue?" The other eight only when the answer is clear.
 - **M1 in this order, with Godot 4.8:** vibration of the controller for shots, tackles, the post and goals, with a setting to turn it off; bounced light; contact shadows under feet
   and ball; the stadium in the reflections of ball and boots; calmer edges on hair, nets and lines (TAA or FSR 2, no trail behind the ball); sound from where it happens;
   light beams and haze at night. Add what else brings it closer to FIFA 18, leave out what does not, blurs the ball or costs too much, and say why. Expensive ones only on High,
@@ -24,15 +27,8 @@ Written so that a fresh session can go on from this file and AGENTS.md alone. Ta
 
 ## Half done
 - **G** Heads are built from bone points (`POINTS` and `BONES` in `footballer.py`) on a softened MakeHuman head, eyes from the opening of the lids, looks of each player
-  in `Looks` (`Athlete.cs`). The eyes' vertical axis was upside down (gaze, shadow of the lids, lower teeth): mended in `eye.gdshader`. Still to do: the new skull shapes on all
-  twelve, long hair up close, gaze at low and high balls and blinking in a match, all twelve in kit, a match picture and a replay close-up for the owner, then a trial of a
-  sharper texture for the face, G3, G5, G7, G8 and the cost of a picture on Low and High.
-  Last round for the faces: shorter, faded sides and different haircuts, thicker and slightly lower brows, upper lids a little lower (face 1 above all), a wider beard that
-  fades out on the cheeks and joins the sideburns, no lumps on the ginger player's cheek and no dark specks at his mouth, none rugged. If nothing is clearly broken
-  in the match pictures after that, the faces are finished.
-  **Very last points for the faces** (then match pictures: normal camera, replay close-up, night, and they are finished): thicker, darker brows in the own hair's
-  colour, never reddish on black hair; the lean of jaw and mouth halved and to different sides; no smudges under the hairline of face 10; dark beards that stay dark to the
-  chin (7, 11, 9); no dark specks at the mouth, no white ones under the eyes; thinner lips on four.
+  in `Looks` (`Athlete.cs`). Hair, fades, beards and brows in the hair's colour are done; the shapes of the faces begin again from 9fac439 (see above). Afterwards: gaze at low
+  and high balls and blinking in a match, G3, G5, G7, G8 and the cost of a picture on Low and High.
 - **W** Built, but never looked at or tested: coaches and substitutes beside the pitch, supporters who react, goals and replays told differently, facts during play.
   To do: pictures, smoke test, scenarios, cost, clips of before and after.
 

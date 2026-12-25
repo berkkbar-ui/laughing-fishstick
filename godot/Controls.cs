@@ -72,7 +72,8 @@ internal sealed class Controls(bool away)
 
     internal static JoyButton OnPad(Button b) => (int)b < PadButtons.Length ? PadButtons[(int)b] : b >= Button.TacticUp ? Cross[b - Button.TacticUp] : JoyButton.Invalid;
 
-    private int Pad(bool shared)
+    // Which gamepad is this player's, or -1.
+    internal int Pad(bool shared)
     {
         var ids = Pretended ?? Input.GetConnectedJoypads();
         // A single gamepad belongs to the away side when two play.
