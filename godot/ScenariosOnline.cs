@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using V = System.Numerics.Vector2;
 
 // A match against somebody on another machine, played through the real menus and the real game. Only the service and the line are made up: the
 // opponent sits in this process and presses buttons at random, 75 to 125 ms away, and one packet in twenty is lost. The service takes up to
@@ -256,7 +257,7 @@ internal sealed partial class Scenarios
         var witness = new Witness(Game);
         for (int i = 0; i < 60000 && Game.stage != Game.Stage.Result; i++)
         {
-            Drive(1, null, i % 60 == 0);
+            Drive(1, Attack(Game.match, 1), i % 60 == 0);
             Game.director.Cue(0);
             witness.Look();
         }
@@ -297,6 +298,16 @@ internal sealed partial class Scenarios
             Game.Advance(Game.online.Line!, order ?? thumbs.Next());
             if (draw && i % 2 == 0) Game.Picture(1 / 60f, 0);
         }
+    }
+
+    // Straight to the ball, straight to the goal, and a shot from twenty metres: sooner or later one goes in.
+    private static Command Attack(Match m, int team)
+    {
+        var me = m.Players[m.Selected[team]];
+        var goal = new V(m.Direction(team) * MathGame.End, m.Tick / 600 % 2 == 0 ? 2.5f : -2.5f);
+        if (m.Carrier != me.Id) return new Command { Move = MathGame.Unit(m.Ball.P - me.P), Sprint = true };
+        bool near = MathGame.Dist(goal, me.P) < 20 && m.Tick % 40 == 0;
+        return new Command { Move = MathGame.Unit(goal - me.P), Sprint = !near, Action = near ? Act.Shoot : Act.None, Power = near ? .5f : 0 };
     }
 
     // However often the match corrects itself: what is on the tape in the end is what a match without corrections would have left there, and

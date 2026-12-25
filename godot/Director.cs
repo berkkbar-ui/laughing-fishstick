@@ -89,11 +89,7 @@ internal sealed class Director
         {
             if (e.Kind is FootballSim.Moment.Foul or FootballSim.Moment.Yellow or FootballSim.Moment.Red) booking = e;
             if (e.Kind is FootballSim.Moment.Miss or FootballSim.Moment.Save or FootballSim.Moment.Offside or FootballSim.Moment.Foul)
-            {
                 subject = e.Kind is FootballSim.Moment.Save or FootballSim.Moment.Foul ? e.Other : e.Player;
-                // Every third time his coach has something to say about it.
-                coach = e.Kind is not FootballSim.Moment.Foul && ++calls % 3 == 2 ? subject / 11 : -1;
-            }
         };
     }
 
@@ -140,7 +136,12 @@ internal sealed class Director
             since = tape.Now;
             total = match.Break;
             // Nobody has done anything special: then the man who put it out of play.
-            if (phase is Phase.GoalKick or Phase.Corner && subject < 0) subject = touched;
+            if (phase is Phase.GoalKick or Phase.Corner)
+            {
+                if (subject < 0) subject = touched;
+                // Every third time his coach has something to say about it.
+                coach = ++calls % 3 == 2 ? subject / 11 : -1;
+            }
             if (phase == Phase.Goal) Praise();
             best = [];
         }

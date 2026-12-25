@@ -58,12 +58,12 @@ def skins(size=2048):
     head = ramp(.62, .64, x) * ramp(.16, .19, y) * (1 - ramp(.846, .85, y))
     dy = np.abs(y - .516)
     scalp = head * (1 - ramp(.10, .21, blur(dark.mean(2), 4))) * np.clip(ramp(.10, .125, dy) + 1 - ramp(.785, .80, x), 0, 1)
-    # The painted hairline leaves the temples bare. Draw one straight across the forehead, 66 mm above the eyes, with corners at the temples, and from there
+    # The painted hairline leaves the temples bare. Draw one straight across the forehead, 62 mm above the eyes, with corners at the temples, and from there
     # down in front of the ears.
     noise = np.random.default_rng(5).random((size, size))
     ragged = sum((a - a.mean()) / a.std() * far for a, far in ((soft(noise, 5), .0014), (soft(noise, 20), .0030)))
     line = np.interp(dy, (0, .02, .035, .05, .06, .07, .078, .085, .091, .097, .104, .112, .118),
-                     (.778, .775, .772, .768, .768, .773, .783, .796, .812, .832, .843, .846, .838))
+                     (.782, .779, .776, .772, .771, .775, .784, .796, .812, .832, .843, .846, .838))
     scalp = np.where(dy < .118, head * (1 - ramp(-.006, .006, x - line + ragged)), scalp)
     # The painting is thin above the ears. Close the gaps, or the skin shows through short hair.
     closed = Image.fromarray(np.clip(scalp * 255, 0, 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(41)).filter(ImageFilter.MinFilter(41))
@@ -86,9 +86,12 @@ def skins(size=2048):
     lips = ramp(.045, .11, blur((light[..., 0] - light[..., 1]) - blur(light[..., 0] - light[..., 1], 80), 3)) * (np.hypot((x - .912) / .024, dy / .034) < 1)
     # The face lies sideways: mouth at (.912, .516), ears at .14 to each side, chin towards the right edge.
     # The beard's upper edge runs over the lip, round the corner of the mouth and up to the ear in one line, and is softer than the lower one.
-    top = np.interp(dy, (0, .004, .012, .022, .034, .048, .062, .078, .094, .108, .120), (.893, .889, .8875, .891, .898, .902, .899, .890, .870, .836, .810))
-    jaw = np.interp(dy, (0, .05, .09, .115, .125), (.966, .956, .928, .885, .84))
-    beard = ramp(-.003, .009, x - soft(top, 6) + ragged * .5) * ramp(-.004, .014, jaw - x) * (1 - ramp(.110, .124, dy)) * (1 - np.clip(lips * 2, 0, 1))
+    # On the cheeks it fades out over two centimetres, and in front of the ears it runs into the sideburns.
+    top = np.interp(dy, (0, .004, .012, .022, .034, .048, .062, .078, .090, .100, .112), (.893, .889, .8875, .890, .895, .897, .892, .878, .855, .832, .812))
+    jaw = np.interp(dy, (0, .05, .09, .115, .125), (.966, .957, .932, .892, .85))
+    out = ramp(.018, .050, dy)
+    beard = ramp(-.003 - .013 * out, .009 + .007 * out, x - soft(top, 6) + ragged * (.5 + .5 * out)) * ramp(-.004, .014, jaw - x) * (1 - ramp(.112, .124, dy))
+    beard *= 1 - np.clip(lips * 2, 0, 1)
     # It is thin in the hollow under the lower lip, on either side of its middle.
     beard *= 1 - .55 * np.exp(-((x - .932) / .006) ** 2 - ((dy - .017) / .009) ** 2)
     save("skin_masks.png", np.stack((depth, np.clip(beard, 0, 1), np.clip(lips, 0, 1)), -1)[::2, ::2])
@@ -99,6 +102,8 @@ def skins(size=2048):
     # The paintings have shaved hair at the temples, along the jaw and on the nape, which leaves grey skin. The blood gives the head one hue, and the change to
     # the scalp takes two centimetres.
     grey, edge = head * (1 - np.clip(lips * 3, 0, 1)) * (1 - ramp(.02, .008, np.hypot(x - .83, dy - .034))), ramp(.0, .5, np.maximum(scalp, soft(scalp, 24) * 1.4))
+    # Shaved stubble makes the painted cheeks rough and patchy in front of the ears and along the jaw.
+    cheek = head * ramp(.030, .055, dy) * (1 - ramp(.108, .118, dy)) * ramp(.80, .86, x)
     close, far = (np.clip(soft(bare, r) * 4, 0, 1)[..., None] for r in (12, 45))
 
     def even(c):
@@ -109,6 +114,7 @@ def skins(size=2048):
         c = c + (shine * hue - c) * (.55 * grey)[..., None]
         spread = lambda r, known: np.stack([within(c[..., k], r, known) for k in range(3)], -1)
         c = c + (spread(22, face) - c) * (.55 * lips)[..., None]
+        c = c + (spread(9, sure) - c) * (.6 * cheek)[..., None]
         fill = np.average(c.reshape(-1, 3), 0, bare.ravel())
         for r, share in ((45, far), (12, close)):
             fill = fill + (spread(r, bare) - fill) * share
@@ -127,7 +133,7 @@ def skins(size=2048):
             band = soft(tone, near) - soft(tone, far)
             height += np.clip(band, -.10, .06) * gain * share
     height += (soft(noise, .9) - soft(noise, 2.4)) * .05
-    height *= 1 - scalp * .8
+    height *= (1 - scalp * .8) * (1 - .75 * cheek)
     dy, dx = np.gradient(height)
     n = np.stack((-dx * 9, -dy * -9, np.ones_like(dx)), -1)
     save("skin_normal.jpg", n / np.linalg.norm(n, axis=-1, keepdims=True) * .5 + .5, quality=88)
@@ -168,8 +174,8 @@ def hairs(size=512):
 
 # The eyebrows of each face: half their height in millimetres near the nose and at the arch, how much they arch, how thick the hair stands, how upright the
 # first hairs grow, in degrees, and over what share of the brow it begins.
-BROWS = [(2.4, 2.1, .3, .80, 62, .16), (2.7, 2.3, .4, 1.2, 40, .10), (2.6, 2.2, .1, 1.0, 50, .18), (2.9, 2.6, 0, 1.3, 34, .12), (2.0, 2.0, .2, .85, 70, .22), (2.1, 1.8, .6, .75, 45, .20),
-         (1.9, 1.8, .2, .60, 30, .26), (2.8, 2.0, .3, .9, 55, .14), (1.7, 1.7, .4, .62, 25, .18), (2.3, 2.3, .2, .8, 60, .24), (2.3, 1.9, 0, .72, 38, .15), (2.8, 2.4, .4, 1.1, 66, .20)]
+BROWS = [(2.9, 2.5, .3, .92, 62, .16), (3.2, 2.8, .4, 1.38, 40, .1), (3.2, 2.8, .1, 1.35, 40, .12), (3.5, 3.1, 0, 1.49, 34, .12), (2.4, 2.4, .2, .98, 70, .22), (2.5, 2.2, .6, .86, 45, .2),
+         (2.3, 2.2, .2, .85, 30, .26), (3.4, 2.4, .3, 1.03, 55, .14), (2, 2, .4, .85, 25, .18), (2.8, 2.8, .2, .92, 60, .24), (2.8, 2.3, 0, .85, 38, .15), (3.4, 2.9, .4, 1.26, 66, .2)]
 
 
 def brows():

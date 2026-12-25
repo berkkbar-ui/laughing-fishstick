@@ -30,12 +30,12 @@ FACES = [
     # Balanced: broad cheekbones, a wide nose with a low bridge, full lips, large eyes set wide.
     dict(tall=1.84, build=(.80, .36, .58, .55), age=.06, race=dict(african=.95, caucasian=.05), hair="fade", soft=.30,
          bones=dict(cheek=1.5, jaw=1, back=1, bridge=-1, wings=2, wide=2, temple=1),
-         eyes=dict(size=.5, apart=.65, open=.1, outer=.2, deep=1.2), brow=dict(up=1.5, tilt=0, arch=1.5),
+         eyes=dict(size=.35, apart=.65, open=-.1, outer=.2, deep=1.0, lid=.10), brow=dict(up=1.5, tilt=0, arch=1.5),
          face={"mouth/mouth-lowerlip-volume-incr": .50, "mouth/mouth-upperlip-volume-incr": .50}),
     # Soft: a smooth, round face with a short nose and narrow eyes that rise outwards.
     dict(tall=1.73, build=(.62, .36, .40, .55), age=.03, race=dict(asian=.9, caucasian=.1), hair="parted", soft=.32,
-         bones=dict(long=-2.5, broad=3, cheek=3, jaw=1, chin=1, bridge=-.5, nose=-2),
-         eyes=dict(size=-.1, apart=.25, outer=.55, inner=-.3, open=-.3, fold=-.6, deep=.5), brow=dict(up=2, tilt=1, arch=0),
+         bones=dict(long=-1.5, broad=1.5, cheek=2, jaw=1, chin=1, bridge=.3, nose=-1.5),
+         eyes=dict(size=.1, apart=.15, outer=.40, inner=-.25, open=-.1, fold=-.35, deep=.5), brow=dict(up=.8, tilt=.5, arch=.3),
          face={"mouth/mouth-scale-horiz-decr": .15, "head/head-fat-decr": .6}),
     # Balanced: a broad face with a cleft chin, a straight, strong nose and calm, grey eyes under straight brows.
     dict(tall=1.89, build=(.92, .50, .64, .55), age=.10, race=dict(caucasian=1), hair="crop", soft=.33,
@@ -50,12 +50,12 @@ FACES = [
     # Soft: a light, narrow face with a small chin and big, open eyes under arched brows.
     dict(tall=1.78, build=(.66, .30, .50, .55), age=.02, race=dict(african=.55, caucasian=.45), hair="afro", soft=.38,
          bones=dict(broad=-1.5, back=2, cheek=1.5, jaw=-1, corner=-1, chinwide=-1, wide=2),
-         eyes=dict(size=.6, open=.2, outer=.35, long=.2, deep=1), brow=dict(up=2.2, tilt=1, arch=2),
+         eyes=dict(size=.5, open=.1, outer=.35, long=.2, deep=1, lid=.05), brow=dict(up=2.2, tilt=1, arch=2),
          face={"mouth/mouth-lowerlip-volume-incr": .45, "mouth/mouth-upperlip-volume-incr": .42}),
     # Soft: a boyish face with a short, turned-up nose, ears that stand out and round, blue eyes.
     dict(tall=1.75, build=(.68, .38, .46, .55), age=.01, race=dict(caucasian=.85, asian=.15), hair="crew", soft=.32,
          bones=dict(nose=-3, broad=1.5, long=-2.5, jaw=1, chin=1.5, cheek=2),
-         eyes=dict(size=0, open=.4, long=-.4, apart=.1, outer=-.1, deep=.8), brow=dict(up=1, tilt=-1, arch=1),
+         eyes=dict(size=0, open=.25, long=-.2, apart=.1, outer=-.1, deep=.8), brow=dict(up=1, tilt=-1, arch=1),
          face={"nose/nose-curve-concave": .30, "nose/nose-point-up": .30, "ears/*-ear-wing-incr": .30}),
     # Balanced: a round head with a broad nose, full lips and sleepy lids.
     dict(tall=1.82, build=(.94, .52, .56, .55), age=.06, race=dict(african=.80, asian=.20), hair="curls", soft=.30,
@@ -119,12 +119,14 @@ BONES = dict(temple=3.5, side=3, back=4, nape=4, crown=2, slope=0, brow=1, cheek
 LIDS = dict(size=("scale-incr", "scale-decr"), apart=("trans-out", "trans-in"), inner=("corner1-up", "corner1-down"), outer=("corner2-up", "corner2-down"),
             long=("push2-out", "push2-in"), open=("height2-incr", "height2-decr"), fold=("eyefold-up", "eyefold-down"), hood=("eyefold-convex", "eyefold-concave"),
             bag=("bag-incr", "bag-decr"))
+# How far the upper lid hangs over the eye at rest, as a share of a blink. A face may add its own as lid.
+LID = .05
 # How much larger all this is on the left than on the right.
 UNEVEN = .05
 LEVEL = dict(size=.40, open=.05, long=.60)
 # The line of the eyebrows from the nose outwards, in metres beside and above the middle of the eye, and half the height of the strip they lie on. A face
 # has its own higher (up), falling outwards or rising (tilt) or more arched (arch), in millimetres.
-BROW = np.array([(-.0195, .0085), (-.0090, .0110), (.0030, .0132), (.0140, .0138), (.0230, .0118), (.0300, .0078)])
+BROW = np.array([(-.0195, .0073), (-.0090, .0098), (.0030, .0120), (.0140, .0126), (.0230, .0108), (.0300, .0070)])
 BROW_HIGH = .0075
 # Lean, trained legs and arms on every body.
 ATHLETE = {"legs/*-upperleg-muscle-incr": .6, "legs/*-lowerleg-muscle-incr": .55, "arms/*-upperarm-shoulder-muscle-incr": .3, "arms/*-lowerarm-muscle-incr": .3,
@@ -147,19 +149,29 @@ EXPRESSIONS = dict(
 # Hair by height on the head (0 at the eyes, 1 at the crown) and from the back to the front, 0 to 1.
 # Tight curls and hair that is cut short stand on the scalp: their length in metres.
 CURLS = dict(
-    fade=lambda h, front: .0012 + .0130 * ramp(.48, .66, h),
-    afro=lambda h, front: .0170 + .0150 * ramp(.1, .8, h),
-    curls=lambda h, front: .0015 + .0225 * ramp(.46, .62, h),
-    crew=lambda h, front: .0030 + .0110 * ramp(.42, .70, h) * (.6 + .4 * front),
-    crop=lambda h, front: .0040 + .0050 * ramp(.40, .75, h))
+    fade=lambda h, front: .0010 + .0120 * ramp(.48, .64, h),
+    afro=lambda h, front: .0050 + .0230 * ramp(.10, .60, h),
+    curls=lambda h, front: .0015 + .0225 * ramp(.44, .60, h),
+    crew=lambda h, front: .0018 + .0100 * ramp(.38, .62, h) * (.55 + .45 * front),
+    crop=lambda h, front: .0025 + .0065 * ramp(.36, .62, h))
 # Straight hair lies in locks: their length in metres, the way it is combed on top, and how steeply a lock leaves the scalp and ends, in radians.
 # Hair parts in a star where the scalp faces against the comb: at the crown, or on no part of the scalp at all.
 LOCKS = dict(
-    fringe=(lambda h, front: .013 + .030 * ramp(.44, .72, h) * (.75 + .25 * front), (.30, .80, -.35), .60, .15),
-    slick=(lambda h, front: .012 + .048 * ramp(.42, .70, h), (.10, -.95, .10), .40, -.10),
-    quiff=(lambda h, front: .012 + .041 * ramp(.46, .74, h) * (.45 + .55 * front), (.30, -.60, .75), .95, -.05),
-    swept=(lambda h, front: .013 + .052 * ramp(.42, .68, h), (.70, -.45, .60), .60, -.05),
-    parted=(lambda h, front: .013 + .046 * ramp(.44, .70, h) * (.65 + .35 * front), (-.72, -.45, .62), .70, -.05))
+    fringe=(lambda h, front: .006 + .034 * ramp(.46, .74, h) * (.80 + .20 * front), (.35, .80, -.60), .42, -.25),
+    slick=(lambda h, front: .006 + .054 * ramp(.42, .66, h), (.10, -.95, .10), .40, -.10),
+    quiff=(lambda h, front: .006 + .036 * ramp(.48, .80, h) * (.40 + .60 * front), (.30, -.75, .60), .80, -.10),
+    swept=(lambda h, front: .011 + .054 * ramp(.36, .66, h), (.70, -.45, .60), .60, -.05),
+    parted=(lambda h, front: .009 + .050 * ramp(.42, .68, h) * (.65 + .35 * front), (-.72, -.45, .62), .70, -.05))
+# How the barber fades the sides: the height at which no hair stands off the skin, and that from which it is full. Below lies a shadow of stubble, which runs
+# out over four centimetres. Behind the ears all of it runs down to the nape.
+FADES = dict(fade=(.22, .60), afro=(-.02, .28), curls=(.18, .54), crew=(.08, .52), crop=(.06, .44), fringe=(.12, .50), slick=(.18, .54), quiff=(.10, .50),
+             swept=(-.22, .14), parted=(.00, .36), none=(-.90, -.40))
+
+
+def full(style, h, front, lower=0):
+    """How full the hair stands, 0 to 1, or how dense the stubble is that begins so much lower."""
+    bare, thick = FADES[style]
+    return ramp(bare - lower, thick - lower / 3, h + .42 * ramp(.62, .20, front))
 
 
 def targets(spec):
@@ -167,6 +179,8 @@ def targets(spec):
     out = human.macro(muscle, weight, height, ideal, spec["race"], age=spec["age"])
     lids = {k: LEVEL.get(k, 0) + spec["eyes"].get(k, 0) for k in LIDS}
     lids = {f"eyes/{s}-eye-{LIDS[k][x < 0]}": abs(x) * (1 + turn * UNEVEN) for k, x in lids.items() for s, turn in (("l", 1), ("r", -1))}
+    lid = LID + spec["eyes"].get("lid", 0)
+    lids |= {f"expression/units/{race}/eye-{side}-closure": share * lid for race, share in spec["race"].items() for side in ("left", "right")}
     for name, value in {**ATHLETE, **FEATURES, **lids, **spec["face"]}.items():
         for s in ("l", "r") if "*" in name else ("",):
             out[name.replace("*", s)] = value
@@ -703,6 +717,10 @@ def build(number, fine=True):
             longest, rounds = FINE.get(q.slot, (0, 0))
             for _ in range(rounds):
                 refine(q, longest)
+    # The skin knows how full the hair stands on it.
+    skin = parts[0]
+    skin.shade = np.ones((len(skin.v), 3))
+    skin.shade[:, 0] = full(spec["hair"], *around_head(skin.v, skin.v, p), .36)
     floor = min(q.v[:, 2].min() for q in parts)
     for q in parts:
         q.v = q.v - (0, 0, floor)
@@ -980,24 +998,31 @@ def scalp(base, v, body, p, least):
         if max(at) > least:
             keep.append(i)
             depth[list(base.faces[i])] = np.maximum(depth[list(base.faces[i])], at)
-    grown = v[np.unique(np.concatenate([base.faces[i] for i in keep]))]
-    eyes, back = p["Head"][2] + .055, grown[:, 1].min()
-    return keep, depth, (v[:, 2] - eyes) / (grown[:, 2].max() - eyes), ramp(back, grown[:, 1].max(), v[:, 1])
+    return keep, depth, *around_head(v, v[np.unique(np.concatenate([base.faces[i] for i in keep]))], p)
+
+
+def around_head(v, skull, p):
+    """The height of points on the head, 0 at the eyes and 1 at the crown, and how far they lie from its back, 0 to 1 at the hairline of the forehead."""
+    eyes = p["Head"][2] + .055
+    above = skull[skull[:, 2] > eyes + .06, 1]
+    return (v[:, 2] - eyes) / (skull[:, 2].max() - eyes), ramp(above.min(), above.max(), v[:, 1])
 
 
 def curls(base, v, w, outward, body, style, p):
     """Tight curls as layers over the scalp. The shader leaves of each layer only what the hair reaches.
 
     The unwrap spreads the scalp around the crown, half a metre wide. The sheet is the skin's unwrap, so that the painted
-    hairline fits. The colour holds the layer, 0 to 1, and the length there as a share of five centimetres."""
+    hairline fits. The colour holds the layer, 0 to 1, the length there as a share of five centimetres, and how full the hair stands."""
     keep, depth, h, front = scalp(base, v, body, p, .10)
+    dense = full(style, h, front)
+    keep = [i for i in keep if dense[list(base.faces[i])].max() > .02]
     faces, uv = pick(base.faces, base.face_uv, base.uv, keep)
     used = np.unique(np.concatenate(faces))
     index = {x: i for i, x in enumerate(used)}
     faces = [tuple(index[i] for i in f) for f in faces]
     at, n = v[used], outward[used]
     # Short at the hairline, so that it does not stand out like the edge of a cap.
-    length = CURLS[style](h[used], front[used]) * (.25 + .75 * ramp(.35, .95, depth[used]))
+    length = CURLS[style](h[used], front[used]) * (.25 + .75 * ramp(.35, .95, depth[used])) * (.35 + .65 * dense[used])
     length = smooth(length[:, None], faces, 2, np.ones(len(at)))[:, 0]
     layers = int(np.clip(np.ceil(length.max() / .0011), 5, 20))
     # Straight lines from the crown keep their length on the flat, as on a map around the pole.
@@ -1012,7 +1037,7 @@ def curls(base, v, w, outward, body, style, p):
         t = (k + 1) / layers
         vs.append(at + n * (t * length[:, None] + .0008))
         fs += [tuple(i + k * len(at) for i in f) for f in faces]
-        shade.append(np.stack((np.full(len(at), t), length / .05, np.ones(len(at))), 1))
+        shade.append(np.stack((np.full(len(at), t), length / .05, dense[used]), 1))
     return Part("Hair", np.concatenate(vs), fs, [[tuple(flat[i]) for i in f] for f in faces] * layers, uv * layers, np.tile(w[used], (layers, 1)), np.concatenate(shade))
 
 
@@ -1025,6 +1050,8 @@ def locks(base, v, w, outward, body, style, p):
     long, comb, rise, end = LOCKS[style]
     rng = np.random.default_rng(11)
     keep, depth, h, front = scalp(base, v, body, p, .12)
+    dense = full(style, h, front)
+    depth = np.minimum(depth, .30 + .70 * dense)
     head = np.unique(np.concatenate([base.faces[i] for i in body]))
     head = head[(v[head, 2] > p["Neck"][2]) & (np.abs(v[head, 0]) < .12)]
     skull, out = v[head], outward[head]

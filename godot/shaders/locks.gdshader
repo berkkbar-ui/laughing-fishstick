@@ -11,6 +11,14 @@ vec3 hash(vec2 p) {
 	return fract((q.xxy + q.yzz) * q.zyx);
 }
 
+// So many strands side by side, each as long as chance has it: three random numbers of the strand, and whether it is here.
+vec4 strands(float x, float count, float along, float own) {
+	vec3 h = hash(vec2(floor(x * count), own));
+	float left = 1. - along / mix(.45, 1., h.x);
+	float off = abs(fract(x * count) - .5 + (h.y - .5) * .3), half_ = mix(.03, .50, smoothstep(0., .70, left));
+	return vec4(h, smoothstep(half_ + .10, half_ - .06, off) * step(0., left) * step(abs(x - .5), .5) * step(h.z * .16, along));
+}
+
 varying float shift;
 varying vec3 fibre;
 
@@ -20,14 +28,12 @@ void fragment() {
 	// Strands wander a little and run together at the tip.
 	float x = UV.x + (.10 * sin(along * 5. + lock.x * 6.3) + .05 * sin(along * 13. + lock.y * 6.3)) * along;
 	x = (x - .5) * mix(1., 1.5, along * along) * (1. + .5 * smoothstep(.2, 0., along)) + .5;
-	float cell = floor(x * STRANDS);
-	vec3 h = hash(vec2(cell, own));
-	float reach = mix(.45, 1., h.x), left = 1. - along / reach;
-	float off = abs(fract(x * STRANDS) - .5 + (h.y - .5) * .3), half_ = mix(.03, .50, smoothstep(0., .70, left));
-	float strand = smoothstep(half_ + .10, half_ - .06, off) * step(0., left) * step(abs(x - .5), .5) * step(h.z * .16, along);
-	// Too small to see: the share that is covered instead.
+	// From close by there are single strands, from the touchline tufts of four, and from the stand the share of the lock that is covered.
+	float fine = fwidth(x * STRANDS);
+	vec4 one = strands(x, STRANDS, along, own), four = strands(x, STRANDS / 4., along, own + .5);
 	float dense = smoothstep(1.02, .45, along) * smoothstep(-.06, .14, along) * smoothstep(.55, .38, abs(x - .5));
-	float cover = mix(strand, dense * .85, smoothstep(.35, 1., fwidth(x * STRANDS)));
+	float cover = mix(mix(one.w, four.w, smoothstep(.35, 1., fine)), dense * .85, smoothstep(1.4, 4., fine));
+	vec3 h = mix(one.xyz, four.xyz, smoothstep(.35, 1., fine));
 	// Fewer strands towards the hairline.
 	cover *= step(h.z, smoothstep(.45, .90, 1. - UV2.y) * 1.1 - .02);
 	ALPHA = clamp(cover, 0., 1.);

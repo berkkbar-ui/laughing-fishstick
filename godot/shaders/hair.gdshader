@@ -1,6 +1,6 @@
 shader_type spatial;
 // Curls as layers over the scalp: every layer shows only the hair that is long enough to reach it (footballer.py, curls).
-// UV spreads the scalp around the crown over half a metre, UV2 is the skin's unwrap, COLOR the layer and the length there.
+// UV spreads the scalp around the crown over half a metre, UV2 is the skin's unwrap, COLOR the layer, the length there and how full the hair stands.
 render_mode cull_disabled, alpha_to_coverage, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D masks : hint_default_black, filter_linear_mipmap;
 uniform vec3 tint : source_color = vec3(.08, .05, .03);
@@ -40,8 +40,10 @@ void fragment() {
 	float blurred = smoothstep(1.02, .84, layer / top);
 	float cover = mix(strand, blurred, smoothstep(.45, 1.3, length(fwidth(grid))));
 	// Towards the hairline there are fewer hairs. The last centimetre is short ones that lie on the skin: see scalp in skin.gdshader.
-	float line = texture(masks, UV2).r;
-	cover *= mix(step(h.z, smoothstep(.40, .92, line)), smoothstep(.40, .92, line), smoothstep(.45, 1.3, length(fwidth(grid))));
+	// Where the sides are faded they thin out the same way.
+	float line = min(texture(masks, UV2).r, mix(.40, .95, COLOR.b));
+	float dense = smoothstep(.40, .92, line) * 1.04 - .04;
+	cover *= mix(step(h.z, dense), dense, smoothstep(.45, 1.3, length(fwidth(grid))));
 	ALPHA = clamp(cover, 0., 1.);
 	ALPHA_SCISSOR_THRESHOLD = .45;
 	ALPHA_ANTIALIASING_EDGE = .3;
