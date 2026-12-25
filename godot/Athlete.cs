@@ -9,11 +9,9 @@ internal sealed partial class Athlete
 {
     // Outfield bodies, then goalkeepers' bodies with gloves. See FACES in tools/blender/footballer.py.
     private static readonly int[] Outfield = [0, 1, 2, 3, 5, 6, 7, 8], Keepers = [4, 9];
-    // Skin tones each face can have, how tightly its hair curls (below 0: shaved), which way its locks lie and its eyebrows.
+    // Skin tones each face can have, how tightly its hair curls (below 0: shaved) and its eyebrows.
     private static readonly int[][] Tones = [[0, 1, 2], [4, 5], [0, 1], [0, 1], [0, 1], [3, 4], [1, 2], [3, 4, 5], [0, 1], [4, 5]];
-    private static readonly float[] Curl = [0, .8f, 0, .1f, 0, 1, .2f, 1, 0, -1];
-    private static readonly Vector2[] Flow = [new(.3f, -1), new(0, 1), new(.15f, 1), new(0, 1), new(1, -.3f), new(0, 1), new(0, 1), new(0, 1), new(1, -.3f), new(0, 1)];
-    private static readonly int[] Brow = [1, 4, 3, 3, 8, 1, 4, 2, 9, 10];
+    private static readonly float[] Curl = [0, .8f, 0, 0, 0, 1, 0, 1, 0, -1];
     private static readonly Color[] HairColors = [new("17110d"), new("241710"), new("3a2618"), new("523a25"), new("86704f")];
     private static readonly Color[] EyeColors = [new("2b180d"), new("3d2614"), new("4b4227"), new("3d5668"), new("46564f")];
     private readonly Node3D body;
@@ -59,13 +57,13 @@ internal sealed partial class Athlete
         }
         // Height varies a little within each build. The rig measures itself, so contacts stay exact.
         body.Scale = Vector3.One * (.985f + id * 13 % 9 * .0045f);
-        string color = team == 0 ? "e9ff6a" : "ff8fd0";
+        var color = Palette.Markers[team % 2];
         ring = Ring(parent, color, .46f, .05f);
         nextRing = Ring(parent, color, .42f, .022f);
         chevron = new MeshInstance3D
         {
             Mesh = new CylinderMesh { TopRadius = .13f, BottomRadius = 0, Height = .17f, RadialSegments = 3, Rings = 1 },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(color), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = color, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = false
         };
@@ -88,7 +86,7 @@ internal sealed partial class Athlete
         });
     }
 
-    public static MeshInstance3D Ring(Node3D parent, string color, float radius, float width = .085f)
+    public static MeshInstance3D Ring(Node3D parent, Color color, float radius, float width = .085f)
     {
         var result = new MeshInstance3D
         {
@@ -96,7 +94,7 @@ internal sealed partial class Athlete
             Scale = new Vector3(1, .25f, 1),
             MaterialOverride = new StandardMaterial3D
             {
-                AlbedoColor = new Color(color),
+                AlbedoColor = color,
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
             },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
@@ -115,23 +113,25 @@ internal sealed partial class Athlete
         mesh.SetInstanceShaderParameter("dirt", share);
     }
 
+    public bool Shown => body.Visible;
+
     public void Visible(bool on)
     {
         body.Visible = on;
         if (!on) ring.Visible = nextRing.Visible = chevron.Visible = false;
     }
 
-    // Dress a player of a club, or an official when there is no club.
-    public void Kit(Club? club, Texture2D letters)
+    // Dress a player of a club, or an official when there is no club. glaring: the colour of a goalkeeper, or null for the others.
+    public void Kit(Club? club, Color? glaring, Texture2D letters)
     {
         ResetAction();
         ResetPose();
-        bool keeper = id % 11 == 0 && id < 22;
+        bool keeper = glaring != null;
         int team = id / 11 % 2;
         int tone = Tones[face][(id * 7 + id / 11) % Tones[face].Length];
         // Most hair is dark, and fair hair only grows on the fairest skin.
-        var hair = HairColors[tone >= 3 ? id % 2 : tone == 0 && id % 4 == 1 ? 4 : (id * 5 + id / 7) % 4];
-        var shirt = club == null ? new Color("1c1f25") : keeper ? Club.KeeperShirt(id / 11) : club.Shirt;
+        var hair = HairColors[tone >= 3 || face == 2 ? id % 2 : tone == 0 && id % 4 == 1 ? 4 : (id * 5 + id / 7) % 4];
+        var shirt = glaring ?? club?.Shirt ?? Club.Official;
         bool plain = keeper || club == null;
         var shorts = club == null ? new Color("15171b") : keeper ? shirt.Darkened(.55f) : club.Shorts;
         var second = plain ? shirt.Lerp(Colors.Black, .45f) : club!.Second;
@@ -170,17 +170,20 @@ internal sealed partial class Athlete
                     var m = Shaders.Material("hair");
                     m.SetShaderParameter("masks", Shaders.Picture("skin_masks.png"));
                     m.SetShaderParameter("curl", Mathf.Max(Curl[face], 0));
-                    m.SetShaderParameter("flow", Flow[face]);
+                    m.SetShaderParameter("tint", hair);
+                    return m;
+                }
+                case "Locks":
+                {
+                    var m = Shaders.Material("locks");
                     m.SetShaderParameter("tint", hair);
                     return m;
                 }
                 case "Brow":
                 {
                     var m = Shaders.Material("brow");
-                    int style = Brow[face] - 1;
                     m.SetShaderParameter("sheet", Shaders.Picture("brows.png"));
-                    m.SetShaderParameter("cell", new Vector4(style % 5 * 205 / 1024f, style / 5 / 3f, 204 / 1024f, 204 / 768f));
-                    m.SetShaderParameter("tint", hair.Darkened(.25f));
+                    m.SetShaderParameter("tint", hair.Darkened(.35f));
                     return m;
                 }
                 case "Eye":
@@ -214,8 +217,8 @@ internal sealed partial class Athlete
                     m.SetShaderParameter("relief", Shaders.Picture("skin_normal.jpg"));
                     m.SetShaderParameter("masks", Shaders.Picture("skin_masks.png"));
                     m.SetShaderParameter("hair", hair);
-                    m.SetShaderParameter("crop", Curl[face] < 0 ? .30f : .72f);
-                    m.SetShaderParameter("beard", (id * 5 + 3) % 7 switch { 0 or 1 => .72f, 2 or 3 => .3f, 4 => .16f, _ => 0 });
+                    m.SetShaderParameter("crop", Curl[face] < 0 ? .30f : 1);
+                    m.SetShaderParameter("beard", ((id * 5 + 3) % 9) switch { 0 => .55f, 1 or 2 => .26f, 3 or 4 => .12f, _ => 0 });
                     return m;
                 }
             }

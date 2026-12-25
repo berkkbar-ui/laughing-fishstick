@@ -12,7 +12,7 @@ Apache License 2.0 https://www.apache.org/licenses/LICENSE-2.0
 Run with kokoro-onnx, MIT License, https://github.com/thewh1teagle/kokoro-onnx
 The chants, roars and groans are these voices layered many times over.
 
-Bodies, faces, expressions, eyebrows, lashes, skin and clothes
+Bodies, faces, expressions, lashes, skin and clothes
 MakeHuman base mesh, targets and system assets, and the weights of MPFB
 The MakeHuman community
 https://github.com/makehumancommunity/mpfb2

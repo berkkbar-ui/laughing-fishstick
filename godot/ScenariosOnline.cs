@@ -68,8 +68,7 @@ internal sealed partial class Scenarios
         // We open a match and somebody comes in.
         Game.fixture.Teams[0] = Lineup.Of(2);
         Game.Enter(Game.Stage.Menu);
-        Point("Play online");
-        Press(Key.Enter);
+        Press(Key.E);
         Check(Game.menu.Now == Menu.Page.Online && Game.menu.RowName == "Open a match", "the menu leads to online play");
         Press(Key.Enter);
         Check(Wait(() => online.Waiting) && online.Code.Length == Online.Length, $"a match is open under a code: {online.Code}. {online.Status}");
@@ -96,6 +95,9 @@ internal sealed partial class Scenarios
         Check(Game.match.Tick == tick + 210, "the menu does not stop an online match");
         Point("Leave match");
         Press(Key.Enter);
+        Check(online.Line != null && Game.menu.Now == Menu.Page.Ask, "leaving is asked about first");
+        Point("Leave");
+        Press(Key.Enter);
         Check(Game.stage == Game.Stage.Menu && Game.menu.Now == Menu.Page.Online && online.Line == null, "and leaving leads back to the menu");
         room.Wan.Cut = false;
 
@@ -104,6 +106,7 @@ internal sealed partial class Scenarios
         {
             Point("Open a match");
             Press(Key.Down);
+            Check(Game.menu.RowName == "Code", $"the code lies below: {Game.menu.RowName}");
             Press(Key.Enter);
             Check(Game.menu.Typing, "the code is typed into its row");
             foreach (char c in code) Press((Key)c);

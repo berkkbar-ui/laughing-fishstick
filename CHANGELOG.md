@@ -30,7 +30,7 @@
 
 ### Presentation
 - Ten new footballers with their own faces, builds and heights of 1.75 to 1.92 m, moved by motion capture: gaits, kicks, headers, dives, skills and celebrations. The foot that carries the weight stays where it was set down, and the body leans and turns with inertia. Men push off low from a standstill, brake side on or square, lean into bends, and no two run quite alike. Shots, tackles and falls each have three or more forms, and whoever goes down gets up the way people do. Shoulders lean on each other, a knock sends the upper body the way it came from while the legs run on, and a goalkeeper pushes off, stretches and lands in free fall. A movement that interrupts another carries its speed over, knees and elbows bend only the way joints do, and the boot meets the ball.
-- Faces with eyes that follow the ball, blinking, effort, joy and grief. Kits with crests, numbers and names, draped shorts, knitted socks, sweat and grass stains. Matches in the afternoon, the evening or under floodlights.
+- Ten faces with hair in locks or curls, eyebrows drawn hair by hair, stubble, mouths that close, eyes that follow the ball, blinking, effort, joy and grief. Kits with crests, numbers and names, draped shorts, knitted socks, sweat and grass stains. Matches in the afternoon, the evening or under floodlights.
 - New stadium, pitch, kits, ball, nets, crowd, light and sound.
 - Walk-out, line-ups, stadium flyover, replays from several angles, cards, set-piece cameras, half-time and full-time statistics.
 - A commentator speaks about goals, saves, misses, cards and the score, names the players on the ball and never says the same thing twice in a match. His voice is made by a computer.
@@ -41,7 +41,9 @@
 - Close-ups at fouls, offsides, missed chances and saves. Half-time and full time show the best moments again.
 - A squad screen with every stat of every player, where players change places and roles. The line-ups show positions and ratings.
 - Closing the game always ends it. In its first seconds the engine could wait for ever.
-- New menus, scoreboard, radar and settings, with three levels of picture quality, full screen, vertical sync and a frame rate display.
+- New menus: pages in tabs along the top, both teams side by side with their captains between them, tiles for the match, and hints for keyboard or controller, whichever was used last. The match can be watched behind the pause page, next to its figures.
+- Colours that also people with colour blindness can tell apart, for the menus, the markers and the clubs' shirts, with a sign of its own for each team. All text stands out from what is behind it by at least 4.5 to 1.
+- New scoreboard and radar, and settings with three levels of picture quality, full screen, vertical sync and a frame rate display.
 
 ### Engineering
 - One pipeline tests the simulation and builds the game side by side, on current tools, and a release publishes that build without making it again.

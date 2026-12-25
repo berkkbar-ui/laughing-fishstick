@@ -56,7 +56,7 @@ Hold a kick longer for more power. A kick pressed before the ball arrives is pla
 
 D-pad up offers the offside trap, wingers swapping sides, a team press and a centre-back going forward. D-pad down offers counter-attack, possession, high pressure and long ball. The next press on the D-pad picks one.
 
-A skips scenes and replays. Start or Escape pauses. With one gamepad in a two-player match, player 2 holds it. The number pad needs Num Lock.
+In the menus LB and RB, or Q and E, turn the pages. A skips scenes and replays. Start or Escape pauses. With one gamepad in a two-player match, player 2 holds it. The number pad needs Num Lock.
 
 ## Levels, cameras and sound
 

@@ -33,6 +33,13 @@ internal sealed class Stadium
         Seat();
     }
 
+    // Only the light and the grass stay, for pictures of single people.
+    public void Empty()
+    {
+        foreach (var child in root.GetChildren())
+            if (child is Node3D node and not Light3D && node.Name != "Pitch") node.Visible = false;
+    }
+
     // 0 low to 2 high.
     public int Detail
     {
@@ -97,7 +104,7 @@ internal sealed class Stadium
     private static readonly Hour[] Hours =
     [
         // Afternoon: the sun stands over the main stand, whose roof shades the near side of the pitch.
-        new(new(-52, -34, 0), "ffefd6", 2.5f, 0, 0, "5a74b0", "bcd0ea", "ffe9c8", "fffefb", "667558", 1, .74f, "b4c8e0", .00035f, 1.0f, 2.2f, .6f),
+        new(new(-52, -34, 0), "ffefd6", 2.4f, 0, 0, "5a74b0", "bcd0ea", "ffe9c8", "fffefb", "667558", 1, 5.0f, "b4c8e0", .00035f, 1.0f, 2.2f, .6f),
         // Evening: low and warm from behind one corner, long shadows, the floodlights just switched on.
         new(new(-34, 58, 0), "ffc48a", 2.7f, .16f, .12f, "4c639c", "d9b9a6", "ffb878", "ffd9bc", "565c4a", 1.2f, .66f, "d6b8a8", .0006f, 1.05f, 4, .52f),
         // Night: four floodlit corners, and stands lit by little more than what spills over.
@@ -194,6 +201,8 @@ internal sealed class Stadium
             Visible = false
         };
         root.AddChild(house);
+        // The lamps in the ceiling of the players' tunnel.
+        root.AddChild(new OmniLight3D { Position = new(0, 1.5f, -45), OmniRange = 9, LightEnergy = 1.4f, LightSpecular = 0, LightColor = new Color("fff1dc") });
         var sky = Shaders.Material("sky");
         var result = new Godot.Environment
         {
@@ -202,6 +211,7 @@ internal sealed class Stadium
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
+            TonemapAgxContrast = 1.4f,
             SsaoEnabled = true,
             SsaoRadius = .7f,
             SsaoIntensity = 1.8f,
@@ -211,10 +221,7 @@ internal sealed class Stadium
             GlowBloom = .02f,
             GlowHdrThreshold = 1.4f,
             FogEnabled = true,
-            FogSkyAffect = 0,
-            AdjustmentEnabled = true,
-            AdjustmentContrast = 1.1f,
-            AdjustmentSaturation = 1.06f
+            FogSkyAffect = 0
         };
         root.AddChild(new WorldEnvironment { Environment = result });
         return (sun, floods, house, sky, result);
@@ -245,6 +252,8 @@ internal sealed class Stadium
         "Pole" => new StandardMaterial3D { AlbedoColor = new Color("f0c21b"), Roughness = .5f },
         "Skylight" => new StandardMaterial3D { AlbedoColor = new Color(.80f, .88f, .93f, .42f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = .3f, CullMode = BaseMaterial3D.CullModeEnum.Disabled },
         "Shelter" => new StandardMaterial3D { AlbedoColor = new Color(.62f, .74f, .80f, .28f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = .08f, CullMode = BaseMaterial3D.CullModeEnum.Disabled },
+        // What can be seen of the lit concourse through a stair mouth or a door.
+        "Mouth" => new StandardMaterial3D { AlbedoColor = new Color("2b2723"), Roughness = .9f, EmissionEnabled = true, Emission = new Color("ffdcae"), EmissionEnergyMultiplier = .22f },
         "Dark" => new StandardMaterial3D { AlbedoColor = new Color("0c0e11"), Roughness = .8f },
         "Bench" => new StandardMaterial3D { AlbedoColor = new Color("16191f"), Roughness = .42f },
         "Concrete" => Structure("a7a59f", .92f, .55f),

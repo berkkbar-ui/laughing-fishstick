@@ -20,20 +20,20 @@ void fragment() {
 	float light = dot(skin, vec3(.3, .5, .2));
 	skin *= mix(vec3(1.), vec3(.84, .70, .62), smoothstep(.18, .55, light));
 	vec3 m = texture(masks, UV).rgb;
-	// The hairline is ragged: single hairs reach past it and gaps open behind it.
-	float edge = m.r * (1. - m.r) * 4.;
-	m.r = clamp(m.r * m.r + edge * (noise(UV * vec2(900., 260.)) - .6) * .7, 0., 1.);
-	float cover = clamp(m.r * crop + m.g * beard, 0., .96);
-	// Cloth, hair and the jaw shade what lies under them. Lips are smoother than cheeks.
-	ALBEDO = mix(skin, hair * (.6 + .5 * dot(skin, vec3(.33))), cover);
+	// Hair begins with single ones on the bare skin and closes over a centimetre behind the hairline.
+	float grown = smoothstep(.10, .80, m.r), single = noise(UV * vec2(2600., 3400.));
+	m.r = mix(grown, step(single, grown), .35 * clamp(1. - length(fwidth(UV)) * 2400., 0., 1.));
+	float cover = min(m.r * crop + m.g * beard, 1.);
+	// Lips are smoother than cheeks, and the blood shows through them.
+	skin *= mix(vec3(1.), vec3(1.02, .80, .80), m.b * .7);
+	// Between the hairs it is dark, so that the scalp does not shine through black hair.
+	ALBEDO = mix(skin * (1. - .6 * m.r * crop), hair * (.50 + .2 * dot(skin, vec3(.33))), cover);
 	float shine = dot(skin, vec3(.3, .5, .2));
 	// Skin is matt but for a film of sweat, which lies in patches.
 	float film = dirt * smoothstep(.35, .75, noise(UV * 700.) * .3 + texture(tone, UV * 3.).g);
 	ROUGHNESS = mix(mix(.58, .50, 1. - shine) - .14 * film, .80, cover) - m.b * .10;
-	SPECULAR = .36;
+	SPECULAR = .36 * (1. - .85 * cover);
 	NORMAL_MAP = texture(relief, UV).rgb;
 	NORMAL_MAP_DEPTH = .38;
 	SSS_STRENGTH = .16 * (1. - cover);
-	RIM = .08;
-	RIM_TINT = .7;
 }

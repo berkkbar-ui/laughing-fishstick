@@ -21,33 +21,46 @@ STUD = .009
 # Stature in metres, body build (muscle, weight, height, proportions), age (0 is 25 years), face and hair of each model.
 # 4 and 9 are goalkeepers: long sleeves and gloves.
 FACES = [
-    dict(tall=1.80, build=(.74, .42, .52, .55), age=.10, race=dict(caucasian=.75, african=.25), hair="quiff", brow=1,
-         face={"head/head-oval": .7, "chin/chin-width-incr": .15, "nose/nose-hump-incr": .5, "cheek/*-cheek-bones-incr": .5, "chin/chin-bones-incr": .4, "eyes/*-eye-push1-in": .3}),
-    dict(tall=1.83, build=(.78, .38, .58, .55), age=.06, race=dict(african=.9, caucasian=.1), hair="fade", brow=4,
-         face={"head/head-oval": .5, "chin/chin-prominent-incr": .3, "cheek/*-cheek-bones-incr": .7, "nose/nose-width3-incr": .3, "mouth/mouth-lowerlip-volume-incr": .3}),
-    dict(tall=1.75, build=(.66, .42, .42, .55), age=.08, race=dict(asian=.85, caucasian=.15), hair="fringe", brow=3,
-         face={"head/head-round": .25, "chin/chin-triangle": .4, "nose/nose-scale-vert-decr": .2, "cheek/*-cheek-inner-decr": .5, "cheek/*-cheek-volume-decr": .5, "chin/chin-bones-incr": .4}),
-    dict(tall=1.86, build=(.82, .45, .62, .55), age=.16, race=dict(caucasian=1), hair="crop", brow=3,
-         face={"head/head-oval": .3, "head/head-square": .2, "chin/chin-cleft-incr": .4, "cheek/*-cheek-volume-decr": .3, "nose/nose-scale-vert-incr": .4, "forehead/forehead-scale-vert-incr": .3,
-               "nose/nose-greek-incr": .3}),
-    dict(tall=1.90, build=(.76, .44, .78, .55), age=.18, race=dict(caucasian=.85, asian=.15), hair="swept", brow=8, keeper=True,
-         face={"head/head-rectangular": .25, "head/head-oval": .3, "nose/nose-curve-convex": .5, "chin/chin-height-incr": .4, "cheek/*-cheek-volume-decr": .4}),
-    dict(tall=1.79, build=(.72, .36, .50, .55), age=.04, race=dict(african=.6, caucasian=.4), hair="afro", brow=1,
-         face={"head/head-diamond": .3, "head/head-oval": .3, "nose/nose-width2-decr": .3, "mouth/mouth-scale-horiz-incr": .3, "cheek/*-cheek-bones-incr": .4}),
-    dict(tall=1.76, build=(.70, .46, .46, .55), age=.22, race=dict(caucasian=.7, asian=.3), hair="buzz", brow=4,
-         face={"head/head-invertedtriangular": .4, "nose/nose-point-down": .3, "cheek/*-cheek-inner-decr": .6, "chin/chin-bones-incr": .5, "forehead/forehead-nubian-decr": .3}),
-    dict(tall=1.87, build=(.84, .42, .60, .55), age=.10, race=dict(african=.75, asian=.25), hair="curls", brow=2,
-         face={"head/head-oval": .5, "nose/nose-volume-incr": .3, "forehead/forehead-temple-decr": .3, "chin/chin-width-incr": .2, "mouth/mouth-upperlip-volume-incr": .3}),
-    dict(tall=1.81, build=(.68, .40, .55, .55), age=.08, race=dict(caucasian=.9, african=.1), hair="swept", brow=9,
-         face={"head/head-triangular": .3, "nose/nose-greek-incr": .5, "cheek/*-cheek-volume-decr": .6, "chin/chin-prognathism-incr": .15, "eyes/*-eye-corner2-down": .3}),
-    dict(tall=1.92, build=(.80, .43, .72, .55), age=.14, race=dict(african=.75, caucasian=.25), hair="none", brow=10, keeper=True,
-         face={"head/head-oval": .4, "chin/chin-prominent-incr": .5, "nose/nose-flaring-incr": .3, "cheek/*-cheek-bones-incr": .5}),
+    dict(tall=1.80, build=(.74, .42, .52, .55), age=.13, race=dict(caucasian=.75, african=.25), hair="quiff",
+         face={"head/head-oval": .7}),
+    dict(tall=1.83, build=(.78, .38, .58, .55), age=.11, race=dict(african=.9, caucasian=.1), hair="fade",
+         face={"head/head-oval": .5, "cheek/*-cheek-bones-incr": .45, "nose/nose-width3-incr": .15, "mouth/mouth-lowerlip-volume-incr": .3}),
+    dict(tall=1.75, build=(.66, .42, .42, .55), age=.11, race=dict(asian=.6, caucasian=.4), hair="parted",
+         face={"head/head-oval": .4, "nose/nose-width3-decr": .5, "nose/nose-width1-incr": .15}),
+    dict(tall=1.86, build=(.82, .45, .62, .55), age=.17, race=dict(caucasian=1), hair="crop",
+         face={"head/head-oval": .3, "chin/chin-cleft-incr": .3, "chin/chin-triangle": 0, "nose/nose-width1-incr": .2}),
+    dict(tall=1.90, build=(.76, .44, .78, .55), age=.18, race=dict(caucasian=.85, asian=.15), hair="swept", keeper=True,
+         face={"head/head-rectangular": .15, "head/head-oval": .4, "nose/nose-curve-convex": .15, "chin/chin-height-decr": 0}),
+    dict(tall=1.79, build=(.72, .36, .50, .55), age=.10, race=dict(african=.6, caucasian=.4), hair="afro",
+         face={"head/head-diamond": .3, "head/head-oval": .3, "nose/nose-width2-decr": .4, "mouth/mouth-scale-horiz-incr": .3}),
+    dict(tall=1.76, build=(.70, .46, .46, .55), age=.20, race=dict(caucasian=.7, asian=.3), hair="crew",
+         face={"head/head-invertedtriangular": .3, "head/head-oval": .3, "forehead/forehead-nubian-decr": .3, "nose/nose-curve-concave": .2}),
+    dict(tall=1.87, build=(.84, .42, .60, .55), age=.13, race=dict(african=.75, asian=.25), hair="curls",
+         face={"head/head-oval": .5, "forehead/forehead-temple-decr": .3, "mouth/mouth-upperlip-volume-incr": .3}),
+    dict(tall=1.81, build=(.68, .40, .55, .55), age=.12, race=dict(caucasian=.9, african=.1), hair="swept",
+         face={"head/head-triangular": .3, "nose/nose-scale-vert-decr": .20, "chin/chin-triangle": .2, "eyes/*-eye-corner2-down": .3}),
+    dict(tall=1.92, build=(.80, .43, .72, .55), age=.17, race=dict(african=.75, caucasian=.25), hair="none", keeper=True,
+         face={"head/head-oval": .4, "chin/chin-prominent-incr": .2, "cheek/*-cheek-bones-incr": .4}),
 ]
+# The plain head has a long nose with a hanging tip, full cheeks and a soft chin. These have a straight nose, a little cheekbone, open eyes and soft
+# lips, and a jaw that is clear but not hard. What a face says of itself comes on top.
+FEATURES = {"nose/nose-point-up": .10, "nose/nose-hump-decr": .30, "nose/nose-point-width-decr": .45, "nose/nose-nostrils-width-decr": .40,
+            "nose/nose-width1-incr": .10, "nose/nose-width2-decr": .30, "nose/nose-volume-decr": .20, "nose/nose-scale-vert-incr": .10, "nose/nose-scale-depth-decr": .10,
+            "cheek/*-cheek-bones-incr": .38, "cheek/*-cheek-trans-up": .30, "cheek/*-cheek-volume-decr": .30, "head/head-fat-decr": .22,
+            "chin/chin-prominent-incr": .24, "chin/chin-triangle": .10, "chin/chin-height-decr": .06,
+            "eyes/*-eye-scale-incr": .10, "mouth/mouth-upperlip-volume-incr": .24, "mouth/mouth-lowerlip-volume-incr": .28, "mouth/mouth-cupidsbow-incr": .50,
+            "mouth/mouth-upperlip-height-incr": .20, "mouth/mouth-scale-horiz-decr": .10,
+            "forehead/forehead-trans-backward": .22}
+# The line of the eyebrows from the nose outwards, in metres beside and above the middle of the eye, and half the height of the strip they lie on.
+BROW = np.array([(-.0175, .0120), (-.0080, .0140), (.0030, .0158), (.0130, .0162), (.0215, .0140), (.0280, .0100)])
+BROW_HIGH = .0065
 # Lean, trained legs and arms on every body.
 ATHLETE = {"legs/*-upperleg-muscle-incr": .6, "legs/*-lowerleg-muscle-incr": .55, "arms/*-upperarm-shoulder-muscle-incr": .3, "arms/*-lowerarm-muscle-incr": .3,
            "stomach/stomach-tone-incr": .5, "neck/neck-scale-horiz-incr": .35,
            # The lids of the plain head open 8 mm and cut the iris off above and below. Real ones open 10 to 11 mm.
-           "eyes/*-eye-height1-incr": .6, "eyes/*-eye-height2-incr": .5, "mouth/mouth-angles-up": .25}
+           "eyes/*-eye-height1-incr": .35, "eyes/*-eye-height2-incr": .30, "mouth/mouth-angles-up": .25}
+# The brow of the plain head stands 10 mm in front of the eyes. This far, in decimetres, they come forward with their lids.
+EYES = .028
 # Distance between the shoulder joints as a share of the height. With the muscle around them it makes a man 27 % as wide as
 # he is tall: soldiers measure 29 % (ANSUR II), and footballers are leaner. MakeHuman's athletes come out at 31 to 33 %.
 SHOULDERS = .207
@@ -59,22 +72,26 @@ EXPRESSIONS = dict(
     Joy={"mouth-corner-puller": .8, "mouth-elevation": .5, "mouth-open": .4, "eyebrows-*-up": .35, "eye-*-slit": .2},
     Grief={"eyebrows-*-inner-up": .9, "mouth-depression": .7, "eye-*-slit": .2})
 
-# Hair by height on the head (0 at the eyes, 1 at the crown): its length in metres, the way it is combed and how far it lies down.
-HAIR = dict(
-    buzz=(lambda h, front: .0030 + .001 * ramp(.4, .7, h), (0, 0, 0), 0),
-    crop=(lambda h, front: .0050 + .0110 * ramp(.35, .75, h), (0, .8, -.2), .6),
-    fade=(lambda h, front: .0012 + .0130 * ramp(.48, .66, h), (0, 0, 0), 0),
-    quiff=(lambda h, front: .0045 + .0300 * ramp(.42, .70, h) * (.55 + .55 * front), (.30, -.35, .9), .5),
-    swept=(lambda h, front: .0080 + .0300 * ramp(.34, .66, h), (.95, -.30, .1), .85),
-    fringe=(lambda h, front: .0080 + .0250 * ramp(.32, .66, h), (.15, 1, -.2), .8),
-    afro=(lambda h, front: .0230 + .0200 * ramp(.1, .8, h), (0, 0, 0), 0),
-    curls=(lambda h, front: .0015 + .0320 * ramp(.46, .60, h), (0, .25, .2), .3))
+# Hair by height on the head (0 at the eyes, 1 at the crown) and from the back to the front, 0 to 1.
+# Tight curls stand on the scalp: their length in metres.
+CURLS = dict(
+    fade=lambda h, front: .0012 + .0130 * ramp(.48, .66, h),
+    afro=lambda h, front: .0230 + .0200 * ramp(.1, .8, h),
+    curls=lambda h, front: .0015 + .0320 * ramp(.46, .60, h))
+# Straight hair lies in locks: their length in metres, the way it is combed on top, and how steeply a lock leaves the scalp and ends, in radians.
+# Hair parts in a star where the scalp faces against the comb: at the crown, or on no part of the scalp at all.
+LOCKS = dict(
+    crew=(lambda h, front: .011 + .020 * ramp(.44, .72, h) * (.6 + .4 * front), (-.25, .60, -.45), .80, .12),
+    crop=(lambda h, front: .012 + .011 * ramp(.40, .75, h), (.10, .60, -.70), .70, .20),
+    quiff=(lambda h, front: .012 + .041 * ramp(.46, .74, h) * (.45 + .55 * front), (.30, -.60, .75), .95, -.05),
+    swept=(lambda h, front: .013 + .052 * ramp(.42, .68, h), (.70, -.45, .60), .60, -.05),
+    parted=(lambda h, front: .013 + .046 * ramp(.44, .70, h) * (.65 + .35 * front), (-.72, -.45, .62), .70, -.05))
 
 
 def targets(spec):
     muscle, weight, height, ideal = spec["build"]
     out = human.macro(muscle, weight, height, ideal, spec["race"], age=spec["age"])
-    for name, value in {**ATHLETE, **spec["face"]}.items():
+    for name, value in {**ATHLETE, **FEATURES, **spec["face"]}.items():
         for s in ("l", "r") if "*" in name else ("",):
             out[name.replace("*", s)] = value
 
@@ -88,11 +105,24 @@ def targets(spec):
     return out
 
 
+def figure(spec):
+    """The vertices of a model in the space of the base mesh, as tall as they should be, and how much they grew for it."""
+    raw = human.morph(targets(spec))
+    stand = human.axes(raw[human.group_vertices("body")])[:, 2]
+    size = spec["tall"] / (stand.max() - stand.min())
+    raw = raw * size
+    for side in ("l-eye", "r-eye"):
+        away = np.linalg.norm(raw - human.joint(raw, side), axis=1)
+        raw = raw + ramp(.32, .17, away)[:, None] * (0, 0, EYES)
+    return raw, size
+
+
 class Part:
     """Vertices, faces, two UV sets, weights and the material slot of one piece of the model."""
-    def __init__(self, slot, v, faces, uv, sheet, w, shade=None, moves=None):
-        """shade is a colour for each vertex, white if left out. moves is how far each expression shifts each vertex."""
-        self.slot, self.v, self.faces, self.uv, self.sheet, self.w, self.shade, self.moves = slot, v, faces, uv, sheet, w, shade, moves or {}
+    def __init__(self, slot, v, faces, uv, sheet, w, shade=None, moves=None, facing=None):
+        """shade is a colour for each vertex, white if left out. moves is how far each expression shifts each vertex. facing is the direction of each
+        vertex where it is not that of the surface."""
+        self.slot, self.v, self.faces, self.uv, self.sheet, self.w, self.shade, self.moves, self.facing = slot, v, faces, uv, sheet, w, shade, moves or {}, facing
 
 
 def pick(faces, face_uv, uv, keep):
@@ -324,15 +354,51 @@ def nearest(points, pool, values, k=8):
     return out
 
 
+def lining(base, v, body):
+    """Which of the faces are the inside of the mouth. It has its own patch on the sheet of the base mesh."""
+    at = np.array([np.mean([base.uv[k] for k in base.face_uv[i]], 0) for i in body])
+    middle = np.array([v[list(base.faces[i]), 0].mean() for i in body])
+    return (at[:, 0] > .755) & (at[:, 1] < .135) & (np.abs(middle) < .1)
+
+
+def closed(base, v, body):
+    """The plain head leaves a slit between its lips. Here they meet: at each place across the mouth both come half the way."""
+    inside = lining(base, v, body)
+    of = lambda mask: np.unique(np.concatenate([base.faces[i] for i, x in zip(body, mask) if x]))
+    rim = np.intersect1d(of(inside), of(~inside))
+    middle, wide = v[rim].mean(0), np.abs(v[rim, 0]).max()
+    lips = of(~inside)
+    lips = lips[(np.abs(v[lips, 0]) < wide + .012) & (np.abs(v[lips, 2] - middle[2]) < .022) & (v[lips, 1] > middle[1] - .012)]
+    at = np.linspace(-wide, wide, 21)
+    # What goes down when the mouth opens is the lower lip.
+    drop = -human.axes(human.morph({"expression/units/caucasian/mouth-open": 1}) - base.v)[:, 2]
+    upper = drop[lips] < (drop[rim].min() + drop[rim].max()) / 2
+
+    def edge(side, pick):
+        """How far down the upper lip comes, or up the lower one, across the mouth."""
+        own = v[lips[side]]
+        z = np.array([pick(own[np.argsort(np.abs(own[:, 0] - x))[:7], 2]) for x in at])
+        for _ in range(3):
+            z[1:-1] = (z[:-2] + 2 * z[1:-1] + z[2:]) / 4
+        return z
+    v = v.copy()
+    # What the first round smooths away is left for the second.
+    for _ in range(2):
+        top, bottom = edge(upper, np.min), edge(~upper, np.max)
+        gap = np.maximum(top - bottom + .0008, 0)
+        for side, rows, sign in ((upper, top, -1), (~upper, bottom, 1)):
+            i = lips[side]
+            x = v[i, 0]
+            near = ramp(.013, .001, np.abs(v[i, 2] - np.interp(x, at, rows))) * ramp(wide + .010, wide, np.abs(x))
+            v[i, 2] += sign * np.interp(x, at, gap) / 2 * near
+    return v
+
+
 def build(number, fine=True):
     spec = FACES[number]
     keeper = spec.get("keeper", False)
     base = human.base()
-    raw = human.morph(targets(spec))
-    skin = sorted({i for f, g in zip(base.faces, base.groups) if g == "body" for i in f})
-    stand = human.axes(raw[skin])[:, 2]
-    size = spec["tall"] / (stand.max() - stand.min())
-    raw = raw * size
+    raw, size = figure(spec)
     faces_of = {name: raw + (human.morph({f"expression/units/{race}/{t.replace('*', side)}": share * amount for race, share in spec["race"].items()
                                           for t, amount in units.items() for side in (("left", "right") if "*" in t else ("",))}) - base.v) * size
                 for name, units in EXPRESSIONS.items()}
@@ -341,12 +407,13 @@ def build(number, fine=True):
     v, p, w = place(raw), rig.joints(raw, lift), rig.weights()
     column = lambda *names: w[:, [rig.BONES.index(n) for n in names]].sum(1)
     knee, wrist_x = (p["Leg0"][2] + p["Leg1"][2]) / 2, abs(p["Hand1"][0])
-    parts = []
+    parts, plain = [], v
     # Heights and widths on the kit sheet are those of a player of one size.
     unit = kit.NECK / p["Neck"][2]
 
     # Skin that the kit leaves bare, plus a margin under each hem.
     body = [i for i, g in enumerate(base.groups) if g == "body"]
+    v = closed(base, v, body)
     centre = np.array([v[list(base.faces[i])].mean(0) for i in body])
     face_w = lambda values: np.array([values[list(base.faces[i])].mean() for i in body])
     hand = face_w(column(*[f"Hand{j}" for j in (0, 1)], *[f"{n}{j}{f}" for n in ("Finger", "Bend") for j in (0, 1) for f in range(5)]))
@@ -361,13 +428,12 @@ def build(number, fine=True):
     below_cuff = np.where(arm, np.where(centre[:, 0] < 0, below_cuff[0], below_cuff[1]), 0)        # 0 at the shoulder, 1 at the elbow
     everything = [base.faces[i] for i in body]
     outward = normals(v, everything)
-    # The inside of the mouth has its own patch on the sheet of the base mesh.
-    lining = np.array([np.mean([base.uv[k] for k in base.face_uv[i]], 0) for i in body])
-    lining = (lining[:, 0] > .755) & (lining[:, 1] < .135) & (np.abs(centre[:, 0]) < .1)
-    bare = ((arm & (hand < .5) & ~leg & ~np.full(len(arm), keeper)) | leg | neck) & ~lining
+    own = human.group_vertices("body")
+    inside = lining(base, v, body)
+    bare = ((arm & (hand < .5) & ~leg & ~np.full(len(arm), keeper)) | leg | neck) & ~inside
     for slot, mask in (("Skin", bare), ("Hand", (hand >= .5) | (arm & keeper & (reach > -.05)))):
         faces, uv = pick(base.faces, base.face_uv, base.uv, chosen(mask))
-        part = Part(slot, v.copy(), faces, uv, uv, w, moves={k: place(x) - v for k, x in faces_of.items()} if slot == "Skin" else None)
+        part = Part(slot, v.copy(), faces, uv, uv, w, moves={k: place(x) - plain for k, x in faces_of.items()} if slot == "Skin" else None)
         if slot == "Hand" and keeper:
             glove(part, p, outward)
         parts.append(compact(part))
@@ -385,21 +451,23 @@ def build(number, fine=True):
         parts.append(compact(part))
         return part
 
-    parts.append(eyes([place(human.joint(raw, side + "-eye")) for side in ("r", "l")], .01496 * size))
+    eye_at = [place(human.joint(raw, side + "-eye")) for side in ("r", "l")]
+    parts.append(eyes(eye_at, .01496 * size))
     # Teeth, tongue and the inside of the mouth share the material of the eyes. The shader knows them by a U of 3, 4 and 5. V counts the teeth
-    # from the middle outwards, from 20 for the lower ones. All of them stand 3 mm lower than in the base mesh, where the lip hides them.
+    # from the middle outwards, from 20 for the lower ones. At rest the lips hide them. In a smile, or a mouth drawn tight, the upper ones come down 3 mm
+    # below their place in the base mesh, so that they show, and the lower ones make way for the tongue.
     of = lambda name: [i for i, g in enumerate(base.groups) if g == name]
     upper = of("helper-upper-teeth")
     arch = v[np.unique([i for f in upper for i in base.faces[f]]), 1]
     count = np.arctan2(v[:, 0], v[:, 1] - arch.min()) * np.ptp(arch) / .0085
-    for mark, first, drop, shown in ((3, 0, .003, upper), (3, 20, .003, of("helper-lower-teeth")), (4, 0, 0, of("helper-tongue")), (5, 0, 0, chosen(lining))):
+    for mark, first, rest, open_, shown in ((3, 0, .003, -.006, upper), (3, 20, -.005, -.005, of("helper-lower-teeth")), (4, 0, 0, 0, of("helper-tongue")), (5, 0, 0, 0, chosen(inside))):
         faces, _ = pick(base.faces, base.face_uv, base.uv, shown)
         sheet = [[(mark, first + count[i]) for i in f] for f in faces]
-        parts.append(compact(Part("Eye", v - (0, 0, drop), faces, sheet, sheet, w, moves={k: place(x) - v for k, x in faces_of.items()})))
-    asset("Brow", f"eyebrows/eyebrow{spec['brow']:03d}/eyebrow{spec['brow']:03d}.mhclo", shape=brow)
+        parts.append(compact(Part("Eye", v + (0, 0, rest), faces, sheet, sheet, w, moves={k: place(x) - plain + (0, 0, open_ if k in ("Joy", "Strain") else 0) for k, x in faces_of.items()})))
+    parts.append(brows(number % 8, eye_at, v, everything, w, {k: place(x) - plain for k, x in faces_of.items()}))
     asset("Brow", "eyelashes/eyelashes01/eyelashes01.mhclo", shape=lash)
     if spec["hair"] != "none":
-        parts.append(strands(base, v, w, outward, body, spec["hair"], p))
+        parts.append((locks if spec["hair"] in LOCKS else curls)(base, v, w, outward, body, spec["hair"], p))
     else:
         # A shaved head is only painted. A few hidden faces keep the material slots equal on every model.
         asset("Hair", "eyes/low-poly/low-poly.mhclo", keep=lambda a, o: range(4), shape=lambda q: setattr(q, "v", q.v * (1, .9, 1)))
@@ -449,7 +517,7 @@ def build(number, fine=True):
                      & (v[:, 2] > knee) & (v[:, 2] < p["Neck"][2]))[0]
     under = np.concatenate((v[trunk], below.v)), np.concatenate((w[trunk], below.w))
     collar = []
-    asset("Shirt", suit, top, lambda part: collar.append(shirt(part, p, under, (v[skin], outward[skin]), unit, keeper)))
+    asset("Shirt", suit, top, lambda part: collar.append(shirt(part, p, under, (v[own], outward[own]), unit, keeper)))
     # Skin just under the collar gives way and ends a little further down, so that it does not come through when the shoulders rise.
     ring, up = collar[0]
     bared, out, below = parts[0], normals(parts[0].v, parts[0].faces), np.zeros(len(parts[0].v))
@@ -610,6 +678,12 @@ def shirt(part, p, under, skin, unit, keeper):
         if centre[2] > p["Neck"][2] - .08 and abs(centre[0]) < .05:
             for _ in range(2):
                 q = (np.roll(q, 1, 0) + 4 * q + np.roll(q, -1, 0)) / 6
+            # The neck stays inside.
+            for _ in range(3):
+                near = np.argsort(((skin[0][None] - q[:, None]) ** 2).sum(2), axis=1)[:, :4]
+                away = skin[1][near].mean(1)
+                away /= np.linalg.norm(away, axis=1, keepdims=True)
+                q = q + away * np.maximum(.0045 - ((q - skin[0][near].mean(1)) * away).sum(1), 0)[:, None]
             part.v[loop] = q
             up = p["Head"] - p["Neck"]
             up = up / np.linalg.norm(up)
@@ -718,10 +792,35 @@ def eyes(centres, radius):
     return Part("Eye", np.array(v), faces, corners, corners, w)
 
 
-def brow(part):
-    """Clear of the skin, which would otherwise hide the upper half of the strip."""
-    n = normals(part.v, part.faces)
-    part.v = part.v + n * np.sign(n[:, 1:2]) * .0013
+def brows(style, eyes, v, skin, w, moves):
+    """Two strips on the skin over the eyes, from the nose outwards. Picture number style of brows.png lies on them: see brows in textures.py."""
+    from mathutils.bvhtree import BVHTree
+    tree = BVHTree.FromPolygons(v.tolist(), skin)
+    along, across = np.linspace(0, 1, 23), np.linspace(-1, 1, 7)
+    line = np.stack([np.polyval(np.polyfit(np.linspace(0, 1, len(BROW)), BROW[:, k], 3), along) for k in (0, 1)], 1)
+    side = np.gradient(line, axis=0)
+    side = np.stack((-side[:, 1], side[:, 0]), 1) / np.linalg.norm(side, axis=1, keepdims=True)
+    at = (line[:, None] + side[:, None] * across[:, None] * BROW_HIGH).reshape(-1, 2)
+    left, top, n = style % 2 / 2, 1 - style // 2 / 6, len(across)
+    uv = [(left + a / 2, top - (1 - b) / 12) for a in along for b in across]
+    cells = [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(len(along) - 1) for j in range(n - 1)]
+    out, faces, weight, shift = [], [], [], {k: [] for k in moves}
+    for eye in eyes:
+        turn = np.sign(eye[0])
+        faces += [tuple(len(out) + a for a in f) for f in cells]
+        for x, z in at:
+            # The brow bone goes round the head, so the strip is laid on from around its middle.
+            aim = np.array((eye[0] + turn * x, .075, 0)) / np.hypot(eye[0] + turn * x, .075)
+            hit, up, face, _ = tree.ray_cast((np.array((0, eye[1] - .060, eye[2] + z)) + aim * .3).tolist(), (-aim).tolist())
+            near = list(skin[face])
+            share = 1 / (np.linalg.norm(v[near] - np.array(hit), axis=1) + 1e-5)
+            share /= share.sum()
+            out.append(np.array(hit) + np.array(up) * .0008)
+            weight.append(share @ w[near])
+            for k, d in moves.items():
+                shift[k].append(share @ d[near])
+    corners = [[uv[a] for a in f] for f in cells] * 2
+    return Part("Brow", np.array(out), faces, corners, corners, np.array(weight), moves={k: np.array(d) for k, d in shift.items()})
 
 
 def lash(part):
@@ -729,40 +828,40 @@ def lash(part):
     part.uv = part.sheet = [[(a + 2, b) for a, b in f] for f in part.uv]
 
 
-def strands(base, v, w, outward, body, style, p):
-    """Hair as layers over the scalp. The shader leaves of each layer only what the strands reach.
+def scalp(base, v, body, p, least):
+    """The faces that hair grows on, how deep in the hair each of their vertices is (0 to 1, a half on the hairline), and each vertex' height on the
+    head and distance from its back, both 0 to 1."""
+    from PIL import Image
+    mask = Image.open(ROOT / "godot" / "textures" / "skin_masks.png").getchannel("R")
+    size, mask = mask.size[0], np.asarray(mask, float) / 255
+    depth, keep = np.zeros(len(v)), []
+    for i in body:
+        at = [mask[min(int((1 - b) * size), size - 1), min(int(a * size), size - 1)] for a, b in (base.uv[k] for k in base.face_uv[i])]
+        if max(at) > least:
+            keep.append(i)
+            depth[list(base.faces[i])] = np.maximum(depth[list(base.faces[i])], at)
+    grown = v[np.unique(np.concatenate([base.faces[i] for i in keep]))]
+    eyes, back = p["Head"][2] + .055, grown[:, 1].min()
+    return keep, depth, (v[:, 2] - eyes) / (grown[:, 2].max() - eyes), ramp(back, grown[:, 1].max(), v[:, 1])
+
+
+def curls(base, v, w, outward, body, style, p):
+    """Tight curls as layers over the scalp. The shader leaves of each layer only what the hair reaches.
 
     The unwrap spreads the scalp around the crown, half a metre wide. The sheet is the skin's unwrap, so that the painted
     hairline fits. The colour holds the layer, 0 to 1, and the length there as a share of five centimetres."""
-    from PIL import Image, ImageFilter
-    mask = Image.open(ROOT / "godot" / "textures" / "skin_masks.png").getchannel("R")
-    size = mask.size[0]
-    mask = np.asarray(mask.filter(ImageFilter.GaussianBlur(size / 300)), float) / 255
-    cover = {}
-    keep = []
-    for i in body:
-        at = [mask[min(int((1 - b) * size), size - 1), min(int(a * size), size - 1)] for a, b in (base.uv[k] for k in base.face_uv[i])]
-        if max(at) > .06:
-            keep.append(i)
-            for vertex, value in zip(base.faces[i], at):
-                cover[vertex] = max(value, cover.get(vertex, 0))
+    keep, depth, h, front = scalp(base, v, body, p, .10)
     faces, uv = pick(base.faces, base.face_uv, base.uv, keep)
-    used = np.array(sorted(cover))
+    used = np.unique(np.concatenate(faces))
     index = {x: i for i, x in enumerate(used)}
     faces = [tuple(index[i] for i in f) for f in faces]
-    at, n, dense = v[used], outward[used], np.array([cover[i] for i in used])
-    crown, eyes = at[:, 2].max(), p["Head"][2] + .055
-    length_of, comb, lie = HAIR[style]
-    h = (at[:, 2] - eyes) / (crown - eyes)
-    front = ramp(at[:, 1].min(), at[:, 1].max(), at[:, 1])
+    at, n = v[used], outward[used]
     # Short at the hairline, so that it does not stand out like the edge of a cap.
-    length = length_of(h, front) * (.45 + .55 * ramp(.10, .85, dense))
+    length = CURLS[style](h[used], front[used]) * (.25 + .75 * ramp(.35, .95, depth[used]))
     length = smooth(length[:, None], faces, 2, np.ones(len(at)))[:, 0]
-    way = np.array(comb, float)
-    way = way - n * (n @ way)[:, None]
     layers = int(np.clip(np.ceil(length.max() / .0021), 4, 16))
     # Straight lines from the crown keep their length on the flat, as on a map around the pole.
-    centre = np.array([0, (at[:, 1].min() + at[:, 1].max()) / 2, crown - .10])
+    centre = np.array([0, (at[:, 1].min() + at[:, 1].max()) / 2, at[:, 2].max() - .10])
     ball = at - centre
     radius = np.linalg.norm(ball, axis=1)
     arc = np.arccos(np.clip(ball[:, 2] / radius, -1, 1)) * radius.mean()
@@ -771,11 +870,91 @@ def strands(base, v, w, outward, body, style, p):
     vs, fs, shade = [], [], []
     for k in range(layers):
         t = (k + 1) / layers
-        bend = lie * t ** 1.4
-        vs.append(at + n * t * (1 - .45 * bend) * length[:, None] + way * (bend * t * length)[:, None] + n * .0008)
+        vs.append(at + n * (t * length[:, None] + .0008))
         fs += [tuple(i + k * len(at) for i in f) for f in faces]
         shade.append(np.stack((np.full(len(at), t), length / .05, np.ones(len(at))), 1))
     return Part("Hair", np.concatenate(vs), fs, [[tuple(flat[i]) for i in f] for f in faces] * layers, uv * layers, np.tile(w[used], (layers, 1)), np.concatenate(shade))
+
+
+def locks(base, v, w, outward, body, style, p):
+    """Straight hair as some two thousand flat locks. Each leaves the scalp at a slope, bends the way it is combed and slides over the skull and the
+    locks below it.
+
+    The unwrap runs across a lock and along it from the root. The sheet holds a number that is the lock's own, and how deep in the hair its root is,
+    0 to 1. Light falls on it as on a round head."""
+    long, comb, rise, end = LOCKS[style]
+    rng = np.random.default_rng(11)
+    keep, depth, h, front = scalp(base, v, body, p, .12)
+    head = np.unique(np.concatenate([base.faces[i] for i in body]))
+    head = head[(v[head, 2] > p["Neck"][2]) & (np.abs(v[head, 0]) < .12)]
+    skull, out = v[head], outward[head]
+    # Roots, spread evenly by dropping whatever falls too close to another one.
+    tri = np.array([(f[0], f[k], f[k + 1]) for f in (base.faces[i] for i in keep) for k in range(1, len(f) - 1)])
+    area = np.linalg.norm(np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]]), axis=1)
+    from_ = tri[rng.choice(len(tri), 24000, p=area / area.sum())]
+    a, b = np.sqrt(rng.random(len(from_))), rng.random(len(from_))
+    share = np.stack((1 - a, a * (1 - b), a * b), 1)
+    mix = lambda values: np.einsum("ij,ij...->i...", share, values[from_])
+    root, deep, high, fore, weight = mix(v), mix(depth), mix(h), mix(front), mix(w)
+    # Where hair is short there are more locks and they are narrower.
+    cells, chosen, apart = {}, [], .0056
+    room = apart * (.70 + .30 * ramp(.40, .66, high))
+    for i in np.where(rng.random(len(root)) < ramp(.20, .75, deep))[0]:
+        cell = tuple((root[i] / apart).astype(int))
+        near = [k for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1) for k in cells.get((cell[0] + dx, cell[1] + dy, cell[2] + dz), ())]
+        if not near or ((root[near] - root[i]) ** 2).sum(1).min() > room[i] ** 2:
+            cells.setdefault(cell, []).append(i)
+            chosen.append(i)
+    root, deep, high, fore, weight = (x[chosen] for x in (root, deep, high, fore, weight))
+    count, steps = len(root), 5
+
+    def ground(q):
+        """The skull's height below each point and its direction there."""
+        n, foot = np.empty_like(q), np.empty_like(q)
+        for i in range(0, len(q), 400):
+            d = ((q[i:i + 400, None] - skull[None]) ** 2).sum(2)
+            near = np.argpartition(d, 4, axis=1)[:, :4]
+            k = 1 / (np.take_along_axis(d, near, 1) + 1e-6)
+            k /= k.sum(1, keepdims=True)
+            n[i:i + 400], foot[i:i + 400] = np.einsum("ij,ijk->ik", k, out[near]), np.einsum("ij,ijk->ik", k, skull[near])
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
+        return ((q - foot) * n).sum(1), n
+    # On the sides and the nape hair falls down and back, on top the way it is combed. Neighbours lean the same way.
+    length = long(high, fore) * (.65 + .35 * ramp(.35, .90, deep)) * rng.uniform(.80, 1.12, count)
+    top = ramp(.42, .72, high)[:, None]
+    lean = sum(np.sin(root @ rng.normal(0, 130, 3) + rng.uniform(0, 6.3)) for _ in range(4)) * .10 + rng.normal(0, .10, count)
+    way = np.array(comb) * top + np.array([0, -.45, -1.]) * (1 - top)
+    way += np.stack((np.zeros(count), np.full(count, .5) * (1 - top[:, 0]) * ramp(.55, .8, fore), np.zeros(count)), 1)
+    lies = rng.uniform(0, 1, count) * (.0012 + .055 * length)
+    at, rows = root.copy(), []
+    _, n = ground(root)
+    for k in range(steps + 1):
+        t = k / steps
+        flat = way - n * (way * n).sum(1)[:, None]
+        flat /= np.maximum(np.linalg.norm(flat, axis=1, keepdims=True), 1e-6)
+        aside = np.cross(n, flat)
+        flat = flat * np.cos(lean)[:, None] + aside * np.sin(lean)[:, None]
+        slope = (rise * (.30 + .40 * top[:, 0] + .30 * top[:, 0] * fore)) * (1 - t) ** 1.3 + end * t
+        along = flat * np.cos(slope)[:, None] + n * np.sin(slope)[:, None]
+        rows.append((at.copy(), np.cross(along, n), n.copy()))
+        at = at + along * (length / steps)[:, None]
+        height, n = ground(at)
+        # Nothing goes into the skin, and each lock keeps its own height above it.
+        at += n * np.maximum(.0014 + lies * min(t * 3, 1) - height, 0)[:, None]
+    wide = .0046 * (1 + 22 * length)
+    vs, fs, uv, sheet, facing = [], [], [], [], []
+    for k, (at, side, n) in enumerate(rows):
+        half = side / np.linalg.norm(side, axis=1, keepdims=True) * (wide * (1 - .45 * (k / steps) ** 2) / 2)[:, None]
+        vs += [at - half, at + half]
+        facing += [n] * 2
+    at = lambda k, s: (2 * k + s) * count
+    for k in range(steps):
+        for i in range(count):
+            fs.append((at(k, 0) + i, at(k, 1) + i, at(k + 1, 1) + i, at(k + 1, 0) + i))
+            uv.append([(0, k / steps), (1, k / steps), (1, (k + 1) / steps), (0, (k + 1) / steps)])
+            sheet.append([(i / count, deep[i])] * 4)
+    print(style, count, "locks", flush=True)
+    return Part("Locks", np.concatenate(vs), fs, uv, sheet, np.tile(weight, (2 * steps + 2, 1)), facing=np.concatenate(facing))
 
 
 def studs(part, p, floor):
@@ -874,7 +1053,7 @@ def assemble(number):
         faces += [tuple(i + offset for i in f) for f in q.faces]
         uv += [c for f in q.uv for c in f]
         sheet += [c for f in q.sheet for c in f]
-        slot += [SLOTS.index(q.slot)] * len(q.faces)
+        slot += [SLOTS.index({"Locks": "Hair"}.get(q.slot, q.slot))] * len(q.faces)
         offset += len(q.v)
     mesh = bpy.data.meshes.new("Footballer")
     mesh.from_pydata(v.tolist(), [], faces)
@@ -882,10 +1061,14 @@ def assemble(number):
         mesh.uv_layers.new(name=name).data.foreach_set("uv", np.array(data, float).ravel())
     mesh.color_attributes.new("Shade", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.c_[shade, np.ones(len(shade))].astype(np.float32).ravel())
     for name in SLOTS:
-        mesh.materials.append(bpy.data.materials.new("Glove" if name == "Hand" and FACES[number].get("keeper") else name))
+        other = {"Hand": "Glove" if FACES[number].get("keeper") else name, "Hair": "Locks" if FACES[number]["hair"] in LOCKS else name}
+        mesh.materials.append(bpy.data.materials.new(other.get(name, name)))
     mesh.polygons.foreach_set("material_index", slot)
     mesh.shade_smooth()
     crease(mesh, np.array(slot), np.array([np.mean([c[1] for c in f]) for q in parts for f in q.sheet]))
+    if any(q.facing is not None for q in parts):
+        # Where the direction is zero, that of the surface stays.
+        mesh.normals_split_custom_set_from_vertices(np.concatenate([np.zeros_like(q.v) if q.facing is None else q.facing for q in parts]).tolist())
     obj = bpy.data.objects.new("Footballer", mesh)
     scene.collection.objects.link(obj)
     obj.shape_key_add(name="Basis", from_mix=False)

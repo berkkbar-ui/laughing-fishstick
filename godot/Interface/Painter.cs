@@ -3,17 +3,15 @@ using FootballSim;
 using System;
 using System.Collections.Generic;
 
-// Drawing in broadcast style on one full-screen control of 1600 x 900 units: panels, type, crests and pitches.
+// Drawing on one full-screen control of 1600 x 900 units: panels, type, buttons, crests and pitches.
 internal sealed class Painter
 {
-    public static readonly Color Ink = new("0a1020"), Panel = new("0b1430f0"), Soft = new("16224ae6"), Ice = new("f4f7ff"),
-        Muted = new("9fb0d0"), Accent = new("35e0a1"), Warning = new("ff6b57"), Yellow = new("f6d21c"), Red = new("d81e2c");
     public static readonly Font Bold = GD.Load<Font>("res://fonts/BarlowCondensed-Bold.ttf"),
         Semi = GD.Load<Font>("res://fonts/BarlowCondensed-SemiBold.ttf"), Medium = GD.Load<Font>("res://fonts/BarlowCondensed-Medium.ttf");
     private static readonly Vector2[] Shield = [new(-46, -44), new(-20, -50), new(0, -56), new(20, -50), new(46, -44), new(45, 6), new(38, 27), new(22, 44), new(0, 58), new(-22, 44), new(-38, 27), new(-45, 6)];
     private static readonly string[] Numbers = CreateNumbers();
-    private readonly Dictionary<(Color, float), StyleBoxFlat> boxes = new();
-    private readonly Vector2[] quad = new Vector2[4], outline = new Vector2[Shield.Length];
+    private readonly Dictionary<(Color, float), StyleBoxFlat> boxes = [];
+    private readonly Vector2[] corners = new Vector2[4], triangle = new Vector2[3], outline = new Vector2[Shield.Length];
     public readonly Control Board = new() { Size = new(1600, 900), MouseFilter = Control.MouseFilterEnum.Ignore };
 
     public Painter(Node layer, Action draw)
@@ -48,33 +46,88 @@ internal sealed class Painter
         Board.DrawStyleBox(box, new(x, y, w, h));
     }
 
-    // A panel whose sides lean like italic type.
-    public void Slant(float x, float y, float w, float h, Color color, float lean = .18f)
+    // The full length in a quiet colour, and share of it, 0 to 1, in the given one.
+    public void Bar(float x, float y, float w, float h, float share, Color color)
     {
-        float o = h * lean;
-        quad[0] = new(x + o, y);
-        quad[1] = new(x + w + o, y);
-        quad[2] = new(x + w, y + h);
-        quad[3] = new(x, y + h);
-        Board.DrawColoredPolygon(quad, color);
+        Box(x, y, w, h, Palette.Track);
+        Box(x, y, w * share, h, color);
     }
 
     // width > 0 centres the text in it, width < 0 ends the text at x.
     public void Text(string text, float x, float baseline, int size, Color color, float width = 0, Font? font = null)
     {
         font ??= Semi;
-        if (width < 0) x -= font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
+        if (width < 0) x -= Width(text, size, font);
         Board.DrawString(font, new(x, baseline), text, width > 0 ? HorizontalAlignment.Center : HorizontalAlignment.Left, width > 0 ? width : -1, size, color);
     }
+
+    // Text in as many lines as it takes to stay within a width.
+    public void Prose(string text, float x, float baseline, int size, Color color, float width) =>
+        Board.DrawMultilineString(Semi, new(x, baseline), text, HorizontalAlignment.Left, width, size, -1, color);
 
     public static float Width(string text, int size, Font? font = null) => (font ?? Semi).GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
 
     public void Dot(float x, float y, float radius, Color color) => Board.DrawCircle(new(x, y), radius, color, true, -1, true);
 
+    public void Diamond(float x, float y, float radius, Color color) => Four(new(x, y - radius), new(x + radius, y), new(x, y + radius), new(x - radius, y), color);
+
+    // Home players are dots and away players diamonds, wherever they are only a few pixels wide.
+    public void Man(int team, float x, float y, float radius, Color color)
+    {
+        if (team == 0) Dot(x, y, radius, color);
+        else Diamond(x, y, radius * 1.3f, color);
+    }
+
+    // A panel whose sides lean by so much of its height.
+    public void Slant(float x, float y, float w, float h, Color color, float lean) =>
+        Four(new(x + h * lean, y), new(x + w + h * lean, y), new(x + w, y + h), new(x, y + h), color);
+
+    private void Four(Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color color)
+    {
+        (corners[0], corners[1], corners[2], corners[3]) = (a, b, c, d);
+        Board.DrawColoredPolygon(corners, color);
+    }
+
+    // An arrow head that points left (-1) or right (1), or down (0).
+    public void Arrow(float x, float y, int way, float size, Color color)
+    {
+        Vector2 tip = way == 0 ? new(0, .7f) : new(way * .6f, 0), first = way == 0 ? new(-1, -.5f) : new(-way * .5f, -1), second = way == 0 ? new(1, -.5f) : new(-way * .5f, 1);
+        var at = new Vector2(x, y);
+        (triangle[0], triangle[1], triangle[2]) = (at + first * size, at + tip * size, at + second * size);
+        Board.DrawColoredPolygon(triangle, color);
+    }
+
     public void Line(float x, float y, float x2, float y2, Color color, float width = 1.5f) => Board.DrawLine(new(x, y), new(x2, y2), color, width, true);
 
     public void Arc(float x, float y, float radius, float from, float to, Color color, float width) =>
         Board.DrawArc(new(x, y), radius, from, to, 32, color, width, true);
+
+    // A button as it looks on what the player holds, and what it does, left to right from x with the middle at y. Returns where it ends.
+    public float Prompt(string button, string what, float x, float y, Color ink)
+    {
+        foreach (string part in Prompts.Parts(button))
+        {
+            float w = CapWidth(part);
+            if (part is "+" or "/") Text(part, x, y + 8, 22, ink, w);
+            else
+            {
+                Box(x, y - 14, w, 28, Palette.Ice, part.Length == 1 && Prompts.Round(part) ? 14 : 6);
+                Text(part, x, y + 8, 21, Palette.Ink, w, Bold);
+            }
+            x += w + 4;
+        }
+        Text(what, x + 5, y + 8, 24, ink);
+        return x + 5 + Width(what, 24);
+    }
+
+    public static float PromptWidth(string button, string what)
+    {
+        float w = 5 + Width(what, 24);
+        foreach (string part in Prompts.Parts(button)) w += CapWidth(part) + 4;
+        return w;
+    }
+
+    private static float CapWidth(string part) => part is "+" or "/" ? 12 : Math.Max(28, Width(part, 21, Bold) + 16);
 
     // The outline of a pitch, seen from above with the main stand at the bottom.
     public void Pitch(float x, float y, float w, float h, Color color, float line = 1.5f)
@@ -92,16 +145,17 @@ internal sealed class Painter
     }
 
     // Eleven numbered shirts in their places on a pitch, attacking to the right.
-    public void Formation(Club club, Lineup side, int team, float x, float y, float w, float h, int chosen = -1)
+    public void Formation(Fixture fixture, int team, float x, float y, float w, float h, int chosen = -1)
     {
-        Pitch(x, y, w, h, new Color("f4f7ff40"));
+        var (club, side) = (fixture.Club(team), fixture.Teams[team]);
+        Pitch(x, y, w, h, new Color(Palette.Ice, .25f));
         var places = Positions.Of(side.Shape);
         for (int i = 0; i < 11; i++)
         {
             float dx = x + w * (i == 0 ? .06f : .56f + places[i].X * .0215f), dy = y + h * (.5f - places[i].Y / 54);
-            Dot(dx, dy, i == chosen ? 17 : 14, i == chosen ? Accent : Ice);
-            Dot(dx, dy, 12, i == 0 ? Club.KeeperShirt(team) : club.Shirt);
-            Text(Number(side.Players[i].Number), dx - 14, dy + 7, 19, i == 0 ? Ink : club.Print, 28, Bold);
+            Dot(dx, dy, i == chosen ? 18 : 14.5f, i == chosen ? Palette.Accent : Palette.Ice);
+            Dot(dx, dy, 13, i == 0 ? fixture.Keeper(team) : club.Shirt);
+            Text(Number(side.Players[i].Number), dx - 14, dy + 7, 20, i == 0 ? Palette.Ink : club.Print, 28, Bold);
         }
     }
 

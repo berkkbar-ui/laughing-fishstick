@@ -57,6 +57,8 @@ internal sealed class Controls(bool away)
     public Assist Assist = Assist.Assisted;
     // The side it plays: online the first player may have the away side.
     public int Team = away ? 1 : 0;
+    // Whether a gamepad was the last thing in this player's hands.
+    public bool Gamepad { get; private set; }
     public float Power => charge / (float)FullCharge;
     public V Aim { get; private set; }
     // The shot being charged, as Send would give it. Power is .34 before the button is pressed.
@@ -98,6 +100,7 @@ internal sealed class Controls(bool away)
         look = default;
         page = null;
         spent = false;
+        Gamepad = Prompts.Pad;
         // A button still down from a menu does not count as pressed.
         Array.Fill(before, true);
         Array.Fill(held, true);
@@ -118,11 +121,16 @@ internal sealed class Controls(bool away)
     {
         int pad = Pad(shared), team = Team;
         held.CopyTo(before, 0);
+        bool keys = false, buttons = Axis(pad, JoyAxis.TriggerRight) > .4f || Axis(pad, JoyAxis.TriggerLeft) > .4f || Stick(pad, JoyAxis.LeftX, JoyAxis.LeftY) != default;
         for (int i = 0; i < Count; i++)
         {
             var button = OnPad((Button)i);
-            held[i] = Input.IsKeyPressed(Bindings[i]) || pad >= 0 && button != JoyButton.Invalid && Input.IsJoyButtonPressed(pad, button);
+            bool key = Input.IsKeyPressed(Bindings[i]), pressed = pad >= 0 && button != JoyButton.Invalid && Input.IsJoyButtonPressed(pad, button);
+            held[i] = key || pressed;
+            keys |= key;
+            buttons |= pressed;
         }
+        if (keys != buttons) Gamepad = buttons;
         held[(int)Button.Sprint] |= Axis(pad, JoyAxis.TriggerRight) > .4f;
         held[(int)Button.Shield] |= Axis(pad, JoyAxis.TriggerLeft) > .4f;
         float Key(Button b) => Held(b) ? 1 : 0;

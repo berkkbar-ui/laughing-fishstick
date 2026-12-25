@@ -1,0 +1,270 @@
+using Godot;
+using FootballSim;
+using System;
+using System.Linq;
+
+// The menus, driven by real input, and the colours of everything that is drawn over the picture.
+internal sealed partial class Scenarios
+{
+    private const string Kept = "user://scenario.cfg";
+    private Menu menu = null!;
+    private Settings kept = null!;
+    private Fixture chosen = null!;
+    private Controls first = null!, second = null!;
+
+    private static bool Saved() => FileAccess.FileExists(Kept);
+    private static void Forget() { if (Saved()) DirAccess.RemoveAbsolute(Kept); }
+    private void Pad(JoyButton b) => menu.Input(Key.None, b);
+    private void Press(Key k) => menu.Input(k, JoyButton.Invalid);
+    private void Point(string row) { for (int i = 0; i == 0 || menu.RowName != row; i++) menu.Hover(i); }
+
+    private void Menus()
+    {
+        GD.Print("Menus");
+        (first, second) = (new Controls(false), new Controls(true));
+        kept = new Settings(first, second) { Path = Kept };
+        chosen = new Fixture();
+        var layer = new CanvasLayer();
+        Game.AddChild(layer);
+        menu = new Menu(layer, chosen, kept, new Online(chosen));
+        Forget();
+        Tabs();
+        ChangeSquads();
+        Pauses();
+        ChangeSettings();
+        ChangeKeys();
+        Remembers();
+        Asks();
+        Forget();
+        layer.QueueFree();
+
+        // The menu and the scenes before a match are drawn, with people in them who have not been seen before.
+        Game.Enter(Game.Stage.Menu);
+        Game.Picture(0, 0);
+        bool stands = Game.camera.Position.Y > 1 && Game.cast.People[9].Shown && !Game.cast.People[1].Shown;
+        Game.Enter(Game.Stage.Intro);
+        for (Game.StageTime = 0; Game.StageTime < Parade.Length - .1; Game.StageTime += .5)
+        {
+            Game.Picture(.5f, 0);
+            stands &= Game.camera.Position.Y > 1;
+        }
+        Check(stands && Game.cast.People[24].Shown, "the menu and the opening scenes are drawn");
+
+        // A match that fails ends in the menu with a word about it, and the next one can begin.
+        Game.Enter(Game.Stage.Live);
+        Game.Pause("The controller has lost its connection");
+        Check(Game.stage == Game.Stage.Paused && Game.menu.Notice != "", "a lost controller pauses the match and says why");
+        Game.Recover(new InvalidOperationException("a test of what happens when the game fails"));
+        Check(Game.stage == Game.Stage.Menu && Game.menu.Notice.Contains("went wrong"), "a failure leads back to the menu");
+    }
+
+    private void Tabs()
+    {
+        bool started = false;
+        menu.Start = () => started = true;
+        menu.Open(Menu.Page.Setup);
+        Pad(JoyButton.A);
+        Check(started, "kick off is the first choice");
+        Menu.Page[] order = [Menu.Page.Online, Menu.Page.Squad, Menu.Page.Settings, Menu.Page.Setup];
+        Check(order.All(page => { Pad(JoyButton.RightShoulder); return menu.Now == page; }) && order.Reverse().Skip(1).All(page => { Press(Key.Q); return menu.Now == page; }),
+            "the shoulder buttons and Q and E go through the pages");
+        Press(Key.Escape);
+        Check(menu.Now == Menu.Page.Setup, "Escape leads from each of them to the first");
+        Press(Key.Up);
+        Check(menu.RowName is "Home squad" or "Away squad", $"up from kick off lead the teams: {menu.RowName}");
+        for (int i = 0; i < 3; i++) Press(Key.Up);
+        Check(menu.RowName == "Play", $"and further up the tabs: {menu.RowName}");
+        Press(Key.Right);
+        Press(Key.Enter);
+        Check(menu.Now == Menu.Page.Online, "which Enter opens");
+        // Whatever can be reached with a mouse can be reached with the arrows.
+        foreach (var page in new[] { Menu.Page.Setup, Menu.Page.Online, Menu.Page.Squad, Menu.Page.Settings, Menu.Page.Keys, Menu.Page.Pause, Menu.Page.Result })
+        {
+            menu.Open(page);
+            int rows = menu.Rows, tried = 0;
+            var seen = new System.Collections.Generic.HashSet<int> { menu.Cursor };
+            while (tried < seen.Count)
+            {
+                int from = seen.ElementAt(tried++);
+                foreach (var key in new[] { Key.Up, Key.Down, Key.Left, Key.Right })
+                {
+                    menu.Hover(from);
+                    if (key is Key.Left or Key.Right && menu.Row!.Turn != null) continue;
+                    Press(key);
+                    seen.Add(menu.Cursor);
+                }
+            }
+            Check(seen.Count == rows, $"{page}: the arrows reach {seen.Count} of {rows} rows");
+        }
+        Forget();
+    }
+
+    // Once with a pad and once with the keyboard: two players change places, and a role changes.
+    private void ChangeSquads()
+    {
+        foreach (bool pad in new[] { true, false })
+        {
+            void Down() { if (pad) Pad(JoyButton.DpadDown); else Press(Key.Down); }
+            void Choose() { if (pad) Pad(JoyButton.A); else Press(Key.Enter); }
+            menu.Open(Menu.Page.Setup);
+            Point(pad ? "Home squad" : "Away squad");
+            int side = pad ? 0 : 1;
+            var (before, by) = (chosen.Teams[side], pad ? "a pad" : "the keyboard");
+            Choose();
+            Check(menu.Now == Menu.Page.Squad, $"the squad opens with {by}");
+            for (int i = 0; i < 8; i++) Down();
+            Choose();
+            Down();
+            Choose();
+            var after = chosen.Teams[side];
+            Check(after.Players[8] == before.Players[9] && after.Players[9] == before.Players[8], $"two players change places with {by}");
+            var role = after.Roles[9];
+            if (pad) Pad(JoyButton.DpadRight); else Press(Key.Right);
+            Check(chosen.Teams[side].Roles[9] != role, $"a role changes with {by}");
+            if (pad) Pad(JoyButton.B); else Press(Key.Escape);
+            Check(menu.Now == Menu.Page.Setup, $"and back with {by}");
+        }
+    }
+
+    private void Pauses()
+    {
+        bool resumed = false;
+        menu.Resume = () => resumed = true;
+        menu.Open(Menu.Page.Pause);
+        Pad(JoyButton.DpadDown);
+        Pad(JoyButton.A);
+        Check(menu.Now == Menu.Page.Settings, "settings open from pause");
+        Pad(JoyButton.RightShoulder);
+        Check(menu.Now == Menu.Page.Settings, "without the pages of the main menu");
+        Pad(JoyButton.B);
+        Check(menu.Now == Menu.Page.Pause && !resumed, "B goes back one page");
+        Pad(JoyButton.B);
+        Check(resumed && !Saved(), "B resumes from pause, and looking around saves nothing");
+    }
+
+    private void ChangeSettings()
+    {
+        menu.Open(Menu.Page.Settings);
+        Check(kept.Groups.SelectMany(g => g.Settings).All(s => s.Help != ""), "every setting is explained");
+        Point("Camera shake");
+        Pad(JoyButton.A);
+        var fresh = new Settings(first, second) { Path = Kept };
+        fresh.Load();
+        Check(!kept.Shake.On && !fresh.Shake.On, "the shake of the camera can be turned off, and stays off");
+        Forget();
+        Point("Crowd");
+        kept.Crowd.Value = 10;
+        Pad(JoyButton.DpadRight);
+        Check(menu.RowName == "Crowd" && !Saved(), "a level at its limit saves nothing");
+        Pad(JoyButton.DpadLeft);
+        Check(Mathf.IsEqualApprox(kept.Crowd.Share, .9f) && Saved(), "a changed level is saved");
+        Point("Restore defaults");
+        Pad(JoyButton.A);
+        fresh.Load();
+        Check(kept.Shake.On && kept.Crowd.Value == 8 && fresh.Shake.On && fresh.Crowd.Value == 8, "everything can be put back to its beginning");
+        Point("Credits and licences");
+        Pad(JoyButton.A);
+        Check(menu.Now == Menu.Page.Credits, "the credits open from the settings");
+        Pad(JoyButton.B);
+        Check(menu.Now == Menu.Page.Settings, "and lead back to them");
+        Forget();
+    }
+
+    private void ChangeKeys()
+    {
+        Point("Keys and buttons");
+        Pad(JoyButton.A);
+        Check(menu.Now == Menu.Page.Keys, "the keys have a page of their own");
+        Point("Shoot / tackle");
+        Pad(JoyButton.A);
+        Press(Key.K);
+        Check(menu.Listening && menu.Notice.Contains("player 1, pass") && !Saved(), $"a key in use is refused: {menu.Notice}");
+        Press(Key.Kp6);
+        Check(menu.Listening && menu.Notice.Contains("player 2, shoot"), $"also one of the other side: {menu.Notice}");
+        Press(Key.Escape);
+        Check(!menu.Listening && menu.Now == Menu.Page.Keys, "Escape only cancels the rebinding");
+        Pad(JoyButton.A);
+        Press(Key.V);
+        Check(first.Bindings[(int)Button.Shoot] == Key.V && Saved(), "a free key is bound and saved");
+        var (freshHome, freshAway) = (new Controls(false), new Controls(true));
+        new Settings(freshHome, freshAway) { Path = Kept }.Load();
+        Check(freshHome.Bindings.SequenceEqual(first.Bindings) && freshAway.Bindings.SequenceEqual(second.Bindings), "keys load again");
+        Check(Prompts.Of("LB+B", first) == "U+V" && Prompts.Of("L", first) == "WASD" && Prompts.Of("L", second) == "Arrows", $"hints name the keys that are in use: {Prompts.Of("LB+B", first)}, {Prompts.Of("L", first)}, {Prompts.Of("LT / RT", second)}");
+        Forget();
+    }
+
+    // The chosen match comes back the next time, and a damaged file does no harm.
+    private void Remembers()
+    {
+        var match = new Fixture { TwoPlayers = true, Half = 3, Level = 0, Hour = 1 };
+        match.Teams[0] = Lineup.Of(2, Shape.ThreeFiveTwo).Swap(3, 9).Swap(1, 9);
+        match.Teams[0] = match.Teams[0].With(9, Roles.Of(Positions.Line(match.Teams[0].Position(9)))[^1]);
+        match.Teams[1] = Lineup.Of(3);
+        kept.Remember(match);
+        var (recalled, fresh) = (new Fixture(), new Settings(first, second) { Path = Kept });
+        fresh.Load();
+        fresh.Recall(recalled);
+        Check(recalled.Teams[0].Equals(match.Teams[0]) && recalled.Teams[1].Equals(match.Teams[1]) && (recalled.TwoPlayers, recalled.Half, recalled.Level, recalled.Hour) == (true, 3, 0, 1),
+            "clubs, line-ups and the kind of match are remembered");
+        using (var damaged = FileAccess.Open(Kept, FileAccess.ModeFlags.Write))
+            damaged.StoreString("[game]\nquality=77\nassist=-3\ncrowd=9.0\n[match]\nhalf=\"x\"\nlevel=99\n[home]\nclub=12\nshape=-1\nplayers=PackedInt32Array(40, 3, 3)\nroles=PackedInt32Array(-1, 500)\n");
+        fresh = new Settings(first, second) { Path = Kept };
+        fresh.Load();
+        fresh.Recall(recalled = new Fixture());
+        Check(fresh.Quality.Value is >= 0 and < 3 && fresh.Assist.Value == 0 && fresh.Crowd.Share == 1 && recalled.Teams[0].Club == 0 && recalled.Level == 2 && recalled.Half is >= 0 and < 4, "a damaged settings file does no harm");
+        Forget();
+    }
+
+    private void Asks()
+    {
+        bool closed = false, left = false;
+        (menu.Close, menu.Quit) = (() => closed = true, () => left = true);
+        menu.Open(Menu.Page.Setup);
+        Point("Quit");
+        Pad(JoyButton.A);
+        Check(!closed && menu.Now == Menu.Page.Ask && menu.RowName == "Stay", "the game asks before it closes, and the first answer is to stay");
+        Pad(JoyButton.A);
+        Check(!closed && menu.Now == Menu.Page.Setup, "staying leads back");
+        Press(Key.Escape);
+        Point("Quit the game");
+        Press(Key.Enter);
+        Check(closed, "the game can be left from its menu");
+        menu.Open(Menu.Page.Pause);
+        Point("Leave match");
+        Press(Key.Enter);
+        Press(Key.Escape);
+        Check(!left && menu.Now == Menu.Page.Pause, "a match is not left by accident");
+        Point("Leave match");
+        Press(Key.Enter);
+        Point("Leave");
+        Press(Key.Enter);
+        Check(left, "but it can be left");
+    }
+
+    // Text can be read, and teams, marks and signs can be told apart, whatever colours somebody sees.
+    private void Colours()
+    {
+        GD.Print("Colours");
+        (string Name, Color Ink, Color On)[] texts =
+        [
+            ("text on panels", Palette.Ice, Palette.Panel), ("text on tiles", Palette.Ice, Palette.Tile), ("names of rows", Palette.Muted, Palette.Tile), ("headings", Palette.Accent, Palette.Tile),
+            ("warnings", Palette.Warning, Palette.Tile), ("the row under the cursor", Palette.Ink, Palette.Ice), ("its name", Palette.Shade, Palette.Ice), ("kick off", Palette.Ink, Palette.Accent),
+            ("a notice", Palette.Ink, Palette.Warning)
+        ];
+        foreach (var (name, ink, on) in texts) Check(Palette.Contrast(ink, on) >= 4.5f, $"{name}: contrast {Palette.Contrast(ink, on):F1}");
+        Check(Palette.Apart(Palette.Accent, Palette.Warning) >= .2f, $"good and bad are {Palette.Apart(Palette.Accent, Palette.Warning):F2} apart");
+        Check(Palette.Apart(Palette.Yellow, Palette.Red) >= .2f, $"the two cards are {Palette.Apart(Palette.Yellow, Palette.Red):F2} apart");
+        Check(Palette.Apart(Palette.Markers[0], Palette.Markers[1]) >= Club.Alike, $"the markers of two players are {Palette.Apart(Palette.Markers[0], Palette.Markers[1]):F2} apart");
+        for (int home = 0; home < Club.All.Length; home++)
+            for (int away = 0; away < Club.All.Length; away++)
+            {
+                var match = new Fixture();
+                (match.Teams[0], match.Teams[1]) = (Lineup.Of(home), Lineup.Of(away));
+                Color a = match.Club(0).Shirt, b = match.Club(1).Shirt;
+                float teams = Palette.Apart(a, b), keepers = 1;
+                for (int side = 0; side < 2; side++)
+                    foreach (var other in new[] { a, b, Club.Official }) keepers = Mathf.Min(keepers, Palette.Apart(match.Keeper(side), other));
+                Check(teams >= Club.Alike && keepers >= .1f, $"{match.Club(0).Name} against {match.Club(1).Name}: shirts {teams:F2} apart, goalkeepers {keepers:F2} from everybody else");
+            }
+    }
+}

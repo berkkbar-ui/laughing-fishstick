@@ -67,7 +67,7 @@ void fragment() {
 	vec2 look = normalize(p - CAMERA_POSITION_WORLD.xz + .001);
 	grass *= 1. - .17 * band * look.y + .13 * cross_band * look.x;
 	// A cool, watered green; the band lying away from the viewer is darker and bluer.
-	grass *= vec3(.345, .575, .48) * vec3(1. - .05 * band * look.y, 1., 1. + .05 * band * look.y);
+	grass *= vec3(.35, .53, .52) * vec3(1. - .05 * band * look.y, 1., 1. + .05 * band * look.y);
 	grass *= .86 + .28 * broad.r;
 	grass = mix(grass, grass * vec3(1.16, 1.02, .86), smoothstep(.55, .85, patchy.r) * .35);
 

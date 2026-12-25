@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import kit
+import human, kit
 
 ROOT = Path(__file__).resolve().parents[2]
 PACK, OUT = ROOT / "build" / "sources" / "makehuman", ROOT / "godot" / "textures"
@@ -61,11 +61,24 @@ def skins(size=2048):
     noise = np.random.default_rng(5).random((size, size))
     ragged = soft(noise, 5)
     ragged = (ragged - ragged.mean()) / ragged.std() * .0022
-    line = np.interp(dy, (0, .02, .045, .062, .076, .088, .097, .104, .112, .118), (.770, .771, .774, .780, .794, .812, .832, .843, .846, .838))
+    line = np.interp(dy, (0, .02, .045, .062, .076, .088, .097, .104, .112, .118), (.777, .778, .781, .787, .799, .815, .833, .843, .846, .838))
     scalp = np.where(dy < .118, head * (1 - ramp(-.006, .006, x - line + ragged)), scalp)
     # The painting is thin above the ears. Close the gaps, or the skin shows through short hair.
     closed = Image.fromarray(np.clip(scalp * 255, 0, 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(41)).filter(ImageFilter.MinFilter(41))
     scalp = np.where(dy < .118, scalp, np.maximum(scalp, np.asarray(closed, float) / 255))
+    # Red says how deep in the hair a place is. Over the forehead it rises within a centimetre, and above the ears and the nape, where a barber
+    # tapers it, within four.
+    sheet, base = Image.new("L", (size, size)), human.base()
+    for face, group in zip(base.face_uv, base.groups):
+        if group == "body":
+            ImageDraw.Draw(sheet).polygon([(base.uv[i][0] * size, (1 - base.uv[i][1]) * size) for i in face], fill=1)
+    # What lies beside the skin on the sheet does not count, and the seams of the painting are not to be trusted.
+    skin, sure = np.asarray(sheet, float), np.asarray(sheet.filter(ImageFilter.MinFilter(31)), float)
+    within = lambda a, r, known: soft(a * known, r * size / 2048) / np.maximum(soft(known, r * size / 2048), 1e-4)
+    scalp = np.where(sure > 0, scalp, np.where(np.abs(x - .74) < .13, within(scalp, 14, sure), scalp))
+    near = lambda r: within(scalp, r, skin)
+    brow, taper = near(13), np.clip(near(58) * 1.55 - .55, 0, 1)
+    depth = brow + (np.minimum(taper, brow) - brow) * ramp(.092, .118, dy)
     lips = ramp(.045, .11, blur((light[..., 0] - light[..., 1]) - blur(light[..., 0] - light[..., 1], 80), 3)) * (np.hypot((x - .912) / .024, dy / .034) < 1)
     # The face lies sideways: mouth at (.912, .516), ears at .14 to each side, chin towards the right edge.
     cheek = np.interp(dy, (0, .03, .045, .075, .105, .12), (.930, .925, .900, .885, .850, .835))
@@ -76,7 +89,7 @@ def skins(size=2048):
     beard = np.clip(beard + .9 * moustache + .8 * corners, 0, 1) * (1 - np.clip(lips * 2, 0, 1))
     grain = blur(noise, .8)
     grain = (grain - grain.mean()) / grain.std()
-    save("skin_masks.png", np.stack((scalp, np.clip(beard * (.75 + .25 * grain), 0, 1), np.clip(lips, 0, 1)), -1)[::2, ::2])
+    save("skin_masks.png", np.stack((depth, np.clip(beard * (.75 + .25 * grain), 0, 1), np.clip(lips, 0, 1)), -1)[::2, ::2])
 
     def even(c, bare):
         """Calmer lips, and a scalp without the painted stubble: the game's shader adds the crop in the hair's colour."""
@@ -84,7 +97,7 @@ def skins(size=2048):
         return c * (1 - scalp[..., None] * .75) + scalp[..., None] * .75 * np.array(bare)
     fair, sallow, golden = even(first * .7 + older * .3, (.80, .60, .47)), even(second, (.78, .60, .47)), even(third, (.76, .60, .46))
     deep, brown = even(dark, (.30, .19, .13)), even(dark * .5 + darker * .5, (.30, .19, .13))
-    for i, (c, mix, gain, warm) in enumerate(((fair, 0, 1.0, 1.0), (sallow, .08, .99, 1.03), (golden, .30, .98, 1.05), (sallow, .55, 1.0, 1.05), (fair, .80, 1.02, 1.03), (deep, 1, .92, 1.0))):
+    for i, (c, mix, gain, warm) in enumerate(((fair, 0, 1.0, 1.0), (sallow, .08, .99, 1.03), (golden, .30, .98, 1.05), (sallow, .55, 1.0, 1.05), (fair, .80, 1.02, 1.03), (deep, 1, 1.05, 1.0))):
         # Mix in linear light, where absorption adds up.
         c = np.exp(np.log(c ** 2.2 + .004) * (1 - mix) + np.log((brown if mix < 1 else deep) ** 2.2 + .004) * mix) ** (1 / 2.2) * gain
         save(f"skin{i}.jpg", c * np.array([warm, 1, 2 - warm]), quality=90)
@@ -102,12 +115,34 @@ def skins(size=2048):
     save("skin_normal.jpg", n / np.linalg.norm(n, axis=-1, keepdims=True) * .5 + .5, quality=88)
 
 
+# Eyebrows: half their height in millimetres near the nose and at the arch, how much they arch, and how thick the hair stands.
+BROWS = [(2.9, 2.8, .5, 1.0), (2.6, 2.6, .1, .95), (2.7, 2.5, .3, 1.0), (2.8, 2.5, .7, .9), (3.2, 2.9, .3, 1.05), (2.7, 2.5, .6, .95), (2.5, 2.7, 0, .85), (3.0, 2.7, .4, 1.0)]
+
+
 def brows():
-    """Ten pairs of eyebrows, and the lashes in the row below."""
-    sheet = Image.new("L", (1024, 768))
-    for i in range(10):
-        a = Image.open(PACK / f"eyebrows/eyebrow{i + 1:03d}/eyebrow{i + 1:03d}.png").convert("RGBA").getchannel("A").resize((204, 204), Image.LANCZOS)
-        sheet.paste(a, (i % 5 * 205, i // 5 * 256))
+    """Eight eyebrows from the nose outwards, drawn hair by hair on 46 by 13 mm each, and the lashes in the rows below."""
+    sheet, chance = Image.new("L", (1024, 768)), np.random.default_rng(8)
+    wide, high, fine = 512, 128, 4
+    along, across = wide * fine / 46, high * fine / 13
+    for number, (inner, arch, bow, dense) in enumerate(BROWS):
+        cell = Image.new("L", (wide * fine, high * fine))
+        pen = ImageDraw.Draw(cell)
+        for _ in range(int(620 * dense)):
+            t, s = chance.random() ** 1.15, chance.uniform(-1, .8)
+            # It begins softly, is fullest between the nose and the arch and runs out in a point.
+            half = np.interp(t, (0, .08, .25, .60, 1), (inner * .75, inner, inner, arch, .35))
+            if chance.random() > np.interp(t, (0, .10, .8, 1), (.35, 1, 1, .7)):
+                continue
+            x, y = 3 + 39 * t, s * half + bow * math.sin(math.pi * min(t / .62, 1) / 2) - bow / 2
+            # At the nose the hairs stand up. Further out the lower ones rise and the upper ones fall, so that they meet in the line of the brow.
+            angle = math.radians(np.interp(t, (0, .12, .35, 1), (82, 52, 18, 2)) - s * np.interp(t, (.05, .35), (6, 22)) + chance.normal(0, 7))
+            length, bright = chance.uniform(.7, 1.15) * np.interp(t, (0, .2, 1), (4.2, 5.6, 4.0)), int(chance.uniform(130, 255))
+            for step, width in enumerate((5, 5, 4, 3, 2)):
+                to = x + math.cos(angle) * length / 5, y + math.sin(angle) * length / 5
+                pen.line([(x * along, high * fine / 2 - y * across), (to[0] * along, high * fine / 2 - to[1] * across)], int(bright * (1 - .12 * step)), width)
+                x, y = to
+                angle -= math.radians(5)
+        sheet.paste(cell.resize((wide, high), Image.LANCZOS), (number % 2 * wide, number // 2 * high))
     sheet.paste(Image.open(PACK / "eyelashes/eyelashes01/eyelashes01.png").convert("RGBA").getchannel("A").resize((256, 256), Image.LANCZOS), (0, 512))
     sheet.save(OUT / "brows.png")
 

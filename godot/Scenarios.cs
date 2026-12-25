@@ -19,7 +19,7 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
     public override void Frame()
     {
         Game.audio.Stop();
-        Action[] all = [Levels, Menus, Buttons, Runs, Everyone, Arms, Strikes, Skills, DeadBalls, Markers, Tackles, Header, Saves, Voices, Cameras, Highlights, Networked];
+        Action[] all = [Levels, Menus, Colours, Buttons, Runs, Everyone, Arms, Strikes, Skills, DeadBalls, Markers, Tackles, Header, Saves, Voices, Cameras, Highlights, Networked];
         foreach (var scenario in all)
             if (Game.Option("--scenarios") is "" or null || Game.Option("--scenarios")!.Split(',').Contains(scenario.Method.Name))
             {
@@ -177,135 +177,6 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
         Check(slides / minutes < 2, "no boot slides over the grass where it should stand");
         Check(jumps / minutes < 4, "bodies move without jumps");
         Check(snaps / minutes <= 10, "joints turn no harder than a human's");
-    }
-
-    // Menus driven by real input, saving to a file of their own.
-    private void Menus()
-    {
-        GD.Print("Menus");
-        const string path = "user://scenario.cfg";
-        void Forget() { if (FileAccess.FileExists(path)) DirAccess.RemoveAbsolute(path); }
-        bool Saved() => FileAccess.FileExists(path);
-        var (home, away) = (new Controls(false), new Controls(true));
-        var settings = new Settings(home, away) { Path = path };
-        var layer = new CanvasLayer();
-        Game.AddChild(layer);
-        bool started = false, resumed = false;
-        var squads = new Fixture();
-        var menu = new Menu(layer, squads, settings, new Online(squads)) { Start = () => started = true, Resume = () => resumed = true };
-        void Pad(JoyButton b) => menu.Input(Key.None, b);
-        void Press(Key k) => menu.Input(k, JoyButton.Invalid);
-        void Point(string row) { for (int i = 0; i == 0 || menu.RowName != row; i++) menu.Hover(i); }
-        Forget();
-        menu.Open(Menu.Page.Setup);
-        Pad(JoyButton.A);
-        Check(started, "kick off is the first choice");
-        // The squad screen, once with a pad and once with the keyboard: two players change places, and a role changes.
-        foreach (bool pad in new[] { true, false })
-        {
-            void Down() { if (pad) Pad(JoyButton.DpadDown); else Press(Key.Down); }
-            void Choose() { if (pad) Pad(JoyButton.A); else Press(Key.Enter); }
-            menu.Open(Menu.Page.Setup);
-            Point(pad ? "Home squad" : "Away squad");
-            int side = pad ? 0 : 1;
-            var (before, by) = (squads.Teams[side], pad ? "a pad" : "the keyboard");
-            Choose();
-            Check(menu.Now == Menu.Page.Squad, $"the squad opens with {by}");
-            for (int i = 0; i < 8; i++) Down();
-            Choose();
-            Down();
-            Choose();
-            var after = squads.Teams[side];
-            Check(after.Players[8] == before.Players[9] && after.Players[9] == before.Players[8], $"two players change places with {by}");
-            var role = after.Roles[9];
-            if (pad) Pad(JoyButton.DpadRight); else Press(Key.Right);
-            Check(squads.Teams[side].Roles[9] != role, $"a role changes with {by}");
-            if (pad) Pad(JoyButton.B); else Press(Key.Escape);
-            Check(menu.Now == Menu.Page.Setup, $"and back with {by}");
-        }
-
-        menu.Open(Menu.Page.Pause);
-        Pad(JoyButton.DpadDown);
-        Pad(JoyButton.A);
-        Check(menu.Now == Menu.Page.Settings, "settings open from pause");
-        Pad(JoyButton.B);
-        Check(menu.Now == Menu.Page.Pause && !resumed, "B goes back one page");
-        Pad(JoyButton.B);
-        Check(resumed && !Saved(), "B resumes from pause, and looking around saves nothing");
-
-        menu.Open(Menu.Page.Settings);
-        Point("Camera shake");
-        Pad(JoyButton.A);
-        var fresh = new Settings(home, away) { Path = path };
-        fresh.Load();
-        Check(!settings.Shake && !fresh.Shake, "the shake of the camera can be turned off, and stays off");
-        Forget();
-        Point("Crowd");
-        settings.Crowd = 1;
-        Pad(JoyButton.DpadRight);
-        Check(menu.RowName == "Crowd" && !Saved(), "a level at its limit saves nothing");
-        Pad(JoyButton.DpadLeft);
-        Check(Mathf.IsEqualApprox(settings.Crowd, .9f) && Saved(), "a changed level is saved");
-        Forget();
-        Point("Keys and buttons");
-        Pad(JoyButton.A);
-        Check(menu.Now == Menu.Page.Keys, "the keys have a page of their own");
-        Point("Shoot / tackle");
-        Pad(JoyButton.A);
-        Press(Key.K);
-        Check(menu.Listening && menu.Notice.Contains("player 1, pass") && !Saved(), $"a key in use is refused: {menu.Notice}");
-        Press(Key.Kp6);
-        Check(menu.Listening && menu.Notice.Contains("player 2, shoot"), $"also one of the other side: {menu.Notice}");
-        Press(Key.Escape);
-        Check(!menu.Listening && menu.Now == Menu.Page.Keys, "Escape only cancels the rebinding");
-        Pad(JoyButton.A);
-        Press(Key.V);
-        Check(home.Bindings[(int)Button.Shoot] == Key.V && Saved(), "a free key is bound and saved");
-        var (freshHome, freshAway) = (new Controls(false), new Controls(true));
-        new Settings(freshHome, freshAway) { Path = path }.Load();
-        Check(freshHome.Bindings.SequenceEqual(home.Bindings) && freshAway.Bindings.SequenceEqual(away.Bindings), "keys load again");
-        Forget();
-
-        // The chosen match comes back the next time, and a damaged file does no harm.
-        var chosen = new Fixture { TwoPlayers = true, Half = 3, Level = 0, Hour = 1 };
-        chosen.Teams[0] = Lineup.Of(2, Shape.ThreeFiveTwo).Swap(3, 9).Swap(1, 9);
-        chosen.Teams[0] = chosen.Teams[0].With(9, Roles.Of(Positions.Line(chosen.Teams[0].Position(9)))[^1]);
-        chosen.Teams[1] = Lineup.Of(3);
-        settings.Remember(chosen);
-        var recalled = new Fixture();
-        fresh = new Settings(home, away) { Path = path };
-        fresh.Load();
-        fresh.Recall(recalled);
-        Check(recalled.Teams[0].Equals(chosen.Teams[0]) && recalled.Teams[1].Equals(chosen.Teams[1]) && (recalled.TwoPlayers, recalled.Half, recalled.Level, recalled.Hour) == (true, 3, 0, 1),
-            "clubs, line-ups and the kind of match are remembered");
-        using (var damaged = FileAccess.Open(path, FileAccess.ModeFlags.Write))
-            damaged.StoreString("[game]\nquality=77\nassist=-3\ncrowd=9.0\n[match]\nhalf=\"x\"\nlevel=99\n[home]\nclub=12\nshape=-1\nplayers=PackedInt32Array(40, 3, 3)\nroles=PackedInt32Array(-1, 500)\n");
-        fresh = new Settings(home, away) { Path = path };
-        fresh.Load();
-        fresh.Recall(recalled = new Fixture());
-        Check(fresh.Quality is >= 0 and < 3 && fresh.Assist == 0 && fresh.Crowd == 1 && recalled.Teams[0].Club == 0 && recalled.Level == 2 && recalled.Half is >= 0 and < 4, "a damaged settings file does no harm");
-        Forget();
-
-        menu.Open(Menu.Page.Settings);
-        Point("Credits and licences");
-        Pad(JoyButton.A);
-        Check(menu.Now == Menu.Page.Credits, "the credits open from the settings");
-        Pad(JoyButton.B);
-        Check(menu.Now == Menu.Page.Settings, "and lead back to them");
-        bool closed = false;
-        menu.Close = () => closed = true;
-        menu.Open(Menu.Page.Setup);
-        Point("Quit");
-        Pad(JoyButton.A);
-        Check(closed, "the game can be left from its menu");
-        layer.QueueFree();
-
-        // A match that fails ends in the menu with a word about it, and the next one can begin.
-        Game.Enter(Game.Stage.Live);
-        Game.Pause("The controller has lost its connection");
-        Check(Game.stage == Game.Stage.Paused && Game.menu.Notice != "", "a lost controller pauses the match and says why");
-        Game.Recover(new InvalidOperationException("a test of what happens when the game fails"));
-        Check(Game.stage == Game.Stage.Menu && Game.menu.Notice.Contains("went wrong"), "a failure leads back to the menu");
     }
 
     private static V Park(int id) => new(id * 2 - 22, id < 11 ? 31 : -31);

@@ -34,7 +34,7 @@ Done when:
 - [x] S11 the four clubs play differently, but over 400 matches per pairing each scores 45% to 55% of the goals
 - [x] S12 a team rated 85 scores 60% to 75% of the goals against one rated 75
 - [x] S13 goals per match stay within 10% of the baseline below at every half length (3, 4, 5, 6 minutes)
-- [ ] S14 online matches still agree on every platform, and all tests pass (all tests pass; open: Apple's processors, see Blocked)
+- [x] S14 online matches still agree on every platform, and all tests pass (Windows and Linux on x64 and ARM64; Apple's processors no longer asked for)
 - [x] S15 pictures sent: line-up, squad screen, one full player profile
 - [x] S16 when every point is met: report to the owner, then go on with the rest of this list without waiting
 
@@ -70,15 +70,34 @@ Done when:
 - [x] T8 One clip each sent: power shot, free kick, penalty
 
 ### O Online play, cross-play over Epic Online Services
-- [ ] O1 Same match on x64 and ARM64, Apple Silicon included (see below)
+- [x] O1 Same match on x64 and ARM64 (Apple Silicon no longer asked for)
 - [ ] O2 Players on different systems can invite, join and finish a match, on poor connections and when someone drops out
-- [ ] O3 **20 full matches in a row between Windows and Mac** without a desync, including on poor connections
+- [ ] O3 **20 full matches in a row between Windows and Linux on ARM64** without a desync, including on poor connections (was Windows and Mac)
 
 ### P Pipeline and performance
-- [ ] P1 Builds, tests and packages for Windows, macOS (including Apple Silicon) and Linux (all three are packed and two are tried; open: a Mac, see Blocked)
-- [ ] P2 Everything tested on Windows, Apple Silicon and Linux runners, including full online matches between systems if the pipeline can run them
+- [x] P1 Builds, tests and packages for Windows, macOS and Linux (the Mac package is built, but never tried on a Mac: the notes say so)
+- [ ] P2 Everything tested on Windows and Linux runners, including full online matches between systems if the pipeline can run them
 - [x] P3 Stays within the free minutes of a private repo: macOS only when needed
 - [x] P4 No errors at **30, 60 and 120 fps**, and a measured frame time on the best hardware available
+
+### U Menus and screens
+Like FIFA 18 in structure (tabs, tiles, teams side by side, button hints), with our own look, names and graphics.
+- [x] U1 Text stands out from what is behind it by **4.5 : 1** or more, everywhere
+- [x] U2 The two teams, the keepers and good and bad stay apart for people with each kind of colour blindness, and nothing is told by colour alone
+- [x] U3 Every row of every page can be reached with keyboard, controller and mouse
+
+### G Models, textures and animation
+- [x] G1 Faces: straight noses, cheekbones, balanced chins and jaws, mouths that close, drawn eyebrows, eyes that lie less deep, lower hairlines, hair in locks. Neither hard nor childish
+- [ ] G2 Hands, skin, shirts, boots and grass hold up close to the camera
+- [ ] G3 Animation looked at again on film, close up and from the television camera, and its worst three moments mended
+
+### M Modernisation
+"Nothing from before 2026": every tool, library and technique of 2026. Older recordings and drawings are replaced where something free and newer is
+as good, and otherwise listed as exceptions.
+- [ ] M1 The picture: light, shade, stands and tunnel by day, in the evening and at night
+- [ ] M2 The code: `godot` sorted into folders by subject, build settings in one place with warnings as errors, no method longer than a screen or two
+- [ ] M3 Speed: a tick, a picture, the start and the package are measured before and after, and none is slower or larger
+- [ ] M4 The list of exceptions
 
 ### L Release
 - [x] L1 First launch, settings, controllers, crash handling, credits and privacy information good enough for a polished game
@@ -111,6 +130,7 @@ Done when:
 | At least 7/10 in each area, lowest first | The checklist above |
 | Three rounds per area, then list what fell short and release | No limit; released when every item is met |
 | First work: ARM64, exports, online | The stats come right after the research, ahead of these |
+| Proven on Apple's processors, 20 matches between Windows and Mac | Nothing has to be proven on Apple's processors. The 20 matches are played between Windows and Linux on ARM64 |
 | Work from the top of the FIFA 18 ranking | Nothing that changes the balance before the stats are finished |
 | Goals 40% above expected goals and 1.4 corners are weak spots (no target given) | Goals stay within 10% of today's, so the gap to expected goals has to close from the chances, not by cutting goals |
 
@@ -118,7 +138,6 @@ Tensions inside the newest requests, and how they are read:
 - "All existing tests pass" against removing low finesse: the two tests that ask for low finesse change to expect the normal low shot. No other test is touched for it.
 - "Marker to the shooter only" against "hidden from both": the second is the exception for two players on one screen.
 - FIFA 18 stays the benchmark for play, animation and presentation; FC 27 is the model for the stats only.
-- Windows and Mac matches cost up to ten times the free minutes once the repo is private, so the long runs are done while it is public.
 
 ## Baseline (69a3a76, before any change to gameplay)
 400 matches with 4-minute halves: goals 1.35, xG 0.96, shots 9.86, on target 49%, corners 1.45, passes 79% of 165, fouls 1.53,
@@ -172,15 +191,9 @@ computer still decides by the old one, so play has not changed. Checked over 200
 - Determinism proven bit for bit on x64 Linux and Windows and on ARM64 Linux and Windows, with people's commands, penalties and netplay.
 - Review of the whole code: real problems fixed, nothing rewritten that worked.
 
-## Blocked
-- Apple's processors: GitHub has not given a macOS machine to any of five runs ("not acquired by Runner, capacity constraints").
-  `mac.yml` is started again with every merge that changes how a match is computed.
-
 ## Questions to the owner
 - T6 asks for a run of 200 shots within 5 points. With 200 shots chance alone moves the gap by 4 points or so, so even two identical shots
   fail one run in five. Suggested: count 4000 shots of each kind instead, which measures to within 1 point. Not changed without an answer.
-- O3 asks for 20 matches between Windows and Mac. GitHub gives this repo no Mac machine. Suggested if that stays so: 20 between Windows and
-  Linux on ARM64, whose processors are of the same family as Apple's, and the Mac named as untested in the notes. Not changed without an answer.
 
 ## Needs the owner
 - Epic: all six secrets are set and the token reads the repo eos-sdk (run 51702866533), but release v1 there is still a draft, which a

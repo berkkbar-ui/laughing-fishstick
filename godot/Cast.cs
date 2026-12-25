@@ -9,6 +9,7 @@ internal sealed class Cast
     private readonly Node3D ball;
     private readonly Shirts shirts;
     private readonly MeshInstance3D target, mark;
+    private readonly Shade shade;
     public readonly Sight Sight;
 
     public Cast(Node3D parent)
@@ -19,10 +20,11 @@ internal sealed class Cast
         ((MeshInstance3D)ball.FindChildren("*", "MeshInstance3D", true, false)[0]).MaterialOverride = Shaders.Material("ball");
         parent.AddChild(ball);
         // The team-mate a pass would go to.
-        target = Athlete.Ring(parent, "e0ffec", .39f);
+        target = Athlete.Ring(parent, Palette.Ice, .39f);
         target.Scale = new Vector3(.8f, .42f, .8f);
         // Where a cross from a set piece comes down.
-        mark = Athlete.Ring(parent, "ffd21f", 1.1f, .24f);
+        mark = Athlete.Ring(parent, Palette.Yellow, 1.1f, .24f);
+        shade = new Shade(parent);
         Sight = new Sight(parent);
     }
 
@@ -37,7 +39,7 @@ internal sealed class Cast
     public void Dress(Fixture fixture)
     {
         shirts.Print(fixture);
-        for (int i = 0; i < People.Length; i++) People[i].Kit(i < 22 ? fixture.Club(i / 11) : null, shirts.Texture);
+        for (int i = 0; i < People.Length; i++) People[i].Kit(i < 22 ? fixture.Club(i / 11) : null, i < 22 && i % 11 == 0 ? fixture.Keeper(i / 11) : null, shirts.Texture);
     }
 
     // The recorded match between two pictures. marks: the marker under each player, see Athlete.Render. slips: how far each is shown from his
@@ -58,6 +60,7 @@ internal sealed class Cast
         var spin = a.Ball.H <= MathGame.R + .01f ? Vector3.Up.Cross(velocity) / MathGame.R
             : Vector3.Up.Cross(velocity.Normalized()) * a.Ball.Top + Vector3.Up * a.Ball.Spin;
         if (dt > 0 && spin.LengthSquared() > .001f) ball.Rotate(spin.Normalized(), spin.Length() * dt * rate);
+        shade.Cast(People, ball.Position);
         target.Visible = receiver >= 0;
         if (receiver >= 0) target.Position = People[receiver].Position + Vector3.Up * .05f;
     }
@@ -81,6 +84,7 @@ internal sealed class Cast
     {
         for (int i = 0; i < People.Length; i++) People[i].Render(pose(i), time, 0, People);
         ball.Position = ballAt;
+        shade.Cast(People, ballAt);
         target.Visible = mark.Visible = false;
         Sight.Hide();
     }

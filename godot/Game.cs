@@ -65,7 +65,8 @@ public partial class Game : Node3D
                 settings.Remember(fixture);
                 Prepare();
             },
-            Applied = Apply
+            Applied = Apply,
+            Sound = audio.Click
         };
         settings.Load();
         if (!Settings.Tested) settings.Recall(fixture);
@@ -114,6 +115,7 @@ public partial class Game : Node3D
         director.Seat = fixture.Seat;
         commentary.Load(known, fixture);
         hud.Load(match, known, fixture, director, tape, pads);
+        menu.Load(fixture, known);
         audio.Load(match, known, fixture);
         shown = (-1, -1);
     }
@@ -161,7 +163,7 @@ public partial class Game : Node3D
         hud.IntroTime = next == Stage.Intro ? 0 : -1;
         if (next == Stage.Intro) commentary.Welcome();
         if (next == Stage.Menu) menu.Open(page);
-        else if (next == Stage.Paused) menu.Open(Menu.Page.Pause, () => $"{known.Teams[0].Goals} - {known.Teams[1].Goals}");
+        else if (next == Stage.Paused) menu.Open(Menu.Page.Pause);
         else if (next == Stage.Result) menu.Finish(known.Teams[playing.Seat].Goals - known.Teams[1 - playing.Seat].Goals);
         else menu.Open(Menu.Page.None);
     }
@@ -173,7 +175,7 @@ public partial class Game : Node3D
         var pad = e is InputEventJoypadButton b ? b.ButtonIndex : JoyButton.Invalid;
         if (key == Key.F11 || key == Key.Enter && e is InputEventKey { AltPressed: true })
         {
-            settings.Full = !settings.Full;
+            settings.Full.Turn(1);
             settings.Save();
             Apply();
             return;
@@ -212,7 +214,7 @@ public partial class Game : Node3D
     internal void Pause(string notice = "")
     {
         Enter(Stage.Paused);
-        menu.Open(Menu.Page.Pause, null, notice);
+        menu.Open(Menu.Page.Pause, notice);
     }
 
     // Something in the game went wrong. Its log has the details, and the player gets back to the menu instead of a picture that stands still.
@@ -223,7 +225,7 @@ public partial class Game : Node3D
         {
             if (++failures > 3) throw new InvalidOperationException("It keeps failing", error);
             Quit();
-            menu.Open(Menu.Page.Setup, null, "Something went wrong and the match had to end. The log file, in the settings, has the details.");
+            menu.Open(Menu.Page.Setup, "Something went wrong and the match had to end. The log file, in the settings, has the details.");
         }
         catch (Exception)
         {
@@ -341,7 +343,7 @@ public partial class Game : Node3D
         }
         audio.Update(delta, commentary.Speaking, stage is Stage.Live or Stage.Intro && match.State is not (Phase.Goal or Phase.Interval));
         commentary.Update(stage == Stage.Paused);
-        menu.Refresh();
+        menu.Refresh(dt);
         if (stage != Stage.Paused || match != known)
         {
             StageTime += delta;

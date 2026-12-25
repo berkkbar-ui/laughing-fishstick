@@ -90,12 +90,12 @@ internal sealed partial class Scenarios
     {
         GD.Print("Cameras");
         var (settings, director, camera) = (Game.settings, Game.director, Game.GetViewport().GetCamera3D());
-        var before = settings.All.Item7;
+        var before = (settings.Camera.Value, settings.Height.Value, settings.Zoom.Value);
         var size = Game.GetViewport().GetVisibleRect().Size;
         for (int view = 0; view < BroadcastCamera.Names.Length; view++)
             foreach (var (height, zoom) in new[] { (0, 0), (5, 5), (10, 10) })
             {
-                (settings.Camera, settings.Height, settings.Zoom) = (view, height, zoom);
+                (settings.Camera.Value, settings.Height.Value, settings.Zoom.Value) = (view, height, zoom);
                 Game.Apply();
                 Game.Prepare(3);
                 Game.Enter(Game.Stage.Live);
@@ -123,7 +123,7 @@ internal sealed partial class Scenarios
                 GD.Print($"  {BroadcastCamera.Names[view]}, height {height}, zoom {zoom}: a man is {100 * tall / frames:F1} % of the picture, ball lost in {lost} of {frames} pictures, stick wrong in {wrong}");
                 Check(lost == 0 && wrong == 0, $"{BroadcastCamera.Names[view]}, height {height}, zoom {zoom}: follows the ball, and the stick matches the picture");
             }
-        (settings.Camera, settings.Height, settings.Zoom) = before;
+        (settings.Camera.Value, settings.Height.Value, settings.Zoom.Value) = before;
         Game.Apply();
         Game.Enter(Game.Stage.Menu);
     }

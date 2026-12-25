@@ -4,7 +4,7 @@ using System;
 
 internal sealed class StadiumAudio
 {
-    private readonly AudioStreamPlayer crowd, terrace, boot, whistle, metal, net, tackle, clap, blast;
+    private readonly AudioStreamPlayer crowd, terrace, boot, whistle, metal, net, tackle, clap, blast, step, choice;
     // Whether a power shot can be heard.
     public bool Thumps => blast.Playing;
     public readonly Crowd Stands;
@@ -33,6 +33,8 @@ internal sealed class StadiumAudio
         whistle = Voice(parent, .47, 1880, -18);
         boot = Voice(parent, .17, 98, -10);
         blast = Voice(parent, .42, 62, -4);
+        step = Voice(parent, .06, 1175, -24);
+        choice = Voice(parent, .16, 784, -20);
         crowd.Play();
         Stands = new(parent);
     }
@@ -56,6 +58,9 @@ internal sealed class StadiumAudio
                 // A deep thump that sinks, and the crack of leather on top of it.
                 62 => 1.5 * Math.Sin(2 * Math.PI * (44 * t + 1.6 * (1 - Math.Exp(-22 * t)))) * Math.Exp(-9 * t) * Math.Min(1, t * 400)
                     + (3.2 * filtered + .35 * Math.Sin(1900 * t)) * Math.Exp(-55 * t),
+                // The menus: a dry tick, and a soft note with its fifth.
+                1175 => Math.Sin(2 * Math.PI * hz * t) * Math.Exp(-90 * t) * Math.Min(1, t * 900),
+                784 => (.6 * Math.Sin(2 * Math.PI * hz * t) + .4 * Math.Sin(3 * Math.PI * hz * t)) * Math.Exp(-26 * t) * Math.Min(1, t * 600),
                 98 => (.65 * Math.Sin(2 * Math.PI * (hz + 45 * Math.Exp(-40 * t)) * t) + filtered) * envelope,
                 _ => Math.Sin(2 * Math.PI * hz * t + 3 * Math.Sin(84 * t)) * envelope
             };
@@ -72,6 +77,14 @@ internal sealed class StadiumAudio
         var voice = new AudioStreamPlayer { Stream = stream, VolumeDb = volume, MaxPolyphony = 3 };
         parent.AddChild(voice);
         return voice;
+    }
+
+    // The cursor of a menu has moved, or something was chosen.
+    public void Click(bool chosen)
+    {
+        var voice = chosen ? choice : step;
+        voice.VolumeDb = Gain(Effects) - (chosen ? 18 : 22);
+        voice.Play();
     }
 
     // Follow a new match. known: the same match as far as it is certain, for what the crowd and the referee make of it.

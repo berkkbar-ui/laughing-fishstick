@@ -1,6 +1,7 @@
 using Godot;
 using FootballSim;
 using System;
+using System.Linq;
 
 // A club's colours. The index in All is also its number in Squads.txt, which holds its name and players, and the number of its
 // kit sheet (tools/blender/textures.py). All clubs and names are invented.
@@ -13,7 +14,7 @@ internal sealed record Club(string Short, Color Shirt, Color Shorts, Color Secon
         new("UNI", new("f2c01d"), new("14171d"), new("14171d"), new("14171d"), new("10141c")),
         new("ROV", new("5b2a8c"), new("f1ecf7"), new("f1ecf7"), new("2b1147"), new("fbfbf6"))
     ];
-    // The change colours of the visitors when both sides play with the same club.
+    // The change colours of the visitors, for matches in which somebody could take the two teams for one.
     private static readonly Club[] Changes =
     [
         All[0] with { Shirt = new("eef1f5"), Shorts = new("eef1f5"), Second = new("4a83d8"), Print = new("0d2149") },
@@ -22,10 +23,33 @@ internal sealed record Club(string Short, Color Shirt, Color Shorts, Color Secon
         All[3] with { Shirt = new("f1ecf7"), Shorts = new("5b2a8c"), Second = new("5b2a8c"), Print = new("2b1147") }
     ];
     public const int KeeperSheet = 4;
-    public static Color KeeperShirt(int team) => new(team == 0 ? "19c98f" : "f07ab4");
     public int Index => Array.FindIndex(All, c => c.Short == Short);
     public string Name => Squads.Clubs[Index].Name;
     public Club Change => Changes[Index];
+
+    // What a goalkeeper can wear, and what each side wears against each other one: whether the visitors change, and both keepers' colours.
+    private static readonly Color[] KeeperShirts = [new("2fd0a0"), new("f59ac0"), new("f58220"), new("35b8e0"), new("b4dc3c"), new("0e8f86"), new("ff6f61"), new("9b6be0"), new("f7ee5a"), new("8c3b2a")];
+    public static readonly Color Official = new("1c1f25");
+    public const float Alike = .15f;
+    private static readonly (bool Change, Color Home, Color Away)[,] Strips = Choose();
+    public static (bool Change, Color Home, Color Away) Strip(int home, int away) => Strips[home, away];
+
+    private static (bool, Color, Color)[,] Choose()
+    {
+        var result = new (bool, Color, Color)[All.Length, All.Length];
+        var grass = new Color("60903e");
+        for (int h = 0; h < All.Length; h++)
+            for (int a = 0; a < All.Length; a++)
+            {
+                bool change = h == a || Palette.Apart(All[h].Shirt, All[a].Shirt) < Alike;
+                Color home = All[h].Shirt, away = (change ? Changes[a] : All[a]).Shirt;
+                // As far as possible from everybody else on the pitch, and a little less strictly from the grass and from the keeper at the other end.
+                float Clear(Color c) => Mathf.Min(Mathf.Min(Palette.Apart(c, home), Palette.Apart(c, away)), Mathf.Min(Palette.Apart(c, Official), Palette.Apart(c, grass) * 1.3f));
+                var first = KeeperShirts.MaxBy(Clear);
+                result[h, a] = (change, first, KeeperShirts.MaxBy(c => Mathf.Min(Clear(c), Palette.Apart(c, first) * 1.4f)));
+            }
+        return result;
+    }
 }
 
 // What the two sides agree on before a match.
@@ -42,7 +66,9 @@ internal sealed class Fixture
     // The level that would make for a closer match after one that was won or lost by so many goals, or null when this one fits.
     public int? Fitting(int margin) => TwoPlayers ? null : margin >= 2 && Level < Levels.Length - 1 ? Level + 1 : margin <= -2 && Level > 0 ? Level - 1 : null;
 
-    public Club Club(int team) => team == 1 && Teams[0].Club == Teams[1].Club ? global::Club.All[Teams[1].Club].Change : global::Club.All[Teams[team].Club];
+    // What a side wears. The visitors change when their shirts could be taken for the others, also by somebody who does not see every colour.
+    public Club Club(int team) => global::Club.All[Teams[team].Club] is var club && team == 1 && global::Club.Strip(Teams[0].Club, Teams[1].Club).Change ? club.Change : club;
+    public Color Keeper(int team) => global::Club.Strip(Teams[0].Club, Teams[1].Club) is var strip && team == 0 ? strip.Home : strip.Away;
     // Whether somebody at this machine plays this side.
     public bool Ours(int team) => team == Seat || TwoPlayers;
     // Players by their id in the match, 0 to 21.

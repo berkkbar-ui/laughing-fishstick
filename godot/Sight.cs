@@ -66,8 +66,9 @@ internal sealed class Sight
         marker.Rotation = new Vector3(0, end > 0 ? -Mathf.Pi / 2 : Mathf.Pi / 2, 0);
         paint.SetShaderParameter("half_size", half);
         paint.SetShaderParameter("spread", new Vector2(spread.X, spread.Y));
-        // Red once the middle of it misses the goal.
-        paint.SetShaderParameter("tint", ball.InMouth ? new Color("ffd21f") : new Color("ff4a3d"));
+        // Another colour, and crossed out, once the middle of it misses the goal.
+        paint.SetShaderParameter("tint", ball.InMouth ? Palette.Yellow : Palette.Warning);
+        paint.SetShaderParameter("missed", ball.InMouth ? 0 : 1);
         marker.Visible = true;
     }
 }

@@ -15,6 +15,7 @@ import crowd
 import footballer
 import human
 import rig
+import textures
 
 OUT = Path(__file__).resolve().parents[2] / "godot" / "textures"
 SIZE, FRAMES = 2048, 56
@@ -189,6 +190,12 @@ def compose(path):
         grown = np.where(mass > .02, soft / np.maximum(mass, .02), .5)
         fill, weight = np.where(weight > .5, fill, grown * (mass > .02)), np.where(weight > .5, weight, (mass > .02) * 1.)
     value = np.where(weight > .5, fill, .5)
+    # Where the cloth is caught between the arm and the shoulder it trembles instead of folding. There only its broad shape is kept.
+    broad = np.stack([textures.soft(value[..., c], 9) for c in range(3)], -1)
+    rough = textures.soft(np.abs(value[..., :2] - np.stack([textures.soft(value[..., c], 4) for c in range(2)], -1)).sum(-1), 16)
+    calm = np.clip((rough - .045) / .05, 0, 1)[..., None]
+    print("calmed", (calm > .5).mean().round(4), "of the sheet", flush=True)
+    value = value * (1 - calm) + broad * calm
     suit = human.PACK / "clothes" / "male_casualsuit06"
     seams = np.asarray(Image.open(suit / "male_casualsuit06_normal.png").convert("RGB").resize((SIZE, SIZE), Image.LANCZOS), float) / 255
     shade = np.asarray(Image.open(suit / "male_casualsuit06_ao.png").convert("L").resize((SIZE, SIZE), Image.LANCZOS), float) / 255

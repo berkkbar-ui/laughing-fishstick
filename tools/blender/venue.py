@@ -224,16 +224,30 @@ def at(i, d, z=None):
     return p if z is None else (*p, z)
 
 
-def sweep(m, d0, z0, d1, z1, slot, flip=False, first=0, last=COUNT):
+# The players' tunnel: its place in the middle of the stand opposite the main camera, half the width of the portal and of the way through it,
+# the height of the way and of the portal, and how far it goes in.
+TUNNEL = min(range(COUNT), key=lambda i: math.dist(at(i, 0), (0, FRONT_Y)))
+PORTAL, WAY, HEAD, LINTEL, DEEP = 3.4, 2.5, 2.65, 4.0, 11.0
+
+
+def spans(i, open_way):
+    """The parts of the bay between stations i and i + 1 that are there, from 0 to 1: all of it, or up to the players' tunnel."""
+    if not open_way or i not in (TUNNEL - 1, TUNNEL):
+        return 0, 1
+    cut = PORTAL / math.dist(at(i, 0), at(i + 1, 0))
+    return (0, 1 - cut) if i == TUNNEL - 1 else (cut, 1)
+
+
+def sweep(m, d0, z0, d1, z1, slot, flip=False, open_way=False):
     """A band of the bowl from (d0, z0) to (d1, z1). Seen from the pitch side or from above unless flipped."""
     slope = math.hypot(d1 - d0, z1 - z0)
     along = 0
-    for i in range(first, last):
-        a, b = at(i, d0, z0), at(i + 1, d0, z0)
+    for i in range(COUNT):
+        s, t = spans(i, open_way)
+        a, b, c, e = (np.array(at(k, d, z)) for k, d, z in ((i, d0, z0), (i + 1, d0, z0), (i + 1, d1, z1), (i, d1, z1)))
         step = math.dist(a, b)
-        c, e = at(i + 1, d1, z1), at(i, d1, z1)
-        uv = [(along, z0 + d0), (along + step, z0 + d0), (along + step, z0 + d0 + slope), (along, z0 + d0 + slope)]
-        q = [a, b, c, e]
+        q = [a + (b - a) * s, a + (b - a) * t, e + (c - e) * t, e + (c - e) * s]
+        uv = [(along + step * k, z0 + d0 + slope * v) for k, v in ((s, 0), (t, 0), (t, 1), (s, 1))]
         m.face(q[::-1] if not flip else q, slot, uv[::-1] if not flip else uv)
         along += step
 
@@ -253,8 +267,7 @@ def tier_top(tier):
 
 # Openings in the seating: the players' tunnel, and the stair mouths of the upper tier. (tier, station, half width, first row, last row)
 def mouths():
-    tunnel = min(range(COUNT), key=lambda i: math.dist(at(i, 0), (0, FRONT_Y)))
-    out = [("lower", tunnel, 3.4, 0, 6)]
+    out = [("lower", TUNNEL, PORTAL, 0, 6)]
     aisles = [i for i in range(COUNT) if STATIONS[i][4]]
     out += [("upper", i, 1.5, 5, 9) for i in aisles[1::2]]
     return out
@@ -265,9 +278,10 @@ def tiers(m):
     for name, tier in (("lower", LOWER), ("upper", UPPER)):
         last = None
         for i, d, z in rows(tier):
+            way = name == "lower" and i <= 6
             if last is not None:
-                sweep(m, d, last, d, z, "Concrete")
-            sweep(m, d, z, d + tier["depth"], z, "Concrete")
+                sweep(m, d, last, d, z, "Concrete", open_way=way)
+            sweep(m, d, z, d + tier["depth"], z, "Concrete", open_way=way)
             last = z
             # Two half steps per row in each aisle.
             following = z + tier["rise"][0] + (tier["rise"][1] - tier["rise"][0]) * i / (tier["rows"] - 1)
@@ -276,35 +290,71 @@ def tiers(m):
                     x, y = at(k, d + tier["depth"] * .75)
                     h = (following - z) / 2
                     m.box((x, y, z + h / 2), (AISLE - .1, tier["depth"] * .5, h), "Stair", (-s[3], s[2]), skip="zYxX")
-    for name, k, half, first, final in gaps:
-        tier = LOWER if name == "lower" else UPPER
-        table = {i: (d, z) for i, d, z in rows(tier)}
+    for name, k, half, first, final in gaps[1:]:
+        table = {i: (d, z) for i, d, z in rows(UPPER)}
         cx, cy, nx, ny, _ = STATIONS[k]
         d0, z0 = table[first]
         d1, z1 = table[final]
-        top = z0 + (3.0 if name == "lower" else 2.45)
+        top = z0 + 2.45
         across = (-ny, nx)
         middle = at(k, (d0 + d1) / 2 + .1)
-        base = 0 if name == "lower" else z0
         depth = d1 - d0 + .6
-        # A concrete portal with a dark way in.
+        # A concrete portal, and the light of the concourse behind it.
         for side in (-1, 1):
-            m.box((middle[0] + across[0] * side * half, middle[1] + across[1] * side * half, (base + top + .5) / 2), (.25, depth, top + .5 - base), "Wall", across)
+            m.box((middle[0] + across[0] * side * half, middle[1] + across[1] * side * half, (z0 + top + .5) / 2), (.25, depth, top + .5 - z0), "Wall", across)
         m.box((*middle, top + .1), (half * 2, depth, .2), "Wall", across)
         front = at(k, d0 + .35)
-        m.box((*front, (base + top) / 2), (half * 2, .02, top - base), "Dark", across, skip="zZxX")
+        m.box((*front, (z0 + top) / 2), (half * 2, .02, top - z0), "Mouth", across, skip="zZxX")
+
+
+def tunnel(m):
+    """The way from the dressing rooms: a portal in the stand with a lit board over it, a passage with lamps in its ceiling and doors at its
+    end, and a clear canopy out to the pitch."""
+    front, inner = FRONT_Y - .3, FRONT_Y + 5.4
+    middle, depth = (front + inner) / 2, inner - front
+    for s in (-1, 1):
+        m.box((s * (PORTAL + WAY) / 2, middle, LINTEL / 2), (PORTAL - WAY, depth, LINTEL), "Cladding")
+        # Walls of the passage, with a pale band at the height of a hand.
+        x, end = s * WAY, FRONT_Y + DEEP
+        for low, high, slot in ((0, 1.0, "Cladding"), (1.0, 1.12, "Roof"), (1.12, HEAD, "Wall")):
+            wall = [(x, inner, low), (x, end, low), (x, end, high), (x, inner, high)]
+            m.face(wall if s > 0 else wall[::-1], slot)
+        # Lamps along the ceiling.
+        x = s * 1.1
+        m.face([(x - .14, front + .5, HEAD - .02), (x - .14, end - .4, HEAD - .02), (x + .14, end - .4, HEAD - .02), (x + .14, front + .5, HEAD - .02)], "Lamp")
+        # Double doors.
+        m.box((s * .82, end - .05, 1.08), (1.56, .06, 2.16), "Cladding")
+        m.box((s * .82, end - .09, 1.45), (.5, .04, .9), "Mouth")
+        m.box((s * .16, end - .12, 1.05), (.05, .05, .5), "Steel")
+    m.box((0, middle, (HEAD + LINTEL) / 2), (WAY * 2, depth, LINTEL - HEAD), "Cladding")
+    m.face([(-WAY, inner, HEAD), (-WAY, FRONT_Y + DEEP, HEAD), (WAY, FRONT_Y + DEEP, HEAD), (WAY, inner, HEAD)], "Wall")
+    m.face([(-WAY, FRONT_Y + DEEP, 0), (-WAY, FRONT_Y + DEEP, HEAD), (WAY, FRONT_Y + DEEP, HEAD), (WAY, FRONT_Y + DEEP, 0)][::-1], "Wall")
+    m.face([(-WAY, front, .01), (WAY, front, .01), (WAY, FRONT_Y + DEEP, .01), (-WAY, FRONT_Y + DEEP, .01)], "Track")
+    m.face([(-PORTAL, front - .03, HEAD + .3), (PORTAL, front - .03, HEAD + .3), (PORTAL, front - .03, LINTEL - .06), (-PORTAL, front - .03, LINTEL - .06)], "Boards",
+           [(0, 0), (PORTAL * 2, 0), (PORTAL * 2, 1), (0, 1)])
+    # The canopy: hoops and a clear skin.
+    bend = [math.pi * k / 12 for k in range(13)]
+    arch = [(-2.3, 0)] + [(-2.3 * abs(math.cos(a)) ** .6 * math.copysign(1, math.cos(a)), 1.55 + .95 * math.sin(a) ** .8) for a in bend] + [(2.3, 0)]
+    hoops = np.linspace(front - .1, front - 3.0, 4)
+    for (x0, z0), (x1, z1) in zip(arch, arch[1:]):
+        m.face([(x0, hoops[0], z0), (x0, hoops[-1], z0), (x1, hoops[-1], z1), (x1, hoops[0], z1)], "Shelter")
+        for y in hoops:
+            m.tube((x0, y, z0), (x1, y, z1), .024, "Truss", 6)
 
 
 def bowl(m):
     tiers(m)
+    tunnel(m)
     low_d, low_z = tier_top(LOWER)
     up_d, up_z = tier_top(UPPER)
     # Front wall and its rail.
-    sweep(m, -.18, 0, -.18, LOWER["z"], "Wall")
-    sweep(m, -.18, LOWER["z"], 0, LOWER["z"], "Wall")
+    sweep(m, -.18, 0, -.18, LOWER["z"], "Wall", open_way=True)
+    sweep(m, -.18, LOWER["z"], 0, LOWER["z"], "Wall", open_way=True)
     for z in (.45, .9):
         for i in range(COUNT):
-            m.tube(at(i, -.09, LOWER["z"] + z), at(i + 1, -.09, LOWER["z"] + z), .022, "Steel", 4)
+            a, b = (np.array(at(k, -.09, LOWER["z"] + z)) for k in (i, i + 1))
+            s, t = spans(i, True)
+            m.tube(a + (b - a) * s, a + (b - a) * t, .022, "Steel", 4)
     # Behind the lower tier: a walkway and a storey of glazed boxes under the upper tier.
     sweep(m, low_d, low_z, low_d + 1.4, low_z, "Concrete")
     glass = low_d + 1.4
