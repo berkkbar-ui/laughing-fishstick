@@ -1,0 +1,68 @@
+name: Epic
+# Two players on two machines meet at Epic Online Services. Start it by hand. No secret is ever printed, and Epic's SDK stays on the
+# runner: it must not end up in an artifact or a cache that others can read.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ready:
+    name: Secrets and SDK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: All six secrets exist and are not empty
+        run: |
+          bad=0
+          for name in EOS_PRODUCT_ID EOS_SANDBOX_ID EOS_DEPLOYMENT_ID EOS_CLIENT_ID EOS_CLIENT_SECRET EOS_SDK_TOKEN; do
+            if [ -n "${!name}" ]; then echo "PASS $name is set"; else echo "FAIL $name is missing or empty"; bad=1; fi
+          done
+          exit $bad
+        env:
+          EOS_PRODUCT_ID: ${{ secrets.EOS_PRODUCT_ID }}
+          EOS_SANDBOX_ID: ${{ secrets.EOS_SANDBOX_ID }}
+          EOS_DEPLOYMENT_ID: ${{ secrets.EOS_DEPLOYMENT_ID }}
+          EOS_CLIENT_ID: ${{ secrets.EOS_CLIENT_ID }}
+          EOS_CLIENT_SECRET: ${{ secrets.EOS_CLIENT_SECRET }}
+          EOS_SDK_TOKEN: ${{ secrets.EOS_SDK_TOKEN }}
+      - uses: actions/checkout@v7
+        if: always()
+      - name: The token downloads the C# SDK with the files of all three systems
+        if: always()
+        run: |
+          python3 tools/sdk.py
+          for file in Bin/EOSSDK-Win64-Shipping.dll Bin/libEOSSDK-Mac-Shipping.dylib Bin/libEOSSDK-Linux-Shipping.so Source/Generated/Platform/PlatformInterface.cs; do
+            test -s "build/eos/SDK/$file" && echo "PASS $file"
+          done
+        env:
+          EOS_SDK_TOKEN: ${{ secrets.EOS_SDK_TOKEN }}
+
+  meet:
+    name: ${{ matrix.role }} on ${{ matrix.os }}
+    needs: ready
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { role: host, os: ubuntu-24.04 }
+          - { role: guest, os: windows-2025 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+      - run: python3 tools/sdk.py
+        shell: bash
+        env:
+          EOS_SDK_TOKEN: ${{ secrets.EOS_SDK_TOKEN }}
+      - run: dotnet build tools/Online -c Release
+      - name: Sign in, share a lobby, send each other data
+        run: dotnet run -c Release --no-build --project tools/Online -- check ${{ matrix.role }} ${{ github.run_id }}-${{ github.run_attempt }}
+        env:
+          EOS_PRODUCT_ID: ${{ secrets.EOS_PRODUCT_ID }}
+          EOS_SANDBOX_ID: ${{ secrets.EOS_SANDBOX_ID }}
+          EOS_DEPLOYMENT_ID: ${{ secrets.EOS_DEPLOYMENT_ID }}
+          EOS_CLIENT_ID: ${{ secrets.EOS_CLIENT_ID }}
+          EOS_CLIENT_SECRET: ${{ secrets.EOS_CLIENT_SECRET }}
