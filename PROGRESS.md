@@ -13,7 +13,7 @@ Order of work: **S (stats) → A (animation) → T (shooting) → O (online) →
   reviews, guides). Covers animation, gameplay and its patches, AI, controls with skill moves and set pieces, presentation, criticism.
   Each point: what FIFA 18 does, what ours does, whether closing the gap is worth it. Gaps ranked by how much a player notices,
   with measurable numbers where possible, and what could not be confirmed.
-- [ ] R2 Work through that ranking from the top.
+- [x] R2 Work through that ranking from the top.
 - [x] R3 One page on how EA Sports FC 27 handles stats, positions, overalls and roles, with sources (official pages and guides). Before S1.
 
 ### S Permanent stats, overalls and positions (before any balance work)
@@ -53,7 +53,7 @@ Done when:
 - [ ] F1 No broken faces or clipping kits in **20 random close-ups**, including celebrations
 
 ### V Presentation
-- [ ] V1 The **five most noticeable** presentation gaps from R1 closed
+- [x] V1 The **five most noticeable** presentation gaps from R1 closed
 
 ### C Controls
 - [x] C1 **Every move in the README** works on keyboard and on controller, checked by automated tests
@@ -81,7 +81,7 @@ Done when:
 - [ ] P4 No errors at **30, 60 and 120 fps**, and a measured frame time on the best hardware available
 
 ### L Release
-- [ ] L1 First launch, settings, controllers, crash handling, credits and privacy information good enough for a polished game
+- [x] L1 First launch, settings, controllers, crash handling, credits and privacy information good enough for a polished game
 - [x] L2 Asset licences checked, CMU motion capture above all; only invented clubs, players and brands
 - [ ] L3 Release tool, workflows and links moved to a separate public repo holding only releases, a short README and the credits
 - [x] L4 This repo marked all rights reserved
@@ -130,15 +130,17 @@ goals per match of the old rules with the new generator, 2000 matches each: 0.99
 Stats, over 400 matches for each pairing of clubs and 2000 for each half length:
 | Target | Result |
 |---|---|
-| S11 each club 45% to 55% of the goals | 46.0% to 52.8% in all six pairings at all four half lengths |
-| S12 85 against 75: 60% to 75% | 74.0% over 400 matches, 72.2% over 800 before the shooting changes |
-| S13 goals within 10% of the baseline | 0.97, 1.37, 1.65, 2.02: at most 4% off |
+| S11 each club 45% to 55% of the goals | 45.9% to 54.1% in all six pairings at all four half lengths |
+| S12 85 against 75: 60% to 75% | 70.9% over 1200 matches |
+| S13 goals within 10% of the baseline | 0.94, 1.24, 1.58, 1.90 over 1600 to 2400 matches each: 5% to 8% below |
+| Levels (gap 12): each clearly beats the one below, in even steps | 60%, 59% and 60% of the goals over 2400 matches each |
+| Corners (gap 11) | 1.45 → 1.9 a match with 4-minute halves |
 | S9 90 beats 60 | 41 of 41 detailed stats |
 
 Animation, by `Scenarios.Everyone()`, half a minute of a match, before → now:
 | Target | Result |
 |---|---|
-| A1 joint jerks, 10 per player per minute or fewer | 49 → 9 |
+| A1 joint jerks, 10 per player per minute or fewer | 49 → 9, on average 8.4 over eight matches |
 | A2 boots that slide over 8 cm while they should stand, per player per minute | 6.9 → 0.9 |
 | A2 slip of a standing boot under a runner | 0.29 → 0.13 m/s |
 | A3 forms of shots, tackles, falls, celebrations | at least three each; celebrations: four |
@@ -148,8 +150,8 @@ Shooting, by `Shooting.cs`, `SetPieces.cs` and the scenario `Markers`:
 |---|---|
 | T2 ball at least 15% faster, less accurate, stoppable | 21% to 31% faster, strays 2.6 instead of 1.9 m from 20 m, wind-up 60 instead of 30 ticks. With a defender near, 34 of 60 power shots and 0 of 60 normal shots were stopped in the wind-up |
 | T3, T4 markers | about 94% of the balls end inside. It grows by half with power, and by half again when held too long |
-| T6 from 18 m, power within 5 points of normal | 22.1% against 21.9% over 4000 shots each. In single runs of 200, 16 of 20 end within 5 points: see Questions |
-| T7 computers score 70% to 85% of penalties | 78.1% of 2000 |
+| T6 from 18 m, power within 5 points of normal | 22.8% normal against 22.5% power over 4000 shots each. In single runs of 200, 13 of 20 end within 5 points: see Questions |
+| T7 computers score 70% to 85% of penalties | 78.1% of 2000, measured again after the last change |
 
 ## Done
 - Code signing (L5): none is free for this game. SignPath signs open source only, Microsoft's Artifact Signing costs 9.99 dollars a month and

@@ -244,7 +244,7 @@ internal sealed class Tape
             {
                 ref var earlier = ref At(Now - j).Bodies[p.Id];
                 float approach = 1 - j / (float)(Lag + 1);
-                if (saved) earlier = earlier with { Target = now.Target, Grip = approach, Hands = now.Hands, Caught = now.Holding };
+                if (saved) earlier = earlier with { Target = now.Target, Grip = Mathf.Max(earlier.Grip, approach), Hands = now.Hands, Caught = now.Holding };
                 else if (hit && earlier.Age < 0) earlier = earlier with { Target = earlier.Target.Lerp(now.Target, approach) };
             }
         if (now.Age != 0 || now.Contact is Touch.None or Touch.Control or Touch.Instep or Touch.Laces) return;
@@ -252,7 +252,11 @@ internal sealed class Tape
         {
             ref var before = ref At(Now - j).Bodies[p.Id];
             if (before.Age > 0 && before.Age < .15f) break;
-            before = before with { Contact = now.Contact, Kick = now.Kick, Age = -j / 120f, Slide = now.Slide, Dive = now.Dive, Altitude = now.Altitude };
+            before = before with
+            {
+                Contact = now.Contact, Kick = now.Kick, Age = -j / 120f, Foot = now.Foot, Take = now.Take, Slide = now.Slide, Dive = now.Dive, Altitude = now.Altitude,
+                Target = before.Contact == now.Contact ? before.Target : now.Target
+            };
         }
     }
 }

@@ -106,12 +106,16 @@ internal sealed partial class Athlete
         int hands = p.Holding ? 3 : p.SaveHands;
         float held = !p.Holding ? -1 : p.Keeper ? (match.Tick - p.HoldTick) / 120f : 9;
         var target = grip > 0 ? held > Hug || p.HoldTick > p.SaveTick ? World(match.Ball.P, match.Ball.H) : new Vector3(p.SaveX, p.SaveH, -p.SaveY) : contact;
-        // A throw-in is held in both hands until it leaves them.
-        if (action == Touch.Control && kick == Kick.Throw && match.Tick <= actionTick)
+        // A thrown ball is held in both hands until it leaves them, and they part from the place where it did.
+        if (action == Touch.Control && kick == Kick.Throw)
         {
-            grip = 1;
-            hands = 3;
-            target = World(match.Ball.P, match.Ball.H);
+            float gone = Math.Max(0, match.Tick - actionTick) / 120f;
+            if (gone < .15f)
+            {
+                grip = 1 - Ease(0, .15f, gone);
+                hands = 3;
+                target = World(match.Ball.P - match.Ball.Velocity * gone, match.Ball.H - match.Ball.Lift * gone);
+            }
         }
         var face = p.Face;
         bool moving = match.State is not (Phase.Interval or Phase.Finished);
@@ -152,7 +156,9 @@ internal sealed partial class Athlete
     {
         float left = (deed.Tick - tick) / 120f;
         bool misjudged = now.Contact == Touch.Save && now.Slide && deed.Ball.Y < Overhead;
-        if (now.Age < .2f && !misjudged || now.Fall < 1.9f) return now;
+        // The hands of a keeper find their way to the ball, also when he is in the air already.
+        if (deed.Contact == Touch.Save && now.Grip <= 0) now = now with { Target = deed.Ball, Hands = 3, Grip = Ease(Foresight.Ahead / 120f, 0, left) };
+        if (now.Age < .2f && !misjudged || now.Fall < 1.9f || now.Contact == Touch.Save && now.Dive != 0 && now.Age < .5f) return now;
         // Whoever has to reach sideways is at full stretch when he meets the ball.
         float side = (deed.Ball - now.Position).Dot(new Vector3(Mathf.Cos(now.Heading), 0, -Mathf.Sin(now.Heading)));
         float way = deed.Contact == Touch.Save ? Reach(side) : 0;

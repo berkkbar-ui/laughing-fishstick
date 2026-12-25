@@ -4,7 +4,7 @@
 
 ### Match play
 - Controls follow the FC and FIFA series: finesse, power, low and chipped shots, driven and lofted through balls, pass and go, fake shots, feints, rolls, stepovers, drag backs and spins, contain, second-man press and calling out the keeper.
-- Halves last 3, 4, 5 or 6 minutes, with about 1.0, 1.3, 1.7 and 2.0 goals a match between two computer sides at Professional.
+- Halves last 3, 4, 5 or 6 minutes, with about 0.9, 1.2, 1.6 and 1.9 goals a match between two computer sides at Professional.
 - Players keep their stats from match to match. Each has 29 detailed stats, or 12 for a goalkeeper, a rating for each position, a role and up to two special strengths, and the four clubs play four kinds of football. They used to get random abilities at every kick-off.
 - Free kicks, corners and penalties have an aim, a run-up and a chosen flight. The wall jumps or creeps, a marker shows where a cross lands, and the taker can call a man short.
 - The D-pad sets the mentality and quick tactics: offside trap, team press, swapped wings, a centre-back forward, counter-attack, possession, high pressure and long ball. The computer uses them by score and minute.
@@ -34,7 +34,7 @@
 - New stadium, pitch, kits, ball, nets, crowd, light and sound.
 - Walk-out, line-ups, stadium flyover, replays from several angles, cards, set-piece cameras, half-time and full-time statistics.
 - A commentator speaks about goals, saves, misses, cards and the score, names the players on the ball and never says the same thing twice in a match. His voice is made by a computer.
-- The stands sing for their club, groan, jeer, applaud and roar, each at its own reason. Those near a scorer jump up and crowd towards him, and his team-mates reach him before the replays begin.
+- The stands sing for their club, groan, jeer, applaud and roar, each at its own reason. Those near a scorer jump up and crowd towards him, and his team-mates run to him from all sides and reach him before the replays begin.
 - Team-mates put their hands on each other's shoulders around the scorer instead of reaching through him.
 - Four cameras, television, close, high and behind the goal, each with its height and zoom.
 - Close-ups at fouls, offsides, missed chances and saves. Half-time and full time show the best moments again.

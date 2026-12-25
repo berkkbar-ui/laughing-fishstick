@@ -27,8 +27,10 @@ internal readonly record struct Deed(int Tick, Touch Contact, Vector3 Ball)
 // steers may do something else than hold his course: then nothing comes of it and the boot swings back.
 internal sealed class Foresight
 {
-    // Ticks looked ahead, and ticks from one look to the next.
-    private const int Ahead = 14, Every = 2;
+    // Ticks looked ahead.
+    public const int Ahead = 14;
+    // Ticks from one look to the next.
+    private const int Every = 2;
     private readonly Meeting[] next = new Meeting[22];
     private readonly Deed[] deeds = new Deed[22];
     private readonly System.Numerics.Vector2[] pace = new System.Numerics.Vector2[22];

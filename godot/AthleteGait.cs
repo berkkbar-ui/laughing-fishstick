@@ -12,6 +12,8 @@ internal sealed partial class Athlete
     private float brakeTime, braking;
     private MotionClip brake = Stop;
     private bool brakeLeft, brakes;
+    // How far he has gone over from standing to steps.
+    private float moving, movingRate;
 
     // What he does with his speed at the moment, from the match and not from the smoothed pose.
     private void ChangePace(BodyFrame p, float dt, bool jump)
@@ -103,7 +105,6 @@ internal sealed partial class Athlete
             pose.Blend(other, set);
         }
         bend = off = 0;
-        float moving = Ease(.12f, .95f, p.Speed);
         if (moving > 0)
         {
             float phase = p.Stride / Mathf.Tau, angle = Mathf.AngleDifference(heading, p.Course);

@@ -103,15 +103,13 @@ internal sealed class Commentary
                 break;
             case Moment.Save:
                 bool spot = before is Phase.Penalty or Phase.Shootout;
-                Say(spot ? Turn : Event, 0, 3, () => spot ? ["SpotSaved"] : [match.Players[e.Player].SaveCatch ? "SaveHeld" : "SaveParried", "Save"], spot ? "" : "Shout." + Name(e.Player));
+                Say(spot ? Turn : Event, 0, 4, () => spot && Left("SpotSaved") ? ["SpotSaved"] : [match.Players[e.Player].SaveCatch ? "SaveHeld" : "SaveParried", "Save"],
+                    spot ? "" : "Shout." + Name(e.Player));
                 break;
             case Moment.Miss:
-                if (before is Phase.Penalty or Phase.Shootout) Say(Turn, 0, 3, "SpotMissed");
-                else
-                {
-                    bool over = Math.Abs(match.Ball.P.Y) < 5.5f && match.Ball.H > 2.3f;
-                    Say(Event, .1f, 3, () => [over ? "Over" : "Wide"], "Name." + Name(e.Player));
-                }
+                bool over = Math.Abs(match.Ball.P.Y) < 5.5f && match.Ball.H > 2.3f;
+                if (before is Phase.Penalty or Phase.Shootout) Say(Turn, 0, 4, () => [Left("SpotMissed") ? "SpotMissed" : over ? "Over" : "Wide"]);
+                else Say(Event, .1f, 4, () => [over ? "Over" : "Wide"], "Name." + Name(e.Player));
                 break;
             case Moment.Foul:
                 Say(Aside, .5f, 2, "Foul");
@@ -226,6 +224,9 @@ internal sealed class Commentary
         if (line != null) sentence.Enqueue(line);
         if (sentence.Count > 0) Play(sentence.Dequeue());
     }
+
+    // Whether there is a line on this topic that has not been heard in this match.
+    private bool Left(string topic) => Script[topic].Any(clip => said.GetValueOrDefault(clip).Match != matches);
 
     // The line of these topics that has been heard least, and never one from this match.
     private Clip? Choose(string[] topics)

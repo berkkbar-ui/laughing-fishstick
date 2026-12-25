@@ -250,7 +250,7 @@ namespace FootballSim
             }
         }
 
-        // The scorer runs to the corner, where his team-mates close in around him. The others trudge back.
+        // The scorer runs towards the corner and slows down after two seconds, so that his team-mates can close in around him. The others trudge back.
         void Celebrate()
         {
             BallInNet();
@@ -265,13 +265,17 @@ namespace FootballSim
                 if (p.Grounded(Tick)) { Lie(p); continue; }
                 p.KickKind = Kick.None;
                 V to = p == hero ? corner
-                    : p.Team == scorers ? p.Keeper ? p.P : hero.P + Rotate(new V(1.15f, 0), p.Id * 1.9f)
+                    : p.Team == scorers ? p.Keeper ? p.P : hero.P + Unit(p.P - hero.P) * .9f
                     : new V((Slot(p).X - 18) * Direction(p.Team), Slot(p).Y);
+                bool glad = p.Team == scorers;
                 V gap = to - p.P;
                 float far = Len(gap);
-                bool glad = p.Team == scorers;
-                float hurry = p == hero ? far > 1 ? 1 : 0 : glad ? far < .8f ? 0 : 1 : age < 150 ? 0 : .3f;
-                p.Move(new Command { Move = far < .3f ? default : Unit(gap) * hurry, Sprint = glad && far > 3 }, hero.P);
+                // He runs around the others.
+                V way = Unit(gap);
+                foreach (var o in Players)
+                    if (o != p && o != hero && !o.SentOff) way += Unit(p.P - o.P) * (1.5f * Max(0, 1 - Dist(o.P, p.P) / 1.6f));
+                float hurry = p == hero ? far > 1 ? age < 240 ? 1 : .3f : 0 : glad ? Math.Clamp((far - .1f) / 2, 0, 1) : age < 150 ? 0 : .3f;
+                p.Move(new Command { Move = far < .3f && Len(way) < 1.2f ? default : Unit(way) * hurry, Sprint = glad && far > 3 }, hero.P);
             }
             Separate();
             if (--pause <= 0) Kickoff(conceding);

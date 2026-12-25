@@ -59,6 +59,8 @@ internal sealed partial class Athlete
     private readonly Vector3[] plain = new Vector3[2];    // the toes as the clip has them
     private float busy;       // weight of whole-body actions, which carry their own head movement
     private float stance;     // the same for the legs alone
+    // How little he leans, pushes and looks around because of an action, and how far he follows the ball with his head. Both without a jump.
+    private float given, givenRate, watch, watchRate;
     private Athlete? next;    // whoever is nearest to him, and how far away
     private float distance;
     private bool glad;
@@ -104,6 +106,13 @@ internal sealed partial class Athlete
         Emotion(p, time);
         Actions(p);
         Smooth(jump ? 0 : dt, jump);
+        float follow = p.Cheer >= 0 || p.Gloom >= 0 ? 0 : 1 - .85f * busy;
+        if (jump) (given, givenRate, watch, watchRate) = (busy, 0, follow, 0);
+        else
+        {
+            Spring(ref given, ref givenRate, busy, 24, dt);
+            Spring(ref watch, ref watchRate, follow, 20, dt);
+        }
         var promised = p.Due < Notice ? Promised(p) : Vector3.Zero;
         rig.Solve(pose);
         (plain[0], plain[1]) = (rig.Toe(0), rig.Toe(1));
@@ -137,9 +146,14 @@ internal sealed partial class Athlete
             Spring(ref nod, ref nodRate, p.Nod, 16, dt);
             brace = brace.Lerp(p.Brace, 1 - Mathf.Exp(-14 * dt));
             ready = Mathf.MoveToward(ready, set, 3.5f * dt);
-            travel = travel.Lerp(go, 1 - Mathf.Exp(-40 * dt));
+            // A knock changes his way at once, and his legs follow a little later.
+            travel = travel.Lerp(go, 1 - Mathf.Exp(-(p.Stumble < 0 ? 40 : Mathf.Lerp(14, 40, Ease(.05f, .4f, p.Stumble))) * dt));
         }
         float speed = travel.Length();
+        // He goes over to steps no faster than a leg can, but stands as soon as his speed is gone.
+        float step = Ease(.12f, .95f, speed);
+        if (jump || step <= moving) (moving, movingRate) = (step, 0);
+        else Spring(ref moving, ref movingRate, step, 20, dt);
         return p with { Lean = lean, Pitch = pitch, Gaze = gaze, Nod = nod, Brace = brace, Speed = speed, Course = speed > .05f ? Mathf.Atan2(travel.X, travel.Y) : p.Course };
     }
 
@@ -468,7 +482,7 @@ internal sealed partial class Athlete
     // Lean into turns, out of the feet: the angle whose tangent is the sideways acceleration over gravity, softened.
     private void LeanBody(BodyFrame p)
     {
-        float free = 1 - busy;
+        float free = 1 - given;
         // The clips of a bend and of the first steps lean by themselves.
         float roll = Mathf.Clamp(p.Lean, -.42f, .42f) * free * (1 - .5f * bend), pitch = Mathf.Clamp(p.Pitch, -.30f, .22f) * free * (1 - off);
         if (Mathf.Abs(roll) + Mathf.Abs(pitch) < .002f) return;
@@ -508,15 +522,15 @@ internal sealed partial class Athlete
     // Shoulder to shoulder: his weight goes into the opponent, wherever he is, and the arms keep him off.
     private void Shoulder(BodyFrame p)
     {
-        var press = p.Brace * (1 - busy);
+        var press = p.Brace * (1 - given);
         float w = press.Length();
         if (w < .02f) return;
         TipOver(press, .13f * w, .11f * w);
         for (int i = 0; i < 2; i++)
         {
             float side = i == 0 ? -1 : 1, beside = Mathf.Max(0, press.X * side), ahead = Mathf.Max(0, -press.Z), behind = Mathf.Max(0, press.Z);
-            // The elbow goes out against a man at his side or back, the hands up against one in front.
-            rig.Turn(Bone.Arm(i), new Quaternion(Vector3.Back, side * (.5f * beside + .45f * behind)) * new Quaternion(Vector3.Right, .5f * ahead - .3f * behind));
+            // The elbow goes out against a man at his side or back. Against one in front the hands go up, on either side of him.
+            rig.Turn(Bone.Arm(i), new Quaternion(Vector3.Back, side * (.5f * beside + .45f * behind + .4f * ahead)) * new Quaternion(Vector3.Right, .4f * ahead - .3f * behind));
             rig.Turn(Bone.Fore(i), new Quaternion(Vector3.Right, .5f * beside + .6f * ahead));
         }
     }
@@ -526,7 +540,7 @@ internal sealed partial class Athlete
     {
         float t = p.Stumble;
         if (t is < 0 or > .85f) return;
-        float far = (Window(0, .12f, .17f, .5f, t) - .22f * Window(.4f, .56f, .6f, .85f, t)) * (1 - .8f * busy);
+        float far = (Window(0, .12f, .17f, .5f, t) - .22f * Window(.4f, .56f, .6f, .85f, t)) * (1 - .8f * given);
         var way = p.Knock + Vector3.Forward * .5f * Ease(1, 5, p.Speed);
         if (way.LengthSquared() < .01f) return;
         TipOver(way, .24f * far, .26f * far);
@@ -562,7 +576,7 @@ internal sealed partial class Athlete
             Held = body.ToGlobal(ball);
         }
         int near = hands == 1 ? 0 : hands == 2 ? 1 : ball.X < rig.At[0].X ? 0 : 1;
-        if (!p.Holding || p.Keeper && p.Held < Hug)
+        if (p.Kick != Kick.Throw && (!p.Holding || p.Keeper && p.Held < Hug))
         {
             // Carry the body the part of the way that the arms cannot stretch.
             var d = ball - rig.At[Bone.Arm(near)];
@@ -759,14 +773,13 @@ internal sealed partial class Athlete
     // Eyes on the ball: turn the head from where the clip points it, as far as a neck goes.
     private void Look(BodyFrame p)
     {
-        float free = (1 - busy * .85f) * (p.Cheer >= 0 || p.Gloom >= 0 ? 0 : 1);
-        if (free <= .01f) return;
+        if (watch <= .01f) return;
         var forward = rig.Forward(Bone.Head);
         float yaw = Mathf.Atan2(-forward.X, -forward.Z), pitch = Mathf.Asin(Mathf.Clamp(forward.Y, -1, 1));
         float turn = Mathf.Clamp(Mathf.AngleDifference(yaw, p.Gaze), -1, 1), nod = Mathf.Clamp(p.Nod - pitch, -.6f, .7f);
         for (int k = 0; k < 2; k++)
         {
-            float share = (k == 0 ? .4f : .6f) * free;
+            float share = (k == 0 ? .4f : .6f) * watch;
             var axis = rig.G[Bone.Neck + k] * Vector3.Right;
             rig.Turn(Bone.Neck + k, new Quaternion(Vector3.Up, turn * share) * new Quaternion(axis.Normalized(), nod * share));
         }
