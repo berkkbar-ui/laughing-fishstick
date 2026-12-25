@@ -74,7 +74,7 @@ test.
 - Vibration (`Rumble.cs`) and sound from where it happens (`StadiumAudio.cs`, `Crowd.cs`) were never tried. The game can hang when it closes, seen often with `--stills`.
 
 ## To do
-- [ ] Research with sources in `docs/realism.md`, ranked; `docs/fifa18.md` checked
+- [x] Research with sources in `docs/realism.md`, ranked. `docs/fifa18.md` is gone: half of it rested on fan sites
 - [ ] The hang on closing
 - [ ] **Heads:** new base, twelve men, skin, eyes, hair, expressions, alive in the match and in a replay
 - [ ] **TV:** coaches, substitutes, crowd, replays that show the goal; a clip of one goal with all three replays; their cost on Medium and High
@@ -93,7 +93,7 @@ test.
 - **X4**: defenders need 0.30 s down to 0.18 s by level to see a kick, and misread some. Close to goal they guess instead. It changes match results on purpose: goals .94, 1.22,
   1.61 and 1.90 at 3 to 6 minutes a half (at most 8% under the baseline), clubs 45.1% to 50.3%, 85 against 75 72.7%, penalties 77%, fouls 1.34 instead of 1.47.
 - **T6**: 23.0% of normal and 20.9% of power shots from 18 m go in, over 4000 of each.
-- **Research**: FIFA 18 (`docs/fifa18.md`) and how FC 27 handles stats.
+- **Research**: how FC 27 handles stats (`docs/fc27.md`).
 - **S Stats**: 44 players with permanent stats, positions, roles and strengths. Clubs even to within 46 to 54%, 85 against 75 scores 71%, goals within 5 to 8% of the baseline.
 - **A Animation**: joint jerks 49 → 9 per player per minute, feet that slide 6.9 → 0.9, at least three forms of shots, tackles, falls and celebrations.
 - **F, V, C**: 20 of 20 random close-ups without a fault, the five largest gaps in presentation closed, every move in the guide tested on keyboard and controller.
