@@ -19,6 +19,8 @@ An 11-a-side football game: a deterministic simulation in C# and a Godot 4.8 .NE
 - At whatever a stat controls 90 clearly beats 60 (`Ratings.cs`), and a team rated 85 scores 60 to 75 % of the goals against one rated 75 (`Lab -- rated 85 75`). The clubs are even to within 45 to 55 % (`Lab -- clubs`).
 
 ## Checks
+`threading/worker_pool/max_threads` in `project.godot` must stay at 4 or more: Godot 4.8 compiles pipelines on the same workers that compile the shaders they wait for (`ShaderRD::version_get_shader`), and with the 2 or 3 workers of a small machine all of them can wait for each other for ever, at the first picture or while closing.
+
 While working, run the tests of the subject at hand (`--filter-class "*Tackling"`, seconds). Before merging, run everything: tests three minutes, the game one.
 ~~~sh
 dotnet test --project src/FootballSim.Tests -c Release --output Detailed

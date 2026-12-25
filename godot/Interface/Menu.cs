@@ -232,6 +232,13 @@ internal sealed class Menu
             if (along + across >= score) continue;
             (best, score) = (i, along + across);
         }
+        // Left and right change such a row instead of leaving it, so from the end of its column up and down lead on into the next one.
+        if (best < 0 && dy != 0 && Row!.Turn != null)
+        {
+            var columns = Enumerable.Range(0, rows.Count).OrderBy(i => (rows[i].Area.Position.X, rows[i].Area.Position.Y)).ToList();
+            int next = columns.IndexOf(Cursor) + dy;
+            if (next >= 0 && next < columns.Count) best = columns[next];
+        }
         if (best < 0) return;
         Sound(false);
         Hover(best);
