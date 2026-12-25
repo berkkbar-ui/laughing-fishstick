@@ -1,6 +1,7 @@
 """Publishes the game: checks the packages in build/packages, which the workflow Build made from COMMIT and tested, and releases them in the
 public repository $RELEASES_REPO, whose front page it brings up to date.
 
+publish.py                   only checks that the token can write to that repository
 publish.py COMMIT            only checks
 publish.py COMMIT --publish  publishes
 
@@ -75,6 +76,18 @@ def check(commit):
     return sums
 
 
+def reach(repo):
+    """Whether the token can write there, asked without writing anything: a new tag without a name is refused as incomplete (422) to whoever may
+    make one, and with 403 or 404 to everybody else."""
+    about = json.loads(run("gh", "api", f"repos/{repo}"))
+    if about["private"] or about["size"] == 0:
+        sys.exit(f"FAIL the repository for releases is {'private' if about['private'] else 'empty: give it a README'}")
+    answer = subprocess.run(["gh", "api", "-X", "POST", f"repos/{repo}/git/refs"], capture_output=True, text=True).stderr
+    if "HTTP 422" not in answer:
+        sys.exit(f"FAIL the token cannot write to the repository for releases: {answer.strip()}")
+    print("PASS the token can write to the repository for releases, which is public. Nothing was written.")
+
+
 def front(repo):
     """The public repository holds nothing but a README, its picture and the credits."""
     for name, file in (("README.md", "releases/README.md"), ("match.jpg", "docs/match.jpg"), ("CREDITS.txt", "CREDITS.txt")):
@@ -120,8 +133,11 @@ def publish(repo, sums):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (2, 3) or sys.argv[2:] not in ([], ["--publish"]):
+    if len(sys.argv) > 3 or sys.argv[2:] not in ([], ["--publish"]):
         sys.exit(__doc__)
+    reach(os.environ["RELEASES_REPO"])
+    if len(sys.argv) == 1:
+        sys.exit()
     ready = check(sys.argv[1])
     if sys.argv[2:]:
         publish(os.environ["RELEASES_REPO"], ready)

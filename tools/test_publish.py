@@ -30,6 +30,8 @@ if a[:2] == ["release", "create"]:
 elif "PUT" in a:
     body = json.load(sys.stdin)
     (files / a[3].split("/")[-1]).write_text(json.dumps(body))
+elif a[1:] == ["-X", "POST", "repos/me/public/git/refs"]: sys.exit("gh: " + (fake / "refs.txt").read_text())
+elif a[1:] == ["repos/me/public"]: print((fake / "about.json").read_text())
 elif "/contents/" in a[1]: sys.exit(1)
 elif "/matching-refs/" in a[1]: print((fake / "tags.json").read_text())
 elif "/releases/tags/" in a[1]:
@@ -63,6 +65,8 @@ class Publish(unittest.TestCase):
         gh.write_text(f"#!{sys.executable}\n{GH}")
         gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
         (self.fake / "tags.json").write_text("[]")
+        (self.fake / "about.json").write_text('{"private": false, "size": 1}')
+        (self.fake / "refs.txt").write_text("Invalid request. (HTTP 422)")
         self.env = dict(os.environ, FAKE=str(self.fake), RELEASES_REPO="me/public", PATH=f"{gh.parent}{os.pathsep}{os.environ['PATH']}")
         for name, text in {".gitignore": "build/", "godot/project.godot": 'config/version="0.9.1"\n', "releases/v0.9.1.md": NOTES, "releases/README.md": "hello",
                            "docs/match.jpg": "picture", "CREDITS.txt": "thanks"}.items():
@@ -110,6 +114,14 @@ class Publish(unittest.TestCase):
         self.assertIn("--prerelease", arguments)
         self.assertIn("Football Kick Off 0.9.1 beta", arguments)
         self.assertEqual({f.name for f in (self.fake / "files").iterdir()}, {"README.md", "match.jpg", "CREDITS.txt"})
+
+    def test_refuses_a_token_that_cannot_write_and_a_repository_that_is_not_ready(self):
+        (self.fake / "refs.txt").write_text("Resource not accessible by personal access token (HTTP 403)")
+        self.tool("--publish", error="the token cannot write")
+        (self.fake / "about.json").write_text('{"private": false, "size": 0}')
+        self.tool("--publish", error="empty")
+        (self.fake / "about.json").write_text('{"private": true, "size": 1}')
+        self.tool("--publish", error="private")
 
     def test_refuses_a_game_that_changed_after_the_tested_build(self):
         (self.repo / "releases/v0.9.1.md").write_text(NOTES + "more")
