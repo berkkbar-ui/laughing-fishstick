@@ -8,10 +8,12 @@ using System.Collections.Generic;
 internal sealed partial class Athlete
 {
     // Outfield bodies, then goalkeepers' bodies with gloves. See FACES in tools/blender/footballer.py.
-    private static readonly int[] Outfield = [0, 1, 2, 3, 5, 6, 7, 8], Keepers = [4, 9];
-    // Skin tones each face can have, how tightly its hair curls (below 0: shaved) and its eyebrows.
-    private static readonly int[][] Tones = [[0, 1, 2], [4, 5], [0, 1], [0, 1], [0, 1], [3, 4], [1, 2], [3, 4, 5], [0, 1], [4, 5]];
-    private static readonly float[] Curl = [0, .8f, 0, 0, 0, 1, 0, 1, 0, -1];
+    private static readonly int[] Outfield = [0, 1, 2, 3, 5, 6, 7, 8, 10, 11], Keepers = [4, 9];
+    // Skin tones and colours of hair each face can have, one for each team, how tightly its hair curls (below 0: shaved) and how much beard shows on the skin.
+    private static readonly int[][] Tones = [[1, 2], [5, 4], [1, 0], [0, 1], [0, 1], [3, 4], [0, 1], [4, 5], [0, 0], [5, 4], [2, 3], [1, 2]];
+    private static readonly int[][] Hair = [[1, 0], [0, 0], [0, 0], [2, 1], [1, 2], [1, 0], [3, 2], [0, 0], [4, 3], [0, 0], [0, 1], [0, 1]];
+    private static readonly float[] Curl = [0, .8f, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0];
+    private static readonly float[] Stubble = [.26f, 0, 0, .72f, .18f, 0, .10f, .72f, .14f, .66f, .20f, .70f];
     private static readonly Color[] HairColors = [new("17110d"), new("241710"), new("3a2618"), new("523a25"), new("86704f")];
     private static readonly Color[] EyeColors = [new("2b180d"), new("3d2614"), new("4b4227"), new("3d5668"), new("46564f")];
     private readonly Node3D body;
@@ -128,9 +130,8 @@ internal sealed partial class Athlete
         ResetPose();
         bool keeper = glaring != null;
         int team = id / 11 % 2;
-        int tone = Tones[face][(id * 7 + id / 11) % Tones[face].Length];
-        // Most hair is dark, and fair hair only grows on the fairest skin.
-        var hair = HairColors[tone >= 3 || face == 2 ? id % 2 : tone == 0 && id % 4 == 1 ? 4 : (id * 5 + id / 7) % 4];
+        int tone = Tones[face][team];
+        var hair = HairColors[Hair[face][team]];
         var shirt = glaring ?? club?.Shirt ?? Club.Official;
         bool plain = keeper || club == null;
         var shorts = club == null ? new Color("15171b") : keeper ? shirt.Darkened(.55f) : club.Shorts;
@@ -165,9 +166,10 @@ internal sealed partial class Athlete
                     m.SetShaderParameter("seed", id * .37f);
                     return m;
                 }
-                case "Hair":
+                case "Hair" or "Beard":
                 {
                     var m = Shaders.Material("hair");
+                    m.SetShaderParameter("beard", slot == "Beard");
                     m.SetShaderParameter("masks", Shaders.Picture("skin_masks.png"));
                     m.SetShaderParameter("curl", Mathf.Max(Curl[face], 0));
                     m.SetShaderParameter("tint", hair);
@@ -218,7 +220,8 @@ internal sealed partial class Athlete
                     m.SetShaderParameter("masks", Shaders.Picture("skin_masks.png"));
                     m.SetShaderParameter("hair", hair);
                     m.SetShaderParameter("crop", Curl[face] < 0 ? .30f : 1);
-                    m.SetShaderParameter("beard", ((id * 5 + 3) % 9) switch { 0 => .55f, 1 or 2 => .26f, 3 or 4 => .12f, _ => 0 });
+                    m.SetShaderParameter("beard", Stubble[face]);
+                    m.SetShaderParameter("goatee", face == 11);
                     return m;
                 }
             }

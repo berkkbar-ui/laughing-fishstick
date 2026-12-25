@@ -14,33 +14,48 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import human, kit, rig
 
 ROOT = Path(__file__).resolve().parents[2]
-SLOTS = ["Skin", "Hand", "Eye", "Brow", "Hair", "Shirt", "Shorts", "Socks", "Boots"]
+SLOTS = ["Skin", "Hand", "Eye", "Brow", "Hair", "Beard", "Shirt", "Shorts", "Socks", "Boots"]
 SOLE = .021           # the trainers' soles reach this far below the bare foot
 STUD = .009
 
-# Stature in metres, body build (muscle, weight, height, proportions), age (0 is 25 years), face and hair of each model.
+# Stature in metres, body build (muscle, weight, height, proportions), age (0 is 25 years), face, hair and beard of each model.
 # 4 and 9 are goalkeepers: long sleeves and gloves.
 FACES = [
-    dict(tall=1.80, build=(.74, .42, .52, .55), age=.13, race=dict(caucasian=.75, african=.25), hair="quiff",
-         face={"head/head-oval": .7}),
-    dict(tall=1.83, build=(.78, .38, .58, .55), age=.11, race=dict(african=.9, caucasian=.1), hair="fade",
-         face={"head/head-oval": .5, "cheek/*-cheek-bones-incr": .45, "nose/nose-width3-incr": .15, "mouth/mouth-lowerlip-volume-incr": .3}),
-    dict(tall=1.75, build=(.66, .42, .42, .55), age=.11, race=dict(asian=.6, caucasian=.4), hair="parted",
-         face={"head/head-oval": .4, "nose/nose-width3-decr": .5, "nose/nose-width1-incr": .15}),
-    dict(tall=1.86, build=(.82, .45, .62, .55), age=.17, race=dict(caucasian=1), hair="crop",
-         face={"head/head-oval": .3, "chin/chin-cleft-incr": .3, "chin/chin-triangle": 0, "nose/nose-width1-incr": .2}),
-    dict(tall=1.90, build=(.76, .44, .78, .55), age=.18, race=dict(caucasian=.85, asian=.15), hair="swept", keeper=True,
-         face={"head/head-rectangular": .15, "head/head-oval": .4, "nose/nose-curve-convex": .15, "chin/chin-height-decr": 0}),
-    dict(tall=1.79, build=(.72, .36, .50, .55), age=.10, race=dict(african=.6, caucasian=.4), hair="afro",
-         face={"head/head-diamond": .3, "head/head-oval": .3, "nose/nose-width2-decr": .4, "mouth/mouth-scale-horiz-incr": .3}),
-    dict(tall=1.76, build=(.70, .46, .46, .55), age=.20, race=dict(caucasian=.7, asian=.3), hair="crew",
-         face={"head/head-invertedtriangular": .3, "head/head-oval": .3, "forehead/forehead-nubian-decr": .3, "nose/nose-curve-concave": .2}),
-    dict(tall=1.87, build=(.84, .42, .60, .55), age=.13, race=dict(african=.75, asian=.25), hair="curls",
-         face={"head/head-oval": .5, "forehead/forehead-temple-decr": .3, "mouth/mouth-upperlip-volume-incr": .3}),
-    dict(tall=1.81, build=(.68, .40, .55, .55), age=.12, race=dict(caucasian=.9, african=.1), hair="swept",
-         face={"head/head-triangular": .3, "nose/nose-scale-vert-decr": .20, "chin/chin-triangle": .2, "eyes/*-eye-corner2-down": .3}),
-    dict(tall=1.92, build=(.80, .43, .72, .55), age=.17, race=dict(african=.75, caucasian=.25), hair="none", keeper=True,
-         face={"head/head-oval": .4, "chin/chin-prominent-incr": .2, "cheek/*-cheek-bones-incr": .4}),
+    dict(tall=1.80, build=(.74, .40, .52, .55), age=.13, race=dict(caucasian=.8, african=.2), hair="quiff",
+         face={"head/head-oval": .6, "nose/nose-hump-decr": 0, "nose/nose-hump-incr": .22, "nose/nose-scale-vert-incr": .30, "mouth/mouth-scale-horiz-decr": 0,
+               "mouth/mouth-scale-horiz-incr": .20, "eyes/*-eye-corner2-down": .35, "eyebrows/eyebrows-trans-down": .3}),
+    dict(tall=1.84, build=(.80, .36, .58, .55), age=.11, race=dict(african=.95, caucasian=.05), hair="fade",
+         face={"head/head-oval": .5, "head/head-scale-horiz-decr": .25, "cheek/*-cheek-bones-incr": .60, "nose/nose-width3-incr": .30, "nose/nose-nostrils-width-decr": 0,
+               "mouth/mouth-lowerlip-volume-incr": .50, "mouth/mouth-upperlip-volume-incr": .45}),
+    dict(tall=1.73, build=(.62, .38, .40, .55), age=.08, race=dict(asian=.85, caucasian=.15), hair="parted",
+         face={"head/head-round": .30, "head/head-fat-decr": 0, "cheek/*-cheek-volume-decr": 0, "nose/nose-width3-decr": .35, "nose/nose-scale-vert-incr": 0,
+               "nose/nose-scale-vert-decr": .25, "eyes/*-eye-corner2-up": .25, "mouth/mouth-scale-horiz-decr": .25}),
+    dict(tall=1.89, build=(.92, .52, .64, .55), age=.24, race=dict(caucasian=1), hair="crop", beard=.0030,
+         face={"head/head-rectangular": .45, "chin/chin-width-incr": .30, "chin/chin-cleft-incr": .40, "chin/chin-triangle": 0, "nose/nose-width2-decr": 0,
+               "nose/nose-width2-incr": .20, "nose/nose-point-width-decr": 0, "nose/nose-volume-decr": 0, "mouth/mouth-upperlip-volume-incr": .05,
+               "eyes/*-eye-scale-incr": 0, "eyebrows/eyebrows-trans-down": .5}),
+    dict(tall=1.91, build=(.76, .42, .78, .55), age=.18, race=dict(caucasian=.9, asian=.1), hair="swept", keeper=True,
+         face={"head/head-rectangular": .15, "head/head-scale-vert-incr": .25, "nose/nose-curve-convex": .35, "nose/nose-scale-depth-decr": 0, "chin/chin-height-decr": 0,
+               "chin/chin-prominent-incr": .40}),
+    dict(tall=1.78, build=(.66, .30, .50, .55), age=.05, race=dict(african=.55, caucasian=.45), hair="afro",
+         face={"head/head-diamond": .50, "nose/nose-width2-decr": .40, "mouth/mouth-scale-horiz-decr": 0, "mouth/mouth-scale-horiz-incr": .30, "eyes/*-eye-scale-incr": .22,
+               "mouth/mouth-lowerlip-volume-incr": .40}),
+    dict(tall=1.75, build=(.68, .40, .46, .55), age=.04, race=dict(caucasian=.7, asian=.3), hair="crew",
+         face={"head/head-invertedtriangular": .60, "forehead/forehead-nubian-decr": .3, "nose/nose-curve-concave": .35, "nose/nose-point-up": .30, "nose/nose-scale-vert-incr": 0,
+               "chin/chin-width-decr": .30, "ears/*-ear-wing-incr": .30, "eyes/*-eye-corner2-up": .35}),
+    dict(tall=1.82, build=(.94, .56, .56, .55), age=.15, race=dict(african=.75, asian=.25), hair="curls", beard=.0038,
+         face={"head/head-square": .35, "forehead/forehead-temple-decr": .3, "nose/nose-width1-incr": .30, "nose/nose-width2-decr": 0, "mouth/mouth-upperlip-volume-incr": .35}),
+    dict(tall=1.85, build=(.60, .30, .60, .55), age=.12, race=dict(caucasian=1), hair="swept",
+         face={"head/head-triangular": .35, "nose/nose-scale-horiz-decr": .30, "nose/nose-scale-vert-incr": .35, "cheek/*-cheek-volume-decr": .55, "chin/chin-triangle": .25,
+               "mouth/mouth-upperlip-volume-incr": 0, "mouth/mouth-lowerlip-volume-incr": .10, "eyebrows/eyebrows-angle-up": .4}),
+    dict(tall=1.92, build=(.82, .43, .72, .55), age=.17, race=dict(african=.8, caucasian=.2), hair="none", keeper=True, beard=.0030,
+         face={"head/head-oval": .4, "chin/chin-prominent-incr": .3, "cheek/*-cheek-bones-incr": .4}),
+    dict(tall=1.77, build=(.78, .46, .48, .55), age=.10, race=dict(caucasian=.45, asian=.35, african=.2), hair="fringe",
+         face={"head/head-oval": .3, "cheek/*-cheek-bones-incr": .65, "nose/nose-width1-incr": .25, "nose/nose-width3-incr": .15, "eyebrows/eyebrows-angle-down": .3,
+               "mouth/mouth-scale-horiz-decr": 0, "mouth/mouth-scale-horiz-incr": .25}),
+    dict(tall=1.83, build=(.72, .36, .56, .55), age=.20, race=dict(caucasian=.65, asian=.25, african=.1), hair="slick", beard=.0030, goatee=True,
+         face={"head/head-diamond": .35, "nose/nose-hump-decr": 0, "nose/nose-greek-incr": .40, "nose/nose-curve-convex": .30, "nose/nose-point-up": 0,
+               "chin/chin-height-decr": 0, "chin/chin-height-incr": .15, "eyes/*-eye-corner2-down": .20}),
 ]
 # The plain head has a long nose with a hanging tip, full cheeks and a soft chin. These have a straight nose, a little cheekbone, open eyes and soft
 # lips, and a jaw that is clear but not hard. What a face says of itself comes on top.
@@ -52,8 +67,8 @@ FEATURES = {"nose/nose-point-up": .10, "nose/nose-hump-decr": .30, "nose/nose-po
             "mouth/mouth-upperlip-height-incr": .20, "mouth/mouth-scale-horiz-decr": .10,
             "forehead/forehead-trans-backward": .22}
 # The line of the eyebrows from the nose outwards, in metres beside and above the middle of the eye, and half the height of the strip they lie on.
-BROW = np.array([(-.0175, .0120), (-.0080, .0140), (.0030, .0158), (.0130, .0162), (.0215, .0140), (.0280, .0100)])
-BROW_HIGH = .0065
+BROW = np.array([(-.0195, .0085), (-.0090, .0110), (.0030, .0132), (.0140, .0138), (.0230, .0118), (.0300, .0078)])
+BROW_HIGH = .0075
 # Lean, trained legs and arms on every body.
 ATHLETE = {"legs/*-upperleg-muscle-incr": .6, "legs/*-lowerleg-muscle-incr": .55, "arms/*-upperarm-shoulder-muscle-incr": .3, "arms/*-lowerarm-muscle-incr": .3,
            "stomach/stomach-tone-incr": .5, "neck/neck-scale-horiz-incr": .35,
@@ -73,16 +88,18 @@ EXPRESSIONS = dict(
     Grief={"eyebrows-*-inner-up": .9, "mouth-depression": .7, "eye-*-slit": .2})
 
 # Hair by height on the head (0 at the eyes, 1 at the crown) and from the back to the front, 0 to 1.
-# Tight curls stand on the scalp: their length in metres.
+# Tight curls and hair that is cut short stand on the scalp: their length in metres.
 CURLS = dict(
     fade=lambda h, front: .0012 + .0130 * ramp(.48, .66, h),
     afro=lambda h, front: .0230 + .0200 * ramp(.1, .8, h),
-    curls=lambda h, front: .0015 + .0320 * ramp(.46, .60, h))
+    curls=lambda h, front: .0015 + .0320 * ramp(.46, .60, h),
+    crew=lambda h, front: .0030 + .0110 * ramp(.42, .70, h) * (.6 + .4 * front),
+    crop=lambda h, front: .0040 + .0050 * ramp(.40, .75, h))
 # Straight hair lies in locks: their length in metres, the way it is combed on top, and how steeply a lock leaves the scalp and ends, in radians.
 # Hair parts in a star where the scalp faces against the comb: at the crown, or on no part of the scalp at all.
 LOCKS = dict(
-    crew=(lambda h, front: .011 + .020 * ramp(.44, .72, h) * (.6 + .4 * front), (-.25, .60, -.45), .80, .12),
-    crop=(lambda h, front: .012 + .011 * ramp(.40, .75, h), (.10, .60, -.70), .70, .20),
+    fringe=(lambda h, front: .013 + .030 * ramp(.44, .72, h) * (.75 + .25 * front), (.30, .80, -.35), .60, .15),
+    slick=(lambda h, front: .012 + .048 * ramp(.42, .70, h), (.10, -.95, .10), .40, -.10),
     quiff=(lambda h, front: .012 + .041 * ramp(.46, .74, h) * (.45 + .55 * front), (.30, -.60, .75), .95, -.05),
     swept=(lambda h, front: .013 + .052 * ramp(.42, .68, h), (.70, -.45, .60), .60, -.05),
     parted=(lambda h, front: .013 + .046 * ramp(.44, .70, h) * (.65 + .35 * front), (-.72, -.45, .62), .70, -.05))
@@ -468,6 +485,8 @@ def build(number, fine=True):
     asset("Brow", "eyelashes/eyelashes01/eyelashes01.mhclo", shape=lash)
     if spec["hair"] != "none":
         parts.append((locks if spec["hair"] in LOCKS else curls)(base, v, w, outward, body, spec["hair"], p))
+    if "beard" in spec:
+        parts.append(beard(base, v, w, outward, body, spec["beard"], spec.get("goatee", False), {k: place(x) - plain for k, x in faces_of.items()}))
     else:
         # A shaved head is only painted. A few hidden faces keep the material slots equal on every model.
         asset("Hair", "eyes/low-poly/low-poly.mhclo", keep=lambda a, o: range(4), shape=lambda q: setattr(q, "v", q.v * (1, .9, 1)))
@@ -880,6 +899,35 @@ def curls(base, v, w, outward, body, style, p):
     return Part("Hair", np.concatenate(vs), fs, [[tuple(flat[i]) for i in f] for f in faces] * layers, uv * layers, np.tile(w[used], (layers, 1)), np.concatenate(shade))
 
 
+def beard(base, v, w, outward, body, length, goatee, moves):
+    """A short beard: layers over the painted one, like curls, that move with the face. The colour's blue thins it out."""
+    from PIL import Image
+    mask = np.asarray(Image.open(ROOT / "godot" / "textures" / "skin_masks.png").convert("RGB"), float)[..., 1] / 255
+    size = len(mask)
+    at = lambda a, b: mask[min(int((1 - b) * size), size - 1), min(int(a * size), size - 1)]
+    keep = [i for i in body if max(at(*base.uv[k]) for k in base.face_uv[i]) > .10]
+    # Between the ends of the mouth, seen on the sheet, where the face lies sideways.
+    middle = lambda b: 1 - ramp(.026, .040, abs(1 - b - .516)) if goatee else 1
+    faces, uv = pick(base.faces, base.face_uv, base.uv, keep)
+    used = np.unique(np.concatenate(faces))
+    index = {x: i for i, x in enumerate(used)}
+    share, full = np.zeros(len(used)), np.zeros(len(used))
+    for f, corners in zip(faces, uv):
+        for i, (a, b) in zip(f, corners):
+            share[index[i]], full[index[i]] = middle(b), at(a, b)
+    faces = [tuple(index[i] for i in f) for f in faces]
+    long = length * share * (.3 + .7 * full)
+    layers = 5
+    vs, fs, shade = [], [], []
+    for k in range(layers):
+        t = (k + 1) / layers
+        vs.append(v[used] + outward[used] * (t * long[:, None] + .0005))
+        fs += [tuple(i + k * len(used) for i in f) for f in faces]
+        shade.append(np.stack((np.full(len(used), t), long / .05, share), 1))
+    return Part("Beard", np.concatenate(vs), fs, uv * layers, uv * layers, np.tile(w[used], (layers, 1)), np.concatenate(shade),
+                {k: np.tile(d[used], (layers, 1)) for k, d in moves.items()})
+
+
 def locks(base, v, w, outward, body, style, p):
     """Straight hair as some two thousand flat locks. Each leaves the scalp at a slope, bends the way it is combed and slides over the skull and the
     locks below it.
@@ -901,7 +949,7 @@ def locks(base, v, w, outward, body, style, p):
     mix = lambda values: np.einsum("ij,ij...->i...", share, values[from_])
     root, deep, high, fore, weight = mix(v), mix(depth), mix(h), mix(front), mix(w)
     # Where hair is short there are more locks and they are narrower.
-    cells, chosen, apart = {}, [], .0056
+    cells, chosen, apart = {}, [], .0046
     room = apart * (.70 + .30 * ramp(.40, .66, high))
     for i in np.where(rng.random(len(root)) < ramp(.20, .75, deep))[0]:
         cell = tuple((root[i] / apart).astype(int))
@@ -945,7 +993,10 @@ def locks(base, v, w, outward, body, style, p):
         height, n = ground(at)
         # Nothing goes into the skin, and each lock keeps its own height above it.
         at += n * np.maximum(.0014 + lies * min(t * 3, 1) - height, 0)[:, None]
-    wide = .0046 * (1 + 22 * length)
+    wide = .0040 * (1 + 18 * length)
+    # Hair that is combed back leaves no strand on the forehead: such a lock has no width.
+    if comb[1] < 0:
+        wide = np.where((fore > .75) & (high < .85) & (at[:, 1] > root[:, 1] + .002), 0, wide)
     vs, fs, uv, sheet, facing = [], [], [], [], []
     for k, (at, side, n) in enumerate(rows):
         half = side / np.linalg.norm(side, axis=1, keepdims=True) * (wide * (1 - .45 * (k / steps) ** 2) / 2)[:, None]

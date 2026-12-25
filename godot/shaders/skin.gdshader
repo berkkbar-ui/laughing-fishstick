@@ -7,6 +7,8 @@ uniform sampler2D masks : hint_default_black, filter_linear_mipmap_anisotropic;
 uniform vec3 hair : source_color = vec3(.05, .03, .02);
 uniform float crop = .8;
 uniform float beard = 0.;
+// Only around the mouth and on the chin.
+uniform bool goatee = false;
 // Sweat, 0 to 1.
 instance uniform float dirt : instance_index(0) = 0.;
 
@@ -23,7 +25,10 @@ void fragment() {
 	// Hair begins with single ones on the bare skin and closes over a centimetre behind the hairline.
 	float grown = smoothstep(.10, .80, m.r), single = noise(UV * vec2(2600., 3400.));
 	m.r = mix(grown, step(single, grown), .35 * clamp(1. - length(fwidth(UV)) * 2400., 0., 1.));
-	float cover = min(m.r * crop + m.g * beard, 1.);
+	// The mouth lies at .516 on the sheet. From close by the beard is single hairs.
+	float whiskers = m.g * beard * (goatee ? smoothstep(.040, .026, abs(UV.y - .516)) : 1.);
+	whiskers = mix(whiskers, .85 * step(noise(UV * vec2(3100., 2700.)), whiskers * 1.15), .6 * clamp(1. - length(fwidth(UV)) * 2400., 0., 1.));
+	float cover = min(m.r * crop + whiskers, 1.);
 	// Lips are smoother than cheeks, and the blood shows through them.
 	skin *= mix(vec3(1.), vec3(1.02, .80, .80), m.b * .7);
 	// Between the hairs it is dark, so that the scalp does not shine through black hair.

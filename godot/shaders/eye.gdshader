@@ -2,7 +2,7 @@ shader_type spatial;
 // An eyeball. The unwrap holds angles from straight ahead, so the iris can turn towards what the player looks at. A U of 3 marks teeth, 4 the tongue, 5 the inside of the mouth.
 uniform vec3 colour : source_color = vec3(.25, .13, .06);
 uniform float seed = 0.;
-// To the player's right and up, in radians.
+// To the player's right and up, in radians. At rest he looks a little down, or the white would show below the iris.
 instance uniform vec2 gaze : instance_index(2) = vec2(0.);
 // An iris is 11.7 mm wide.
 const float IRIS = .385;
@@ -37,7 +37,7 @@ void fragment() {
 		SPECULAR = UV.x > 4.5 ? 0. : .2;
 		AO = UV.x > 4.5 ? .5 : UV.x > 3.5 ? .6 : .9;
 	} else {
-		vec2 ball = (UV - .5) * 4., at = ball - gaze;
+		vec2 ball = (UV - .5) * 4., at = ball - gaze + vec2(0., .06);
 		// The iris lies 3 mm behind the cornea, which bends the light: it seems to slide when seen from the side.
 		vec3 look = normalize(VIEW);
 		vec2 slide = vec2(dot(look, normalize(TANGENT)), dot(look, normalize(BINORMAL)));
@@ -53,7 +53,7 @@ void fragment() {
 		// The white is never white: it yellows and reddens towards the corners, where the lids shade it.
 		float corner = smoothstep(.30, .95, length(ball * vec2(.9, 1.)));
 		float vein = smoothstep(.72, .95, noise(ball * vec2(7., 34.) + seed)) * corner;
-		vec3 white = mix(vec3(.46, .44, .42), vec3(.32, .22, .19), corner) - vec3(.02, .14, .14) * vein;
+		vec3 white = mix(vec3(.38, .36, .345), vec3(.26, .18, .16), corner) - vec3(.02, .14, .14) * vein;
 		vec3 c = mix(iris, white, smoothstep(1. - edge, 1. + edge, d + (fibre - .5) * .05));
 		// The upper lid and its lashes throw a shadow on the ball.
 		float shade = mix(1., .38, smoothstep(.06, .34, ball.y)) * mix(1., .75, smoothstep(-.18, -.36, ball.y)) * mix(1., .6, smoothstep(.45, .9, abs(ball.x)));
