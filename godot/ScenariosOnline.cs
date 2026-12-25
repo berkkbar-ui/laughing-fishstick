@@ -253,7 +253,14 @@ internal sealed partial class Scenarios
 
         // To the last whistle, and once more.
         Game.tape.Foresight.Blind = true;
-        for (int i = 0; i < 60000 && Game.stage != Game.Stage.Result; i++) Drive(1, null, i % 60 == 0);
+        var witness = new Witness(Game);
+        for (int i = 0; i < 60000 && Game.stage != Game.Stage.Result; i++)
+        {
+            Drive(1, null, i % 60 == 0);
+            Game.director.Cue(0);
+            witness.Look();
+        }
+        Check(witness is { Goals: > 0, Wrong: 0, Missing: "" }, $"the replays show the goals: {witness.Told}");
         Check(Game.stage == Game.Stage.Result && line.Link == Link.Playing && line.Settled!.State == Phase.Finished,
             $"both reach the end, {line.Settled!.Teams[0].Goals} - {line.Settled.Teams[1].Goals}, after {line.Rollbacks} corrections");
         Check(Game.menu.RowName == "Rematch" && !online.Invited, "the two can play again");

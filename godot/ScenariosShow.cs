@@ -160,6 +160,84 @@ internal sealed partial class Scenarios
         Game.Enter(Game.Stage.Menu);
     }
 
+    // Remembers what was live, and whether each replay of a goal shows just that, before and after the ball crosses the line.
+    private sealed class Witness(Game game)
+    {
+        private readonly Dictionary<int, (Vector3 Ball, Vector3 Man)> live = [];
+        private readonly Dictionary<Director.View, (bool Before, bool After)> seen = [];
+        public int Goals, Wrong, Pictures;
+        public string Missing = "";
+
+        // Once a tick, after the director has chosen.
+        public void Look()
+        {
+            // Online the last pictures may still change.
+            int then = game.tape.Now - Tape.Lag - Netplay.Horizon;
+            if (then > 0) live[then] = Of(game.tape.Read(then).A);
+            var (view, moment) = (game.director.Now, (int)game.director.Moment);
+            if (game.match.State == Phase.Goal && view is Director.View.HighReplay or Director.View.ShotReplay or Director.View.LowReplay)
+            {
+                Pictures++;
+                var picture = Of(game.director.Read(moment).A);
+                if (!live.TryGetValue(moment, out var was) || was != picture) Wrong++;
+                bool over = Mathf.Abs(picture.Ball.X) > MathGame.End;
+                var (before, after) = seen.GetValueOrDefault(view);
+                seen[view] = (before | !over, after | over);
+            }
+            else if (seen.Count > 0)
+            {
+                Goals++;
+                foreach (var angle in new[] { Director.View.HighReplay, Director.View.ShotReplay, Director.View.LowReplay })
+                    if (seen.GetValueOrDefault(angle) != (true, true)) Missing += $" {angle} of goal {Goals}";
+                seen.Clear();
+            }
+        }
+
+        private static (Vector3 Ball, Vector3 Man) Of(Picture p) => (new(p.Ball.P.X, p.Ball.H, p.Ball.P.Y), p.Bodies[9].Position + p.Bodies[20].Position);
+        public string Told => $"{Goals} goals, {Pictures} pictures of replays, {Wrong} of them not as they were live, without the goal:{(Missing == "" ? " none" : Missing)}";
+    }
+
+    // Goals from open play, a free kick and a penalty, each with its three replays.
+    private void Replays()
+    {
+        GD.Print("Replays");
+        foreach (var kind in new[] { Phase.Play, Phase.FreeKick, Phase.Penalty })
+        {
+            Witness witness;
+            void Go()
+            {
+                Game.Step(null, null);
+                Game.director.Cue(0);
+                witness.Look();
+            }
+            for (uint seed = 1; ; seed++)
+            {
+                Game.Prepare(seed);
+                m = Game.match;
+                witness = new(Game);
+                while (m.State != Phase.Play) Go();
+                if (kind == Phase.Play)
+                {
+                    foreach (var p in m.Players) (p.P, p.Velocity) = (Park(p.Id), default);
+                    (m.Players[9].P, m.Players[9].Face) = (new(40, 3), V.UnitX);
+                    m.Ball = new Ball { P = new(40.6f, 3), H = MathGame.R };
+                    m.GiveBall(9);
+                }
+                else m.Stage(kind, 0, new(33, 4));
+                for (int i = 0; i < 1800 && m.State != Phase.Goal; i++)
+                {
+                    // Nobody in goal but at a penalty, so that it does not take a hundred free kicks.
+                    if (kind == Phase.FreeKick) m.Players[11].P = new(MathGame.End - 1, 30);
+                    Go();
+                }
+                if (m.State == Phase.Goal && m.ScoringTeam == 0) break;
+            }
+            for (int i = 0; i <= Match.GoalBreak && witness.Goals == 0; i++) Go();
+            Check(witness is { Goals: 1, Wrong: 0, Missing: "" }, $"a goal from {kind}: {witness.Told}");
+        }
+        Game.Enter(Game.Stage.Menu);
+    }
+
     // A whole short match: the best moments are shown at half-time and at the end, close-ups fill the stoppages, and the scorer is mobbed.
     private void Highlights()
     {

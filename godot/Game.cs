@@ -426,12 +426,11 @@ public partial class Game : Node3D
         // Bodies move in steps of a sixtieth of a second or less, however few pictures are drawn, so that a boot meets the ball at any rate.
         double gone = director.Moment - drawn;
         int steps = gone is > 0 and < 12 ? (int)Math.Ceiling(gone / 2.2) : 1;
-        (Picture A, Picture B, float T) Read(double moment) => director.Scene?.Read(moment) ?? tape.Read(moment);
-        Picture a = Read(director.Moment).A;
+        Picture a = director.Read(director.Moment).A;
         for (int i = 1; i <= steps; i++)
         {
             double moment = director.Moment - gone * (steps - i) / steps;
-            (a, var b, float t) = Read(moment);
+            (a, var b, float t) = director.Read(moment);
             cast.Show(a, b, t, moment, dt / steps, director.Rate, marks, receiver, live ? tape.Slips : inPlace);
         }
         drawn = director.Moment;

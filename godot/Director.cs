@@ -14,7 +14,8 @@ internal sealed class Director
     // Length of the wipe between scenes in ticks. The screen is covered at its middle, where the picture changes.
     private const int WipeTicks = 60;
     // The three angles of a goal, in ticks of the picture. Each runs slower around its moment: the first two around the strike, the last around the line.
-    private static readonly Slow High = new(430, 190, 60, .95f, .40f), Shot = new(400, 150, 90, .75f, .22f), Low = new(430, 210, 100, .70f, .20f);
+    // From far out the ball is on its way for longer, and the second hurries to see it go in.
+    private static readonly Slow High = new(430, 190, 60, .95f, .40f), Shot = new(400, 150, 90, .75f, .22f), Far = new(400, 110, 90, .90f, .22f), Low = new(430, 210, 100, .70f, .20f);
     private const float BestRate = .9f;
     // How long a scene of the reel lasts, and the parts of the intervals before the reel begins.
     private const int BestTicks = (int)((Reel.Before + Reel.After) / BestRate), Pause = 160, Winners = 620;
@@ -43,6 +44,8 @@ internal sealed class Director
     public View Now { get; private set; }
     // The recorded tick to show, with its fraction.
     public double Moment { get; private set; }
+    // The pictures around a moment. The replays of a goal end long after the tape has forgotten it: the reel keeps it for them.
+    public (Picture A, Picture B, float T) Read(double moment) => (Now is View.HighReplay or View.ShotReplay or View.LowReplay ? reel.Goal : Scene)?.Read(moment) ?? tape.Read(moment);
     public bool Replaying => Now is View.HighReplay or View.ShotReplay or View.LowReplay or View.Best;
     // How fast the moment moves on.
     public float Rate { get; private set; } = 1;
@@ -245,7 +248,7 @@ internal sealed class Director
                 float replay = -ToReplay + ahead;
                 if (replay < 0) return age < 380 ? first : age < 560 ? second : third;
                 if (replay < High.Length) return Again(View.HighReplay, High, strike, replay);
-                if (replay < High.Length + Shot.Length) return Again(View.ShotReplay, Shot, strike, replay - High.Length);
+                if (replay < High.Length + Shot.Length) return Again(View.ShotReplay, tape.GoalAt - strike > 105 ? Far : Shot, strike, replay - High.Length);
                 return Again(View.LowReplay, Low, tape.GoalAt, replay - High.Length - Shot.Length);
             }
             case Phase.Stopped:
@@ -391,7 +394,7 @@ internal sealed class Director
                 float side = Math.Sign(impact.X == 0 ? ball.X : impact.X);
                 if (fresh)
                 {
-                    var (a, _, _) = tape.Read(strike);
+                    var (a, _, _) = Read(strike);
                     var from = new Vector3(a.Ball.P.X, 0, -a.Ball.P.Y);
                     look = from;
                     anchor = ball;

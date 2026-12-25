@@ -3,11 +3,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-// The best moments of a match, copied from the tape for half-time and full time.
+// The best moments of a match, copied from the tape: for half-time and full time, and the latest goal for its replays, which last longer than the tape.
 internal sealed class Reel
 {
-    // Ticks before and after the moment itself, and how many scenes are kept.
+    // Ticks before and after the moment itself that a break shows, how many after it are copied, and how many scenes are kept.
     public const int Before = 330, After = 160, Most = 6;
+    private const int Kept = 210;
 
     // What: the incident. Minute: when it was, as text. Side: the end of the pitch where it happened. Frames: the pictures from Start on.
     public sealed record Scene(Incident What, string Minute, int Period, int Side, float Worth, int Start, Picture[] Frames)
@@ -25,10 +26,13 @@ internal sealed class Reel
     private readonly List<(int At, Incident What, string Minute, int Period, int Side, float Worth)> coming = [];
     private Match match = null!, known = null!;
     private Tape tape = null!;
+    // The latest goal, from the run-up of the shot until the ball lies in the net.
+    public Scene? Goal { get; private set; }
 
     public void Load(Match match, Match known, Tape tape)
     {
         (this.match, this.known, this.tape) = (match, known, tape);
+        Goal = null;
         scenes.Clear();
         coming.Clear();
         known.Happened += Hear;
@@ -59,8 +63,12 @@ internal sealed class Reel
         for (int i = coming.Count - 1; i >= 0; i--)
         {
             var (at, what, minute, period, side, worth) = coming[i];
-            if (tape.Now < at + After + Tape.Lag) continue;
+            // Online, the latest ticks may still change until both sides know them.
+            if (tape.Now - (match.Tick - known.Tick) < at + Kept + Tape.Lag) continue;
             coming.RemoveAt(i);
+            int start = Math.Max(at - Before, 0);
+            Scene Copy() => new(what, minute, period, side, worth, start, [.. Enumerable.Range(start, at + Kept - start).Select(t => tape.Read(t).A.Copy())]);
+            if (what.Kind == Moment.Goal) Goal = Copy();
             // A save or a miss that led to a goal is seen with the goal.
             if (scenes.Any(s => Math.Abs(s.Start + Before - at) < After + Before / 2 && s.Worth >= worth)) continue;
             scenes.RemoveAll(s => Math.Abs(s.Start + Before - at) < After + Before / 2);
@@ -70,8 +78,7 @@ internal sealed class Reel
                 if (least.Worth >= worth) continue;
                 scenes.Remove(least);
             }
-            int start = Math.Max(at - Before, 0);
-            scenes.Add(new(what, minute, period, side, worth, start, [.. Enumerable.Range(start, at + After - start).Select(t => tape.Read(t).A.Copy())]));
+            scenes.Add(what.Kind == Moment.Goal ? Goal! : Copy());
         }
     }
 
