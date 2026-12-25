@@ -107,14 +107,15 @@ public class Tackling(ITestOutputHelper log)
     [Fact]
     public void CpuSlides()
     {
-        // CPU defenders slide only when the boot is predicted to reach the ball first, so a slide is a rarer,
-        // deliberate event: at least one must happen across three short matches.
-        for (uint seed = 1; seed <= 3; seed++)
+        // CPU defenders slide only when the boot is predicted to reach the ball first, so a slide is a rare, deliberate event.
+        double slides = Enumerable.Range(1, 40).AsParallel().Average(seed =>
         {
-            var m = new Match(seed, halfSeconds: 180);
-            for (int t = 0; t < 43200; t++) { m.Step(); if (m.Players.Any(p => !p.Keeper && p.Slide > 0)) return; }
-        }
-        Assert.Fail("No committed challenge");
+            var m = new Match((uint)seed, halfSeconds: 180);
+            while (m.State != Phase.Finished) m.Step();
+            return m.Teams.Sum(t => t.Slides);
+        });
+        log.WriteLine($"{slides:F1} slides a match");
+        Assert.InRange(slides, 1.2, 4);
     }
 
     [Fact]

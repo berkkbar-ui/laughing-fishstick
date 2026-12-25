@@ -19,7 +19,7 @@ public class Determinism
 
     [Theory]
     [InlineData(7u, 0x896bf508cebca283ul)]
-    [InlineData(99u, 0x90145c2b0410658bul)]
+    [InlineData(99u, 0xd140192ab6c2313eul)]
     [InlineData(2024u, 0x83a3c128a74b985ful)]
     public void ComputersPlayTheSameMatch(uint seed, ulong expected)
     {
@@ -30,7 +30,7 @@ public class Determinism
     }
 
     // Two people who press everything reach the code the computer never uses. These knockout matches see every phase, from throw-ins to
-    // shootouts, and the last one begins with a penalty.
+    // shootouts. Two kinds are rare, so one match begins with a corner and one with a penalty.
     [Fact]
     public void PeoplePlayTheSameMatch()
     {
@@ -40,6 +40,7 @@ public class Determinism
         {
             var chance = new Random((int)seed);
             var m = new MatchSetup(seed, Lineup.Of((int)seed % 4), Lineup.Of((int)(seed + 1) % 4), 60, true, 2, 3).Kickoff();
+            if (seed == 7) m.Stage(Phase.Corner, 0, new(MathGame.End - .45f, 33.55f));
             if (seed == 8) m.Stage(Phase.Penalty, 0, default);
             Command home = default, away = default;
             while (m.State != Phase.Finished && m.Tick < 120 * 900)
@@ -50,7 +51,7 @@ public class Determinism
             }
         }
         Assert.DoesNotContain(Enum.GetValues<Phase>(), phase => (seen >> (int)phase & 1) == 0);
-        h.Check(0x04df43cb130d9438, "matches of people");
+        h.Check(0x84f34236f59e38ee, "matches of people");
     }
 
     [Fact]

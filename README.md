@@ -36,8 +36,8 @@ Hold a kick longer for more power. A kick pressed before the ball arrives is pla
 | LB + X, LB + Y | Early cross, lofted through ball |
 | X twice, three times | Low cross, cross along the ground |
 | RB + B, LB + B | Finesse shot, chip |
-| LB + RB + B | Power shot |
-| B then B | Low shot |
+| LB + RB + B | Power shot: a longer backswing, in which the ball can be taken away, then much faster and less exact |
+| B then B | Low shot, with RB as well |
 | B then A, X then A | Fake shot, fake cross |
 | Right stick flicked sideways, held sideways, up, down | Feint, ball roll, stepover, drag back |
 | LB + right stick, RT + right stick | Spin, long touch that way |
@@ -46,9 +46,9 @@ Hold a kick longer for more power. A kick pressed before the ball arrives is pla
 
 | Set piece | Controls |
 |---|---|
-| Free kick and corner | The left stick aims and the right stick moves the start of the run-up. B shoots, LB + B shoots hard, X crosses, A plays it short. LT calls a man short and LB takes over a man in the box. During the run-up the left stick bends the ball. |
+| Free kick and corner | The left stick aims and the right stick moves the start of the run-up. B shoots, LB + B shoots hard, X crosses, A plays it short. LT calls a man short and LB takes over a man in the box. During the run-up the left stick bends the ball. A marker on the goal line and dots along the first third of the way show where it is heading, and the marker is as wide as the ball may stray: the harder, the wider. |
 | Wall | Y jumps, A sends a man out, RB creeps forward, LT and RT move it sideways. |
-| Penalty | The right stick chooses the run-up. Left stick forward starts it and then aims, LT slows it, RT speeds it up, B shoots. The keeper moves with the left stick and dives with the right one. |
+| Penalty | The right stick chooses the run-up. Left stick forward starts it and then aims, LT slows it, RT speeds it up, B shoots: held longer it goes harder and higher, held too long the aim suffers. The marker shows both. It is hidden when two play at one screen. The keeper moves with the left stick and dives with the right one. |
 
 D-pad up offers the offside trap, wingers swapping sides, a team press and a centre-back going forward. D-pad down offers counter-attack, possession, high pressure and long ball. The next press on the D-pad picks one.
 

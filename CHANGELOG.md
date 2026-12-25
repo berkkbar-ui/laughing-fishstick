@@ -11,6 +11,8 @@
 - New on the ball: long touches, dummies, a team-mate called short, fake crosses, and driven, threaded, bouncing and early balls. New without it: pulling a shirt and getting up early from a slide.
 - The ball's drag falls to little more than a third between 10 and 18 m/s, as in wind tunnels. Spin bends and dips it and costs it pace, and bounces trade spin for pace.
 - Legs follow a force-velocity curve and hold only so much grip, so sprints, stops and turns match measured footballers. A foot touches the ball only while it swings through, never while it carries the weight.
+- A power shot has twice the backswing of a normal one, flies at least 15 % faster, strays further and can be stopped while the leg is drawn back. From 18 m it scores as often as a normal shot. A second press keeps any shot down in the same way.
+- A marker shows where a free kick or penalty is heading and how far it may stray. It grows with power and, at a penalty, when the button is held too long. Dots show the first third of a free kick's way.
 - Shots from long range give up accuracy: about 4 % of those from beyond 22 m go in.
 - Goalkeepers set themselves by the angle, come out to a lone attacker, stand up or go down at his feet, jump on the spot and dive with a reach and speed that fit their build.
 - A tackle is a duel decided by timing, angle, pace and strength. Shoulders push, and hard contact makes players stumble.
@@ -19,7 +21,7 @@
 - Home and away, the three formations and all four half lengths are balanced over hundreds of matches. 4-3-3 used to score 37 % of the goals against 4-4-2.
 
 ### Presentation
-- Ten new footballers with their own faces, builds and heights of 1.75 to 1.92 m, moved by motion capture: gaits, kicks, headers, dives, skills and celebrations. The foot that carries the weight stays where it was set down, and the body leans and turns with inertia. Men push off low from a standstill, brake side on or square, lean into bends, and no two run quite alike. Shots, tackles and falls each have three or more forms, and whoever goes down gets up the way people do. A movement that interrupts another carries its speed over, knees and elbows bend only the way joints do, and the boot meets the ball.
+- Ten new footballers with their own faces, builds and heights of 1.75 to 1.92 m, moved by motion capture: gaits, kicks, headers, dives, skills and celebrations. The foot that carries the weight stays where it was set down, and the body leans and turns with inertia. Men push off low from a standstill, brake side on or square, lean into bends, and no two run quite alike. Shots, tackles and falls each have three or more forms, and whoever goes down gets up the way people do. Shoulders lean on each other, a knock sends the upper body the way it came from while the legs run on, and a goalkeeper pushes off, stretches and lands in free fall. A movement that interrupts another carries its speed over, knees and elbows bend only the way joints do, and the boot meets the ball.
 - Faces with eyes that follow the ball, blinking, effort, joy and grief. Kits with crests, numbers and names, draped shorts, knitted socks, sweat and grass stains. Matches in the afternoon, the evening or under floodlights.
 - New stadium, pitch, kits, ball, nets, crowd, light and sound.
 - Walk-out, line-ups, stadium flyover, replays from several angles, cards, set-piece cameras, half-time and full-time statistics.

@@ -39,7 +39,7 @@ namespace FootballSim
             {
                 Action = (Act)Math.Min((int)(bits & 15), (int)Act.Support),
                 Trick = (Trick)Math.Min((int)(bits >> 4 & 15), (int)Trick.Knock),
-                Style = (Style)(bits >> Styled & 7),
+                Style = (Style)Math.Min((int)(bits >> Styled & 7), (int)Style.Ground),
                 Assist = (Assist)Math.Min((int)(bits >> Assisted & 3), (int)Assist.Manual),
                 Call = (Call)Math.Min((int)(bits >> Called & 15), (int)Call.Join),
                 Sprint = (flags & 1) != 0,

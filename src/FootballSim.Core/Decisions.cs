@@ -103,8 +103,8 @@ namespace FootballSim
             float exposed = Dist(bp, carrier.P + carrier.Velocity * soon);
             // From behind in his own box he stays on his feet: a mistimed tackle there is a penalty.
             if (InBox(carrier.P, Direction(carrier.Team)) && V.Dot(p.Face, carrier.Face) > .1f) return c;
-            // A leg drawn back for a shot leaves the ball to whoever sees it in time and is close enough. That takes a long backswing.
-            if (carrier.Kicking(Tick) && carrier.KickKind == Kick.Shot && Tick - carrier.KickStart > 26 - 4 * Level[p.Team] && toBall < 3.5f)
+            // The long backswing of a power shot leaves the ball to whoever sees it in time and is close enough.
+            if (carrier.Kicking(Tick) && carrier.KickKind == Kick.Shot && carrier.KickStyle == Style.Power && Tick - carrier.KickStart > 26 - 4 * Level[p.Team] && toBall < 3.5f)
             {
                 (c.Move, c.Jockey, c.Sprint) = (Unit(bp - p.P), false, true);
                 if (Dist(p.P + p.Velocity * soon, bp) < 1.15f && carrier.KickStrike - Tick > Lunge) (c.Action, c.Sprint) = (Act.Tackle, false);
