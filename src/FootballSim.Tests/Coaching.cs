@@ -76,11 +76,11 @@ public class Coaching(ITestOutputHelper log)
     {
         var m = Carrier(4, new V(0, 0));
         void Hold() { m.Ball = new Ball { P = new V(5, 0), H = MathGame.R }; (m.Players[20].P, m.Players[20].Velocity) = (new V(5.4f, 0), default); if (m.Carrier != 20) m.GiveBall(20); }
-        for (int t = 0; t < 700; t++) { Hold(); m.Step(new Command(), new Command()); }
+        // Until the line has settled: it runs back with every man who goes into space.
+        for (int t = 0; t < 1000; t++) { Hold(); m.Step(new Command(), new Command()); }
         // Number 4 is out pressing the ball.
         float before = Enumerable.Range(1, 3).Average(i => m.Players[i].P.X);
         m.Step(Say(Call.Trap), new Command());
-        // The line may be running back when the call comes, and turning round takes most of a second.
         for (int t = 0; t < 235; t++) { Hold(); m.Step(new Command(), new Command()); }
         float[] line = Enumerable.Range(1, 3).Select(i => m.Players[i].P.X).ToArray();
         log.WriteLine($"back line from {before:F1} to {line.Average():F1}, {line.Max() - line.Min():F1} m deep");
