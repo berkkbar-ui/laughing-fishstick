@@ -132,31 +132,27 @@ def skins(size=2048):
     # Blood shows through the cheeks, the nose, the ears, the lids and the chin. Skin has no one colour besides: it is redder here and yellower there, in
     # spots of a millimetre, of half a centimetre and of three.
     place = lambda a, b, wide, high: np.exp(-((x - a) / wide) ** 2 - ((dy - b) / high) ** 2)
-    blood = place(.880, .056, .024, .030) + .95 * place(.873, 0, .012, .013) + .45 * place(.884, .014, .010, .010) + .45 * place(.952, 0, .012, .020) + .35 * place(.838, .034, .012, .020)
+    blood = .85 * place(.880, .054, .028, .034) + .95 * place(.873, 0, .012, .013) + .45 * place(.884, .014, .010, .010) + .45 * place(.952, 0, .012, .020) + .35 * place(.838, .034, .012, .020)
     blood = np.clip(blood + .8 * soft(np.asarray(ear, float), 9), 0, 1.2) * head * (1 - np.clip(lips * 2, 0, 1))
     chance = np.random.default_rng(6)
     spots = [(a - a.mean()) / a.std() for a in (soft(chance.random((size, size)), r) for r in (1.2, 5, 28))]
-    red, pale = (sum(np.roll(a, turn, (0, 1)) * far for a, far in zip(spots, shares)) for turn, shares in ((0, (.016, .018, .012)), (size // 3, (.020, .010, .006))))
+    red, pale = (sum(np.roll(a, turn, (0, 1)) * far for a, far in zip(spots, shares)) for turn, shares in ((0, (.016, .007, .006)), (size // 3, (.020, .006, .005))))
     for i, (c, mix, gain, warm) in enumerate(((fair, 0, 1.0, 1.0), (sallow, .08, .99, 1.03), (golden, .30, .98, 1.05), (sallow, .55, 1.0, 1.05), (fair, .80, 1.02, 1.03), (deep, 1, 1.05, 1.0))):
         # Mix in linear light, where absorption adds up.
         c = np.exp(np.log(c ** 2.2 + .004) * (1 - mix) + np.log((brown if mix < 1 else deep) ** 2.2 + .004) * mix) ** (1 / 2.2) * gain
         # The darker the skin, the less of the blood is seen.
         flush = 1 - .60 * mix
-        c = c * np.array([warm, 1, 2 - warm]) * (1 + pale)[..., None] * np.exp((red * (.5 + .5 * head) + blood * .15)[..., None] * flush * np.array([.10, -1, -.95]))
+        c = c * np.array([warm, 1, 2 - warm]) * (1 + pale)[..., None] * np.exp((red * (.5 + .5 * head) + blood * .13)[..., None] * flush * np.array([.10, -1, -.95]))
         save(f"skin{i}.jpg", c, quality=92)
     # Relief from the paint: creases and pores are darker than their surroundings at every scale.
     height = np.zeros((size, size))
     for c, share in ((first, .55), (third, .25), (dark, .40)):
         tone = np.log(c.mean(2) + .06)
-        for near, far, gain in ((.8, 3, .9), (2.5, 9, 1.0), (7, 26, .7)):
+        for near, far, gain in ((.8, 3, .9), (2.5, 9, .8), (7, 26, .3)):
             band = soft(tone, near) - soft(tone, far)
             height += np.clip(band, -.10, .06) * gain * share * .7
     height += (soft(noise, .9) - soft(noise, 2.4)) * .10
     height *= (1 - scalp * .8) * (1 - .75 * cheek)
-    # The fold from the wing of the nose past the corner of the mouth, deepest at the nose, and the cheek that swells a little beside it.
-    down = ramp(.870, .882, x) * (1 - ramp(.900, .926, x)) * head
-    aside = (dy - np.interp(x, (.870, .880, .890, .902, .914, .926), (.013, .019, .026, .034, .040, .043))) * 1000
-    height += (.20 * np.exp(-((aside - 7) / 6) ** 2) - .13 * np.exp(-(aside / 3.2) ** 2)) * down
     dy, dx = np.gradient(height)
     n = np.stack((-dx * 9, -dy * -9, np.ones_like(dx)), -1)
     save("skin_normal.jpg", n / np.linalg.norm(n, axis=-1, keepdims=True) * .5 + .5, quality=88)

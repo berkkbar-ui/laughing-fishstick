@@ -62,8 +62,8 @@ void fragment() {
 	skin *= 1. - .30 * smoothstep(.0055, .0030, abs(face.x - .8385)) * smoothstep(.020, .013, abs(face.y - .034));
 	if (freckles > 0.) {
 		vec2 cell = UV * 460., spot = floor(cell);
-		float size = noise(spot + 7.) * .40, there = smoothstep(.10, .03, distance(face * vec2(1.4, 1.), vec2(1.218, .035))) * step(noise(spot + 31.), .55);
-		skin *= mix(vec3(1.), vec3(.74, .56, .44), freckles * there * smoothstep(size, size * .4, length(fract(cell) - .5 - (vec2(noise(spot), noise(spot + 3.)) - .5) * .4)));
+		float size = noise(spot + 7.) * .40, there = smoothstep(.10, .03, distance(face * vec2(1.4, 1.), vec2(1.218, .035))) * step(noise(spot + 31.), .62);
+		skin *= mix(vec3(1.), vec3(.68, .48, .36), freckles * there * smoothstep(size, size * .4, length(fract(cell) - .5 - (vec2(noise(spot), noise(spot + 3.)) - .5) * .4)));
 	}
 	for (int i = 0; i < 3; i++) skin *= mix(vec3(1.), vec3(.42, .30, .24), clamp(2. - 2. * distance(UV, moles[i].xy) / max(moles[i].z, 1e-6), 0., 1.));
 	// Pores, which the sheet with its two dots to the millimetre is too coarse for.
