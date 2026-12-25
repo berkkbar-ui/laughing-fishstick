@@ -27,6 +27,9 @@ Written so that a fresh session can go on from this file and AGENTS.md alone. Ta
   in `Looks` (`Athlete.cs`). The eyes' vertical axis was upside down (gaze, shadow of the lids, lower teeth): mended in `eye.gdshader`. Still to do: the new skull shapes on all
   twelve, long hair up close, gaze at low and high balls and blinking in a match, all twelve in kit, a match picture and a replay close-up for the owner, then a trial of a
   sharper texture for the face, G3, G5, G7, G8 and the cost of a picture on Low and High.
+  Last round for the faces: shorter, faded sides and different haircuts, thicker and slightly lower brows, upper lids a little lower (face 1 above all), a wider beard that
+  fades out on the cheeks and joins the sideburns, no lumps on the ginger player's cheek and no dark specks at his mouth, none rugged. If nothing is clearly broken
+  in the match pictures after that, the faces are finished.
 - **W** Built, but never looked at or tested: coaches and substitutes beside the pitch, supporters who react, goals and replays told differently, facts during play.
   To do: pictures, smoke test, scenarios, cost, clips of before and after.
 
@@ -50,6 +53,9 @@ distributed. Compare 20 close-ups and 10 full bodies, day and night, with 904f03
 - [ ] M3 The one or two largest costs of a picture, the start or the package
 - [ ] M2 The tuning numbers of the computer player named or explained, overloaded lines split. **Match checksums identical before and after**
 - [ ] Y16 The tests of the simulation, `tools/Lab` and the scripts looked through once for shortcuts
+
+**Bugs**
+- [ ] When somebody waits 15 seconds on a penalty and the computer takes it, its aim seems to be pulled back to the middle (reported by the owner)
 
 **L Release**
 - [ ] L3 Releases, a short README and the credits in the public repository
