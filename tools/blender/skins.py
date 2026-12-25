@@ -9,9 +9,7 @@ import bpy  # brings mathutils
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache
-from PIL import Image, ImageFilter
 import heads
-from human import PACK
 from textures import ramp, save, soft
 
 SIZE = 2048

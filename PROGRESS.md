@@ -7,9 +7,11 @@ Written so that a fresh session can go on from this file and AGENTS.md alone. Ev
 written down here in one line with its reason. Work silently and send one report at the very end, or if nothing at all can go on. Commit and push often.
 
 **The goal is real-life realism, and FIFA 18 is the benchmark** (not FIFA 21 as before). Real life decides what is right. FIFA 18 decides the level to reach and how it feels to
-play, faces and TV presentation included. Research every area in detail before building it: faces of men aged 19 to 26, skin, eyes, hair, movement, ball physics, tactics, match
+play, faces and TV presentation included. FIFA 13 is the least that will do (01:43). Research every area in detail before building it: faces of men aged 19 to 26, skin, eyes, hair, movement, ball physics, tactics, match
 statistics, TV cameras and replays, stadium light by day and night, sound. No numbers from memory. Rank the gaps between real life, FIFA 18 and ours by what a player notices
 most, and work from the top. Build only what can be seen, heard or felt.
+
+**Every part of the game is to be modern, beautiful and a pleasure to play** (01:41): improvements all the way through, menus included, no shortcuts and nothing half good.
 
 **Sources.** Only very reputable ones count: official documentation, IFAB, FIFA and league statistics, papers and universities, EA's own pages, well-known sports, game and
 technology publications. Forums, wikis, fan sites and unknown videos may give a lead, never proof. Important numbers need two independent sources, with links. Downloads only from

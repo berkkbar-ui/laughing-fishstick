@@ -6,8 +6,8 @@ uniform vec3 colour : source_color = vec3(.25, .13, .06);
 uniform float seed = 0.;
 // To the player's right and up, in radians. At rest he looks a little down, or the white would show below the iris.
 instance uniform vec2 gaze : instance_index(2) = vec2(0.);
-// An iris is 11.7 mm wide.
-const float IRIS = .40;
+// An iris is 11.7 mm wide, on a ball of 15.6 mm: the front of a real eye is flatter than a ball of its own size.
+const float IRIS = .376;
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * .1031);

@@ -10,23 +10,26 @@ internal sealed partial class Athlete
     // Outfield bodies, then goalkeepers' bodies with gloves. See FACES in tools/blender/footballer.py.
     private static readonly int[] Outfield = [0, 1, 2, 3, 5, 6, 7, 8, 10, 11], Keepers = [4, 9];
     // What sets a face apart besides its shape: its skin tone and the colour of its hair and eyes, one for each team, how tightly the hair curls (below 0:
-    // shaved), how much beard and how many freckles show, 0 to 1, and its moles: where on the skin's sheet and how wide.
-    private sealed record Features(int[] Tone, int[] Hair, int[] Eyes, float Curl = 0, float Beard = 0, bool Goatee = false, float Freckles = 0, params Vector3[] Moles);
+    // shaved), how much beard and how many freckles show, 0 to 1, and its moles: where on the head's sheet and
+    // how wide in millimetres. Melanin is its share of the epidermis: 1.3 to 6 % in light, 11 to 16 % in brown and 18 to 43 % in dark skin.
+    private sealed record Features(float[] Melanin, int[] Hair, int[] Eyes, float Curl = 0, float Beard = 0, bool Goatee = false, float Freckles = 0, params Vector3[] Moles);
     private static readonly Features[] Looks =
     [
-        new([2, 1], [1, 0], [1, 2], Beard: .36f, Moles: [new(.893f, .574f, .0015f)]),
-        new([5, 5], [0, 0], [0, 1], .8f),
-        new([1, 0], [0, 0], [0, 1], Moles: [new(.921f, .478f, .0012f)]),
-        new([0, 1], [2, 3], [4, 2], Beard: .80f),
-        new([1, 1], [0, 1], [0, 5], Beard: .20f, Moles: [new(.932f, .562f, .0017f), new(.879f, .449f, .0011f), new(.800f, .540f, .0010f)]),
-        new([3, 4], [1, 0], [5, 0], 1, Moles: [new(.899f, .571f, .0014f), new(.868f, .462f, .0011f), new(.946f, .500f, .0012f)]),
-        new([0, 0], [5, 3], [3, 4], Freckles: 1),
-        new([4, 5], [0, 0], [1, 0], 1, .78f),
-        new([0, 0], [6, 4], [6, 3], Beard: .10f, Freckles: .4f),
-        new([4, 4], [0, 0], [5, 2], -1, .70f),
-        new([2, 3], [0, 1], [2, 0], Beard: .22f, Moles: [new(.905f, .560f, .0013f)]),
-        new([1, 2], [1, 0], [0, 1], Beard: .80f, Goatee: true)
+        new([.050f, .035f], [1, 0], [1, 2], Beard: .36f, Moles: [new(.62f, .43f, 1.1f)]),
+        new([.300f, .360f], [0, 0], [0, 1], .8f),
+        new([.036f, .045f], [0, 0], [0, 1], Moles: [new(.40f, .47f, .9f)]),
+        new([.020f, .028f], [2, 3], [4, 2], Beard: .80f),
+        new([.026f, .032f], [0, 1], [0, 5], Beard: .20f, Moles: [new(.61f, .50f, 1.2f), new(.37f, .35f, .8f), new(.57f, .18f, .7f)]),
+        new([.130f, .180f], [1, 0], [5, 0], 1, Moles: [new(.62f, .40f, 1), new(.39f, .33f, .8f), new(.46f, .56f, .9f)]),
+        new([.015f, .018f], [5, 3], [3, 4], Freckles: 1),
+        new([.240f, .320f], [0, 0], [1, 0], 1, .78f),
+        new([.017f, .022f], [6, 4], [6, 3], Beard: .10f, Freckles: .4f),
+        new([.280f, .220f], [0, 0], [5, 2], -1, .70f),
+        new([.070f, .095f], [0, 1], [2, 0], Beard: .22f, Moles: [new(.60f, .39f, .9f)]),
+        new([.034f, .055f], [1, 0], [0, 1], Beard: .80f, Goatee: true)
     ];
+    // Blood takes about a fiftieth of the dermis at rest and more of it in a man who runs (tools/blender/optics.py).
+    private const float Blood = .026f;
     // From black over brown to blond, then red and straw.
     private static readonly Color[] HairColors = [new("17110d"), new("241710"), new("3a2618"), new("523a25"), new("7a6040"), new("5c3521"), new("967c50")];
     private static readonly Color[] EyeColors = [new("2b180d"), new("3d2614"), new("4b4227"), new("3a4e5c"), new("434f49"), new("4c331b"), new("5d7a8c")];
@@ -146,7 +149,6 @@ internal sealed partial class Athlete
         bool keeper = glaring != null;
         int team = id / 11 % 2;
         var look = Looks[face];
-        int tone = look.Tone[team];
         var hair = HairColors[look.Hair[team]];
         var shirt = glaring ?? club?.Shirt ?? suit ?? Club.Official;
         bool plain = keeper || club == null;
@@ -185,7 +187,7 @@ internal sealed partial class Athlete
                 case "Hair":
                 {
                     var m = Shaders.Material("hair");
-                    m.SetShaderParameter("masks", Shaders.Picture("skin_masks.png"));
+                    m.SetShaderParameter("masks", Shaders.Picture("head_masks.png"));
                     m.SetShaderParameter("curl", Mathf.Max(look.Curl, 0));
                     m.SetShaderParameter("tint", hair);
                     return m;
@@ -227,19 +229,29 @@ internal sealed partial class Athlete
                     m.SetShaderParameter("colour", shirt);
                     return m;
                 }
-                default:
+                case "Head":
                 {
-                    var m = Shaders.Material("skin");
-                    m.SetShaderParameter("tone", Shaders.Picture($"skin{tone}.jpg"));
-                    m.SetShaderParameter("relief", Shaders.Picture("skin_normal.jpg"));
-                    m.SetShaderParameter("masks", Shaders.Picture("skin_masks.png"));
+                    var m = Shaders.Material("head");
+                    m.SetShaderParameter("maps", Shaders.Picture("head_maps.png"));
+                    m.SetShaderParameter("masks", Shaders.Picture("head_masks.png"));
+                    m.SetShaderParameter("relief", Shaders.Picture("head_relief.png"));
+                    m.SetShaderParameter("detail", Shaders.Picture("hairs.png"));
+                    m.SetShaderParameter("melanin", look.Melanin[team]);
+                    m.SetShaderParameter("blood", Blood);
                     m.SetShaderParameter("hair", hair);
                     m.SetShaderParameter("crop", look.Curl < 0 ? .45f : 1);
                     m.SetShaderParameter("beard", look.Beard);
                     m.SetShaderParameter("goatee", look.Goatee);
                     m.SetShaderParameter("freckles", look.Freckles);
                     m.SetShaderParameter("moles", look.Moles);
-                    m.SetShaderParameter("detail", Shaders.Picture("hairs.png"));
+                    return m;
+                }
+                default:
+                {
+                    var m = Shaders.Material("skin");
+                    m.SetShaderParameter("limbs", Shaders.Picture("limbs.jpg"));
+                    m.SetShaderParameter("melanin", look.Melanin[team]);
+                    m.SetShaderParameter("blood", Blood);
                     m.SetShaderParameter("suited", suit != null);
                     m.SetShaderParameter("suit", shorts);
                     return m;

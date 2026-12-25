@@ -7,7 +7,9 @@ Lengths are in millimetres here, and the axes are x to his left, y up and z forw
 import json
 from functools import cache
 import numpy as np
+import rig
 from human import SOURCES
+from mesh import Part, nearest, ramp
 
 ICT = SOURCES / "ict"
 UNIT = 10                      # millimetres in one unit of the model
@@ -108,6 +110,166 @@ def polygons(start, end):
     return [tuple(int(i) for i in f if i >= 0) for f in model()["faces"][start:end]]
 
 
+@cache
+def ear():
+    """1 for the vertices of both ears: they lie at the edges of the face's unwrap."""
+    m = model()
+    out = np.zeros(len(m["mean"]))
+    middle = m["uv"][m["corners"][:9230]].mean(1)
+    on = (np.abs(middle[:, 0] - .5) > .395) & (middle[:, 1] > .42) & (middle[:, 1] < .70)
+    out[np.unique(m["faces"][:9230][on])] = 1
+    return out
+
+
+# Faces the game can make, as shares of the model's own expressions, which come from scans as well. Names without a side stand for both. AthletePose.cs mixes them.
+EXPRESSIONS = dict(
+    Blink=dict(eyeBlink=1),
+    Strain=dict(browDown=.75, eyeSquint=.7, cheekSquint=.4, noseSneer=.5, mouthStretch=.5, mouthUpperUp=.35, mouthLowerDown=.5, jawOpen=.12),
+    Joy=dict(mouthSmile=.95, cheekSquint=.6, eyeSquint=.35, browOuterUp=.35, browInnerUp=.2, mouthUpperUp=.30, mouthLowerDown=.25, jawOpen=.42),
+    Grief=dict(browInnerUp=.9, browDown=.25, mouthFrown=.65, mouthShrugLower=.35, eyeSquint=.15, mouthPress=.2))
+# What a face looks like while nothing happens: nobody alive is quite blank.
+MOODS = dict(easy=dict(mouthSmile=.10, eyeSquint=.05), calm=dict(eyeSquint=.16, mouthPress=.10), open=dict(browOuterUp=.10, mouthSmile=.06), keen=dict(browDown=.16, eyeSquint=.12))
+
+
+def shift(shares):
+    """How far an expression moves each vertex."""
+    m = model()
+    names = [str(n) for n in m["names"]]
+    out = np.zeros_like(m["mean"])
+    for name, share in shares.items():
+        for n in ([name] if name in names else [name + "_L", name + "_R"]):
+            out += m["moves"][names.index(n)] * share
+    return out
+
+
+def game(v):
+    """From the model's millimetres to metres in the axes of the game: x to the right, y forward, z up."""
+    return np.stack((-v[..., 0], v[..., 2], v[..., 1]), -1) * .001
+
+
+def ball(white):
+    """The sphere through the white of an eye: centre and radius (least squares)."""
+    found = np.linalg.lstsq(np.c_[2 * white, np.ones(len(white))], (white ** 2).sum(1), rcond=None)[0]
+    return found[:3], np.sqrt(found[3] + found[:3] @ found[:3])
+
+
+def thin(v, faces, share):
+    """Fewer polygons for what is seen in passing: Blender's edge collapse. Returns the new vertices and faces."""
+    import bpy
+    mesh = bpy.data.meshes.new("thin")
+    used = np.unique([i for f in faces for i in f])
+    index = {int(k): i for i, k in enumerate(used)}
+    mesh.from_pydata(v[used].tolist(), [], [tuple(index[i] for i in f) for f in faces])
+    obj = bpy.data.objects.new("thin", mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    modifier = obj.modifiers.new("thin", "DECIMATE")
+    modifier.ratio = share
+    done = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+    out = np.array([p.co for p in done.vertices]), [tuple(p.vertices) for p in done.polygons]
+    bpy.data.objects.remove(obj)
+    return out
+
+
+class Head:
+    """The head of one man on his body: v are all vertices of the model in game metres, moves how far each expression shifts them."""
+
+    def __init__(self, spec, crown, axis, radius):
+        """crown: how high the top of the skull is. axis: the middle of the body's neck at a height. radius: how far the body's skin is from it that way."""
+        raw = head(fit(spec["background"], spec["seed"])) + shift(MOODS[spec["mood"]])
+        self.v, self.faces = game(raw), polygons(0, SKIN)
+        self.moves = {name: game(shift(shares)) for name, shares in EXPRESSIONS.items()}
+        used = np.unique([i for f in self.faces for i in f])
+        self.v[:, 2] += crown - self.v[used, 2].max()
+        self.chin = self.v[MENTON, 2]
+        # The neck stands on that of the body: both have their middle in one place where the collar lies, and from the chin down one skin runs into the other.
+        ring = used[np.abs(self.v[used, 2] - (self.chin - .055)) < .006]
+        self.v[:, 1] += axis(self.chin - .055)[1] - (self.v[ring, 1].min() + self.v[ring, 1].max()) / 2
+        into = ramp(self.chin - .012, self.chin - .060, self.v[:, 2])
+        for i in used[into[used] > 0]:
+            middle = axis(self.v[i, 2])
+            out = (self.v[i] - middle) * (1, 1, 0)
+            own = np.linalg.norm(out)
+            other = radius(middle, out / own)
+            if other is not None:
+                self.v[i] += out / own * np.clip(other - own, -.03, .03) * into[i]
+        self.n = normals(self.v, self.faces)
+        self.marks = self.v[MARKS]
+        self.eyes = [ball(self.v[a:b]) for a, b in EYES]
+
+    def weigh(self, body, w):
+        """The skull moves as one. The neck bends as that of the body does."""
+        self.w = nearest(self.v, body, w)
+        whole = np.zeros(len(rig.BONES))
+        whole[rig.BONES.index("Head")] = 1
+        firm = ramp(self.chin - .035, self.chin + .010, self.v[:, 2] + .35 * np.minimum(self.v[:, 1] - self.v[MENTON, 1] + .06, 0) * -1)[:, None]
+        self.w = self.w * (1 - firm) + whole * firm
+
+    def skin(self, sheet):
+        corners = [[tuple(c) for c in q[:len(f)]] for f, q in zip(self.faces, sheet)]
+        return Part("Head", self.v.copy(), self.faces, corners, corners, self.w, moves=self.moves)
+
+    def loose(self, slot, faces, mark, share):
+        """A thinner copy of some polygons that all have one place on the sheet."""
+        v, faces = thin(self.v, faces, share)
+        carried = lambda values: nearest(v, self.v, values, 1)
+        uv = [[mark] * len(f) for f in faces]
+        return Part(slot, v, faces, uv, uv, carried(self.w), moves={k: carried(d) for k, d in self.moves.items()})
+
+    def mouth(self):
+        """Teeth, gums with the tongue, and the hollow behind the lips share the material of the eyes. The shader knows them by a U of 3, 4 and 5. V numbers the
+        teeth from the middle outwards, from 20 for the lower ones, and a half, because the shader draws the gaps at whole numbers."""
+        # Polygons of the teeth from the second bicuspid on the left to that on the right, above and below: the model's own table.
+        upper = [17593, 17718, 17886, 17980, 18054, 18128, 18202, 18276, 18370, 18538, 18663]
+        lower = [19832, 19973, 20104, 20194, 20289, 20373, 20457, 20552, 20642, 20773, 20914]
+        parts = [self.loose("Eye", polygons(a, b), (3, first + min(k, 9 - k) * -1 + 4.5), .10)
+                 for first, row in ((0, upper), (20, lower)) for k, (a, b) in enumerate(zip(row[:-1], row[1:]))]
+        return [*parts, self.loose("Eye", polygons(14034, 17006), (4, 0), .14), self.loose("Eye", polygons(11144, 13226), (5, 0), .20)]
+
+    def lashes(self):
+        """Of the model's strips one for each lid. They share the material of the brows, and the shader finds their picture by a U above 2: see brows in textures.py."""
+        m = model()
+        for start in (25304, 25844):
+            for strip, low in ((0, .5), (3, 0)):
+                rows = slice(start + strip * 90, start + (strip + 1) * 90)
+                at = m["uv"][m["corners"][rows]]
+                at = (at - at.min((0, 1))) / np.ptp(at, (0, 1))
+                yield polygons(rows.start, rows.stop), [[(2 + a, low + b / 2) for a, b in f] for f in at]
+
+    def lash(self):
+        faces, uv = zip(*self.lashes())
+        faces, uv = sum(faces, []), sum(uv, [])
+        return Part("Brow", self.v.copy(), faces, uv, uv, self.w, moves=self.moves)
+
+    def brows(self, style):
+        """Two strips on the skin along the brows of the scan, from the nose outwards. Picture number style of brows.png lies on them."""
+        from mathutils.bvhtree import BVHTree
+        tree = BVHTree.FromPolygons(self.v.tolist(), self.faces)
+        along, across, half = np.linspace(-.06, 1.10, 23), np.linspace(-1, 1, 7), .0075
+        left, top, n = style % 2 / 2, 1 - style // 2 / 8, len(across)
+        cells = [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(len(along) - 1) for j in range(n - 1)]
+        uv = [(left + a / 2, top - (1 - b) / 16) for a in np.linspace(0, 1, len(along)) for b in across]
+        out, faces, weight, moved = [], [], [], {k: [] for k in self.moves}
+        for marks in (self.marks[21:16:-1], self.marks[22:27]):
+            line = np.stack([np.polyval(np.polyfit(np.linspace(0, 1, 5), marks[:, k], 3), along) for k in range(3)], 1)
+            way = np.gradient(line, axis=0)
+            faces += [tuple(len(out) + a for a in f) for f in cells]
+            for at, ahead in zip(line, way):
+                _, up, _, _ = tree.find_nearest(at.tolist())
+                side = np.cross(up, ahead)
+                side *= np.sign(side[2]) / np.linalg.norm(side)
+                for b in across:
+                    hit, up_, face, _ = tree.find_nearest((at + side * b * half).tolist())
+                    near = list(self.faces[face])
+                    share = 1 / (np.linalg.norm(self.v[near] - np.array(hit), axis=1) + 1e-5)
+                    share /= share.sum()
+                    out.append(np.array(hit) + np.array(up_) * .0006)
+                    weight.append(share @ self.w[near])
+                    for k, d in self.moves.items():
+                        moved[k].append(share @ d[near])
+        corners = [[uv[a] for a in f] for f in cells] * 2
+        return Part("Brow", np.array(out), faces, corners, corners, np.array(weight), moves={k: np.array(d) for k, d in moved.items()})
+
+
 def normals(v, faces):
     """Of the vertices, weighted by the area around them."""
     n = np.zeros_like(v)
@@ -119,14 +281,3 @@ def normals(v, faces):
                 np.add.at(n, f[:, k], up)
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
 
-
-@cache
-def ear():
-    """1 for the vertices of both ears: they lie at the edges of the face's unwrap."""
-    m = model()
-    out = np.zeros(len(m["mean"]))
-    corner = m["uv"][m["corners"][:9230]]
-    middle = corner.mean(1)
-    on = (np.abs(middle[:, 0] - .5) > .395) & (middle[:, 1] > .42) & (middle[:, 1] < .70)
-    out[np.unique(m["faces"][:9230][on])] = 1
-    return out
