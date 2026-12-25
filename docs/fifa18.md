@@ -22,6 +22,9 @@ text, names or branding. The last section lists what could not be confirmed.
 | 11 | 1.4 corners per match with 4-minute halves | more blocked crosses and shots go behind; goals within 10% of today |
 | 12 | Nothing suggests a level, and the steps between levels are not measured | each level scores clearly more against the one below, in even steps |
 
+All twelve are closed as far as their target goes; PROGRESS.md has the measurements. What the numbers cannot tell, such as whether the
+commentary is pleasant to hear or a turn feels heavy, needs people who play.
+
 Presentation gaps for checklist V1 are the five highest of these that concern presentation: **4, 6, 7, 8 and 9**.
 
 ## Animation
