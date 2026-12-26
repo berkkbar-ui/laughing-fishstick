@@ -2,22 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bev5qtx442a4w"
-path.bptc="res://.godot/imported/head12_hair.webp-415fe36a4067383a239e3a673b120430.bptc.ctex"
+uid="uid://dcroudneb4k6c"
+path="res://.godot/imported/head28.webp-009b259594d3d4c38278cdb8708908b5.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://textures/head12_hair.webp"
-dest_files=["res://.godot/imported/head12_hair.webp-415fe36a4067383a239e3a673b120430.bptc.ctex"]
+source_file="res://textures/head28.webp"
+dest_files=["res://.godot/imported/head28.webp-009b259594d3d4c38278cdb8708908b5.ctex"]
 
 [params]
 
-compress/mode=2
-compress/high_quality=true
+compress/mode=0
+compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -25,10 +24,10 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
-mipmaps/preserve_alpha_test_coverage=true
-mipmaps/alpha_test_threshold=0.4
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0
@@ -41,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

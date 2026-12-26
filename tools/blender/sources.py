@@ -23,18 +23,21 @@ TAKES = ("02_03 02_04 09_01 10_01 10_02 10_03 10_05 10_06 11_01 35_01 35_22 74_0
          "104_37 104_48 118_20 "
          "127_05 127_07 127_15 127_17 127_23 139_16 140_09 141_33 143_02").split()
 
-# Whose head it is, the mark of his pictures and whether he has loose strands of hair. A head's number is its place here.
+# The numbers of the heads, whose head each of them is, the mark of his pictures and whether he has loose strands of hair. The missing numbers are mixed from
+# these men: see MIXED in heads.py.
 MEN = {
-    "Adults/Male_Adult_06": ("m011", True), "Adults/Male_Adult_08": ("m014", True), "Adults/Male_Adult_07": ("m013", True),
-    "Adults/Male_Adult_16": ("m019", False), "Adults/Male_Adult_01": ("m002", True), "Adults/Male_Adult_04": ("m006", True),
-    "Adults/Male_Adult_12": ("m007", False), "Adults/Male_Adult_20": ("m027", False), "Professions/Business_Male_02": ("m008", True),
-    "Professions/Business_Male_03": ("m020", True), "Professions/Business_Male_05": ("m016", False), "Professions/Business_Male_06": ("m025", False),
-    "Professions/Medical_Male_01": ("m152", True), "Professions/Military_Male_01": ("sm002", False), "Professions/Military_Male_02": ("sm024", False),
-    "Professions/Military_Male_03": ("sm004", False), "Professions/Military_Male_04": ("sm005", False), "Professions/Military_Male_05": ("sm022", False),
-    "Professions/Military_Male_06": ("sm021", False), "Professions/Police_Male_04": ("m173", False), "Professions/Police_Male_05": ("m169", False),
-    "Professions/Police_Male_06": ("m175", False), "Professions/Police_Male_07": ("m176", False), "Professions/Sports_Male_01": ("m021", False),
-    "Professions/Sports_Male_02": ("m301", False), "Professions/Sports_Male_03": ("m300", True), "Professions/Sports_Male_04": ("m026", False),
-    "Adults/Male_Adult_10": ("m024", True),
+    0: ("Adults/Male_Adult_06", "m011", True), 1: ("Adults/Male_Adult_08", "m014", True), 2: ("Adults/Male_Adult_07", "m013", True),
+    3: ("Adults/Male_Adult_16", "m019", False), 4: ("Adults/Male_Adult_01", "m002", True), 6: ("Adults/Male_Adult_02", "m003", True),
+    7: ("Adults/Male_Adult_20", "m027", False), 9: ("Professions/Business_Male_03", "m020", True), 11: ("Professions/Business_Male_06", "m025", False),
+    12: ("Professions/Medical_Male_01", "m152", True), 15: ("Professions/Military_Male_03", "sm004", False),
+    18: ("Adults/Male_Adult_11", "m001", False), 19: ("Professions/Police_Male_04", "m173", False), 21: ("Professions/Police_Male_06", "m175", False),
+    22: ("Professions/Police_Male_07", "m176", False), 23: ("Professions/Sports_Male_01", "m021", False), 24: ("Professions/Sports_Male_02", "m301", False),
+    26: ("Professions/Sports_Male_04", "m026", False), 28: ("Professions/Business_Male_01", "m005", True), 29: ("Professions/Pilot_Male_01", "m150", False),
+}
+# Who is not in the game himself and lends his hair, his brows or his shape.
+LENDERS = {
+    33: ("Professions/Business_Male_02", "m008", True), 34: ("Professions/Police_Male_05", "m169", False), 35: ("Professions/Business_Male_05", "m016", False),
+    36: ("Professions/Military_Male_05", "sm022", False),
 }
 
 
@@ -68,8 +71,8 @@ def body(folder):
 def men(folder):
     """The men of Microsoft Rocketbox whose heads heads.py uses."""
     whole = f"https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/{ROCKETBOX}/Assets/Avatars/"
-    for name, (mark, loose) in MEN.items():
-        colour = "head_color_acu" if name.endswith(("Military_Male_02", "Military_Male_05", "Military_Male_06")) else "head_color"
+    for name, mark, loose in (MEN | LENDERS).values():
+        colour = "head_color_acu" if name.endswith("Military_Male_05") else "head_color"
         for path in [f"Export/{name.split('/')[1]}_facial.fbx"] + [f"Textures/{mark}_{kind}.tga" for kind in (colour, "head_normal", "head_specular", "opacity_color")[:4 if loose else 3]]:
             (folder / name / path).parent.mkdir(parents=True, exist_ok=True)
             (folder / name / path).write_bytes(fetch(f"{whole}{name}/{path}"))

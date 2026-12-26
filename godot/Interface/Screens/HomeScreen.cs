@@ -38,11 +38,11 @@ internal sealed class HomeScreen(Menu menu) : Screen(menu)
     {
         float kick = Left + Painter.Width("Football ", 40, Painter.Name);
         Paint.Text("Football", Left, 118, 40, Palette.Chalk, 0, Painter.Name);
-        Paint.Text("Kick Off", kick, 118, 40, Palette.Ember, 0, Painter.Name);
+        Paint.Text("Kick Off", kick, 118, 40, Palette.Grass, 0, Painter.Name);
         Paint.Text(Menu.Version, kick + Painter.Width("Kick Off", 40, Painter.Name) + 16, 118, 17, Palette.Ash, 0, Painter.Body);
         for (int i = 0; i < Rows.Count; i++) Tile(i);
         // The line around the chosen one glides from tile to tile.
-        Paint.Surface(Menu.Light.Grow(5), Round + 5, default, 0, Palette.Ember, 3);
+        Paint.Surface(Menu.Light.Grow(5), Round + 5, default, 0, Palette.Grass, 3);
         Captain();
         // What the buttons do.
         const float y = 822;
@@ -59,8 +59,39 @@ internal sealed class HomeScreen(Menu menu) : Screen(menu)
         float x = row.Area.Position.X + (large ? 34 : 24), low = row.Area.End.Y - (large ? 34 : 26);
         Paint.Text(row.Help, x, low, large ? 21 : 17, Palette.Ash.Lerp(Palette.Chalk, on * .6f), 0, Painter.Body);
         Paint.Text(row.Name, x, low - (large ? 38 : 30), large ? 54 : 29, Palette.Chalk, 0, Painter.Name);
+        var ink = Palette.Ash.Lerp(Palette.Grass, on);
         if (large) Fixtures(row.Area);
+        else Sign(i, x + 20, row.Area.Position.Y + 48, ink);
     }
+
+    // What a small tile is about, 40 units wide: a globe, a shirt, three sliders.
+    private void Sign(int i, float x, float y, Color ink)
+    {
+        const float line = 3, r = 19;
+        switch (i)
+        {
+            case 1:
+                Paint.Arc(x, y, r, 0, Mathf.Tau, ink, line);
+                Paint.Line(x - r, y, x + r, y, ink, line);
+                for (int k = 0; k < globe.Length; k++) globe[k] = new(x + 8.5f * Mathf.Cos(k * Mathf.Tau / 32), y + r * Mathf.Sin(k * Mathf.Tau / 32));
+                Paint.Board.DrawPolyline(globe, ink, line, true);
+                break;
+            case 2:
+                for (int k = 0; k < shirt.Length; k++) shirt[k] = new Vector2(x, y) + Shirt[k % Shirt.Length];
+                Paint.Board.DrawPolyline(shirt, ink, line, true);
+                break;
+            default:
+                for (int k = 0; k < 3; k++)
+                {
+                    float at = y + (k - 1) * 13, knob = x + (k == 1 ? 8 : -7);
+                    Paint.Line(x - r, at, x + r, at, ink, line);
+                    Paint.Dot(knob, at, 5.5f, ink);
+                }
+                break;
+        }
+    }
+    private static readonly Vector2[] Shirt = [new(-7, -18), new(-20, -11), new(-15, 0), new(-10, -3), new(-10, 18), new(10, 18), new(10, -3), new(15, 0), new(20, -11), new(7, -18), new(0, -12)];
+    private readonly Vector2[] shirt = new Vector2[Shirt.Length + 1], globe = new Vector2[33];
 
     // Who will play whom, as it was chosen last.
     private void Fixtures(Rect2 area)
@@ -77,7 +108,7 @@ internal sealed class HomeScreen(Menu menu) : Screen(menu)
         string name = Fixture.Player(captain), number = Painter.Number(Fixture.Number(captain));
         const float y = 828;
         Paint.Text(name, Right, y - 28, 36, Palette.Chalk, -1, Painter.Name);
-        Paint.Text(number, Right - Painter.Width(name, 36, Painter.Name) - 14, y - 28, 36, Palette.Ember, -1, Painter.Name);
+        Paint.Text(number, Right - Painter.Width(name, 36, Painter.Name) - 14, y - 28, 36, Palette.Grass, -1, Painter.Name);
         Paint.Text($"Captain, {Fixture.Club(0).Name}", Right, y, 19, Palette.Chalk, -1, Painter.Body);
     }
 }

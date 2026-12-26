@@ -9,15 +9,16 @@ internal sealed record Tracksuit(Color Cloth, Color Yoke, int Side, bool Coach);
 internal sealed partial class Athlete
 {
     // Whose head it is, by club and shirt number: numbers of MEN in tools/blender/sources.py. The first elevens of two clubs share as few as possible.
+    // In the usual match of the first two clubs three men are left for the referee and his assistants.
     private static readonly int[][] Heads =
     [
-        [21, 13, 11, 20, 24, 14, 22, 12, 0, 17, 25, 3, 26, 19, 18, 2, 23, 7],
-        [15, 10, 7, 16, 2, 3, 1, 9, 4, 8, 27, 12, 19, 5, 24, 17, 20, 26],
-        [19, 6, 17, 23, 26, 18, 9, 5, 21, 16, 8, 15, 7, 11, 24, 20, 4, 13],
-        [23, 6, 26, 15, 4, 13, 3, 10, 5, 11, 12, 19, 2, 17, 1, 18, 27, 0]
+        [21, 13, 11, 20, 24, 14, 22, 12, 0, 17, 25, 3, 26, 19, 5, 2, 23, 18],
+        [15, 10, 7, 16, 2, 3, 1, 9, 4, 8, 27, 12, 21, 30, 24, 17, 29, 6],
+        [19, 16, 31, 23, 26, 13, 6, 5, 18, 28, 29, 12, 9, 2, 24, 20, 22, 25],
+        [7, 25, 17, 15, 4, 10, 3, 14, 30, 11, 32, 21, 2, 22, 1, 13, 27, 0]
     ];
-    private const int Men = 28;
-    private const string Fair = "0 1 3 4 7 15 19 21 23 24", Dark = "5 6 10 13 14 16 18 25";
+    private const int Men = 33;
+    private const string Fair = "0 1 3 4 7 8 14 15 18 19 21 23 24 25 31";
     // The third and the fourth club see most heads for a second time: with hair of another colour, cut shorter, and skin that has seen more or less of the sun.
     private static readonly (Vector3 Fair, Vector3 Brown, float Tan)[] Twins =
     [
@@ -43,6 +44,8 @@ internal sealed partial class Athlete
         var man = club < 0 ? null : Squads.Clubs[club].Players[number - 1];
         Assemble(man == null ? Builds[number % 2].Body : man.Keeper ? Keepers[(club + number / 11) % 2] : Built(man), stranger ?? (club < 0 ? number % Men : Heads[club][number - 1]));
     }
+    // The number on his back.
+    public int Number => self % 20;
 
     // A head that nobody on the pitch has, for the officials and the coaches.
     public static int Stranger(Fixture fixture, int which)
@@ -160,10 +163,9 @@ internal sealed partial class Athlete
             });
         // A coach is twenty years older than his players, and his hair shows it.
         float grey = beside is { Coach: true } ? .6f : 0;
-        var own = $" {face} ";
-        bool fair = $" {Fair} ".Contains(own), dark = $" {Dark} ".Contains(own);
-        var dye = dark ? Vector3.One : fair ? Twins[twin].Fair : Twins[twin].Brown;
-        int[] eyes = fair ? [3, 4, 6, 2] : dark ? [0, 1] : [1, 5, 2];
+        bool fair = $" {Fair} ".Contains($" {face} ");
+        var dye = fair ? Twins[twin].Fair : Twins[twin].Brown;
+        int[] eyes = fair ? [3, 4, 6, 2] : [1, 5, 2];
         for (int s = 0; s < headSlots.Length; s++)
             head.SetSurfaceOverrideMaterial(s, headSlots[s] switch
             {

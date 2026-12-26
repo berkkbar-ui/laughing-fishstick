@@ -368,4 +368,34 @@ internal sealed partial class Scenarios
             return before > 0 && goals > 0;
         }
     }
+
+    // A scorer who goes off after his goal: the replay still names and shows him, and not the man who came on for him.
+    private void Replaced()
+    {
+        GD.Print("A scorer who has been replaced");
+        const int scorer = 9, bench = 6;
+        Game.Prepare(10);
+        m = Game.match;
+        while (m.Tick < 1500 || m.State != Phase.Play || m.Carrier >= 0) Game.Step(null, null);
+        int before = m.Players[scorer].Who.Number;
+        m.Last = scorer;
+        m.Ball = new Ball { P = new(MathGame.End - .2f, 1), H = 1, Velocity = new(20, 0) };
+        while (m.State != Phase.Goal && m.Tick < 3000) Game.Step(null, null);
+        Game.Step(Match.Bring(bench, m.Players[scorer]), null);
+        Reel.Scene? goal = null;
+        while (goal == null && m.State != Phase.Finished)
+        {
+            Game.Step(null, null);
+            Game.director.Cue(0);
+            if (m.State is Phase.Interval or Phase.Finished && Game.director.Scene is Reel.Scene { What: { Kind: Moment.Goal, Player: scorer } } scene) goal = scene;
+        }
+        int now = m.Players[scorer].Who.Number;
+        Check(m.ChangesMade(0) > 0 && now != before, "somebody has come on for the scorer");
+        Check(goal != null && goal.Men[scorer] == before, "the scene of his goal names him");
+        Game.cast.Swap(Game.playing, goal?.Men);
+        int shown = People[scorer].Number;
+        Game.cast.Swap(Game.playing, null);
+        Check(shown == before && People[scorer].Number == now, "and shows him, until the match goes on");
+        Game.Enter(Game.Stage.Menu);
+    }
 }

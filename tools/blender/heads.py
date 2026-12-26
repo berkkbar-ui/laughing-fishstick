@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import footballer, rig
 from human import SOURCES
 from mesh import Part, compact, nearest, normals, ramp, refine, rims
-from sources import MEN
+from sources import LENDERS, MEN
 
 ROOT = Path(__file__).resolve().parents[2]
 SLOTS = ["Head", "Eye", "Strands"]
@@ -36,36 +36,54 @@ PATCH = 96
 RINGS = 7
 # From the eyes to the top of the skull.
 CROWN = .113
-# How far the lids of a relaxed man hang down, as a share of a blink. The library's men narrow their eyes, so theirs are lifted.
-RELAXED = -.13
+# How far the lids of a man at rest are apart in the middle, in metres: 9.8 to 10.4 mm in men of 20 to 40 (docs/realism.md), and half a millimetre more here, as the eyes of a
+# game are seen from far away. LIKE is how much of his own difference from the others he keeps. The library's eyes stood open 11.9 mm, which looked startled.
+OPEN, LIKE = .0104, .3
+# Where the edges of the lids lie on every sheet, in dots.
+LIDS = (880, 556), (880, 603)
+# Light skin reflects red, green and blue in these proportions (light skin of the ColorChecker chart: 1.77 and 1.37), a little warmer after months outdoors. Some
+# photographs are far more orange. HUE is how much of that stays.
+WARM, HUE = (1.95, 1.55), .5
 # The library's men were photographed with a stern look. How far the inner ends of their brows come up from that, in metres, on the picture and not in the shape
 # of the face: enough to look calm, too little to look surprised. Most take CALM, some look sterner than the rest, and the brows of others are high as they are.
-CALM, STERN = .0020, {8: .0028, 13: .0024, 17: .0026, 19: .0024, 20: .0028, 25: .0004}
+CALM, STERN = .0020, {2: .0012, 7: 0, 17: .0026}
 # Dots of the sheet to a metre around the eyes.
 DOTS = 3900
 # Whose nose is too wide and too square at its tip: how much narrower it gets, as a share, and how far its colour goes over to that of the skin around it.
-NOSES = {5: (.11, 0), 6: (.07, .85), 10: (.05, 0), 13: (.12, .85), 14: (.08, 0), 18: (.04, .85)}
-# Whose noses shape a man's own, and by how much. The rest of it stays his.
-LENT = {6: ((11, .40), (10, .25)), 18: ((25, .45), (12, .25))}
+NOSES = {1: (.08, 0), 4: (.06, 0), 12: (.09, 0), 15: (.10, 0), 36: (.11, 0), 19: (.06, 0), 22: (.09, 0), 23: (.06, 0), 26: (.09, 0), 28: (.12, 0)}
+# The library's faces are too wide, and their noses too long, for eyes as far apart as theirs: measured at the same places on all sheets, cheekbones 154 mm, jaws 137 mm
+# and noses 59 mm, where men of 18 to 29 have 142, 119 and 51 to 57 (docs/realism.md). So all get this much narrower and shorter from the eyes to the lip, as a
+# share. Everybody then lies within two standard deviations, and the differences between them stay.
+NARROW, SHORT = .035, .085
+# Whose jaw is wider than that of any real man, and how much narrower it gets, as a share.
+JAWS = {17: .05, 20: .05, 28: .05, 27: .02}
 # Whose neck is as wide as his jaw, and how much narrower it gets half way up, as a share.
-SLIM = {13: .05, 18: .05, 21: .05}
+SLIM = {21: .05}
 # How much of the shading in the photograph of a neck stays, as the game has light of its own.
 SHADED = .25
 # How much of the bags under his eyes, of the shade in their hollows and of the creases of his face is taken off the photographs. Only a touch: more of it, or
 # any smoothing of the shape, and they look like wax.
 YOUNG = dict(bags=.35, hollow=.12, face=.10)
-# Nobody has dreadlocks or an afro. Whose skull, ears and neck he has instead of those under his hair, and how light his hair is next to that man's, or None where
-# his own hair stays on the picture.
-HAIR = {5: (10, None), 25: (6, 1)}
+# Nobody has dreadlocks, an afro or curls down to his neck, and hats leave nothing under them. Whose skull, ears and neck he has instead, and how light his hair is
+# next to that man's, or None where his own hair stays on the picture.
+HAIR = {0: (23, 1.3), 4: (2, 1), 5: (9, 1), 6: (34, 1.6), 8: (3, 1), 10: (34, 1), 12: (7, .7), 13: (35, 1), 14: (24, 1.7), 15: (21, 1), 16: (11, 1), 17: (36, 1), 18: (26, 1), 20: (36, 1), 25: (26, 1.5), 27: (22, 1), 28: (36, 1), 29: (9, 1), 30: (7, 1),
+        31: (1, 1), 32: (35, 1)}
+# Whose own hair or hat left its mark on his forehead, which then is that of the other man too, but for the lowest two fingers' breadth.
+FRINGE = set(HAIR)
 # Who has a haircut of his own, made here instead of by a photographer, and whose photograph lends the single strands. All else is his: the hairline, the
 # colour, and the shape of his head under it.
 CUT = {19: 24}
 # The hairline of that cut on the left half of the sheet, in dots from the middle and from the top: forehead, temple, sideburn, around the ear, nape.
 HAIRLINE = ((0, 274), (40, 279), (80, 293), (120, 307), (160, 315), (200, 319), (236, 328), (268, 349), (296, 384), (318, 424), (336, 460), (355, 513), (381, 560), (395, 620), (400, 687),
             (412, 702), (450, 702), (467, 640), (477, 607), (513, 594), (567, 604), (603, 640), (624, 693), (640, 747), (680, 780), (800, 787), (1024, 773))
+# Whose face at rest is not that of the photograph.
+REST = {7: dict(MouthFrown=-.35, MouthStretch=-.25, BrowDown=.10), 27: dict(MouthFrown=-.35)}
+# Men who are nobody of the library, and 19 and 28, whose brow and whose jaw had folds: whose skin they have, whose shape goes over that and by how much, and whose brows.
+MIXED = {5: (11, 3, .7, 22), 8: (24, 11, .7, 3), 10: (2, 24, .7, 11), 13: (26, 9, .7, 7), 14: (3, 29, .7, 24), 16: (9, 0, .7, 26), 17: (29, 36, .5, 36), 19: (19, 24, .3, 24), 20: (22, 7, .7, 36), 25: (21, 18, .7, 6),
+         27: (4, 36, .6, 22), 28: (28, 29, .6, 28), 30: (12, 6, .7, 4), 31: (29, 21, .7, 19), 32: (23, 26, .7, 9)}
 # What the game mixes, as shares of the library's own expressions. A name without a side stands for both.
 EXPRESSIONS = dict(
-    Blink=dict(EyeBlink=1 - RELAXED),
+    Blink=dict(EyeBlink=1),
     Strain=dict(BrowDown=.7, EyeSquint=.7, CheekSquint=.5, NoseSneer=.6, MouthStretch=.5, MouthUpperUp=.35, MouthLowerDown=.45, JawOpen=.10),
     Joy=dict(MouthSmile=.85, CheekSquint=.7, EyeSquint=.4, BrowOuterUp=.3, MouthUpperUp=.25, MouthLowerDown=.2, JawOpen=.35),
     Grief=dict(BrowInnerUp=.9, BrowDown=.25, MouthFrown=.7, MouthShrugLower=.35, EyeSquint=.2, MouthPress=.3))
@@ -91,7 +109,8 @@ def follows():
 
 
 def where(number):
-    return SOURCES / "rocketbox" / list(MEN)[number]
+    """The folder with the photograph of a man, or of the one whose skin a mixed man has."""
+    return SOURCES / "rocketbox" / (MEN | LENDERS)[MIXED[number][0] if number in MIXED else number][0]
 
 
 def read(number):
@@ -111,7 +130,7 @@ def read(number):
     rest = points(keys["Basis"].data)
     names = {k.name.split("_", 2)[-1]: k for k in keys if k.name.startswith("AK_")}
     moves = {}
-    for face, shares in EXPRESSIONS.items():
+    for face, shares in (EXPRESSIONS | dict(Rest=REST.get(number, {}))).items():
         moves[face] = sum(share * (points(names[n].data) - rest) for one, share in shares.items() for n in ([one] if one in names else [one + "Left", one + "Right"]))
     uv = np.empty(len(mesh.loops) * 2, np.float32)
     mesh.uv_layers[0].data.foreach_get("uv", uv)
@@ -219,14 +238,26 @@ def trimmed(number, light, relief, gloss, mask, cut):
 
 def sheets(number, folder, places, strands, neck, cut=None):
     """The textures of one man. places: where on the sheet hair can grow, where the head is another man's, the hollows of the
-    eyes, the bags under them, the rest of the face, and the nose, each 0 to 1. neck: see throat()."""
+    eyes, the bags under them, the rest of the face, the nose, and the brows with the skin around them, each 0 to 1. neck: see throat()."""
     from textures import OUT, soft
-    hair, foreign, hollow, bags, face, nose = places
+    hair, foreign, hollow, bags, face, nose, brow = places
     colour = laid_out(folder, "head_color")
     light = linear(colour)
     skin = complexion(light)
+    red, blue = ((warm / own) ** (1 - HUE) for warm, own in zip(WARM, (skin[0] / skin[1], skin[1] / skin[2])))
+    tone = np.array([red, 1, 1 / blue])
+    tone *= (skin @ (.2126, .7152, .0722)) / ((skin * tone) @ (.2126, .7152, .0722))
+    light, skin = light * tone.astype(np.float32), skin * tone
     relief, gloss = laid_out(folder, "head_normal"), laid_out(folder, "head_specular").mean(2, keepdims=True)
     flat = np.float32((.5, .5, 1))
+    if number in MIXED:
+        # The brows of another man, on skin as light as that around them here.
+        folder, share = where(MIXED[number][3]), brow[..., None]
+        his = linear(laid_out(folder, "head_color"))
+        plain = [ramp(.55, .75, soft(q.mean(2), 2) / complexion(q).mean()) * face + 1e-4 for q in (light, his)]
+        light = light * (1 - share) + his * among(light, plain[0], 40) / np.maximum(among(his, plain[1], 40), 1e-3) * share
+        relief = relief * (1 - share) + laid_out(folder, "head_normal") * share
+        gloss = gloss * (1 - share) + laid_out(folder, "head_specular").mean(2, keepdims=True) * share
     other, tint = HAIR.get(number, (0, None))
     if tint:
         # The other man's photograph, with skin like his own.
@@ -234,12 +265,11 @@ def sheets(number, folder, places, strands, neck, cut=None):
         his = linear(laid_out(folder, "head_color"))
         its = complexion(his)
         grown = (hair * ramp(.62, .34, soft(his.mean(2), 2) / its.mean()))[..., None]
-        light = light * (1 - share) + his * (skin / its * (1 - grown) + tint * grown) * share
+        # Thin hair takes the hue of the skin that shines through it.
+        hue = skin / its / (skin / its).mean()
+        light = light * (1 - share) + his * (skin / its * (1 - grown) + tint * hue * grown) * share
         relief = relief * (1 - share) + laid_out(folder, "head_normal") * share
         gloss = gloss * (1 - share) + laid_out(folder, "head_specular").mean(2, keepdims=True) * share
-    if number in LENT:
-        # The creases beside a nose belong to its shape.
-        relief = relief * (1 - sum(share for _, share in LENT[number]) * nose[..., None]) + sum(share * laid_out(where(man), "head_normal") for man, share in LENT[number]) * nose[..., None]
     # Hair is darker than the skin around it, or yellower where it is fair.
     level = soft(light.mean(2), 2) / skin.mean()
     warm = soft(light[..., 0], 2) / np.maximum(soft(light[..., 2], 2), 1e-3) / (skin[0] / skin[2])
@@ -391,6 +421,21 @@ def on_sheet(uv, mouth):
     return x / WIDE, 1 - y / HIGH
 
 
+def proportioned(number, v, eyes, chin):
+    """Takes his face to the proportions of real ones. The eyes only move, as a ball stays a ball, and chin and neck stay where they are, so that he loses
+    these few millimetres at the crown."""
+    centres = np.array([ball(v[np.unique([i for f in q for i in f[1]])])[0] for q in eyes])
+    middle, apart = centres.mean(0), np.abs(centres[:, 0]).mean()
+    x, y, z = v[:, 0], v[:, 1] - middle[1], v[:, 2] - middle[2]
+    low = chin - middle[2]
+    much = NARROW * ramp(low - .045, low - .005, z) + JAWS.get(number, 0) * ramp(low - .030, low, z) * ramp(-.030, -.065, z) * ramp(.030, .050, np.abs(x))
+    eye = ramp(.030, .021, np.hypot(np.abs(x) - apart, 1.2 * z)) * ramp(-.030, -.020, y)
+    out = v.copy()
+    out[:, 0] -= much * (x * (1 - eye) + np.sign(x) * apart * eye)
+    out[:, 2] += SHORT * np.clip(-.008 - z, 0, .050) - SHORT * .050
+    return out
+
+
 def features(v, balls, chin):
     """Where the hollows of the eyes are, the bags under them, and the rest of the face without its nose and its lips, each 0 to 1."""
     level = np.mean([c[2] for c, _ in balls])
@@ -458,7 +503,7 @@ def settled(number):
     v, faces, moves = read(number)
     # One piece is the skin with the inside of the mouth, two are the eyes. What else there is are hats and glasses.
     own = pieces([f for f in faces if f[0] == "head" or f[0].startswith("head")], lambda f: f[1])
-    skin, eyes = own[0], [q for q in own[1:] if len(q) == 126 and min(c[0] for f in q for c in f[2]) > .19][:2]
+    skin, eyes = own[0], [q for q in own[1:] if len(q) == 126 and min(c[0] for f in q for c in f[2]) > .12][:2]
     strands = [f for f in faces if f[0].startswith("opacity")]
     used = np.unique([i for f in skin for i in f[1]])
     front = used[(np.abs(v[used, 0]) < .012) & (v[used, 1] > .09) & (v[used, 2] < 1.60) & (v[used, 2] > 1.53)]
@@ -472,11 +517,50 @@ def settled(number):
     def middle(q):
         line = q[(np.abs(q[:, 0]) < .02) & (np.abs(q[:, 2] - crown + .085) < .02), 1]
         return (line.min() + line.max()) / 2
-    v[:, 1] += middle(body[np.unique([i for f in body_faces for i in f])]) - middle(v[used])
+    if number not in HAIR:
+        v[:, 1] += middle(body[np.unique([i for f in body_faces for i in f])]) - middle(v[used])
     if number in NOSES:
         level = np.mean([c[2] for c, _ in balls]) + lift
-        v = nosed(lent(v, skin, used, level, LENT[number]) if number in LENT else v, used, level, NOSES[number][0])
-    return v + RELAXED / (1 - RELAXED) * moves["Blink"], skin, eyes, strands, moves, used, front[np.argmin(v[front, 2])]
+        v = nosed(v, used, level, NOSES[number][0])
+    # How far his lids have to come down, as a share of a blink.
+    who, places = unwrapped(skin)
+    lids = [who[np.argmin(((places * WIDE - (x, WIDE - y)) ** 2).sum(1))] for x, y in LIDS]
+    gap = lambda q: q[lids[0], 2] - q[lids[1], 2]
+    down = (gap(v) - OPEN - LIKE * (gap(v) - .0112)) / -gap(moves["Blink"])
+    calm, moves = moves["Rest"], {k: x for k, x in moves.items() if k != "Rest"} | dict(Blink=moves["Blink"] * (1 - down))
+    v = v + down * (moves["Blink"] / (1 - down)) + calm
+    if number in MIXED:
+        v, moves = blended(v, skin, eyes, moves, used, *MIXED[number][1:3])
+    return v, skin, eyes, strands, moves, used, front[np.argmin(v[front, 2])]
+
+
+def blended(v, skin, eyes, moves, used, other, share):
+    """A man on his way to another: his shape and how his face moves. All sheets are laid out alike, so a place on the sheet is the same place of both."""
+    from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
+    from scipy.spatial import cKDTree
+    his, his_skin, his_eyes, _, his_moves, _, _ = settled(other)
+    middle = lambda q, sides: np.mean([ball(q[np.unique([i for f in side for i in f[1]])])[0] for side in sides], 0)
+    his = his + middle(v, eyes) - middle(his, his_eyes)
+    who, places = unwrapped(skin)
+    who, first = np.unique(who, return_index=True)
+    places = places[first]
+    their, at = unwrapped(his_skin)
+    at, first = np.unique(np.round(at, 6), axis=0, return_index=True)
+    their = their[first]
+    # The inside of the mouth goes along with the lips.
+    inner = np.setdiff1d(used, who)
+    far, near = cKDTree(v[who]).query(v[inner], 12)
+    pull = np.exp(-(far / .008) ** 2) + 1e-9
+    pull /= pull.sum(1, keepdims=True)
+
+    def on_way(own, theirs):
+        there = LinearNDInterpolator(at, theirs[their])(places)
+        there = np.where(np.isnan(there), NearestNDInterpolator(at, theirs[their])(places), there)
+        out, shift = own.copy(), share * (there - own[who])
+        out[who] += shift
+        out[inner] += (shift[near] * pull[..., None]).sum(1)
+        return out
+    return on_way(v, his), {k: on_way(moves[k], his_moves[k]) for k in moves}
 
 
 def unwrapped(faces):
@@ -487,31 +571,6 @@ def unwrapped(faces):
             for i, c in zip(f[1], f[2]):
                 first.setdefault(i, []).append(c)
     return np.array([i for i in first for _ in first[i]]), np.array([c for i in first for c in first[i]])
-
-
-def lent(v, skin, used, level, givers):
-    """The nose on its way to those of other men. All sheets are laid out alike, so a place on the sheet is the same place of every nose."""
-    from scipy.interpolate import LinearNDInterpolator
-    tip = nose_tip(v, used, level)
-    who, places = unwrapped(skin)
-    who, first = np.unique(who, return_index=True)
-    x, y, z = np.abs(v[who, 0]), v[who, 1] - tip[1], v[who, 2] - tip[2]
-    here = ramp(.040, .026, x) * ramp(.052, .030, z) * ramp(-.021, -.011, z) * ramp(-.046, -.032, y + .5 * np.maximum(z, 0))
-    some = here > 0
-    who, places, here = who[some], places[first][some], here[some]
-    out = v.copy()
-    for man, share in givers:
-        other, his_skin = settled(man)[:2]
-        his, at = unwrapped(his_skin)
-        at, first = np.unique(np.round(at, 6), axis=0, return_index=True)
-        new = LinearNDInterpolator(at, other[his[first]])(places)
-        good = ~np.isnan(new[:, 0])
-        # As large as it has to be to meet the cheeks, the brows and the lip of this man.
-        edge = (here * (1 - here) * good)[:, None]
-        a, b = ((np.where(good[:, None], q, 0) * edge).sum(0) / edge.sum() for q in (new, v[who]))
-        size = (edge * np.where(good[:, None], (new - a) * (v[who] - b), 0)).sum() / (edge * np.where(good[:, None], new - a, 0) ** 2).sum()
-        out[who[good]] += (share * here[:, None] * ((new - a) * size + b - v[who]))[good]
-    return out
 
 
 def nose_tip(v, used, level):
@@ -563,7 +622,7 @@ def reheaded(number, other):
         return np.where(np.isnan(out), NearestNDInterpolator(places, values[who])(at), out)
     low, face = own[own_tip, 2], there(own)
     around = np.degrees(np.abs(np.arctan2(v[his, 0], v[his, 1] - v[used, 1].mean())))
-    share = (1 - scalp(v[his], level[2] - .118, 30, v[used, 1].mean())) * ramp(84, 64, around) * ramp(low - .060, low - .005, v[his, 2])
+    share = (1 - scalp(v[his], level[2] - .118 - .020 * (number in FRINGE), 30, v[used, 1].mean())) * (ramp(96, 56, around) if number in FRINGE else ramp(84, 64, around)) * ramp(low - .060, low - .005, v[his, 2])
     # The inside of the mouth goes along with the lips.
     inner = np.setdiff1d(used, his)
     far, near = cKDTree(v[his]).query(v[inner], 12)
@@ -598,6 +657,7 @@ def build(number):
         v, skin, eyes, strands, moves, used, tip = settled(number)
         foreign = np.zeros(len(v))
     mouths, chin = mouthed(skin), v[tip, 2]
+    v = proportioned(number, v, eyes, chin)
     corners = [[on_sheet(c, id(f) in mouths) for c in f[2]] for f in skin]
     lay = lambda x: spread(x, [c for f, c in zip(skin, corners) if id(f) not in mouths], [f[1] for f in skin if id(f) not in mouths], (WIDE // 4, HIGH // 4))
     balls = [ball(v[np.unique([i for f in q for i in f[1]])]) for q in eyes]
@@ -612,6 +672,7 @@ def build(number):
     hollow, bags, face_ = features(v, balls, chin)
     x, z = np.abs(v[:, 0]), v[:, 2] - np.mean([c[2] for c, _ in balls])
     brows = ramp(.008, .014, x) * ramp(.062, .055, x) * ramp(.008, .013, z) * ramp(.036, .030, z)
+    around = ramp(.066, .058, x) * ramp(.004, .010, z) * ramp(.046, .038, z)
     nose = ramp(.027, .017, x) * ramp(-.056, -.046, z) * ramp(.004, -.008, z) * ramp(-.004, .010, v[:, 1] - balls[0][0][1])
     line = np.mean([c[2] for c, _ in balls]) - .118 if number in HAIR else chin
     # A hand above the collar one skin runs into the other.
@@ -687,7 +748,7 @@ def build(number):
             below[i] = min(below[i], -2 * (away @ aside) / np.linalg.norm(aside))
         face.v[i] -= out[i] * .010 * ramp(-.004, -.020, below[i])
     more = np.zeros(RINGS * count)
-    places = [lay(x) for x in (scalp(v, line), *(np.concatenate((x, more)) for x in (foreign, hollow * (1 - brows), bags, face_ * (1 - brows), nose)))]
+    places = [lay(x) for x in (scalp(v, line), *(np.concatenate((x, more)) for x in (foreign, hollow * (1 - brows), bags, face_ * (1 - brows), nose, around)))]
     shown = [i for i, f in enumerate(face.faces) if below[list(f)].max() > -.024]
     face.faces, face.uv, face.sheet = ([x[i] for i in shown] for x in (face.faces, face.uv, face.sheet))
     compact(face)
@@ -722,5 +783,5 @@ def export(number):
 
 if __name__ == "__main__":
     chosen = [int(a) for a in sys.argv[sys.argv.index("--") + 1:]] if "--" in sys.argv else []
-    for number in chosen or range(len(MEN)):
+    for number in chosen or sorted(MEN | MIXED):
         export(number)

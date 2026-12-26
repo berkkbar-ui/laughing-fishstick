@@ -55,6 +55,39 @@ public class NetplayTests
         Assert.InRange(host.Ahead, 0, 4);
     }
 
+    // On a line that holds everything up, several orders are given in a row. None may be lost, and each means a man and not the place he had when it was given.
+    [Fact]
+    public void OrdersOfTheBenchArriveOverABadLineAndMeanTheMan()
+    {
+        var wan = new Wan(18, 8, .25, 5);
+        Netplay host = new(wan.End(0), Setup), guest = new(wan.End(1));
+        for (; wan.Now < 1500; wan.Now++) { host.Advance(default); guest.Advance(default); }
+        var seen = guest.World!;
+        Player wing = seen.InPlace(1, 9), striker = seen.InPlace(1, 10), back = seen.InPlace(1, 3);
+        // The two in front change places first. Whoever then comes on for the one must not take the other's shirt.
+        Command[] orders = [Match.Trade(wing, striker), Match.Bring(5, wing), Match.Bring(6, striker), Match.Bring(2, back)];
+        foreach (var order in orders)
+        {
+            host.Advance(default);
+            guest.Advance(order);
+            wan.Now++;
+        }
+        Assert.False(guest.Obeyed);
+        for (int i = 0; i < 600; i++, wan.Now++) { host.Advance(default); guest.Advance(default); }
+        Assert.True(guest.Obeyed);
+        foreach (var match in new[] { host.Settled!, guest.Settled! })
+        {
+            Assert.Equal((10, 9), (match.Players[wing.Id].Spot, match.Players[striker.Id].Spot));
+            // They wait at the line, or the ball has been out of play and they are on.
+            for (int k = 1; k < orders.Length; k++)
+            {
+                var (bench, man) = k == 1 ? (5, wing) : k == 2 ? (6, striker) : (2, back);
+                bool waits = match.Waiting(1).Contains((man.Id, bench)), on = match.Players[man.Id].Who.Number == Setup.Away.Bench[bench].Number;
+                Assert.True(waits || on, $"{man.Who.Number} is not the man who goes off");
+            }
+        }
+    }
+
     // Pictures and sound follow the World through these two calls alone.
     [Fact]
     public void WhoeverKeepsARecordIsToldOfEveryTickThatChanges()

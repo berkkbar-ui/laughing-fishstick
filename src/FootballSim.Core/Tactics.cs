@@ -68,7 +68,7 @@ namespace FootballSim
         static bool Plays(Player p, Role role) => p.Role == role && p.Strange < .5f;
 
         // How gladly a man runs in behind, in metres of open space he would forgo for it.
-        static float Eager(Player p) => 2.1f * p.Is(Stat.Movement) - 4 * p.Strange + (p.Strange >= .5f ? 0 : p.Role switch
+        static float Eager(Player p) => 2.7f * p.Is(Stat.Movement) - 4 * p.Strange + (p.Strange >= .5f ? 0 : p.Role switch
         {
             Role.Runner => 2.5f, Role.Attacks or Role.CutsInside => 1, Role.TracksBack => -1.5f, Role.Target or Role.Link => -3, _ => 0
         });
