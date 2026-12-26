@@ -67,7 +67,7 @@ internal readonly record struct BodyFrame(Vector3 Position, float Heading, float
 
 // The action a player has under way, as the fields of Athlete below.
 internal readonly record struct Doing(Touch Action, Kick Kick, int Foot, float Duration, float Power, Style Style, Vector3 Contact, Vector3 TouchPoint,
-    int Tick, bool Sliding, float Dive, float Altitude, Tumble Tumble);
+    int Tick, bool Sliding, float Dive, float Altitude, Tumble Tumble, int Still);
 
 internal sealed partial class Athlete
 {
@@ -84,8 +84,8 @@ internal sealed partial class Athlete
     // All that Capture remembers from one tick to the next.
     public Doing Memory
     {
-        get => new(action, kick, foot, duration, power, style, contact, touchPoint, actionTick, sliding, dive, altitude, tumble);
-        set => (action, kick, foot, duration, power, style, contact, touchPoint, actionTick, sliding, dive, altitude, tumble) = value;
+        get => new(action, kick, foot, duration, power, style, contact, touchPoint, actionTick, sliding, dive, altitude, tumble, still);
+        set => (action, kick, foot, duration, power, style, contact, touchPoint, actionTick, sliding, dive, altitude, tumble, still) = value;
     }
 
     // Ticks he has stood still, and how many of them make a rest.
