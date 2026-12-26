@@ -132,7 +132,7 @@ internal sealed partial class Athlete
         Look(p);
         Face(p, time, dt, jump);
         bool gloves = p.Keeper && p.Grip > 0;
-        rig.Write(gloves ? .18f + .35f * p.Grip * (p.Holding ? 1 : 0) : Mathf.Lerp(.62f, .82f, Ease(3, 8, p.Speed)), gloves ? 1 : .08f,
+        rig.Write(fists > .5f ? 1 : gloves ? .18f + .35f * p.Grip * (p.Holding ? 1 : 0) : Mathf.Lerp(.62f, .82f, Ease(3, 8, p.Speed)), gloves ? 1 : .08f,
             p.Cheer >= 0 ? .08f : p.Contact == Touch.Header ? .1f * Window(-.1f, 0, .1f, .3f, p.Age) : .02f + .05f * Ease(5, 8, p.Speed));
     }
 
@@ -627,6 +627,13 @@ internal sealed partial class Athlete
         void Toward(ref float share, Gesture gesture) => share = jump ? p.Gesture == gesture ? 1 : 0 : Mathf.MoveToward(share, p.Gesture == gesture ? 1 : 0, dt * (p.Gesture == gesture ? 1.8f : 4));
         Toward(ref folded, Gesture.Fold);
         Toward(ref akimbo, Gesture.Akimbo);
+        Toward(ref fists, Gesture.Fists);
+        for (int j = 0; j < 2 && fists > 0; j++)
+        {
+            // Twice a second they come down from beside the head to the chest, hard at first and weaker each time.
+            float side = j == 0 ? -1 : 1, beat = Mathf.PosMod(p.Cheer * 2, 1), up = 1 - Ease(0, .35f, beat) + Ease(.45f, 1, beat), force = Mathf.Exp(-Mathf.Max(0, p.Cheer) * .25f);
+            rig.LayHand(j, rig.At[Bone.Arm(j)] + new Vector3(side * .03f, -.13f + .22f * up * force, -.25f), new(side, -.8f, .1f), new(-side * .25f, 1, -.25f), new(-side * .5f, 0, 1), Ease(0, 1, fists));
+        }
         float ease = Ease(0, 1, Mathf.Max(folded, akimbo));
         if (ease <= 0) return;
         int free = id % 2;
@@ -643,7 +650,7 @@ internal sealed partial class Athlete
                 rig.LayHand(j, hips + new Vector3(side * .215f, .115f, .035f), new(side, 0, .9f), new(-side * .35f, -.55f, -.8f), Vector3.Left * side, Ease(0, 1, akimbo));
         }
     }
-    private float folded, akimbo;
+    private float folded, akimbo, fists;
 
     private void Signal(BodyFrame p, float dt, bool jump)
     {

@@ -546,7 +546,7 @@ internal sealed class Stills : Checks
         }
         Game.hud.Shown = false;
         Game.director.SetFocus(0);
-        var who = view == "coach" ? Game.cast.Line.Coach(0) : Game.cast.People[view == "keeper" ? 0 : view == "someone" ? chosen : Game.match.Last];
+        var who = view == "coach" ? Game.cast.Line.Coach(Game.match.State == Phase.Goal ? Game.match.ScoringTeam : 0) : Game.cast.People[view == "keeper" ? 0 : view == "someone" ? chosen : Game.match.Last];
         var side = who.Forward.Cross(Vector3.Up);
         (Vector3 at, float height, float fov) = view switch
         {

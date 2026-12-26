@@ -75,7 +75,7 @@ internal sealed class Touchline
             var body = up ? Walk(i, dt, ball, goal && age > 0) : BodyFrame.Standing(place[i], Mathf.Pi);
             float gaze = Mathf.Clamp(Mathf.AngleDifference(body.Heading, Mathf.Atan2(place[i].X - ball.X, place[i].Z - ball.Z)), -1.1f, 1.1f);
             body = body with { Gaze = gaze };
-            if (goal && age > 0) body = happy ? body with { Cheer = age } : i < 2 || i % 2 == 0 ? body with { Gloom = age } : body;
+            if (goal && age > 0) body = happy ? body with { Cheer = age, Gesture = i < 2 ? Gesture.Fists : Gesture.None } : i < 2 || i % 2 == 0 ? body with { Gloom = age } : body;
             // A coach throws up his arms when a chance is gone, and now and then he tells them where to go.
             else if (i < 2 && chanceAge is > .3f and < 3 && chanceFor != i) body = body with { Gloom = chanceAge - .3f };
             else if (i < 2 && Mathf.PosMod(time + i * 7, 17) < 2.2f) body = body with { Gesture = Gesture.Point };
