@@ -1,9 +1,9 @@
 Welcome	0.000	3.892	Good to have you with us. The stage is set, and we are ready for kick-off.
 Welcome	4.242	3.822	Welcome to the stadium. The teams are out, and the stands are full.
-Welcome	8.413	4.297	Hello and welcome. Two good sides, one ball, and a crowd that cannot wait.
+Welcome	8.414	4.297	Hello and welcome. Two good sides, one ball, and a crowd that cannot wait.
 Welcome	13.061	3.393	The pitch looks perfect. Let's hope the football does too.
 Welcome	16.803	2.067	Here we go, then. All the talking is over.
-SecondHalf	19.220	2.526	We're back under way for the second half.
+SecondHalf	19.220	2.525	We're back under way for the second half.
 SecondHalf	22.095	2.173	On with the second half, then.
 SecondHalf	24.618	3.094	The teams are out again. Here comes the second half.
 SecondHalf	28.062	2.554	Forty-five more minutes to settle this.
@@ -11,340 +11,424 @@ Goal	30.966	1.617	It's in! What a goal!
 Goal	32.933	2.269	Goal! Just listen to that noise!
 Goal	35.552	1.940	And it's there! Brilliantly done!
 Goal	37.842	2.327	He scores! The net is still shaking!
-Goal	40.519	2.536	Oh, that is wonderful! A goal to remember!
-Goal	43.405	1.677	It's a goal! They cut them open there!
-Goal	45.432	2.522	In it goes! Nobody was stopping that!
-Goal	48.305	1.818	Goal! Cool as you like!
-Goal	50.473	2.434	There it is! And what a moment to do it!
-Goal	53.257	1.874	He's done it! What a finish!
-Goal	55.481	2.151	Goal! The keeper had no answer!
-Goal	57.982	2.299	That's in! He makes it look so easy!
-Goal	60.630	2.784	Yes! It's a goal, and you can see what it means to them!
-Goal	63.764	2.251	Beaten! He found the gap, and he took it!
-GoalHeader	66.365	1.265	Goal! A towering header!
-GoalHeader	67.980	1.508	He's headed it in! What a leap!
-GoalHeader	69.839	3.053	In off the head! The defenders lost him completely!
-GoalHeader	73.242	2.463	Up he goes, and it's in! What a header!
-GoalFar	76.055	2.517	Oh, what a strike! From all that way out!
-GoalFar	78.922	2.783	Goal! He hit it from distance, and it flew in!
-GoalFar	82.055	3.038	Have you ever seen it hit better than that? What a goal!
-GoalFar	85.442	2.907	From range! And it's in! That is sensational!
-GoalNear	88.700	1.982	Goal! He couldn't miss from there!
-GoalNear	91.032	2.863	Tapped in! He was in the right place at the right time!
-GoalNear	94.244	3.253	It's in, from close range! That's what strikers do!
-GoalNear	97.847	2.319	Goal! He was all alone in front of goal!
-GoalSpot	100.516	2.922	Scored! Straight from the spot, no trouble at all.
-GoalSpot	103.788	2.659	He scores the penalty! Nerves of steel!
-GoalSpot	106.797	3.099	Goal from the penalty spot! He never looked in doubt.
-GoalSpot	110.246	1.500	And the penalty is in!
-GoalFree	112.096	2.115	Goal! Straight from the free kick!
-GoalFree	114.561	2.713	Oh, what a free kick! The keeper could only watch!
-GoalFree	117.624	2.233	Over the wall and in! Superb!
-GoalOwn	120.207	2.314	Oh no! He's put it into his own net!
-GoalOwn	122.871	2.253	It's an own goal! What a dreadful moment for him!
-GoalOwn	125.474	2.509	Off a defender, and in! Terrible luck!
-Lead.Harbour	128.333	1.671	Harbour take the lead.
-Lead.Atlas	130.355	1.798	Atlas take the lead.
-Lead.Union	132.503	1.680	Union take the lead.
-Lead.Rovers	134.533	1.872	Rovers take the lead.
-Lead.Harbour	136.755	1.665	Harbour are in front.
-Lead.Atlas	138.770	1.600	Atlas are in front.
-Lead.Union	140.720	1.727	Union are in front.
-Lead.Rovers	142.797	1.723	Rovers are in front.
-Lead.Harbour	144.870	2.009	And Harbour have the advantage.
-Lead.Atlas	147.229	2.027	And Atlas have the advantage.
-Lead.Union	149.606	2.058	And Union have the advantage.
-Lead.Rovers	152.014	2.169	And Rovers have the advantage.
-Level.Harbour	154.533	2.717	Harbour are level. We start all over again.
-Level.Atlas	157.600	2.772	Atlas are level. We start all over again.
-Level.Union	160.722	2.720	Union are level. We start all over again.
-Level.Rovers	163.792	2.852	Rovers are level. We start all over again.
-Level.Harbour	166.994	2.452	It's all square, thanks to Harbour.
-Level.Atlas	169.796	2.421	It's all square, thanks to Atlas.
-Level.Union	172.567	2.320	It's all square, thanks to Union.
-Level.Rovers	175.237	2.482	It's all square, thanks to Rovers.
-Level.Harbour	178.068	2.125	Harbour have found the equaliser.
-Level.Atlas	180.543	2.100	Atlas have found the equaliser.
-Level.Union	182.993	2.168	Union have found the equaliser.
-Level.Rovers	185.511	2.297	Rovers have found the equaliser.
-Extend.Harbour	188.158	2.044	Harbour extend their lead.
-Extend.Atlas	190.552	2.021	Atlas extend their lead.
-Extend.Union	192.923	2.121	Union extend their lead.
-Extend.Rovers	195.393	2.217	Rovers extend their lead.
-Extend.Harbour	197.961	2.799	Another one for Harbour. They are in control now.
-Extend.Atlas	201.110	3.021	Another one for Atlas. They are in control now.
-Extend.Union	204.480	2.825	Another one for Union. They are in control now.
-Extend.Rovers	207.655	2.999	Another one for Rovers. They are in control now.
-Extend.Harbour	211.004	1.930	Harbour are pulling away here.
-Extend.Atlas	213.285	1.990	Atlas are pulling away here.
-Extend.Union	215.625	2.067	Union are pulling away here.
-Extend.Rovers	218.042	1.945	Rovers are pulling away here.
-Reply.Harbour	220.337	2.759	Harbour pull one back. Is there still time?
-Reply.Atlas	223.447	2.778	Atlas pull one back. Is there still time?
-Reply.Union	226.574	2.836	Union pull one back. Is there still time?
-Reply.Rovers	229.760	2.853	Rovers pull one back. Is there still time?
-Reply.Harbour	232.964	1.749	A lifeline for Harbour.
-Reply.Atlas	235.062	1.976	A lifeline for Atlas.
-Reply.Union	237.388	1.847	A lifeline for Union.
-Reply.Rovers	239.585	1.948	A lifeline for Rovers.
-Wide	241.884	2.146	Wide! He'll want that one again.
-Wide	244.380	1.597	Just past the post!
-Wide	246.327	1.566	He's dragged it wide.
-Wide	248.243	2.501	Off target. That was a real chance.
-Wide	251.094	2.779	The keeper watched it go by. He had it covered.
-Wide	254.223	1.763	He pulled that one, and it's a goal kick.
-Wide	256.336	1.640	Not far away at all!
-Wide	258.326	2.657	He opened up his body, but it drifts wide.
-Wide	261.333	2.552	That's a waste. He had better options.
-Wide	264.235	2.039	Close, but not close enough.
-Wide	266.624	1.345	He snatched at it.
-Wide	268.318	1.251	Wide of the mark.
-Wide	269.919	2.800	He hit it well enough. It just wouldn't come back in.
-Wide	273.070	2.574	The idea was right. The finish wasn't.
-Wide	275.994	2.871	He shakes his head. He knows he should do better.
-Wide	279.215	2.613	Past the post, and the danger is gone.
-Over	282.178	1.103	Over the bar!
-Over	283.631	2.391	He leaned back, and it's gone into the crowd.
-Over	286.372	2.617	Up and over. He got right underneath it.
-Over	289.339	2.754	That's one for the supporters behind the goal.
-Over	292.442	2.152	Too high. He'll be annoyed with that.
-Over	294.945	2.346	It clears the bar by a yard or two.
-Over	297.640	2.360	He went for power, and lost the target.
-Over	300.350	2.977	Over the top. The keeper is happy to see it go.
-Over	303.678	2.539	It rises, and it keeps on rising.
-Over	306.567	2.319	He'll have to keep the next one down.
-Frame	309.236	1.783	Off the frame of the goal!
-Frame	311.368	1.396	He's hit the woodwork!
-Frame	313.114	2.591	It smacks against the post! So close!
-Save	316.055	0.851	Saved!
-Save	317.256	0.972	Good save.
-Save	318.577	1.897	The keeper is equal to it.
-Save	320.825	1.549	What a stop that is!
-Save	322.724	1.899	Denied by the goalkeeper!
-Save	324.973	1.716	He read it all the way.
-Save	327.039	1.894	The keeper keeps them in it.
-Save	329.283	2.270	Kept out! Terrific goalkeeping.
-Save	331.903	2.379	He's beaten everyone but the keeper.
-Save	334.632	2.577	The shot was good. The save was better.
-Save	337.559	2.057	He won't be beaten by that one.
-Save	339.966	2.562	He stands tall, and the chance is gone.
-Save	342.877	1.822	The goalkeeper says no.
-Save	345.049	2.726	They try their luck, and the keeper is awake.
-Save	348.125	2.425	He was in exactly the right place.
-Save	350.901	2.428	That needed saving, and he saved it.
-SaveHeld	353.679	1.742	Safe pair of hands.
-SaveHeld	355.771	2.362	Comfortable enough for the goalkeeper.
-SaveHeld	358.483	2.292	A routine stop, but a clean one.
-SaveHeld	361.125	2.267	Held. No rebound for anyone.
-SaveHeld	363.742	2.688	He gathers it, and he can slow things down.
-SaveHeld	366.781	2.328	Straight into his arms, in the end.
-SaveHeld	369.459	2.535	He holds on to it. Good goalkeeping.
-SaveParried	372.344	2.413	Pushed away. That was a fine save.
-SaveParried	375.106	1.996	He got a strong hand to it.
-SaveParried	377.452	2.466	He could only push it away, but it's enough.
-SaveParried	380.268	2.616	It comes off his gloves, and it stays out.
-SaveParried	383.234	1.644	He gets something on it!
-SpotSaved	385.229	2.521	He's saved it! He's saved the penalty!
-SpotSaved	388.100	2.726	The penalty is stopped! The keeper guessed right!
-SpotSaved	391.175	2.598	Saved! What a moment for the goalkeeper!
-SpotMissed	394.123	2.448	He's missed it! He's missed the penalty!
-SpotMissed	396.921	2.309	Oh, he's thrown it away from the spot!
-SpotMissed	399.580	2.686	The penalty doesn't go in! He can't believe it!
-Foul	402.616	1.105	That's a foul.
-Foul	404.071	2.433	The referee has seen enough. Free kick.
-Foul	406.854	2.735	He caught him there. No argument about that.
-Foul	409.939	2.409	Late challenge, and the whistle goes.
-Foul	412.697	2.294	A free kick, and rightly so.
-Foul	415.341	2.443	He went through the man to get to the ball.
-Foul	418.134	1.736	Clumsy more than anything.
-Foul	420.220	2.801	The referee has a word. He should be careful now.
-Foul	423.372	1.445	He didn't get the ball.
-Foul	425.167	2.517	He goes down, and the referee gives it.
-Foul	428.034	2.258	That was always going to be a foul.
-Foul	430.642	1.568	Free kick given.
-Foul	432.561	2.249	A tired challenge, that one.
-Danger	435.160	2.585	This is a good position for a free kick.
-Danger	438.095	2.122	He'll fancy this one from here.
-Danger	440.567	2.448	The goalkeeper is lining up his wall.
-Danger	443.365	2.597	The specialists are gathering round the ball.
-Penalty	446.312	2.482	Penalty! The referee points to the spot!
-Penalty	449.144	2.183	He's given it! It's a penalty!
-Penalty	451.677	2.282	That's a penalty! No doubt about it!
-Penalty	454.309	2.417	It's a spot kick! What a chance this is!
-Yellow	457.076	1.460	That's a yellow card.
-Yellow	458.886	1.579	He goes into the book.
-Yellow	460.815	2.648	Yellow card, and he can have no complaints.
-Yellow	463.813	3.029	The referee reaches for his pocket. It's yellow.
-Yellow	467.192	2.843	A booking. He'll have to watch himself from now on.
-Yellow	470.384	1.783	Cautioned for that one.
-Yellow	472.517	2.968	He took one for the team, and it costs him a yellow.
-Yellow	475.835	2.894	That one had yellow card written all over it.
-Yellow	479.079	2.351	The card is out, and it's only yellow.
-Yellow	481.781	1.894	Booked. That was reckless.
-Red	484.024	1.716	Red card! He's off!
-Red	486.090	2.422	He's been sent off! They're down a man!
-Red	488.862	2.914	The referee shows him red! His match is over!
-Red	492.126	2.370	That's a sending-off! What was he thinking?
-Offside	494.847	1.996	The flag is up. Offside.
-Offside	497.192	1.592	He went too early.
-Offside	499.135	2.443	Offside, and the attack breaks down.
-Offside	501.928	2.214	The line held, and they caught him.
-Offside	504.492	2.526	Just off, according to the assistant.
-Offside	507.368	2.252	He'll have to time that run better.
-Offside	509.970	2.455	Good defending. They stepped up together.
-Corner	512.775	1.036	Corner kick.
-Corner	514.160	1.964	It's behind for a corner.
-Corner	516.475	2.446	They'll send the big men up for this one.
-Corner	519.270	2.567	The defence has to concentrate here.
-Corner	522.188	2.181	A corner, and the crowd wants a goal from it.
-Corner	524.718	2.477	Another chance to put it in the box.
-Corner	527.545	2.366	Everyone knows his man. Do they?
-Corner	530.260	2.573	He raises his arm, and here it comes.
-Block	533.184	2.336	Blocked! He threw himself in front of it.
-Block	535.869	1.181	A brave block.
-Block	537.401	2.518	It hits a defender, and it stays out.
-Block	540.269	2.395	Good defending, right when they needed it.
-Block	543.014	1.317	Charged down.
-Tackle	544.681	1.009	Good tackle.
-Tackle	546.040	1.839	He timed that perfectly.
-Tackle	548.229	2.383	He wins it back, clean as a whistle.
-Tackle	550.962	1.648	Strong in the challenge.
-Tackle	552.960	2.050	Lovely bit of defending.
-Tackle	555.360	1.898	He took the ball, and nothing but the ball.
-Tackle	557.608	1.405	They've lost it there.
-Tackle	559.362	2.403	He stood his ground, and he won the ball.
-Attack	562.115	2.646	They're moving forward with some pace here.
-Attack	565.111	1.869	There's room to run into.
-Attack	567.330	2.290	The crowd can sense something.
-Attack	569.970	1.920	They have the numbers forward.
-Attack	572.240	1.564	This looks promising.
-Attack	574.154	2.263	He's looking for options in the middle.
-Attack	576.767	1.289	Here they come.
-Attack	578.407	2.519	They're asking questions of this defence.
-Quiet	581.276	2.665	Patient football. They're waiting for the gap.
-Quiet	584.291	1.972	Nothing hurried about this.
-Quiet	586.613	2.250	They're happy to keep the ball for now.
-Quiet	589.213	2.366	Both sides are feeling each other out.
-Quiet	591.929	2.204	It's a battle in the middle of the pitch.
-Quiet	594.483	1.525	Neat and tidy.
-Quiet	596.359	3.292	They move it from side to side, and wait for a mistake.
-Quiet	600.001	2.293	The defence is well organised.
-Quiet	602.644	2.784	It's all about the next goal in a match like this.
-Quiet	605.778	2.397	You can see how well they know each other.
-LateTight	608.525	2.976	Not long to go now, and it's still anybody's match.
-LateTight	611.852	3.585	Into the closing minutes. One goal could change everything.
-LateTight	615.787	2.901	Time is running out, and nobody can relax.
-LateTight	619.039	3.146	Look at the clock. This is where matches are won and lost.
-HalfTime	622.535	1.822	And that's half-time.
-HalfTime	624.706	3.421	The referee blows for half-time. Time to draw breath.
-HalfTime	628.477	2.110	That's the end of the first half.
-HalfTime	630.937	3.747	Half-time, and there will be plenty to talk about in the dressing rooms.
-FullTime	635.034	1.095	It's all over!
-FullTime	636.479	1.746	There's the final whistle.
-FullTime	638.575	2.617	That's it. The referee brings it to an end.
-FullTime	641.542	1.918	And that is full time.
-Winner.Harbour	643.810	2.860	Harbour have won it, and they deserve the applause.
-Winner.Atlas	647.020	2.922	Atlas have won it, and they deserve the applause.
-Winner.Union	650.292	2.954	Union have won it, and they deserve the applause.
-Winner.Rovers	653.596	2.964	Rovers have won it, and they deserve the applause.
-Winner.Harbour	656.910	1.703	The points go to Harbour.
-Winner.Atlas	658.963	1.893	The points go to Atlas.
-Winner.Union	661.206	1.890	The points go to Union.
-Winner.Rovers	663.446	1.940	The points go to Rovers.
-Winner.Harbour	665.735	1.430	Victory for Harbour.
-Winner.Atlas	667.516	1.718	Victory for Atlas.
-Winner.Union	669.584	1.679	Victory for Union.
-Winner.Rovers	671.614	1.791	Victory for Rovers.
-Draw	673.754	2.606	Nothing between them in the end. It's a draw.
-Draw	676.710	1.301	Honours even.
-Draw	678.360	2.532	They share it, and that feels about right.
-Shootout	681.242	2.639	It will be decided from the penalty spot.
-Shootout	684.232	3.777	There is no harder way to win or lose than this. Penalties.
-Name.Reed	688.359	0.733	Reed.
-Shout.Reed	689.441	0.732	Reed!
-Name.Okafor	690.524	0.827	Okafor.
-Shout.Okafor	691.701	0.830	Okafor!
-Name.Costa	692.881	0.804	Costa.
-Shout.Costa	694.035	0.774	Costa!
-Name.Ishikawa	695.159	1.052	Ishikawa.
-Shout.Ishikawa	696.561	1.047	Ishikawa!
-Name.Bennett	697.958	0.706	Bennett.
-Shout.Bennett	699.014	0.683	Bennett!
-Name.Silva	700.047	0.752	Silva.
-Shout.Silva	701.149	0.742	Silva!
-Name.Navarro	702.242	0.928	Navarro.
-Shout.Navarro	703.519	0.902	Navarro!
-Name.Arslan	704.771	0.906	Arslan.
-Shout.Arslan	706.027	0.870	Arslan!
-Name.Doyle	707.247	0.680	Doyle.
-Shout.Doyle	708.276	0.670	Doyle!
-Name.Vega	709.296	0.757	Vega.
-Shout.Vega	710.402	0.707	Vega!
-Name.Bako	711.460	0.780	Bako.
-Shout.Bako	712.590	0.843	Bako!
-Name.Novak	713.783	0.828	Novak.
-Shout.Novak	714.961	0.839	Novak!
-Name.Santos	716.150	0.895	Santos.
-Shout.Santos	717.395	0.927	Santos!
-Name.Kane	718.672	0.768	Kane.
-Shout.Kane	719.790	0.788	Kane!
-Name.Idris	720.929	0.882	Idris.
-Shout.Idris	722.161	0.864	Idris!
-Name.Paz	723.374	0.789	Paz.
-Shout.Paz	724.513	0.728	Paz!
-Name.Andersen	725.591	1.017	Andersen.
-Shout.Andersen	726.959	0.926	Andersen!
-Name.Keller	728.234	0.705	Keller.
-Shout.Keller	729.290	0.696	Keller!
-Name.Torres	730.335	0.855	Torres.
-Shout.Torres	731.540	0.832	Torres!
-Name.Aydin	732.722	0.828	Aydin.
-Shout.Aydin	733.900	0.797	Aydin!
-Name.Park	735.047	0.731	Park.
-Shout.Park	736.128	0.697	Park!
-Name.Sato	737.175	0.802	Sato.
-Shout.Sato	738.327	0.814	Sato!
-Name.Lindqvist	739.492	0.988	Lindqvist.
-Shout.Lindqvist	740.830	0.922	Lindqvist!
-Name.Mensah	742.102	0.826	Mensah.
-Shout.Mensah	743.278	0.778	Mensah!
-Name.Duarte	744.406	0.905	Duarte.
-Shout.Duarte	745.661	0.873	Duarte!
-Name.Wolff	746.884	0.755	Wolff.
-Shout.Wolff	747.989	0.691	Wolff!
-Name.Petrov	749.030	0.779	Petrov.
-Shout.Petrov	750.158	0.751	Petrov!
-Name.Achebe	751.260	0.694	Achebe.
-Shout.Achebe	752.304	0.674	Achebe!
-Name.Romano	753.328	1.006	Romano.
-Shout.Romano	754.684	0.985	Romano!
-Name.Haddad	756.019	0.780	Haddad.
-Shout.Haddad	757.149	0.751	Haddad!
-Name.Quinn	758.250	0.741	Quinn.
-Shout.Quinn	759.341	0.715	Quinn!
-Name.Moreau	760.406	0.803	Moreau.
-Shout.Moreau	761.560	0.788	Moreau!
-Name.Tanaka	762.698	0.940	Tanaka.
-Shout.Tanaka	763.988	0.878	Tanaka!
-Name.Walsh	765.216	0.756	Walsh.
-Shout.Walsh	766.322	0.698	Walsh!
-Name.Diallo	767.370	0.911	Diallo.
-Shout.Diallo	768.631	0.828	Diallo!
-Name.Ferrer	769.809	0.817	Ferrer.
-Shout.Ferrer	770.976	0.790	Ferrer!
-Name.Kowalski	772.116	1.018	Kowalski.
-Shout.Kowalski	773.484	0.955	Kowalski!
-Name.Marsh	774.789	0.802	Marsh.
-Shout.Marsh	775.942	0.726	Marsh!
-Name.Osei	777.018	0.853	Osei.
-Shout.Osei	778.221	0.843	Osei!
-Name.Lund	779.414	0.777	Lund.
-Shout.Lund	780.542	0.761	Lund!
-Name.Baptiste	781.653	0.929	Baptiste.
-Shout.Baptiste	782.931	0.902	Baptiste!
-Name.Rahman	784.184	0.882	Rahman.
-Shout.Rahman	785.416	0.873	Rahman!
-Name.Castro	786.639	0.900	Castro.
-Shout.Castro	787.889	0.866	Castro!
-Name.Yilmaz	789.106	0.946	Yilmaz.
-Shout.Yilmaz	790.401	0.925	Yilmaz!
+Goal	40.518	2.536	Oh, that is wonderful! A goal to remember!
+Goal	43.404	1.677	It's a goal! They cut them open there!
+Goal	45.431	2.522	In it goes! Nobody was stopping that!
+Goal	48.304	1.776	Goal! Cool as you like!
+Goal	50.430	2.434	There it is! And what a moment to do it!
+Goal	53.214	1.874	He's done it! What a finish!
+Goal	55.437	2.151	Goal! The keeper had no answer!
+Goal	57.938	2.299	That's in! He makes it look so easy!
+Goal	60.587	2.784	Yes! It's a goal, and you can see what it means to them!
+Goal	63.721	2.251	Beaten! He found the gap, and he took it!
+Goal	66.322	2.634	Oh yes! Take a bow, that is top class!
+Goal	69.306	2.891	It's there! Listen to them, they can hardly believe it!
+Goal	72.546	2.481	Goal! That has been coming, and how they'll enjoy it!
+Goal	75.377	3.039	He's scored! Right when they needed somebody to stand up!
+Goal	78.766	2.542	In! No mistake from him, not from there!
+Goal	81.658	3.016	What a finish that is! The whole ground is on its feet!
+Goal	85.024	2.409	Goal! Simple, ruthless, and it counts!
+Goal	87.783	2.550	And he puts it away! Ice in his veins!
+Goal	90.683	2.065	It's a goal! Where was the marking?
+Goal	93.097	3.128	That is a beautiful goal! Watch that one again and again!
+GoalHeader	96.575	1.265	Goal! A towering header!
+GoalHeader	98.191	1.508	He's headed it in! What a leap!
+GoalHeader	100.049	3.053	In off the head! The defenders lost him completely!
+GoalHeader	103.452	2.464	Up he goes, and it's in! What a header!
+GoalFar	106.266	2.517	Oh, what a strike! From all that way out!
+GoalFar	109.133	2.782	Goal! He hit it from distance, and it flew in!
+GoalFar	112.265	3.038	Have you ever seen it hit better than that? What a goal!
+GoalFar	115.653	2.907	From range! And it's in! That is sensational!
+GoalNear	118.910	1.982	Goal! He couldn't miss from there!
+GoalNear	121.242	2.367	He's there, and he turns it in! Goal!
+GoalNear	123.959	3.230	From a yard or two, and it still counts as one! Goal!
+GoalNear	127.540	2.863	Tapped in! He was in the right place at the right time!
+GoalNear	130.753	3.253	It's in, from close range! That's what strikers do!
+GoalNear	134.355	2.319	Goal! He was all alone in front of goal!
+GoalSpot	137.025	2.922	Scored! Straight from the spot, no trouble at all.
+GoalSpot	140.296	2.659	He scores the penalty! Nerves of steel!
+GoalSpot	143.305	3.099	Goal from the penalty spot! He never looked in doubt.
+GoalSpot	146.754	1.500	And the penalty is in!
+GoalFree	148.604	2.115	Goal! Straight from the free kick!
+GoalFree	151.069	2.713	Oh, what a free kick! The keeper could only watch!
+GoalFree	154.132	2.233	Over the wall and in! Superb!
+GoalOwn	156.715	2.314	Oh no! He's put it into his own net!
+GoalOwn	159.379	2.253	It's an own goal! What a dreadful moment for him!
+GoalOwn	161.982	2.509	Off a defender, and in! Terrible luck!
+Lead.Harbour	164.841	1.671	Harbour take the lead.
+Lead.Atlas	166.862	1.798	Atlas take the lead.
+Lead.Union	169.010	1.680	Union take the lead.
+Lead.Rovers	171.040	1.872	Rovers take the lead.
+Lead.Harbour	173.262	1.665	Harbour are in front.
+Lead.Atlas	175.277	1.600	Atlas are in front.
+Lead.Union	177.227	1.727	Union are in front.
+Lead.Rovers	179.304	1.723	Rovers are in front.
+Lead.Harbour	181.377	2.009	And Harbour have the advantage.
+Lead.Atlas	183.736	2.027	And Atlas have the advantage.
+Lead.Union	186.113	2.058	And Union have the advantage.
+Lead.Rovers	188.521	2.169	And Rovers have the advantage.
+Level.Harbour	191.040	2.717	Harbour are level. We start all over again.
+Level.Atlas	194.107	2.772	Atlas are level. We start all over again.
+Level.Union	197.229	2.720	Union are level. We start all over again.
+Level.Rovers	200.299	2.852	Rovers are level. We start all over again.
+Level.Harbour	203.501	2.452	It's all square, thanks to Harbour.
+Level.Atlas	206.303	2.421	It's all square, thanks to Atlas.
+Level.Union	209.074	2.319	It's all square, thanks to Union.
+Level.Rovers	211.744	2.481	It's all square, thanks to Rovers.
+Level.Harbour	214.575	2.125	Harbour have found the equaliser.
+Level.Atlas	217.050	2.100	Atlas have found the equaliser.
+Level.Union	219.500	2.168	Union have found the equaliser.
+Level.Rovers	222.017	2.297	Rovers have found the equaliser.
+Extend.Harbour	224.664	2.044	Harbour extend their lead.
+Extend.Atlas	227.058	2.021	Atlas extend their lead.
+Extend.Union	229.429	2.121	Union extend their lead.
+Extend.Rovers	231.900	2.217	Rovers extend their lead.
+Extend.Harbour	234.467	2.799	Another one for Harbour. They are in control now.
+Extend.Atlas	237.616	3.021	Another one for Atlas. They are in control now.
+Extend.Union	240.986	2.825	Another one for Union. They are in control now.
+Extend.Rovers	244.162	2.999	Another one for Rovers. They are in control now.
+Extend.Harbour	247.510	1.930	Harbour are pulling away here.
+Extend.Atlas	249.791	1.990	Atlas are pulling away here.
+Extend.Union	252.131	2.067	Union are pulling away here.
+Extend.Rovers	254.548	1.945	Rovers are pulling away here.
+Reply.Harbour	256.843	2.759	Harbour pull one back. Is there still time?
+Reply.Atlas	259.952	2.778	Atlas pull one back. Is there still time?
+Reply.Union	263.080	2.836	Union pull one back. Is there still time?
+Reply.Rovers	266.266	2.853	Rovers pull one back. Is there still time?
+Reply.Harbour	269.469	1.749	A lifeline for Harbour.
+Reply.Atlas	271.568	1.975	A lifeline for Atlas.
+Reply.Union	273.894	1.847	A lifeline for Union.
+Reply.Rovers	276.091	1.948	A lifeline for Rovers.
+Wide	278.389	2.147	Wide! He'll want that one again.
+Wide	280.886	1.597	Just past the post!
+Wide	282.833	1.565	He's dragged it wide.
+Wide	284.749	2.501	Off target. That was a real chance.
+Wide	287.600	2.779	The keeper watched it go by. He had it covered.
+Wide	290.729	1.763	He pulled that one, and it's a goal kick.
+Wide	292.842	1.641	Not far away at all!
+Wide	294.832	2.657	He opened up his body, but it drifts wide.
+Wide	297.839	2.552	That's a waste. He had better options.
+Wide	300.741	2.039	Close, but not close enough.
+Wide	303.129	1.345	He snatched at it.
+Wide	304.824	1.251	Wide of the mark.
+Wide	306.425	2.801	He hit it well enough. It just wouldn't come back in.
+Wide	309.576	2.574	The idea was right. The finish wasn't.
+Wide	312.499	2.871	He shakes his head. He knows he should do better.
+Wide	315.720	2.613	Past the post, and the danger is gone.
+Over	318.684	1.103	Over the bar!
+Over	320.137	2.391	He leaned back, and it's gone into the crowd.
+Over	322.878	2.629	Up and over. He got right underneath it.
+Over	325.856	2.754	That's one for the supporters behind the goal.
+Over	328.960	2.152	Too high. He'll be annoyed with that.
+Over	331.462	2.345	It clears the bar by a yard or two.
+Over	334.158	2.361	He went for power, and lost the target.
+Over	336.868	2.978	Over the top. The keeper is happy to see it go.
+Over	340.196	2.539	It rises, and it keeps on rising.
+Over	343.084	2.319	He'll have to keep the next one down.
+Frame	345.753	1.783	Off the frame of the goal!
+Frame	347.886	1.396	He's hit the woodwork!
+Frame	349.632	2.591	It smacks against the post! So close!
+Save	352.572	0.851	Saved!
+Save	353.773	0.972	Good save.
+Save	355.095	1.897	The keeper is equal to it.
+Save	357.343	1.549	What a stop that is!
+Save	359.242	1.899	Denied by the goalkeeper!
+Save	361.491	1.716	He read it all the way.
+Save	363.557	1.894	The keeper keeps them in it.
+Save	365.801	2.284	Kept out! Terrific goalkeeping.
+Save	368.435	2.379	He's beaten everyone but the keeper.
+Save	371.164	2.577	The shot was good. The save was better.
+Save	374.091	2.057	He won't be beaten by that one.
+Save	376.498	2.561	He stands tall, and the chance is gone.
+Save	379.409	1.822	The goalkeeper says no.
+Save	381.581	2.727	They try their luck, and the keeper is awake.
+Save	384.657	2.425	He was in exactly the right place.
+Save	387.433	2.428	That needed saving, and he saved it.
+SaveHeld	390.211	1.742	Safe pair of hands.
+SaveHeld	392.304	2.362	Comfortable enough for the goalkeeper.
+SaveHeld	395.016	2.293	A routine stop, but a clean one.
+SaveHeld	397.658	2.267	Held. No rebound for anyone.
+SaveHeld	400.275	2.688	He gathers it, and he can slow things down.
+SaveHeld	403.314	2.328	Straight into his arms, in the end.
+SaveHeld	405.992	2.535	He holds on to it. Good goalkeeping.
+SaveParried	408.877	2.413	Pushed away. That was a fine save.
+SaveParried	411.639	1.996	He got a strong hand to it.
+SaveParried	413.985	2.466	He could only push it away, but it's enough.
+SaveParried	416.801	2.616	It comes off his gloves, and it stays out.
+SaveParried	419.767	1.645	He gets something on it!
+SpotSaved	421.762	2.521	He's saved it! He's saved the penalty!
+SpotSaved	424.633	2.726	The penalty is stopped! The keeper guessed right!
+SpotSaved	427.708	2.598	Saved! What a moment for the goalkeeper!
+SpotMissed	430.656	2.448	He's missed it! He's missed the penalty!
+SpotMissed	433.454	2.309	Oh, he's thrown it away from the spot!
+SpotMissed	436.113	2.686	The penalty doesn't go in! He can't believe it!
+Foul	439.149	1.105	That's a foul.
+Foul	440.605	2.433	The referee has seen enough. Free kick.
+Foul	443.387	2.735	He caught him there. No argument about that.
+Foul	446.472	2.408	Late challenge, and the whistle goes.
+Foul	449.231	2.294	A free kick, and rightly so.
+Foul	451.874	2.443	He went through the man to get to the ball.
+Foul	454.667	1.826	Clumsy more than anything.
+Foul	456.843	2.846	The referee has a word. He should be careful now.
+Foul	460.039	1.445	He didn't get the ball.
+Foul	461.834	2.517	He goes down, and the referee gives it.
+Foul	464.701	2.258	That was always going to be a foul.
+Foul	467.309	1.568	Free kick given.
+Foul	469.228	2.249	A tired challenge, that one.
+Danger	471.826	2.585	This is a good position for a free kick.
+Danger	474.761	2.032	He'll fancy this one from here.
+Danger	477.144	2.448	The goalkeeper is lining up his wall.
+Danger	479.942	2.597	The specialists are gathering round the ball.
+Penalty	482.889	2.482	Penalty! The referee points to the spot!
+Penalty	485.721	2.183	He's given it! It's a penalty!
+Penalty	488.254	2.282	That's a penalty! No doubt about it!
+Penalty	490.886	2.417	It's a spot kick! What a chance this is!
+Yellow	493.653	1.460	That's a yellow card.
+Yellow	495.463	1.579	He goes into the book.
+Yellow	497.392	2.648	Yellow card, and he can have no complaints.
+Yellow	500.390	3.029	The referee reaches for his pocket. It's yellow.
+Yellow	503.769	2.843	A booking. He'll have to watch himself from now on.
+Yellow	506.962	1.783	Cautioned for that one.
+Yellow	509.095	2.967	He took one for the team, and it costs him a yellow.
+Yellow	512.412	2.894	That one had yellow card written all over it.
+Yellow	515.656	2.351	The card is out, and it's only yellow.
+Yellow	518.357	1.894	Booked. That was reckless.
+Red	520.601	1.716	Red card! He's off!
+Red	522.667	2.422	He's been sent off! They're down a man!
+Red	525.439	2.914	The referee shows him red! His match is over!
+Red	528.703	2.370	That's a sending-off! What was he thinking?
+Offside	531.423	1.996	The flag is up. Offside.
+Offside	533.769	1.592	He went too early.
+Offside	535.712	2.443	Offside, and the attack breaks down.
+Offside	538.505	2.214	The line held, and they caught him.
+Offside	541.069	2.526	Just off, according to the assistant.
+Offside	543.945	2.252	He'll have to time that run better.
+Offside	546.546	2.455	Good defending. They stepped up together.
+Change.Harbour	549.351	1.619	A change for Harbour.
+Change.Atlas	551.320	1.868	A change for Atlas.
+Change.Union	553.538	1.730	A change for Union.
+Change.Rovers	555.618	1.897	A change for Rovers.
+Change.Harbour	557.865	1.788	Fresh legs for Harbour.
+Change.Atlas	560.003	1.977	Fresh legs for Atlas.
+Change.Union	562.330	1.888	Fresh legs for Union.
+Change.Rovers	564.568	1.992	Fresh legs for Rovers.
+Change.Harbour	566.910	2.162	Harbour make a substitution.
+Change.Atlas	569.422	2.225	Atlas make a substitution.
+Change.Union	571.997	2.265	Union make a substitution.
+Change.Rovers	574.613	2.324	Rovers make a substitution.
+Change.Harbour	577.287	1.818	Harbour turn to the bench.
+Change.Atlas	579.454	1.944	Atlas turn to the bench.
+Change.Union	581.748	1.890	Union turn to the bench.
+Change.Rovers	583.988	2.018	Rovers turn to the bench.
+Corner	586.356	1.036	Corner kick.
+Corner	587.742	1.964	It's behind for a corner.
+Corner	590.056	2.446	They'll send the big men up for this one.
+Corner	592.852	2.568	The defence has to concentrate here.
+Corner	595.769	2.181	A corner, and the crowd wants a goal from it.
+Corner	598.300	2.477	Another chance to put it in the box.
+Corner	601.127	2.365	Everyone knows his man. Do they?
+Corner	603.841	2.573	He raises his arm, and here it comes.
+Block	606.765	2.336	Blocked! He threw himself in front of it.
+Block	609.451	1.182	A brave block.
+Block	610.982	2.518	It hits a defender, and it stays out.
+Block	613.850	2.395	Good defending, right when they needed it.
+Block	616.595	1.317	Charged down.
+Tackle	618.262	1.009	Good tackle.
+Tackle	619.621	1.857	He timed that perfectly.
+Tackle	621.828	2.383	He wins it back, clean as a whistle.
+Tackle	624.561	1.648	Strong in the challenge.
+Tackle	626.559	2.050	Lovely bit of defending.
+Tackle	628.959	1.898	He took the ball, and nothing but the ball.
+Tackle	631.207	1.405	They've lost it there.
+Tackle	632.962	2.403	He stood his ground, and he won the ball.
+Attack	635.715	2.646	They're moving forward with some pace here.
+Attack	638.711	1.869	There's room to run into.
+Attack	640.930	2.289	The crowd can sense something.
+Attack	643.569	1.920	They have the numbers forward.
+Attack	645.839	1.564	This looks promising.
+Attack	647.754	2.263	He's looking for options in the middle.
+Attack	650.367	1.289	Here they come.
+Attack	652.006	2.519	They're asking questions of this defence.
+Quiet	654.875	2.665	Patient football. They're waiting for the gap.
+Quiet	657.891	1.972	Nothing hurried about this.
+Quiet	660.212	2.250	They're happy to keep the ball for now.
+Quiet	662.812	2.366	Both sides are feeling each other out.
+Quiet	665.528	2.204	It's a battle in the middle of the pitch.
+Quiet	668.082	1.525	Neat and tidy.
+Quiet	669.958	3.292	They move it from side to side, and wait for a mistake.
+Quiet	673.600	2.292	The defence is well organised.
+Quiet	676.242	2.784	It's all about the next goal in a match like this.
+Quiet	679.375	2.397	You can see how well they know each other.
+LateTight	682.123	2.976	Not long to go now, and it's still anybody's match.
+LateTight	685.449	3.585	Into the closing minutes. One goal could change everything.
+LateTight	689.384	2.901	Time is running out, and nobody can relax.
+LateTight	692.635	3.146	Look at the clock. This is where matches are won and lost.
+HalfTime	696.131	1.822	And that's half-time.
+HalfTime	698.303	3.421	The referee blows for half-time. Time to draw breath.
+HalfTime	702.074	2.110	That's the end of the first half.
+HalfTime	704.533	3.747	Half-time, and there will be plenty to talk about in the dressing rooms.
+FullTime	708.630	1.095	It's all over!
+FullTime	710.076	1.746	There's the final whistle.
+FullTime	712.171	2.617	That's it. The referee brings it to an end.
+FullTime	715.139	1.918	And that is full time.
+Winner.Harbour	717.407	2.860	Harbour have won it, and they deserve the applause.
+Winner.Atlas	720.617	2.921	Atlas have won it, and they deserve the applause.
+Winner.Union	723.888	2.910	Union have won it, and they deserve the applause.
+Winner.Rovers	727.148	2.964	Rovers have won it, and they deserve the applause.
+Winner.Harbour	730.462	1.703	The points go to Harbour.
+Winner.Atlas	732.514	1.893	The points go to Atlas.
+Winner.Union	734.757	1.890	The points go to Union.
+Winner.Rovers	736.997	1.940	The points go to Rovers.
+Winner.Harbour	739.287	1.430	Victory for Harbour.
+Winner.Atlas	741.067	1.718	Victory for Atlas.
+Winner.Union	743.135	1.679	Victory for Union.
+Winner.Rovers	745.164	1.791	Victory for Rovers.
+Draw	747.305	2.606	Nothing between them in the end. It's a draw.
+Draw	750.260	1.300	Honours even.
+Draw	751.911	2.532	They share it, and that feels about right.
+Shootout	754.793	2.639	It will be decided from the penalty spot.
+Shootout	757.782	3.777	There is no harder way to win or lose than this. Penalties.
+Name.Reed	761.909	0.733	Reed.
+Shout.Reed	762.992	0.732	Reed!
+Name.Okafor	764.074	0.827	Okafor.
+Shout.Okafor	765.251	0.830	Okafor!
+Name.Costa	766.431	0.804	Costa.
+Shout.Costa	767.585	0.774	Costa!
+Name.Ishikawa	768.709	1.052	Ishikawa.
+Shout.Ishikawa	770.111	1.047	Ishikawa!
+Name.Bennett	771.508	0.706	Bennett.
+Shout.Bennett	772.564	0.683	Bennett!
+Name.Silva	773.597	0.752	Silva.
+Shout.Silva	774.700	0.742	Silva!
+Name.Navarro	775.792	0.928	Navarro.
+Shout.Navarro	777.070	0.902	Navarro!
+Name.Arslan	778.321	0.906	Arslan.
+Shout.Arslan	779.577	0.870	Arslan!
+Name.Doyle	780.797	0.680	Doyle.
+Shout.Doyle	781.826	0.670	Doyle!
+Name.Vega	782.846	0.757	Vega.
+Shout.Vega	783.953	0.707	Vega!
+Name.Bako	785.010	0.780	Bako.
+Shout.Bako	786.140	0.843	Bako!
+Name.Brandt	787.333	0.707	Brandt.
+Shout.Brandt	788.390	0.684	Brandt!
+Name.Sorel	789.424	0.753	Sorel.
+Shout.Sorel	790.527	0.727	Sorel!
+Name.Falk	791.603	0.683	Falk.
+Shout.Falk	792.636	0.672	Falk!
+Name.Mbeki	793.658	0.854	Mbeki.
+Shout.Mbeki	794.862	0.820	Mbeki!
+Name.Ortega	796.032	0.874	Ortega.
+Shout.Ortega	797.256	0.829	Ortega!
+Name.Lindahl	798.435	0.877	Lindahl.
+Shout.Lindahl	799.663	0.839	Lindahl!
+Name.Hale	800.852	0.691	Hale.
+Shout.Hale	801.893	0.693	Hale!
+Name.Novak	802.936	0.828	Novak.
+Shout.Novak	804.114	0.839	Novak!
+Name.Santos	805.303	0.895	Santos.
+Shout.Santos	806.548	0.928	Santos!
+Name.Kane	807.826	0.768	Kane.
+Shout.Kane	808.944	0.788	Kane!
+Name.Idris	810.083	0.882	Idris.
+Shout.Idris	811.314	0.864	Idris!
+Name.Paz	812.528	0.789	Paz.
+Shout.Paz	813.667	0.729	Paz!
+Name.Andersen	814.746	1.017	Andersen.
+Shout.Andersen	816.113	0.926	Andersen!
+Name.Keller	817.389	0.705	Keller.
+Shout.Keller	818.444	0.696	Keller!
+Name.Torres	819.490	0.855	Torres.
+Shout.Torres	820.695	0.832	Torres!
+Name.Aydin	821.877	0.828	Aydin.
+Shout.Aydin	823.055	0.797	Aydin!
+Name.Park	824.202	0.731	Park.
+Shout.Park	825.283	0.697	Park!
+Name.Sato	826.330	0.802	Sato.
+Shout.Sato	827.482	0.814	Sato!
+Name.Reyes	828.647	0.780	Reyes.
+Shout.Reyes	829.777	0.765	Reyes!
+Name.Varga	830.891	0.781	Varga.
+Shout.Varga	832.023	0.776	Varga!
+Name.Osman	833.148	0.830	Osman.
+Shout.Osman	834.328	0.851	Osman!
+Name.Holm	835.530	0.708	Holm.
+Shout.Holm	836.587	0.695	Holm!
+Name.Ferreira	837.632	0.985	Ferreira.
+Shout.Ferreira	838.967	0.924	Ferreira!
+Name.Nakata	840.241	1.030	Nakata.
+Shout.Nakata	841.621	0.966	Nakata!
+Name.Dietrich	842.937	1.014	Dietrich.
+Shout.Dietrich	844.301	0.952	Dietrich!
+Name.Lindqvist	845.603	0.988	Lindqvist.
+Shout.Lindqvist	846.941	0.922	Lindqvist!
+Name.Mensah	848.213	0.826	Mensah.
+Shout.Mensah	849.389	0.778	Mensah!
+Name.Duarte	850.517	0.905	Duarte.
+Shout.Duarte	851.773	0.872	Duarte!
+Name.Wolff	852.995	0.755	Wolff.
+Shout.Wolff	854.100	0.691	Wolff!
+Name.Petrov	855.141	0.779	Petrov.
+Shout.Petrov	856.270	0.751	Petrov!
+Name.Achebe	857.371	0.694	Achebe.
+Shout.Achebe	858.415	0.674	Achebe!
+Name.Romano	859.439	1.006	Romano.
+Shout.Romano	860.795	0.985	Romano!
+Name.Haddad	862.130	0.780	Haddad.
+Shout.Haddad	863.261	0.751	Haddad!
+Name.Quinn	864.362	0.741	Quinn.
+Shout.Quinn	865.453	0.715	Quinn!
+Name.Moreau	866.517	0.803	Moreau.
+Shout.Moreau	867.671	0.788	Moreau!
+Name.Tanaka	868.809	0.940	Tanaka.
+Shout.Tanaka	870.099	0.878	Tanaka!
+Name.Kovac	871.327	0.757	Kovac.
+Shout.Kovac	872.434	0.684	Kovac!
+Name.Bright	873.468	0.683	Bright.
+Shout.Bright	874.501	0.661	Bright!
+Name.Salas	875.512	0.930	Salas.
+Shout.Salas	876.792	0.863	Salas!
+Name.Edwards	878.005	0.856	Edwards.
+Shout.Edwards	879.210	0.824	Edwards!
+Name.Yoon	880.385	0.718	Yoon.
+Shout.Yoon	881.453	0.673	Yoon!
+Name.Marchetti	882.476	1.010	Marchetti.
+Shout.Marchetti	883.836	0.954	Marchetti!
+Name.Balde	885.140	0.782	Balde.
+Shout.Balde	886.272	0.775	Balde!
+Name.Walsh	887.396	0.756	Walsh.
+Shout.Walsh	888.503	0.698	Walsh!
+Name.Diallo	889.551	0.911	Diallo.
+Shout.Diallo	890.811	0.828	Diallo!
+Name.Ferrer	891.989	0.817	Ferrer.
+Shout.Ferrer	893.157	0.790	Ferrer!
+Name.Kowalski	894.297	1.018	Kowalski.
+Shout.Kowalski	895.665	0.955	Kowalski!
+Name.Marsh	896.970	0.802	Marsh.
+Shout.Marsh	898.122	0.726	Marsh!
+Name.Osei	899.199	0.853	Osei.
+Shout.Osei	900.402	0.843	Osei!
+Name.Lund	901.595	0.777	Lund.
+Shout.Lund	902.722	0.761	Lund!
+Name.Baptiste	903.833	0.929	Baptiste.
+Shout.Baptiste	905.112	0.902	Baptiste!
+Name.Rahman	906.364	0.882	Rahman.
+Shout.Rahman	907.597	0.873	Rahman!
+Name.Castro	908.820	0.900	Castro.
+Shout.Castro	910.070	0.866	Castro!
+Name.Yilmaz	911.287	0.946	Yilmaz.
+Shout.Yilmaz	912.582	0.925	Yilmaz!
+Name.Hansen	913.857	0.880	Hansen.
+Shout.Hansen	915.087	0.867	Hansen!
+Name.Aguilar	916.304	0.878	Aguilar.
+Shout.Aguilar	917.532	0.820	Aguilar!
+Name.Pires	918.703	0.878	Pires.
+Shout.Pires	919.930	0.810	Pires!
+Name.Stokes	921.090	0.852	Stokes.
+Shout.Stokes	922.292	0.818	Stokes!
+Name.Nwosu	923.460	0.916	Nwosu.
+Shout.Nwosu	924.726	0.961	Nwosu!
+Name.Ito	926.036	0.730	Ito.
+Shout.Ito	927.116	0.683	Ito!
+Name.Lefevre	928.149	0.858	Lefevre.
+Shout.Lefevre	929.356	0.879	Lefevre!
