@@ -61,6 +61,11 @@ internal sealed class Stadium
             environment.GlowEnabled = value > 0;
             mirror.Visible = value > 0;
             sun.DirectionalShadowMaxDistance = value == 0 ? 110 : 170;
+            // Two maps draw everybody twice instead of four times. The main camera stands 50 to 90 m from play: the second one, from 55 m on, is sharp enough for that.
+            sun.DirectionalShadowMode = value == 0 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits;
+            sun.DirectionalShadowBlendSplits = value > 0;
+            near = -1;
+            Near(0);
             // In the evening the sun's shadow is the one that counts.
             for (int i = 0; i < 4; i++) floods[i].ShadowEnabled = !sun.Visible && (value > 0 || i % 2 == 0);
         }
@@ -96,7 +101,7 @@ internal sealed class Stadium
         float reach = subject <= 0 || subject > 9 ? 0 : subject < 2.5f ? 4 : 12;
         if (reach == near) return;
         near = reach;
-        sun.DirectionalShadowSplit1 = reach == 0 ? .16f : reach / sun.DirectionalShadowMaxDistance;
+        sun.DirectionalShadowSplit1 = reach == 0 ? detail == 0 ? .5f : .16f : reach / sun.DirectionalShadowMaxDistance;
         foreach (var flood in floods) flood.DirectionalShadowSplit1 = reach == 0 ? .4f : reach / flood.DirectionalShadowMaxDistance;
     }
 
@@ -203,12 +208,8 @@ internal sealed class Stadium
         {
             LightAngularDistance = .5f,
             ShadowEnabled = true,
-            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
-            DirectionalShadowMaxDistance = 170,
-            DirectionalShadowSplit1 = .16f,
             DirectionalShadowSplit2 = .30f,
             DirectionalShadowSplit3 = .52f,
-            DirectionalShadowBlendSplits = true,
             ShadowBias = .03f,
             ShadowNormalBias = 1.1f,
             ShadowBlur = .8f

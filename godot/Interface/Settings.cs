@@ -206,6 +206,8 @@ internal sealed class Settings
         view.ScreenSpaceAA = quality == 0 ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Smaa;
         view.Scaling3DMode = quality == 0 ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
         view.Scaling3DScale = quality == 0 ? .77f : 1;
+        // Coarser bodies may be off by this many pixels before a finer one is drawn.
+        view.MeshLodThreshold = quality == 0 ? 2 : 1;
         RenderingServer.DirectionalShadowAtlasSetSize(quality == 0 ? 2048 : 4096, true);
         RenderingServer.DirectionalSoftShadowFilterSetQuality(quality switch
         {

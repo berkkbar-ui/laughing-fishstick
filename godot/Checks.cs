@@ -231,7 +231,7 @@ internal sealed class Meet : Checks
 // quality. With --parts it also leaves out one thing after the other.
 internal sealed class Cost : Checks
 {
-    private const int Warm = 6, Pictures = 12, Celebrating = 330;
+    private const int Warm = 4, Pictures = 9, Celebrating = 330;
     private readonly List<(int Quality, string Name, Action Without)> runs = [];
     private readonly List<double> graphics = [], ours = [];
     private readonly System.Diagnostics.Stopwatch clock = new();
@@ -256,7 +256,7 @@ internal sealed class Cost : Checks
             if (scored) game.Picture(1 / 120f, 0);
         }
         RenderingServer.ViewportSetMeasureRenderTime(game.GetViewport().GetViewportRid(), true);
-        for (int quality = 0; quality < 3; quality++)
+        for (int quality = 0; quality <= (Game.Option("--upto") is string most ? int.Parse(most) : 2); quality++)
         {
             runs.Add((quality, "everything", () => { }));
             if (Game.Option("--parts") == null) continue;
