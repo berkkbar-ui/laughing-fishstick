@@ -66,7 +66,7 @@ def spread(rotation):
 
 
 def build():
-    obj, arm, p = footballer.assemble(0)
+    obj, arm, p = footballer.dressed(0)
     ref, rest, tpose = motion.reference(), rests(arm), rig.tpose(p)
     hips = np.array(arm.data.bones["Hips"].matrix_local.translation)
     bpy.data.actions["TPose"].use_fake_user = True

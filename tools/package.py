@@ -21,8 +21,9 @@ def papers(folder):
     godot = folder / "Godot.txt"
     subprocess.run([os.environ.get("GODOT", "godot"), "--headless", "--script", ROOT / "tools" / "licences.gd", "--", godot], check=True, stdout=subprocess.DEVNULL)
     files["licences/Godot.txt"] = godot
-    files["licences/Barlow Condensed.txt"] = ROOT / "godot" / "fonts" / "OFL.txt"
+    files["licences/Archivo.txt"] = ROOT / "godot" / "fonts" / "OFL.txt"
     files["licences/Material Icons.txt"] = ROOT / "godot" / "fonts" / "Icons-LICENSE.txt"
+    files["licences/Microsoft Rocketbox.txt"] = ROOT / "godot" / "models" / "Heads-LICENSE.txt"
     dotnet = pathlib.Path(shutil.which("dotnet")).resolve().parent
     files["licences/dotNET.txt"] = dotnet / "LICENSE.txt"
     files["licences/dotNET third parties.txt"] = dotnet / "ThirdPartyNotices.txt"

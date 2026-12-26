@@ -13,7 +13,7 @@ import kit
 
 ROOT = Path(__file__).resolve().parents[2]
 PACK, OUT = ROOT / "build" / "sources" / "makehuman", ROOT / "godot" / "textures"
-FONT = str(ROOT / "godot" / "fonts" / "BarlowCondensed-Bold.ttf")
+FONT = str(ROOT / "godot" / "fonts" / "Print.ttf")
 
 
 def load(path, size, mode="RGB"):
@@ -46,85 +46,15 @@ def ramp(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def hairs(size=512):
-    """24 mm of skin, without a seam: whiskers of three millimetres (red), hairs of a hairline, eight millimetres long (green), and pores (blue). A hair is
-    the brighter the earlier it grows, so that a share s of the skin is covered where the picture is above 1 - s."""
-    chance, fine, out = np.random.default_rng(12), 2, []
-    for count, long, wide, spread in ((2600, 3.0, .13, 24), (1500, 8, .10, 11)):
-        dot = size * fine / 24
-        im = Image.new("L", (size * fine, size * fine))
-        pen = ImageDraw.Draw(im)
-        for i in range(count):
-            x, y, angle, bend = chance.random() * size * fine, chance.random() * size * fine, math.radians(chance.normal(0, spread)), math.radians(chance.normal(0, 14))
-            steps, length = 6, long * chance.uniform(.55, 1.2) * dot
-            line = [(x, y)]
-            for k in range(steps):
-                line.append((line[-1][0] + math.cos(angle) * length / steps, line[-1][1] + math.sin(angle) * length / steps))
-                angle += bend / steps
-            bright = 25 + int(230 * i / count)
-            for dx in (-1, 0, 1):
-                for dy in (-1, 0, 1):
-                    for k in range(steps):
-                        pen.line([(a + dx * size * fine, b + dy * size * fine) for a, b in line[k:k + 2]], bright, max(1, round(wide * dot * (1.25 - .8 * k / steps))))
-        a = np.asarray(im.resize((size, size), Image.LANCZOS), float)
-        a = a + chance.random(a.shape) * .5
-        rank = np.empty(size * size)
-        rank[np.argsort(a.ravel())] = np.linspace(0, 1, size * size)
-        out.append(np.where(a > 6, rank.reshape(size, size), 0))
-    # Pores lie four to a millimetre, no two alike.
-    noise = np.random.default_rng(13).random((size, size))
-    wrap = lambda a, r: soft(a, r)
-    pore = wrap(noise, 1.5) - wrap(noise, 4.5)
-    out.append(np.clip(-pore / pore.std() * .5 - .15, 0, 1))
-    save("hairs.png", np.stack(out, -1))
-
-
-# The eyebrows of each face: half their height in millimetres near the nose and at the arch, how much they arch, how thick the hair stands, how upright the
-# first hairs grow, in degrees, and over what share of the brow it begins.
-BROWS = [(3.2, 2.8, .1, 1.1, 62, .16), (3.5, 3.2, .2, 1.66, 40, .1), (3.5, 3.2, 0, 1.62, 40, .12), (3.9, 3.5, 0, 1.79, 34, .12), (2.6, 2.7, .1, 1.18, 70, .22), (2.8, 2.5, .3, 1.1, 45, .2),
-         (2.5, 2.5, .1, 1.1, 30, .26), (3.7, 2.7, .1, 1.24, 55, .14), (2.2, 2.3, .2, 1.1, 25, .18), (3.1, 3.2, .1, 1.1, 60, .24), (3.1, 2.6, 0, 1.1, 38, .15), (3.7, 3.3, .2, 1.51, 66, .2)]
-
-
-def brows():
-    """Twelve eyebrows from the nose outwards, drawn hair by hair on 46 by 13 mm each, and the lashes in the rows below."""
-    sheet, chance = Image.new("L", (1024, 1024)), np.random.default_rng(8)
-    wide, high, fine = 512, 128, 4
-    along, across = wide * fine / 46, high * fine / 13
-    for number, (inner, arch, bow, dense, stand, begin) in enumerate(BROWS):
-        cell = Image.new("L", (wide * fine, high * fine))
-        pen = ImageDraw.Draw(cell)
-        for _ in range(int(720 * dense)):
-            t, s = chance.random() ** 1.05, chance.uniform(-1, .8)
-            # It begins softly, is fullest between the nose and the arch and runs out in a point.
-            half = np.interp(t, (0, begin, .32, .60, 1), (inner * .55, inner * .9, inner, arch, .35))
-            if chance.random() > np.interp(t, (0, begin * .5, begin * 1.4, .8, 1), (.06, .30, 1, 1, .6)):
-                continue
-            x, y = 3 + 39 * t + chance.normal(0, .5), s * half + bow * math.sin(math.pi * min(t / .62, 1) / 2) - bow / 2
-            # At the nose the hairs stand up. Further out the lower ones rise and the upper ones fall, so that they meet in the line of the brow.
-            angle = math.radians(np.interp(t, (0, .12, .35, 1), (stand + 12, stand, 18, 2)) - s * np.interp(t, (.05, .35), (6, 22)) + chance.normal(0, np.interp(t, (0, .3), (17, 7))))
-            length = chance.uniform(.6, 1.15) * np.interp(t, (0, .2, 1), (2.8, 5.0, 4.0))
-            bright = int(chance.uniform(120, 255) * np.interp(t, (0, begin * 1.5), (.55, 1)))
-            for step, width in enumerate((4, 4, 3, 3, 2)):
-                to = x + math.cos(angle) * length / 5, y + math.sin(angle) * length / 5
-                pen.line([(x * along, high * fine / 2 - y * across), (to[0] * along, high * fine / 2 - to[1] * across)], int(bright * (1 - .12 * step)), width)
-                x, y = to
-                angle -= math.radians(5)
-        sheet.paste(cell.resize((wide, high), Image.LANCZOS), (number % 2 * wide, number // 2 * high))
-    # Lashes on 45 by 10 mm in the last row, the upper ones in its upper half. A man has some ninety of 8 to 10 mm above and seventy of 6 to 8 mm below. They grow in
-    # small tufts, thin out towards the nose and lean outwards.
-    cell = Image.new("L", (1024, 1024))
-    pen = ImageDraw.Draw(cell)
-    for count, foot, reach, dark in ((130, 508, 330, 235), (50, 1020, 170, 80)):
-        for _ in range(count):
-            t = chance.random() ** .85
-            x, lean = 24 + 976 * (t + math.sin(t * 95) * .006), math.radians(chance.normal(90 - 34 * (t - .35), 8))
-            length, y = reach * chance.uniform(.55, 1) * np.interp(t, (0, .25, .8, 1), (.45, .85, .80, .30)), foot
-            for step in range(8):
-                to = x + math.cos(lean) * length / 8, y - math.sin(lean) * length / 8
-                pen.line([(x, y), to], dark, max(1, round(9 * (1 - step / 8.5))))
-                (x, y), lean = to, lean - math.radians(4)
-    sheet.paste(cell.resize((256, 256), Image.LANCZOS), (0, 768))
-    sheet.save(OUT / "brows.png")
+def limbs(size=1024):
+    """Arms and legs keep the painting of the CC0 body, but only what is lighter or darker there (red), redder (green) and the pale palms and soles of dark hands (blue)."""
+    fair, dark = (load(f"skins/{path}.png", size) ** 2.2 for path in ("young_caucasian_male/young_lightskinned_male_diffuse", "young_african_male/young_darkskinned_male_diffuse"))
+    y, x = np.mgrid[:size, :size] / size
+    arm = (x > .16) & (x < .6) & (y > .2) & (y < .55)
+    shade, red = fair.mean(2), fair[..., 0] / np.maximum(fair[..., 1], 1e-3)
+    pale = dark.mean(2) / np.maximum(shade, 1e-3)
+    out = np.stack((shade / np.median(shade[arm]) / 2, red / np.median(red[arm]) / 2, ramp(1.5, 3, pale / np.median(pale[arm])) * (y > .82)), -1)
+    save("limbs.jpg", out, quality=90)
 
 
 # The kit sheet: see kit.py.
@@ -295,5 +225,5 @@ def concrete(size=1024):
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    hairs(), brows(), kits(), boots(), concrete()
+    limbs(), kits(), boots(), concrete()
     print(sum(f.stat().st_size for f in OUT.iterdir() if f.suffix in (".png", ".jpg")) // 1024, "KiB")

@@ -8,7 +8,7 @@ using System.Text;
 // change places, and one of the bench comes on for one of the eleven. During a match the same page gives the orders for what is left of it.
 internal sealed class SquadScreen(Menu menu) : Screen(menu)
 {
-    private const float Side0 = 316, Pitch = 400, Wide = 716, Tall = 486, Card = 1136, Reserve = 676;
+    private const float Side0 = 316, Pitch = 400, Wide = 716, Tall = 500, Card = 1136, Reserve = 676;
     // Whose team it is.
     public int Side;
     // Who has been chosen and waits for the other one: a place of the eleven, or 11 and more for the bench. -1 for nobody.
@@ -18,8 +18,6 @@ internal sealed class SquadScreen(Menu menu) : Screen(menu)
     private Playing? Live => team as Playing;
     private int bench;
     private float looked;
-
-    public override float Cover => .7f;
 
     public override void Opened()
     {
@@ -41,45 +39,45 @@ internal sealed class SquadScreen(Menu menu) : Screen(menu)
         {
             int place = i;
             var at = Where(place);
-            Rows.Add(new(new(at.X - 44, at.Y - 36, 88, 84), $"Place {place + 1}", Look.Bare, () => Pick(place)));
+            Rows.Add(new(new(at.X - 46, at.Y - 40, 92, 88), $"Place {place + 1}", Look.Bare, () => Pick(place)));
         }
         for (int i = 0; i < bench; i++)
         {
             int man = i;
             Rows.Add(new(new(Pitch + i * (Wide + 8) / bench, Reserve, (Wide + 8) / bench - 8, 148), $"Bench {man + 1}", Look.Bare, () => Pick(11 + man)));
         }
-        float y = Top + 14;
-        void Next(string name, string sign, Func<string> value, Action<int> turn)
+        float y = Top;
+        void Next(string name, Func<string> value, Action<int> turn)
         {
-            Choice(Left, y, Side0, 54, name, value, by => { picked = -1; turn(by); }, sign: sign);
+            Choice(Left, y, Side0, 54, name, value, by => { picked = -1; turn(by); });
             y += 62;
         }
         // Before a match against a friend there is only the player's own team.
-        if (Menu.Within ? Menu.Playing!.TwoPlayers : !Menu.Online.Busy) Next("Team", Icon.Shield, () => Kit.Club(Side).Name, _ => { Side = 1 - Side; Take(); Menu.Renew("Team"); });
-        Next("Formation", Icon.Team, () => Fixture.Shapes[(int)team.Shape], by => { team.Reform((Shape)Turned((int)team.Shape, by, Fixture.Shapes.Length)); Menu.Renew("Formation"); });
-        Next("Plan", Icon.Mind, () => Hud.Name(team.Plan), by => team.Replan(Eleven.Plans[Turned(Array.IndexOf(Eleven.Plans, team.Plan), by, Eleven.Plans.Length)]));
+        if (Menu.Within ? Menu.Playing!.TwoPlayers : !Menu.Online.Busy) Next("Team", () => Kit.Club(Side).Name, _ => { Side = 1 - Side; Take(); Menu.Renew("Team"); });
+        Next("Formation", () => Fixture.Shapes[(int)team.Shape], by => { team.Reform((Shape)Turned((int)team.Shape, by, Fixture.Shapes.Length)); Menu.Renew("Formation"); });
+        Next("Plan", () => Hud.Name(team.Plan), by => team.Replan(Eleven.Plans[Turned(Array.IndexOf(Eleven.Plans, team.Plan), by, Eleven.Plans.Length)]));
         if (Live != null)
         {
-            Next("Mentality", Icon.Level, () => Hud.Mentalities[Live.Mentality + Match.Boldest], by => Live.Bolder(by));
+            Next("Mentality", () => Hud.Mentalities[Live.Mentality + Match.Boldest], by => Live.Bolder(by));
             if (Live.Fresher is var (tired, fresh))
             {
                 Button(Left, y, Side0, 54, "Bring on fresh legs", () =>
                 {
                     team.Bring(fresh, tired);
                     Menu.Renew($"Place {tired + 1}");
-                }, sign: Icon.Bolt);
+                });
                 y += 62;
             }
         }
         else
         {
             var chosen = (Chosen)team;
-            Button(Left, y, Side0, 54, "Best eleven", () => { chosen.Strongest(); Menu.Renew("Best eleven"); }, sign: Icon.Star);
-            Button(Left, y + 62, Side0, 54, "Usual line-up", () => { chosen.Usual(); Menu.Renew("Usual line-up"); }, sign: Icon.Back);
+            Button(Left, y, Side0, 54, "Best eleven", () => { chosen.Strongest(); Menu.Renew("Best eleven"); });
+            Button(Left, y + 62, Side0, 54, "Usual line-up", () => { chosen.Usual(); Menu.Renew("Usual line-up"); });
         }
     }
 
-    private Vector2 Where(int place) => new Vector2(Pitch, Top + 14) + Painter.Spot(team.Shape, place) * new Vector2(Wide, Tall);
+    private Vector2 Where(int place) => new Vector2(Pitch, Top) + Painter.Spot(team.Shape, place) * new Vector2(Wide, Tall);
 
     public override IEnumerable<(string, string)> More
     {
@@ -150,24 +148,23 @@ internal sealed class SquadScreen(Menu menu) : Screen(menu)
 
     public override void Behind()
     {
-        Paint.Glass(Pitch, Top + 14, Wide, Tall, 14);
-        // Mown grass, lighter and darker in turn.
-        for (int i = 0; i < 8; i++) Paint.Box(Pitch + 14 + i * (Wide - 28) / 8, Top + 28, (Wide - 28) / 8, Tall - 28, new(.16f, .36f, .22f, i % 2 == 0 ? .5f : .36f));
-        Paint.Pitch(Pitch + 14, Top + 28, Wide - 28, Tall - 28, new(Palette.Ice, .3f), 1.6f);
-        Paint.Text("BENCH", Pitch + 2, Reserve - 12, 22, Palette.Muted, 0, Painter.Head);
+        Paint.Grass(Pitch, Top, Wide, Tall);
+        Paint.Text("Bench", Pitch, Reserve - 14, 21, Palette.Ink, 0, Painter.Title);
         string say = Menu.Online.Room is Room room ? room.TheyAreReady ? "Your friend is ready" : "Your friend is editing" : Live != null ? $"{Live.Left} changes left" : "";
-        if (say != "") Paint.Text(say, Pitch + Wide, Reserve - 12, 17, Palette.Accent, -1);
+        if (say != "") Paint.Text(say, Pitch + Wide, Reserve - 14, 17, Palette.Quiet, -1);
         Strength();
     }
 
     // How good the parts of the team are where they play now.
     private void Strength()
     {
-        const float y = 640, h = 184;
-        Paint.Glass(Left, y, Side0, h);
-        Paint.Text(Painter.Number(team.Rating), Left + 22, y + 58, 58, Palette.Accent, 0, Painter.Bold);
-        Paint.Text("Overall", Left + 92, y + 38, 17, Palette.Muted, 0, Painter.Medium);
-        Paint.Text(Kit.Club(Side).Name, Left + 92, y + 58, 19, Palette.Ice);
+        const float y = 632, h = 192, head = 72;
+        var club = Kit.Club(Side);
+        Paint.Box(Left, y, Side0, h, Palette.Paper);
+        Paint.Box(Left, y, Side0, head, club.Shirt);
+        Paint.Crest(club, Left + 40, y + head / 2, .5f);
+        Paint.Text(club.Name, Left + 76, y + 46, 26, club.Print, 0, Painter.Title);
+        Paint.Text(Painter.Number(team.Rating), Left + Side0 - 20, y + 49, 38, club.Print, -1, Painter.Figures);
         Span<int> sum = stackalloc int[3], count = stackalloc int[3];
         for (int i = 0; i < 11; i++)
         {
@@ -178,11 +175,11 @@ internal sealed class SquadScreen(Menu menu) : Screen(menu)
         ReadOnlySpan<string> names = ["Attack", "Midfield", "Defence"];
         for (int k = 0; k < 3; k++)
         {
-            float line = y + 98 + k * 30;
+            float line = y + head + 36 + k * 32;
             int value = count[k] == 0 ? 0 : (2 * sum[k] + count[k]) / (2 * count[k]);
-            Paint.Text(names[k], Left + 22, line, 17, Palette.Muted, 0, Painter.Medium);
-            Paint.Bar(Left + 112, line - 9, 140, 6, value / 99f, Palette.Accent);
-            Paint.Text(Painter.Number(value), Left + Side0 - 20, line + 1, 22, Palette.Ice, -1, Painter.Bold);
+            Paint.Text(names[k], Left + 20, line, 17, Palette.Quiet, 0, Painter.Plain);
+            Paint.Bar(Left + 112, line - 9, 140, 6, value / 99f, Palette.Ink);
+            Paint.Text(Painter.Number(value), Left + Side0 - 20, line + 1, 20, Palette.Ink, -1, Painter.Figures);
         }
     }
 
@@ -199,28 +196,29 @@ internal sealed class SquadScreen(Menu menu) : Screen(menu)
         var man = team.Man(place);
         var at = Where(place);
         var area = Rows[place].Area;
-        bool on = Menu.Cursor == place;
-        if (on) Paint.Lit(area.Position.X, area.Position.Y, area.Size.X, area.Size.Y, 12);
-        else if (picked == place) Paint.Glow(area.Position.X + 6, area.Position.Y + 6, area.Size.X - 12, area.Size.Y - 12, 12, new(Palette.Accent, .8f));
-        bool off = Live?.Player(place).SentOff == true;
-        Paint.Jersey(Kit.Club(Side), place == 0 ? Kit.Keeper(Side) : null, at.X, at.Y - 8, .46f, man.Number);
+        bool on = Menu.Cursor == place, chosen = picked == place, off = Live?.Player(place).SentOff == true;
+        if (on || chosen) Paint.Box(area.Position.X, area.Position.Y, area.Size.X, area.Size.Y, on ? Palette.Paper : new(Palette.Paper, .55f));
+        Paint.Jersey(Kit.Club(Side), place == 0 ? Kit.Keeper(Side) : null, at.X, at.Y - 10, .48f, man.Number);
         string name = team.Name(man);
         float w = Painter.Width(name, 15) + 14;
-        if (!on) Paint.Box(at.X - w / 2, at.Y + 21, w, 21, new(Palette.Ink, .72f), 6);
-        Paint.Text(name, at.X - 60, at.Y + 37, 15, off ? Palette.Muted : on ? Palette.Ink : Palette.Ice, 120);
-        int value = team.Overall(place);
+        Paint.Box(at.X - w / 2, at.Y + 20, w, 21, on ? Palette.Ink : Palette.Paper);
+        Paint.Text(name, at.X - 60, at.Y + 36, 15, on ? Palette.Paper : off ? Palette.Quiet : Palette.Ink, 120);
         bool strange = !man.Plays(team.Place(place));
-        Paint.Box(at.X + 17, at.Y - 40, 28, 20, strange ? Palette.Warning : Palette.Ink, 6);
-        Paint.Text(Painter.Number(value), at.X + 17, at.Y - 24, 17, strange ? Palette.Ink : Palette.Ice, 28, Painter.Bold);
+        Paint.Box(at.X + 16, at.Y - 40, 28, 20, strange ? Palette.Amber : Palette.Ink);
+        Paint.Text(Painter.Number(team.Overall(place)), at.X + 16, at.Y - 25, 15, strange ? Palette.Ink : Palette.Paper, 28, Painter.Figures);
         if (Live is not { } live) return;
         var player = live.Player(place);
-        if (off) { Paint.Box(at.X - 44, at.Y - 38, 13, 18, Palette.Red, 2); return; }
-        if (player.Bookings > 0) Paint.Box(at.X - 44, at.Y - 38, 13, 18, Palette.Yellow, 2);
-        Paint.Bar(at.X - 26, at.Y + 45, 52, 5, player.Stamina, player.Fresh > .72f ? Palette.Accent : Palette.Warning);
+        if (off) { Paint.Box(at.X - 44, at.Y - 38, 13, 18, Palette.Red); return; }
+        if (player.Bookings > 0) Paint.Box(at.X - 44, at.Y - 38, 13, 18, Palette.Yellow);
+        Paint.Bar(at.X - 26, at.Y + 43, 52, 5, player.Stamina, player.Fresh > .72f ? Palette.Paper : Palette.Amber, new(Palette.Ink, .6f));
         if (live.Coming(place) is >= 0 and var next)
         {
-            Paint.Icon(Icon.Down, at.X - 36, at.Y - 6, 22, Palette.Warning);
-            Paint.Text(team.Name(team.Bench[next]), at.X - 60, at.Y + 66, 14, Palette.Accent, 120);
+            Paint.Box(at.X - 44, at.Y - 16, 22, 22, Palette.Ink);
+            Paint.Icon(Icon.Down, at.X - 33, at.Y - 5, 18, Palette.Amber);
+            string who = team.Name(team.Bench[next]);
+            float wide = Painter.Width(who, 14) + 12;
+            Paint.Box(at.X - wide / 2, at.Y + 50, wide, 19, Palette.Ink);
+            Paint.Text(who, at.X - 60, at.Y + 64, 14, Palette.Paper, 120);
         }
     }
 
@@ -230,49 +228,32 @@ internal sealed class SquadScreen(Menu menu) : Screen(menu)
         var area = Rows[11 + i].Area;
         var (x, y, w, h) = (area.Position.X, area.Position.Y, area.Size.X, area.Size.Y);
         bool on = Menu.Cursor == 11 + i, coming = Live?.Coming(man) == true, free = team.Free(i);
-        if (on) Paint.Lit(x, y, w, h, 12);
-        else
-        {
-            if (picked == 11 + i) Paint.Glow(x, y, w, h, 12, new(Palette.Accent, .8f));
-            Paint.Glass(x, y, w, h);
-        }
+        Paint.Box(x, y, w, h, Palette.Paper);
+        if (on) Paint.Box(x, y, w, h, Paint.Lead);
+        else if (picked == 11 + i) Paint.Frame(x + 2, y + 2, w - 4, h - 4, Palette.Ink, 4);
+        var (ink, quiet) = on ? (Paint.OnLead, Paint.OnLead) : (free ? Palette.Ink : Palette.Quiet, Palette.Quiet);
         float middle = x + w / 2;
-        Paint.Jersey(Kit.Club(Side), man.Keeper ? Kit.Keeper(Side) : null, middle, y + 40, .5f, man.Number);
-        Paint.Text(team.Name(man), x, y + 88, 16, on ? Palette.Ink : free ? Palette.Ice : Palette.Muted, w);
-        Paint.Text(man.Main.ToString(), x, y + 108, 15, on ? Palette.Shade : Palette.Muted, w, Painter.Medium);
-        if (coming) Paint.Text("comes on", x, y + 134, 15, on ? Palette.Shade : Palette.Accent, w);
-        else if (!free) Paint.Text("played", x, y + 134, 15, on ? Palette.Shade : Palette.Muted, w);
-        else Paint.Text(Painter.Number(man.Overall()), x, y + 138, 28, on ? Palette.Ink : Palette.Ice, w, Painter.Bold);
+        Paint.Jersey(Kit.Club(Side), man.Keeper ? Kit.Keeper(Side) : null, middle, y + 38, .48f, man.Number);
+        Paint.Text(team.Name(man), x, y + 86, 15, ink, w);
+        Paint.Text(man.Main.ToString(), x, y + 106, 14, quiet, w, Painter.Plain);
+        if (coming || !free) Paint.Text(coming ? "comes on" : "played", x, y + 132, 15, quiet, w);
+        else Paint.Text(Painter.Number(man.Overall()), x, y + 136, 24, ink, w, Painter.Figures);
     }
 
     // The man under the cursor, and what would come of the change that has been begun.
     private void Person(int row)
     {
-        const float x = Card, w = Right - Card, y = Top + 14;
+        const float x = Card, w = Right - Card, y = Top;
         var man = Who(row);
-        Paint.Glass(x, y, w, Bottom - y - 12, 14);
-        Paint.Text(Painter.Number(man.Number), x + 24, y + 62, 56, Palette.Accent, 0, Painter.Bold);
-        Paint.Text(team.Name(man).ToUpperInvariant(), x + 86, y + 62, 50, Palette.Ice, 0, Painter.Head);
+        Paint.Box(x, y, w, 824 - y, Palette.Paper);
+        Paint.Text(Painter.Number(man.Number), x + 22, y + 54, 40, Palette.Quiet, 0, Painter.Figures);
+        Paint.Fit(team.Name(man), x + 80, y + 54, 38, Palette.Ink, w - 100, Painter.Title);
         // His overall in each of his positions, and in the place he has now when that is none of them.
-        float at = x + 24;
-        foreach (var position in Known(man))
-        {
-            bool here = row < 11 && team.Place(row) == position;
-            string text = $"{position} {man.Overall(position)}";
-            float wide = Painter.Width(text, 21, Painter.Bold) + 20;
-            Paint.Box(at, y + 82, wide, 30, here ? Palette.Accent : Palette.Tile, 8);
-            Paint.Text(text, at, y + 105, 21, here ? Palette.Ink : Palette.Ice, wide, Painter.Bold);
-            at += wide + 8;
-        }
-        if (row < 11 && !man.Plays(team.Place(row)))
-        {
-            string text = $"{team.Place(row)} {team.Overall(row)}";
-            float wide = Painter.Width(text, 21, Painter.Bold) + 20;
-            Paint.Box(at, y + 82, wide, 30, Palette.Warning, 8);
-            Paint.Text(text, at, y + 105, 21, Palette.Ink, wide, Painter.Bold);
-        }
-        float line = y + 146;
-        if (figures) { Details(man, x + 24, line); return; }
+        float at = x + 22;
+        foreach (var position in Known(man)) Tag(position, man.Overall(position), row < 11 && team.Place(row) == position ? Palette.Ink : Palette.Ground);
+        if (row < 11 && !man.Plays(team.Place(row))) Tag(team.Place(row), team.Overall(row), Palette.Amber);
+        float line = y + 142;
+        if (figures) { Details(man, x + 22, line); return; }
         if (row < 11) Line("Role", Spaced(team.Role(row).ToString()));
         Line("Foot", $"{(man.Foot == 0 ? "left" : "right")}, the other {man.Weak} of 5");
         if (man.First != Talent.None) Line(man.First.ToString(), Gift(man.First));
@@ -287,18 +268,27 @@ internal sealed class SquadScreen(Menu menu) : Screen(menu)
         for (int k = 0; k < 6; k++, line += 38)
         {
             int value = man.Of((Main)(first + k));
-            Paint.Text(((Main)(first + k)).ToString(), x + 24, line, 18, Palette.Muted, 0, Painter.Medium);
-            Paint.Bar(x + 150, line - 10, 176, 7, value / 99f, value >= 80 ? Palette.Accent : value >= 60 ? Palette.Ice : Palette.Warning);
-            Paint.Text(Painter.Number(value), x + w - 24, line + 2, 27, Palette.Ice, -1, Painter.Bold);
+            Paint.Text(((Main)(first + k)).ToString(), x + 22, line, 18, Palette.Quiet, 0, Painter.Plain);
+            Paint.Bar(x + 150, line - 10, 176, 7, value / 99f, value >= 80 ? Palette.Good : value >= 60 ? Palette.Ink : Palette.Bad);
+            Paint.Text(Painter.Number(value), x + w - 22, line + 2, 24, Palette.Ink, -1, Painter.Figures);
         }
-        if (picked >= 0 && picked != row) Compare(picked, row, x + 24, Bottom - 88, w - 48);
-        else Paint.Text(picked >= 0 ? "Now choose who changes with him" : "Choose two men to change them", x + 24, Bottom - 40, 17, picked >= 0 ? Palette.Accent : Palette.Muted, 0, Painter.Medium);
+        if (picked >= 0 && picked != row) Compare(picked, row, x, 748, w);
+        else Paint.Text(picked >= 0 ? "Now choose who changes with him" : "Choose two men to change them", x + 22, 798, 17, picked >= 0 ? Palette.Ink : Palette.Quiet, 0, Painter.Plain);
 
         void Line(string name, string value)
         {
-            Paint.Text(name, x + 24, line, 17, Palette.Muted, 0, Painter.Medium);
-            Paint.Text(value, x + w - 24, line, 17, Palette.Ice, -1);
+            Paint.Text(name, x + 22, line, 17, Palette.Quiet, 0, Painter.Plain);
+            Paint.Text(value, x + w - 22, line, 17, Palette.Ink, -1);
             line += 32;
+        }
+
+        void Tag(Position position, int value, Color color)
+        {
+            string text = $"{position} {value}";
+            float wide = Painter.Width(text, 18, Painter.Figures) + 18;
+            Paint.Box(at, y + 76, wide, 30, color);
+            Paint.Text(text, at, y + 97, 18, color == Palette.Ink ? Palette.Paper : Palette.Ink, wide, Painter.Figures);
+            at += wide + 6;
         }
     }
 
@@ -312,18 +302,18 @@ internal sealed class SquadScreen(Menu menu) : Screen(menu)
     // What the two are worth where they are, and where they would be.
     private void Compare(int one, int other, float x, float y, float w)
     {
-        Paint.Box(x - 8, y - 22, w + 16, 72, new(Palette.Tile, .9f), 10);
+        Paint.Box(x, y, w, 76, Palette.Ground);
         int place = Math.Min(one, other), man = Math.Max(one, other);
         if (place >= 11) return;
-        Say(Who(man), place, y);
-        if (man < 11) Say(Who(place), man, y + 32);
+        Say(Who(man), place, y + 30);
+        if (man < 11) Say(Who(place), man, y + 60);
 
         void Say(Profile who, int at, float line)
         {
             int now = team.Overall(at), then = who.Overall(team.Place(at));
-            Paint.Text($"{team.Name(who)} as {team.Place(at)}", x + 4, line + 6, 18, Palette.Ice);
-            Paint.Text(Painter.Number(then), x + w - 60, line + 8, 25, Palette.Ice, -1, Painter.Bold);
-            Paint.Text($"{(then >= now ? "+" : "")}{then - now}", x + w - 4, line + 7, 20, then >= now ? Palette.Accent : Palette.Warning, -1);
+            Paint.Text($"{team.Name(who)} as {team.Place(at)}", x + 22, line, 18, Palette.Ink);
+            Paint.Text(Painter.Number(then), x + w - 78, line + 1, 21, Palette.Ink, -1, Painter.Figures);
+            Paint.Text($"{(then >= now ? "+" : "")}{then - now}", x + w - 22, line + 1, 19, then >= now ? Palette.Good : Palette.Bad, -1, Painter.Figures);
         }
     }
 
@@ -335,13 +325,13 @@ internal sealed class SquadScreen(Menu menu) : Screen(menu)
         for (int k = 0; k < 6; k++)
         {
             if (k == 3) (column, line) = ((Right - Card - 24) / 2, y);
-            Paint.Text(((Main)(first + k)).ToString().ToUpperInvariant(), x + column, line, 20, Palette.Accent, 0, Painter.Head);
+            Paint.Text(((Main)(first + k)).ToString(), x + column, line, 17, Palette.Ink, 0, Painter.Title);
             line += 24;
             for (int s = 0; s < Profile.All; s++)
             {
                 if (Squads.Mains[first + k][s] == 0) continue;
-                Paint.Text(Spaced(((Stat)s).ToString()), x + column, line, 15, Palette.Muted, 0, Painter.Medium);
-                Paint.Text(Painter.Number(man[(Stat)s]), x + column + 168, line, 19, Palette.Ice, -1, Painter.Bold);
+                Paint.Text(Spaced(((Stat)s).ToString()), x + column, line, 14, Palette.Quiet, 0, Painter.Plain);
+                Paint.Text(Painter.Number(man[(Stat)s]), x + column + 166, line, 16, Palette.Ink, -1, Painter.Figures);
                 line += 23;
             }
             line += 14;

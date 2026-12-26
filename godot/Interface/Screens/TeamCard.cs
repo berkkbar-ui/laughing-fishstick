@@ -7,14 +7,16 @@ using System.Collections.Generic;
 // it that the card is about. mine: which of the player's own two teams its rows change.
 internal sealed class TeamCard(Menu menu, Func<(Fixture Match, int Side)> shown, float x, string prefix, int mine)
 {
-    public const float Width = 384, Y = 120, Height = 546;
+    public const float Width = 384, Y = 116, Height = 566;
+    // The block in the colours of the club.
+    private const float Block = 262;
     private Row club = null!;
 
     public void Build(List<Row> rows)
     {
         var fixture = menu.Fixture;
         string Name(string what) => prefix == "" ? char.ToUpperInvariant(what[0]) + what[1..] : $"{prefix} {what}";
-        rows.Add(club = new(new(x + 12, Y + 50, Width - 24, 274), Name("club"), Look.Bare, null, d =>
+        rows.Add(club = new(new(x, Y, Width, Block), Name("club"), Look.Bare, null, d =>
         {
             int next = fixture.Teams[mine].Club;
             // Two teams at one machine are two clubs. Friends online may both play for the same one.
@@ -23,30 +25,26 @@ internal sealed class TeamCard(Menu menu, Func<(Fixture Match, int Side)> shown,
             fixture.Send(mine, fixture.Known(next));
             menu.Changed();
         }, () => ""));
-        rows.Add(new(new(x + 12, Y + 416, Width - 24, 54), Name("formation"), Look.Line, null, d =>
+        rows.Add(new(new(x + 14, Y + 390, Width - 28, 76), Name("formation"), Look.Flat, null, d =>
         {
             var now = fixture.Teams[mine];
             fixture.Send(mine, now.In((Shape)(((int)now.Shape + d + Fixture.Shapes.Length) % Fixture.Shapes.Length)));
             menu.Changed();
         }, () => Fixture.Shapes[(int)fixture.Teams[mine].Shape]));
-        rows.Add(new(new(x + 12, Y + 478, Width - 24, 54), Name("team"), Look.Button, () => menu.Squad(mine), Sign: Icon.Team));
+        rows.Add(new(new(x + 14, Y + 476, Width - 28, 76), Name("team"), Look.Flat, () => menu.Squad(mine)));
     }
 
-    // player: who has this team. decided: whether he is ready or still changing it, where that matters. A frame and a tick show it as well as the word.
+    // player: who has this team. decided: whether he is ready or still changing it, where that matters.
     public void Behind(string player, bool? decided = null)
     {
         var (paint, (match, side)) = (menu.Paint, shown());
-        bool ready = decided == true;
-        if (ready) paint.Glow(x, Y, Width, Height, 14, Palette.Accent, 8);
-        paint.Glass(x, Y, Width, Height, 14);
+        paint.Sheet(x, Y, Width, Height);
         var wears = match.Club(side);
-        // The colour of the club shines down from the top of the card.
-        paint.Fade(x + 1, Y + 1, Width - 2, 330, 13, new(wears.Shirt, .42f), new(wears.Shirt, 0));
-        paint.Fade(x + 1, Y + 1, Width - 2, 330, 13, new(Palette.Ink, .25f), new(Palette.Ink, 0));
+        paint.Box(x, Y, Width, Block, wears.Shirt);
         string first = prefix != "" ? prefix : player, second = prefix != "" ? player : decided switch { true => "Ready", false => "Editing", _ => "" };
-        paint.Text(first.ToUpperInvariant(), x + 22, Y + 34, 17, Palette.Ice);
-        paint.Text(second, x + Width - 22, Y + 34, 17, decided == false ? Palette.Muted : Palette.Ice, -1);
-        if (ready) paint.Tick(x + Width - 22 - Painter.Width("Ready", 17) - 20, Y + 28, 8, Palette.Accent);
+        paint.Text(first, x + 20, Y + 34, 18, wears.Print);
+        paint.Text(second, x + Width - 20, Y + 34, 18, wears.Print, -1);
+        if (decided == true) paint.Tick(x + Width - 20 - Painter.Width("Ready", 18) - 20, Y + 28, 8, wears.Print);
     }
 
     // The crest and the figures. free: whether the team can be changed here.
@@ -56,19 +54,25 @@ internal sealed class TeamCard(Menu menu, Func<(Fixture Match, int Side)> shown,
         var (side, wears) = (match.Teams[team], match.Club(team));
         float middle = x + Width / 2;
         bool on = free && menu.On(club);
-        if (on) paint.Lit(club.Area.Position.X, club.Area.Position.Y, club.Area.Size.X, club.Area.Size.Y, 12);
-        for (int way = -1; free && way < 2; way += 2) paint.Arrow(middle + way * 152, Y + 162, way, 13, on ? Palette.Ink : Palette.Ice);
-        paint.Crest(wears, middle, Y + 156, 1.5f);
-        paint.Text(wears.Name.ToUpperInvariant(), x, Y + 306, 62, on ? Palette.Ink : Palette.Ice, Width, Painter.Head);
+        for (int way = -1; free && way < 2; way += 2)
+        {
+            if (on) paint.Box(middle + way * 158 - 22, Y + 100, 44, 44, wears.Print);
+            paint.Arrow(middle + way * 158, Y + 122, way, 12, on ? wears.Shirt : wears.Print);
+        }
+        if (on) paint.Frame(x - 3, Y - 3, Width + 6, Block + 6, Palette.Ink, 6);
+        paint.Crest(wears, middle, Y + 112, 1.16f);
+        paint.Text(wears.Name, x, Y + 238, 44, wears.Print, Width, Painter.Title);
         var (attack, centre, defence) = Lines(side);
         ReadOnlySpan<(string Name, int Value)> parts = [("Overall", side.Rating), ("Attack", attack), ("Midfield", centre), ("Defence", defence)];
+        const float wide = Width / 4;
         for (int i = 0; i < parts.Length; i++)
         {
-            float left = x + 12 + i * (Width - 24) / 4;
-            paint.Text(Painter.Number(parts[i].Value), left, Y + 370, 40, i == 0 ? Palette.Accent : Palette.Ice, (Width - 24) / 4, Painter.Bold);
-            paint.Text(parts[i].Name, left, Y + 394, 15, Palette.Muted, (Width - 24) / 4, Painter.Medium);
+            float left = x + i * wide;
+            if (i > 0) paint.Box(left, Y + Block + 24, 1, 62, Palette.Track);
+            paint.Text(Painter.Number(parts[i].Value), left, Y + Block + 58, 36, Palette.Ink, wide, Painter.Figures);
+            paint.Text(parts[i].Name, left, Y + Block + 84, 15, Palette.Quiet, wide, Painter.Plain);
         }
-        if (!free) paint.Text(Fixture.Shapes[(int)side.Shape], x, Y + 486, 44, Palette.Ice, Width, Painter.Bold);
+        if (!free) paint.Text(Fixture.Shapes[(int)side.Shape], x, Y + 474, 34, Palette.Ink, Width, Painter.Title);
     }
 
     // How good the parts of a team are on average.

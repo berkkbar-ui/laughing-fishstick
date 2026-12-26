@@ -43,9 +43,10 @@ internal sealed class KeysScreen(Menu menu) : Screen(menu)
         for (int i = 0; i < OnPad.Length; i++)
         {
             var area = Rows[i + 1].Area;
-            Paint.Text(OnPad[i], area.Position.X + 330, area.GetCenter().Y + 9, 24, Menu.Cursor == i + 1 ? Palette.Shade : Palette.Muted, 130);
+            Paint.Text(OnPad[i], area.Position.X + 340, area.GetCenter().Y + 7, 18, Menu.Cursor == i + 1 ? Paint.OnLead : Palette.Quiet, 130, Painter.Plain);
         }
         string say = Menu.Notice != "" ? Menu.Notice : Listening ? "Press the new key, or Escape to keep the old one" : "In the middle: the same button on a gamepad";
-        Paint.Text(say, Left, 778, 26, Menu.Notice != "" ? Palette.Warning : Palette.Muted, Right - Left);
+        if (Menu.Notice != "") Paint.Box(Left, 752, Right - Left, 50, Palette.Amber);
+        Paint.Text(say, Left, 784, 20, Menu.Notice != "" || Listening ? Palette.Ink : Palette.Quiet, Right - Left);
     }
 }

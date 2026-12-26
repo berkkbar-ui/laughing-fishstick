@@ -1,13 +1,14 @@
 using Godot;
 using System;
 
-// The colours of menus and television graphics, and the measures they have to pass. Text stands out from what is behind it by at least 4.5 to 1.
-// Good and bad are blue and orange, which every kind of colour vision tells apart, and a word, a number or a shape always says the same as the colour.
+// The colours of menus and television graphics, and the measures they have to pass: charcoal on off-white, and the one strong colour is that of a club.
+// Text stands out from what is behind it by at least 4.5 to 1. Good and bad are blue and orange, which every kind of colour vision tells apart, and a
+// word, a number or a shape always says the same as the colour.
 internal static class Palette
 {
-    public static readonly Color Ink = new("070b14"), Panel = new("0d1525ea"), Tile = new("1b2742"), Track = new("34425f"), Ice = new("f5f8fc"), Muted = new("aebbd2"),
-        // Muted on white, where the cursor stands. Deep: what the accent runs into.
-        Shade = new("46536b"), Accent = new("4fd1ff"), Deep = new("2f8bff"), Warning = new("ffa24d"), Yellow = new("f7d154"), Red = new("e5484d");
+    public static readonly Color Ink = new("14171b"), Paper = new("f7f6f2"), Ground = new("e4e2db"), Quiet = new("555b62"), Track = new("d0cdc4"), Good = new("0b57b8"), Bad = new("b03f00"),
+        // Bad on dark, and behind a notice.
+        Amber = new("ffa24d"), Yellow = new("f5cb2e"), Red = new("d3222f"), Turf = new("3d7345"), Mown = new("458050");
     // The rings and arrows of the first and the second player.
     public static readonly Color[] Markers = [new("ffe45c"), new("9fdcff")];
 

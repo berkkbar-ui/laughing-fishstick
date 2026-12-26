@@ -1,4 +1,4 @@
-"""Downloads what the asset scripts read into build/sources: about 600 MB, once.
+"""Downloads what the asset scripts read into build/sources: about 1.6 GB, once.
 
     python sources.py
 
@@ -15,14 +15,27 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MPFB = "30c159e4632ce72a6c0c6ec9650987cf432608cc"
-ICT = "da5f95a607f5e6b37755b38d3385d7f2853732e5"
-THREE = "0fe7e6bb91025073059da5e532e569a2e0f377a0"
+ROCKETBOX = "0943055db6ec570bcef9f2c8b41c9e5467c808f9"
 CMU = "09a07f54f3bbb58797325f009282d0b2048a2871"
 PACK = ("https://github.com/Makehuman-2/MH2_Asset_Repository_CCO/releases/download/CC0/legacy-mh_system_CC0.zip",
         "d38970b0a2a06dbcb2d3f55aa3d673c45bc88e7bd1f4afa0368a0782938d55bc")
 TAKES = ("02_03 02_04 09_01 10_01 10_02 10_03 10_05 10_06 11_01 35_01 35_22 74_04 74_05 75_09 78_12 78_13 78_29 79_69 82_12 87_03 90_18 "
          "104_37 104_48 118_20 "
          "127_05 127_07 127_15 127_17 127_23 139_16 140_09 141_33 143_02").split()
+
+# Whose head it is, the mark of his pictures and whether he has loose strands of hair. A head's number is its place here.
+MEN = {
+    "Adults/Male_Adult_06": ("m011", True), "Adults/Male_Adult_08": ("m014", True), "Adults/Male_Adult_07": ("m013", True),
+    "Adults/Male_Adult_16": ("m019", False), "Adults/Male_Adult_01": ("m002", True), "Adults/Male_Adult_04": ("m006", True),
+    "Adults/Male_Adult_12": ("m007", False), "Adults/Male_Adult_20": ("m027", False), "Professions/Business_Male_02": ("m008", True),
+    "Professions/Business_Male_03": ("m020", True), "Professions/Business_Male_05": ("m016", False), "Professions/Business_Male_06": ("m025", False),
+    "Professions/Medical_Male_01": ("m152", True), "Professions/Military_Male_01": ("sm002", False), "Professions/Military_Male_02": ("sm024", False),
+    "Professions/Military_Male_03": ("sm004", False), "Professions/Military_Male_04": ("sm005", False), "Professions/Military_Male_05": ("sm022", False),
+    "Professions/Military_Male_06": ("sm021", False), "Professions/Police_Male_04": ("m173", False), "Professions/Police_Male_05": ("m169", False),
+    "Professions/Police_Male_06": ("m175", False), "Professions/Police_Male_07": ("m176", False), "Professions/Sports_Male_01": ("m021", False),
+    "Professions/Sports_Male_02": ("m301", False), "Professions/Sports_Male_03": ("m300", True), "Professions/Sports_Male_04": ("m026", False),
+    "Adults/Male_Adult_10": ("m024", True),
+}
 
 
 def fetch(url):
@@ -52,14 +65,14 @@ def body(folder):
                 tar.extract(member, folder, filter="data")
 
 
-def scans(folder):
-    """ICT-FaceKit: the statistical model of scanned heads."""
-    inside = f"ICT-FaceKit-{ICT}/FaceXModel/"
-    with tarfile.open(fileobj=io.BytesIO(fetch(f"https://codeload.github.com/USC-ICT/ICT-FaceKit/tar.gz/{ICT}"))) as tar:
-        for member in tar.getmembers():
-            if member.isfile() and member.name.startswith(inside):
-                member.name = member.name[len(inside):]
-                tar.extract(member, folder, filter="data")
+def men(folder):
+    """The men of Microsoft Rocketbox whose heads heads.py uses."""
+    whole = f"https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/{ROCKETBOX}/Assets/Avatars/"
+    for name, (mark, loose) in MEN.items():
+        colour = "head_color_acu" if name.endswith(("Military_Male_02", "Military_Male_05", "Military_Male_06")) else "head_color"
+        for path in [f"Export/{name.split('/')[1]}_facial.fbx"] + [f"Textures/{mark}_{kind}.tga" for kind in (colour, "head_normal", "head_specular", "opacity_color")[:4 if loose else 3]]:
+            (folder / name / path).parent.mkdir(parents=True, exist_ok=True)
+            (folder / name / path).write_bytes(fetch(f"{whole}{name}/{path}"))
 
 
 def pack(folder):
@@ -68,12 +81,6 @@ def pack(folder):
     if hashlib.sha256(data).hexdigest() != PACK[1]:
         sys.exit("The MakeHuman pack is not the expected file")
     zipfile.ZipFile(io.BytesIO(data)).extractall(folder)
-
-
-def man(folder):
-    """Lee Perry-Smith's scan of a head, as the three.js project carries it."""
-    for name in ("LeePerrySmith.glb", "LeePerrySmith_License.txt", "Map-COL.jpg", "Infinite-Level_02_Disp_NoSmoothUV-4096.jpg"):
-        (folder / name).write_bytes(fetch(f"https://raw.githubusercontent.com/mrdoob/three.js/{THREE}/examples/models/gltf/LeePerrySmith/{name}"))
 
 
 def takes(folder):
@@ -88,6 +95,5 @@ if __name__ == "__main__":
     home = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "build" / "sources"
     fill(home / "mpfb", body)
     fill(home / "makehuman", pack)
-    fill(home / "ict", scans)
-    fill(home / "scan", man)
+    fill(home / "rocketbox", men)
     fill(home / "cmu", takes)

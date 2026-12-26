@@ -489,7 +489,7 @@ public partial class Game : Node3D
         if (dressed != (shown.Teams[0], shown.Teams[1])) Dress(shown);
         stadium.Time = shown.Hour;
         bool met = !room || online.Room?.Theirs != null;
-        float subject = studio.Film(cast, camera, met || shown.Seat == 0, met || shown.Seat == 1, !menu.Staged, (float)StageTime, dt);
+        float subject = studio.Film(cast, camera, (shown.Captain(0), shown.Captain(1)), met || shown.Seat == 0, met || shown.Seat == 1, !menu.Staged, (float)StageTime, dt);
         director.SetFocus(subject);
         stadium.Near(subject);
         stadium.Update(dt, .3f, .3f, default, 9);

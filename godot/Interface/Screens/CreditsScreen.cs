@@ -5,7 +5,6 @@ using System.Linq;
 internal sealed class CreditsScreen(Menu menu) : Screen(menu)
 {
     private static readonly string[][] works = Read();
-    public override float Cover => .88f;
 
     private static string[][] Read()
     {
@@ -21,7 +20,7 @@ internal sealed class CreditsScreen(Menu menu) : Screen(menu)
         foreach (var work in works)
         {
             if (y + 21 * work.Length > Bottom - 6) (x, y) = (820, Top + 34);
-            for (int i = 0; i < work.Length; i++, y += 21) Paint.Text(work[i], x, y, i == 0 ? 18 : 14, i == 0 ? Palette.Ice : Palette.Muted, 0, i == 0 ? null : Painter.Medium);
+            for (int i = 0; i < work.Length; i++, y += 21) Paint.Text(work[i], x, y, i == 0 ? 17 : 14, i == 0 ? Palette.Ink : Palette.Quiet, 0, i == 0 ? null : Painter.Plain);
             y += 13;
         }
     }

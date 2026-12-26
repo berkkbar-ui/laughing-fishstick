@@ -214,15 +214,10 @@ def main():
     if sys.argv[-1] == "compose":
         compose(human.SOURCES / "folds_raw.png")
         return
-    parts, p = footballer.build(3, fine=False)
-    chosen = {q.slot: q for q in parts}
-    base = human.base()
-    raw = human.morph(footballer.targets(footballer.FACES[3]))
-    faces = [base.faces[i] for i, g in enumerate(base.groups) if g == "body"]
-    v = human.axes(raw)
-    v = v + (p["Hips"] - (human.axes(human.joint(raw, "l-upper-leg")) + human.axes(human.joint(raw, "r-upper-leg"))) / 2)
-    body = (v, rig.weights())
-    compose(paint([drape(chosen[s], body, faces, p) for s in ("Shirt", "Shorts")]))
+    him = footballer.build(3, fine=False)
+    chosen = {q.slot: q for q in him.parts}
+    v, faces, w = him.skin
+    compose(paint([drape(chosen[s], (v, w), faces, him.p) for s in ("Shirt", "Shorts")]))
 
 
 if __name__ == "__main__":

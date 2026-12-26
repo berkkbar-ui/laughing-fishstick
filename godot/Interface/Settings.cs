@@ -74,7 +74,7 @@ internal sealed class Settings
     {
         (this.home, this.away) = (home, away);
         Quality.Usual = Suited();
-        Groups = [("PICTURE", [Quality, Full, Sync, Meter]), ("SOUND", [Commentary, Crowd, Effects, Whistle]), ("CAMERA AND GAMEPAD", [Camera, Height, Zoom, Shake, Rumble]), ("GAME", [Assist])];
+        Groups = [("Picture", [Quality, Full, Sync, Meter]), ("Sound", [Commentary, Crowd, Effects, Whistle]), ("Camera and gamepad", [Camera, Height, Zoom, Shake, Rumble]), ("Game", [Assist])];
         all = [.. Groups.SelectMany(g => g.Settings)];
     }
 

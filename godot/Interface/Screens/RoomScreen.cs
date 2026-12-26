@@ -5,7 +5,7 @@ using FootballSim;
 // there is nothing to change, and his side shows the code that brings him here.
 internal sealed class RoomScreen : Screen
 {
-    private const float Band = 676;
+    private const float Band = 706, High = 112;
     private readonly TeamCard[] cards;
 
     public RoomScreen(Menu menu) : base(menu) =>
@@ -29,14 +29,14 @@ internal sealed class RoomScreen : Screen
         if (Met)
         {
             // How long it takes is for the host to say, before he is ready.
-            if (Online.Hosting && !ready) Choice(Left, Band + 18, 384, 108, "Half length", () => $"{Fixture.HalfMinutes[Fixture.Half]} min", Longer, Look.Tile);
-            Button(560, Band + 18, 480, 108, ready ? "Edit again" : "Ready", () => Room?.Say(!ready), true);
-            Button(Right - 384, Band + 18, 384, 108, "Leave", Menu.GoBack);
+            if (Online.Hosting && !ready) Choice(Left, Band, 384, High, "Half length", () => $"{Fixture.HalfMinutes[Fixture.Half]} min", Longer, Look.Tile);
+            Button(560, Band, 480, High, ready ? "Edit again" : "Ready", () => Room?.Say(!ready), true);
+            Button(Right - 384, Band, 384, High, "Leave", Menu.GoBack);
         }
         else
         {
-            if (Online.Waiting) Button(Empty + 48, 470, 680, 80, "Copy the code", Copy, true, Icon.Copy);
-            Button(Empty + 48, 566, 680, 72, "Cancel", Menu.GoBack);
+            if (Online.Waiting) Button(Empty + 44, 482, 688, 80, "Copy the code", Copy, true);
+            Button(Empty + 44, 576, 688, 72, "Cancel", Menu.GoBack);
         }
         if (Met && !ready) cards[Seat].Build(Rows);
     }
@@ -85,9 +85,9 @@ internal sealed class RoomScreen : Screen
         cards[1 - Seat].Behind("Your friend", Room!.TheyAreReady);
         if (!Online.Hosting || Room.Ready)
         {
-            Paint.Glass(Left, Band + 18, 384, 108);
-            Paint.Text("Half length", Left, Band + 52, 17, Palette.Muted, 384, Painter.Medium);
-            Paint.Text($"{Fixture.HalfMinutes[Online.Meeting.Half]} min", Left, Band + 96, 38, Palette.Ice, 384, Painter.Bold);
+            Paint.Sheet(Left, Band, 384, High);
+            Paint.Text("Half length", Left + 20, Band + 34, 17, Palette.Quiet, 0, Painter.Plain);
+            Paint.Text($"{Fixture.HalfMinutes[Online.Meeting.Half]} min", Left + 20, Band + High - 24, 32, Palette.Ink, 0, Painter.Title);
         }
         string say = Quiet ? "Nothing is heard from your friend. Waiting for the line to come back."
             : (Room.Ready, Room.TheyAreReady) switch
@@ -97,35 +97,35 @@ internal sealed class RoomScreen : Screen
                 (false, true) => "Your friend is ready and waits for you",
                 _ => "Change what you like. The match begins when both are ready."
             };
-        float w = Painter.Width(say, 20) + 48;
-        Paint.Box(800 - w / 2, 618, w, 48, Quiet ? Palette.Warning : new(Palette.Ink, .86f), 12);
-        Paint.Text(say, 800 - w / 2, 649, 20, Quiet ? Palette.Ink : Palette.Ice, w);
+        float w = Painter.Width(say, 19) + 44;
+        Paint.Box(800 - w / 2, 640, w, 46, Quiet ? Palette.Amber : Palette.Ink);
+        Paint.Text(say, 800 - w / 2, 670, 19, Quiet ? Palette.Ink : Palette.Paper, w);
     }
 
     // The code to pass on, or how far the search has come.
     private void Alone()
     {
-        Paint.Glass(Empty, Top, 776, 546, 14);
+        Paint.Sheet(Empty, TeamCard.Y, 776, TeamCard.Height);
         if (Online.Waiting)
         {
-            Paint.Text("SEND THIS CODE TO YOUR FRIEND", Empty, Top + 64, 34, Palette.Ice, 776, Painter.Head);
+            Paint.Text("Send this code to your friend", Empty + 44, 184, 34, Palette.Ink, 0, Painter.Title);
             for (int i = 0; i < Online.Code.Length; i++)
             {
-                float x = Empty + 48 + i * 138;
-                Paint.Box(x, Top + 92, 128, 156, Palette.Ink, 12);
-                Paint.Text(Online.Code[i..(i + 1)], x, Top + 212, 126, Palette.Ice, 128, Painter.Bold);
+                float x = Empty + 44 + i * 140;
+                Paint.Box(x, 216, 128, 156, Palette.Ink);
+                Paint.Text(Online.Code[i..(i + 1)], x, 332, 108, Palette.Paper, 128, Painter.Figures);
             }
-            Paint.Text("Your friend enters it under Play online. Then you both choose your teams here.", Empty, Top + 298, 18, Palette.Muted, 776, Painter.Medium);
+            Paint.Prose("Your friend enters it under Play online. Then you both choose your teams here.", Empty + 44, 416, 18, Palette.Quiet, 688);
         }
         else
         {
-            Paint.Text(Online.Status.ToUpperInvariant(), Empty, Top + 230, 48, Palette.Ice, 776, Painter.Head);
-            if (!Online.Hosting) Paint.Text($"Code {Online.Code}", Empty, Top + 278, 22, Palette.Muted, 776);
+            Paint.Prose(Online.Status, Empty + 44, 330, 30, Palette.Ink, 688);
+            if (!Online.Hosting) Paint.Text($"Code {Online.Code}", Empty + 44, 184, 34, Palette.Ink, 0, Painter.Title);
         }
         string say = Menu.Notice != "" ? Menu.Notice : Online.Trouble;
         if (say == "") return;
-        Paint.Box(64, Band + 24, 1472, 60, Palette.Warning, 10);
-        Paint.Text(say, 64, Band + 61, 20, Palette.Ink, 1472);
+        Paint.Box(Left, Band + 24, Right - Left, 60, Palette.Amber);
+        Paint.Text(say, Left, Band + 61, 20, Palette.Ink, Right - Left);
     }
 
     public override void Over()

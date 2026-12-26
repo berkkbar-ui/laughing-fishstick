@@ -12,15 +12,7 @@ public class Assets
     [InlineData("Ball", .22)]
     public void ExportIsMeterScale(string name, double width)
     {
-        var root = FixtureRoot();
-        using var file = File.OpenRead(Path.Combine(root.FullName, "models", name + ".glb"));
-        using var reader = new BinaryReader(file);
-        Assert.Equal(0x46546C67u, reader.ReadUInt32());
-        Assert.Equal(2u, reader.ReadUInt32());
-        Assert.Equal(file.Length, (long)reader.ReadUInt32());
-        int count = reader.ReadInt32();
-        Assert.Equal(0x4E4F534Au, reader.ReadUInt32());
-        using var json = JsonDocument.Parse(reader.ReadBytes(count));
+        using var json = Model(name, out _);
         var model = json.RootElement;
         var primitives = model.GetProperty("meshes")[0].GetProperty("primitives");
         var accessors = model.GetProperty("accessors");
@@ -68,53 +60,84 @@ public class Assets
         Assert.True(faults.Count == 0, string.Join('\n', faults));
     }
 
+    // Ten bodies share the motion clips and twenty-eight heads. Whichever two meet make a man of a footballer's size.
     [Theory]
-    [InlineData("Footballer")]
-    [InlineData("Footballer1")]
-    [InlineData("Footballer2")]
-    [InlineData("Footballer3")]
-    [InlineData("Footballer4")]
-    [InlineData("Footballer5")]
-    [InlineData("Footballer6")]
-    [InlineData("Footballer7")]
-    [InlineData("Footballer8")]
-    [InlineData("Footballer9")]
-    [InlineData("Footballer10")]
-    [InlineData("Footballer11")]
-    public void FootballerIsSkinnedMeterRig(string name)
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4, "Glove")]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(9, "Glove")]
+    public void EveryHeadMakesAFootballerOfABody(int number, string hands = "Hand")
     {
-        var root = FixtureRoot();
-        using var file = File.OpenRead(Path.Combine(root.FullName, "models", name + ".glb"));
+        var body = Man($"Body{number}");
+        Assert.Equal(51, body.Joints.Length);
+        Assert.InRange(body.Low, -.02, .04);
+        foreach (string piece in new[] { "Skin", "Shirt", "Shorts", "Socks", "Boots", hands }) Assert.Contains(piece, body.Pieces);
+        for (int i = 0; i < 28; i++)
+        {
+            var head = Man($"Head{i}");
+            Assert.Equal(["Chest", "Neck", "Head"], head.Joints);
+            Assert.Contains("Head", head.Pieces);
+            Assert.Contains("Eye", head.Pieces);
+            Assert.Equal(["Blink", "Strain", "Joy", "Grief"], head.Shapes);
+            Assert.True(body.Pieces.Length + head.Pieces.Length >= 8);
+            // The head moves as far as the two necks are apart, and its own neck reaches down into the collar.
+            double move = body.Neck - head.Neck;
+            Assert.InRange(head.High + move, 1.70, 1.95);
+            Assert.True(head.Low + move < body.High - .02, $"Head{i} ends above the collar of Body{number}");
+        }
+    }
+
+    private sealed record Parts(string[] Joints, string[] Pieces, string[] Shapes, double Low, double High, double Neck);
+
+    private static Parts Man(string name)
+    {
+        using var json = Model(name, out var data);
+        var model = json.RootElement;
+        Assert.Equal(1, model.GetProperty("skins").GetArrayLength());
+        var skin = model.GetProperty("skins")[0];
+        string[] joints = [.. skin.GetProperty("joints").EnumerateArray().Select(j => model.GetProperty("nodes")[j.GetInt32()].GetProperty("name").GetString()!)];
+        var accessors = model.GetProperty("accessors");
+        var mesh = model.GetProperty("meshes")[0];
+        double low = double.PositiveInfinity, high = double.NegativeInfinity;
+        foreach (var primitive in mesh.GetProperty("primitives").EnumerateArray())
+        {
+            var attributes = primitive.GetProperty("attributes");
+            Assert.True(attributes.TryGetProperty("JOINTS_0", out _));
+            Assert.True(attributes.TryGetProperty("WEIGHTS_0", out _));
+            var position = accessors[attributes.GetProperty("POSITION").GetInt32()];
+            low = Math.Min(low, position.GetProperty("min")[1].GetDouble());
+            high = Math.Max(high, position.GetProperty("max")[1].GetDouble());
+        }
+        // Where the neck bone is at rest, from the matrix that undoes it.
+        var undo = accessors[skin.GetProperty("inverseBindMatrices").GetInt32()];
+        int at = model.GetProperty("bufferViews")[undo.GetProperty("bufferView").GetInt32()].TryGetProperty("byteOffset", out var offset) ? offset.GetInt32() : 0;
+        var matrix = System.Runtime.InteropServices.MemoryMarshal.Read<System.Numerics.Matrix4x4>(data.AsSpan(at + 64 * Array.IndexOf(joints, "Neck")));
+        Assert.True(System.Numerics.Matrix4x4.Invert(matrix, out var neck));
+        string[] shapes = mesh.TryGetProperty("extras", out var extras) ? [.. extras.GetProperty("targetNames").EnumerateArray().Select(n => n.GetString()!)] : [];
+        return new(joints, [.. model.GetProperty("materials").EnumerateArray().Select(m => m.GetProperty("name").GetString()!)], shapes, low, high, neck.Translation.Y);
+    }
+
+    // The description and the data of a binary glTF file.
+    private static JsonDocument Model(string name, out byte[] data)
+    {
+        using var file = File.OpenRead(Path.Combine(FixtureRoot().FullName, "models", name + ".glb"));
         using var reader = new BinaryReader(file);
         Assert.Equal(0x46546C67u, reader.ReadUInt32());
         Assert.Equal(2u, reader.ReadUInt32());
         Assert.Equal(file.Length, (long)reader.ReadUInt32());
         int count = reader.ReadInt32();
         Assert.Equal(0x4E4F534Au, reader.ReadUInt32());
-        using var json = JsonDocument.Parse(reader.ReadBytes(count));
-        var model = json.RootElement;
-        Assert.Equal(1, model.GetProperty("skins").GetArrayLength());
-        Assert.Equal(51, model.GetProperty("skins")[0].GetProperty("joints").GetArrayLength());
-        var accessors = model.GetProperty("accessors");
-        var primitives = model.GetProperty("meshes")[0].GetProperty("primitives");
-        Assert.True(primitives.GetArrayLength() >= 8);
-        double minY = double.PositiveInfinity, maxY = double.NegativeInfinity;
-        foreach (var primitive in primitives.EnumerateArray())
-        {
-            var attributes = primitive.GetProperty("attributes");
-            Assert.True(attributes.TryGetProperty("JOINTS_0", out _));
-            Assert.True(attributes.TryGetProperty("WEIGHTS_0", out _));
-            var position = accessors[attributes.GetProperty("POSITION").GetInt32()];
-            minY = Math.Min(minY, position.GetProperty("min")[1].GetDouble());
-            maxY = Math.Max(maxY, position.GetProperty("max")[1].GetDouble());
-        }
-        Assert.InRange(minY, -.02, .04);
-        Assert.InRange(maxY, 1.70, 1.95);
-        var materials = model.GetProperty("materials").EnumerateArray().Select(m => m.GetProperty("name").GetString()).ToArray();
-        Assert.Contains("Shirt", materials);
-        Assert.Contains("Skin", materials);
-        Assert.Contains("Boots", materials);
-        if (name == "Footballer4") Assert.Contains("Glove", materials);
+        var json = JsonDocument.Parse(reader.ReadBytes(count));
+        count = reader.ReadInt32();
+        reader.ReadUInt32();
+        data = reader.ReadBytes(count);
+        return json;
     }
 
     private static DirectoryInfo FixtureRoot()

@@ -56,16 +56,16 @@ void fragment() {
 		// The white is never white: it yellows and reddens towards the corners.
 		float corner = smoothstep(.30, .02, COLOR.r) + smoothstep(.72, 1., COLOR.r);
 		float vein = smoothstep(.72, .95, noise(ball * vec2(7., 34.) + seed)) * corner;
-		vec3 white = mix(vec3(.245, .210, .182), vec3(.165, .100, .084), corner) - vec3(.02, .10, .10) * vein;
+		vec3 white = mix(vec3(.40, .36, .33), vec3(.27, .18, .155), corner) - vec3(.02, .10, .10) * vein;
 		vec3 c = mix(iris, white, smoothstep(1. - edge, 1. + edge, d + (fibre - .5) * .05));
 		// Flesh fills the inner corner, and the edge of the lower lid is wet.
 		float flesh = smoothstep(.13, .06, COLOR.r + .03 * noise(ball * 40.)), tear = smoothstep(.055, .030, above);
 		c = mix(c, vec3(.34, .115, .095), max(flesh * .85, tear * .45));
 		// The upper lid and its lashes throw a soft shadow on the ball, and all of it lies a little deeper than the lids.
-		float shade = mix(.34, 1., smoothstep(-.02, .20, below)) * mix(.72, 1., smoothstep(0., .10, above));
+		float shade = mix(.50, 1., smoothstep(-.02, .16, below)) * mix(.80, 1., smoothstep(0., .10, above));
 		ALBEDO = c * shade;
 		AO = shade;
-		AO_LIGHT_AFFECT = .6;
+		AO_LIGHT_AFFECT = .3;
 		// The cornea stands out as a steeper dome.
 		NORMAL_MAP = vec3(clamp(at / IRIS * .16 * inside + vec2(0., .30 * tear), -.4, .4) + .5, 1.);
 		NORMAL_MAP_DEPTH = 1.;

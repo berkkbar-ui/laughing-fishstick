@@ -1,40 +1,39 @@
-"""Builds the skinned footballers: anatomy, kit, boots and hair on the 51-bone rig of rig.py.
+"""Builds the skinned bodies: anatomy, kit and boots on the 51-bone rig of rig.py. Their heads come from heads.py.
 
-blender --background --factory-startup --python tools/blender/footballer.py            all models
-blender --background --factory-startup --python tools/blender/footballer.py -- 0 4     chosen models
-Run sources.py and textures.py first. Each model is written to tools/blender/FootballerN.blend and godot/models/FootballerN.glb.
+    python footballer.py            all bodies
+    python footballer.py -- 0 4     chosen ones
+Run sources.py and textures.py first. Each body is written to godot/models/BodyN.glb.
 """
 import sys
+from functools import cache
 from pathlib import Path
+from types import SimpleNamespace
 import numpy as np
 import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import hair, heads, human, kit, rig, skins
+import human, kit, rig
 from mesh import PLAIN, Part, beyond, border, compact, hem, nearest, normals, pick, ramp, refine, rims, smooth
 
 ROOT = Path(__file__).resolve().parents[2]
-SLOTS = ["Skin", "Head", "Hand", "Eye", "Brow", "Hair", "Locks", "Shirt", "Shorts", "Socks", "Boots"]
+SLOTS = ["Skin", "Hand", "Shirt", "Shorts", "Socks", "Boots"]
 SOLE = .021           # the trainers' soles reach this far below the bare foot
 STUD = .009
 
-# The twelve: stature in metres, body build (muscle, weight, height, proportions), where his people come from, his number in the statistics of real heads
-# (heads.py), what he looks like at rest, and his hair. The numbers were chosen by eye from pictures of some fifty men, so that all twelve are easy to tell
-# apart. 4 and 9 are goalkeepers: long sleeves and gloves.
-FACES = [
-    dict(tall=1.80, build=(.74, .40, .52, .55), background=dict(white=.6, hispanic=.4), seed=2, mood="easy", hair="quiff"),
-    dict(tall=1.84, build=(.80, .36, .58, .55), background=dict(african=1), seed=103, mood="calm", hair="fade"),
-    dict(tall=1.73, build=(.62, .36, .40, .55), background=dict(asian=1), seed=209, mood="easy", hair="quiff"),
-    dict(tall=1.89, build=(.92, .50, .64, .55), background=dict(white=1), seed=300, mood="calm", hair="crew"),
-    dict(tall=1.88, build=(.76, .40, .78, .55), background=dict(white=1), seed=403, mood="keen", hair="slick", keeper=True),
-    dict(tall=1.78, build=(.66, .30, .50, .55), background=dict(african=.6, white=.4), seed=503, mood="open", hair="afro"),
-    dict(tall=1.75, build=(.68, .38, .46, .55), background=dict(white=1), seed=601, mood="open", hair="crop"),
-    dict(tall=1.82, build=(.94, .52, .56, .55), background=dict(african=.9, hispanic=.1), seed=702, mood="keen", hair="curls"),
-    dict(tall=1.85, build=(.60, .30, .60, .55), background=dict(white=1), seed=802, mood="easy", hair="parted"),
-    dict(tall=1.92, build=(.82, .41, .72, .55), background=dict(african=.9, white=.1), seed=901, mood="calm", hair="none", keeper=True),
-    dict(tall=1.77, build=(.78, .42, .48, .55), background=dict(hispanic=.7, asian=.3), seed=1000, mood="easy", hair="fringe"),
-    dict(tall=1.83, build=(.72, .34, .56, .55), background=dict(white=.6, hispanic=.4), seed=1101, mood="calm", hair="slick"),
+# Stature in metres, build (muscle, weight, height, proportions) and where his people come from, which changes the build a little. The first is the one
+# the motion clips are made on, and his neck is everybody's, so that every head fits every body. 4 and 9 are goalkeepers: long sleeves and gloves.
+BODIES = [
+    dict(tall=1.80, build=(.74, .40, .52, .55), background=dict(white=1)),
+    dict(tall=1.84, build=(.80, .36, .58, .55), background=dict(african=1)),
+    dict(tall=1.73, build=(.62, .36, .40, .55), background=dict(asian=1)),
+    dict(tall=1.89, build=(.92, .50, .64, .55), background=dict(white=1)),
+    dict(tall=1.89, build=(.76, .40, .78, .55), background=dict(white=1), keeper=True),
+    dict(tall=1.78, build=(.66, .30, .50, .55), background=dict(african=.6, white=.4)),
+    dict(tall=1.76, build=(.78, .42, .46, .55), background=dict(white=1)),
+    dict(tall=1.83, build=(.94, .50, .56, .55), background=dict(african=.9, white=.1)),
+    dict(tall=1.86, build=(.62, .30, .60, .55), background=dict(white=1)),
+    dict(tall=1.93, build=(.82, .41, .72, .55), background=dict(african=.9, white=.1), keeper=True),
 ]
 ATHLETE = {"legs/*-upperleg-muscle-incr": .6, "legs/*-lowerleg-muscle-incr": .55, "arms/*-upperarm-shoulder-muscle-incr": .3, "arms/*-lowerarm-muscle-incr": .3,
            "stomach/stomach-tone-incr": .5, "neck/neck-scale-horiz-incr": .36, "neck/neck-scale-vert-decr": .35}
@@ -47,8 +46,7 @@ NARROW = {"torso/measure-shoulder-dist-decr": 1, "torso/torso-scale-horiz-decr":
 def targets(spec):
     """MakeHuman's shapes for the body of a man, with shoulders as wide as they should be."""
     muscle, weight, height, ideal = spec["build"]
-    of = spec["background"].get
-    race = {"african": of("african", 0), "asian": of("asian", 0), "caucasian": of("white", 0) + of("hispanic", 0)}
+    race = {"caucasian" if k == "white" else k: share for k, share in spec["background"].items()}
     out = human.macro(muscle, weight, height, ideal, race)
     for name, value in ATHLETE.items():
         for s in ("l", "r") if "*" in name else ("",):
@@ -69,19 +67,20 @@ def figure(spec):
     return raw * spec["tall"] / np.ptp(human.axes(raw[human.group_vertices("body")])[:, 2])
 
 
-def scanned(spec, p, v, body):
-    """The scanned head on the body whose skin is given."""
-    from mathutils.bvhtree import BVHTree
-    tree = BVHTree.FromPolygons(v.tolist(), body)
-
-    def axis(z):
-        share = (z - p["Neck"][2]) / (p["Head"][2] - p["Neck"][2])
-        return np.array([0, p["Neck"][1] + (p["Head"][1] - p["Neck"][1]) * share, z])
-    # From outside inwards, because the axis runs through the throat's own faces.
-    def radius(middle, way):
-        hit = tree.ray_cast((middle + way * .15).tolist(), (-way).tolist(), .15)
-        return None if hit[0] is None else .15 - hit[3]
-    return heads.Head(spec, v[np.unique([i for f in body for i in f]), 2].max(), axis, radius)
+@cache
+def stand(number):
+    """The skin of a body on its feet, and its joints."""
+    raw = figure(BODIES[number])
+    lift = -human.axes(human.joint(raw, "ground"))[2] + SOLE - .004
+    v, p = human.axes(raw) + (0, 0, lift), rig.joints(raw, lift)
+    if number:
+        # The neck and what sits on it are those of the first body.
+        first, joints = stand(0)[2:]
+        move = p["Neck"] - joints["Neck"]
+        share = ramp(joints["Neck"][2] - .075, joints["Neck"][2] - .035, first[:, 2]) * (np.abs(first[:, 0]) < .12)
+        v = v + (first + move - v) * share[:, None]
+        p.update({b: joints[b] + move for b in ("Head", "Jaw", "HeadTop")})
+    return raw, lift, v, p
 
 
 # Edges longer than this, in metres, are split so many times. A chord of 22 mm on a thigh is less than 1 mm off its round.
@@ -163,13 +162,13 @@ def girth(points, heights, middle, angles):
 
 
 def build(number, fine=True):
-    spec = FACES[number]
+    """Everything about one body: its parts, its joints, the edge of its collar with the way it stands up, and the bare skin under it all."""
+    spec = BODIES[number]
     keeper = spec.get("keeper", False)
     base = human.base()
-    raw = figure(spec)
-    lift = -human.axes(human.joint(raw, "ground"))[2] + SOLE - .004
+    raw, lift, v, p = stand(number)
+    p, w = dict(p), rig.weights()
     place = lambda x: human.axes(x) + (0, 0, lift)
-    v, p, w = place(raw), rig.joints(raw, lift), rig.weights()
     column = lambda *names: w[:, [rig.BONES.index(n) for n in names]].sum(1)
     knee = (p["Leg0"][2] + p["Leg1"][2]) / 2
     parts = []
@@ -212,17 +211,6 @@ def build(number, fine=True):
         parts.append(compact(part))
         return part
 
-    him = scanned(spec, p, v, everything)
-    him.weigh(v, w)
-    sheet, _ = skins.unwrap()
-    face = compact(him.skin(sheet))
-    parts += [face, eyes(him.eyes, him.v, him.faces), *(compact(q) for q in him.mouth()), compact(him.lash())]
-    if spec["hair"] != "none":
-        scalp = hair.Scalp(him, sheet)
-        parts.append(hair.curls(scalp, spec["hair"]))
-        if spec["hair"] in hair.LOCKS:
-            parts.append(hair.locks(scalp, spec["hair"]))
-
     suit = "clothes/male_casualsuit06/male_casualsuit06.mhclo"
     top = lambda verts, o: [i for i, f in enumerate(o.face_uv) if o.uv[list(f)][:, 1].mean() > .58]
 
@@ -242,7 +230,7 @@ def build(number, fine=True):
         t = ((part.v[:, 2] - axis[:, 2]) / (foot[:, 2] - axis[:, 2]))[:, None]
         out = (part.v - axis - (foot - axis) * t) * (1, 1, 0)
         r = np.linalg.norm(out, axis=1, keepdims=True)
-        part.v = part.v + out / np.maximum(r, 1e-6) * ramp(crotch + .10, hem_z + .03, part.v[:, 2])[:, None] * .041
+        part.v = part.v + out / np.maximum(r, 1e-6) * ramp(crotch + .03, hem_z + .03, part.v[:, 2])[:, None] * .038
         part.v = smooth(part.v, part.faces, 3, ramp(crotch + .12, crotch - .05, part.v[:, 2]) * .8)
         part.v = part.v + normals(part.v, part.faces) * .008
         part.v[low, 2] = hem_z
@@ -272,22 +260,6 @@ def build(number, fine=True):
     asset("Shirt", suit, top, lambda part: collar.append(shirt(part, p, under, (v[own], outward[own]), unit, keeper)))
     # What the shirt covers is drawn in, or it comes through as soon as he leans forward.
     below.v = below.v - normals(below.v, below.faces) * (.014 * ramp(p["Hips"][2] - .130, p["Hips"][2] - .085, below.v[:, 2]))[:, None]
-    # Skin just under the collar gives way and ends a little further down, so that it does not come through when the shoulders rise.
-    ring, up = collar[0]
-    bared, out, below = face, normals(face.v, face.faces), np.zeros(len(face.v))
-    for i in np.where((bared.v[:, 2] > p["Chest"][2]) & (np.abs(bared.v[:, 0]) < .16))[0]:
-        near = np.argmin(((ring - bared.v[i]) ** 2).sum(1))
-        away, aside = bared.v[i] - ring[near], ring[near] - ring.mean(0)
-        aside = aside - aside @ up * up
-        below[i] = away @ up
-        # On the shoulder the collar covers what lies outside it as well.
-        if below[i] < .010:
-            below[i] = min(below[i], -2 * (away @ aside) / np.linalg.norm(aside))
-        bared.v[i] -= out[i] * .016 * ramp(.002, -.012, below[i])
-    shown = [i for i, f in enumerate(bared.faces) if below[list(f)].max() > -.016]
-    bared.faces, bared.uv, bared.sheet = ([x[i] for i in shown] for x in (bared.faces, bared.uv, bared.sheet))
-    compact(bared)
-
     # Socks follow the lower leg, with a guard under the front and a turned band below the knee.
     low = [body[i] for i in np.where((centre[:, 2] < knee - .045) & (centre[:, 2] > p["Foot1"][2] - .025) & (hand < .2) & (np.abs(centre[:, 0]) < .4)
                                      & (centre[:, 1] < p["Foot1"][1] + .11))[0]]
@@ -344,14 +316,53 @@ def build(number, fine=True):
             longest, rounds = FINE.get(q.slot, (0, 0))
             for _ in range(rounds):
                 refine(q, longest)
-    # The skin knows how full the hair stands on it.
-    stand = hair.Scalp(him, sheet)
-    face.shade = np.ones((len(face.v), 3))
-    face.shade[:, 0] = nearest(face.v, him.v, hair.full(spec["hair"], stand.high, stand.front, .36)[:, None], 1)[:, 0]
     floor = min(q.v[:, 2].min() for q in parts)
+    down = np.array([0, 0, floor])
     for q in parts:
-        q.v = q.v - (0, 0, floor)
-    return parts, {k: x - (0, 0, floor) for k, x in p.items()}
+        q.v = q.v - down
+    ring, up = collar[0]
+    return SimpleNamespace(parts=parts, p={k: x - down for k, x in p.items()}, collar=(ring - down, up), skin=(v - down, everything, w))
+
+
+def facing(q, skin):
+    """Which way the skin nearest to each point faces."""
+    away = skin[1][np.argsort(((skin[0][None] - q[:, None]) ** 2).sum(2), axis=1)[:, :4]].mean(1)
+    return away / np.linalg.norm(away, axis=1, keepdims=True)
+
+
+def neckline(part, loop, p, skin, under):
+    """Cuts a round neck: at the front down to the hollow between the collarbones, at the sides and behind where the neck begins. The cloth round it
+    moves along and lies on the skin again. Returns where its points are now."""
+    from scipy.interpolate import griddata
+    v, axis = part.v, p["Neck"][1] + .010
+    round_it = lambda x: np.degrees(np.arctan2(x[:, 0], x[:, 1] - axis))
+    near = (np.abs(skin[0][:, 0]) < .16) & (np.abs(skin[0][:, 2] - p["Neck"][2] + .02) < .10)
+    body = skin[0][near]
+    turn, far = round_it(body), np.hypot(body[:, 0], body[:, 1] - axis)
+    turns = np.r_[turn, turn - 360, turn + 360]
+    # Degrees weigh as much as millimetres.
+    known = np.c_[turns, np.tile(body[:, 2], 3) * 1000]
+    at = round_it(v[loop])
+    z = p["Neck"][2] + np.interp(np.abs(at), (0, 45, 90, 135, 180), (-.068, -.047, -.018, -.014, -.018))
+    reach = griddata(known, np.tile(far, 3), np.c_[at, z * 1000])
+    q = np.stack((np.sin(np.radians(at)) * reach, axis + np.cos(np.radians(at)) * reach, z), 1)
+    for _ in range(3):
+        q = (np.roll(q, 1, 0) + 2 * q + np.roll(q, -1, 0)) / 4
+    move, span = q - v[loop], np.linalg.norm(v[:, None] - v[loop][None], axis=2)
+    pull = ramp(.11, 0, span.min(1))
+    v = v + move[span.argmin(1)] * pull[:, None]
+    v[loop] = q
+    held = ramp(.13, .08, np.linalg.norm(v[:, None] - q[None], axis=2).min(1))
+    for i in np.where(held > 0)[0]:
+        for _ in range(3):
+            d = ((skin[0] - v[i]) ** 2).sum(1)
+            four = np.argpartition(d, 4)[:4]
+            away = skin[1][four].mean(0)
+            away /= np.linalg.norm(away)
+            v[i] += away * (.0065 - ((v[i] - skin[0][four]) @ away).mean()) * held[i]
+    share = held[:, None]
+    part.w = part.w * (1 - share) + nearest(v, *under) * share
+    return v
 
 
 def shirt(part, p, under, skin, unit, keeper):
@@ -398,7 +409,7 @@ def shirt(part, p, under, skin, unit, keeper):
     for k in range(len(r)):
         r[k] += .009 + .007 * k / len(r)
         if k:
-            r[k] = np.maximum(r[k], r[k - 1] - .0012)
+            r[k] = np.maximum(r[k], r[k - 1] - .0004)
     for _ in range(3):
         r[1:-1] = (r[:-2] + 2 * r[1:-1] + r[2:]) / 4
     body = ~(arms[0] | arms[1])
@@ -423,6 +434,8 @@ def shirt(part, p, under, skin, unit, keeper):
     tail = np.where(share[:, 0] > 0)[0]
     part.w[tail] = part.w[tail] * (1 - share[tail]) + nearest(v[tail], *under) * share[tail]
     part.w = smooth(part.w, part.faces, 6, share[:, 0])
+    neck = next(loop for loop in rims(part.faces) if v[loop][:, 2].mean() > p["Neck"][2] - .08 and abs(v[loop][:, 0].mean()) < .05)
+    v = part.v = neckline(part, neck, p, skin, under)
     part.sheet = []
     for f, piece in zip(part.faces, kind):
         q = v[list(f)]
@@ -433,21 +446,12 @@ def shirt(part, p, under, skin, unit, keeper):
     for loop in rims(part.faces):
         q = v[loop]
         centre = q.mean(0)
-        if centre[2] > p["Neck"][2] - .08 and abs(centre[0]) < .05:
-            for _ in range(2):
-                q = (np.roll(q, 1, 0) + 4 * q + np.roll(q, -1, 0)) / 6
-            # The neck stays inside.
-            for _ in range(3):
-                near = np.argsort(((skin[0][None] - q[:, None]) ** 2).sum(2), axis=1)[:, :4]
-                away = skin[1][near].mean(1)
-                away /= np.linalg.norm(away, axis=1, keepdims=True)
-                q = q + away * np.maximum(.0075 - ((q - skin[0][near].mean(1)) * away).sum(1), 0)[:, None]
-            part.v[loop] = q
+        if loop[0] in neck:
+            # It stands up along the neck.
+            out = facing(q, skin)
             up = p["Head"] - p["Neck"]
-            up = up / np.linalg.norm(up)
-            out = q - centre
-            out = out - (out @ up)[:, None] * up
-            out /= np.linalg.norm(out, axis=1, keepdims=True)
+            up = up - (out @ up)[:, None] * out
+            up /= np.linalg.norm(up, axis=1, keepdims=True)
             collar = q.copy(), up
             rings = [q + out * a + up * b for a, b in ((.0016, .001), (.0018, .006), (.0008, .0130), (-.0010, .0155), (-.0032, .0143), (-.0044, .004))]
             border(part, loop, rings, lambda k, i: (i / len(loop), kit.COLLAR + .003 + .028 * k / 6))
@@ -598,9 +602,9 @@ def studs(part, p, floor):
     part.sheet = part.uv
 
 
-def skeleton(p, name="Rig"):
-    data = bpy.data.armatures.new(name)
-    obj = bpy.data.objects.new(name, data)
+def skeleton(p, bones=rig.BONES):
+    data = bpy.data.armatures.new("Rig")
+    obj = bpy.data.objects.new("Rig", data)
     bpy.context.scene.collection.objects.link(obj)
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.mode_set(mode="EDIT")
@@ -608,11 +612,11 @@ def skeleton(p, name="Rig"):
     for j in (0, 1):
         end.update({f"Clav{j}": f"Arm{j}", f"Arm{j}": f"Fore{j}", f"Biceps{j}": f"Fore{j}", f"Fore{j}": f"Hand{j}", f"Twist{j}": f"Hand{j}", f"Hand{j}": f"Finger{j}2",
                     f"Thigh{j}": f"Leg{j}", f"Quad{j}": f"Leg{j}", f"Leg{j}": f"Foot{j}", f"Calf{j}": f"Foot{j}", f"Foot{j}": f"Toe{j}", f"Toe{j}": f"ToeTip{j}"})
-    for b in rig.BONES:
+    for b in bones:
         bone = data.edit_bones.new(b)
         bone.head = Vector(p[b])
         bone.tail = Vector(p[end[b]]) if b in end else bone.head + (Vector((0, .05, -.02)) if b == "Jaw" else Vector(p["tip" + b[-2]] - p["Hand" + b[-2]]) * .3)
-        if b in rig.PARENT:
+        if rig.PARENT.get(b) in bones:
             bone.parent = data.edit_bones[rig.PARENT[b]]
     bpy.ops.object.mode_set(mode="OBJECT")
     return obj
@@ -655,43 +659,44 @@ def crease(mesh, slot, height):
     mesh.attributes.new("sharp_edge", "BOOLEAN", "EDGE").data.foreach_set("value", sharp)
 
 
-def assemble(number):
-    """One mesh object with a material slot per piece, skinned to a new armature. Returns (mesh, armature, joints)."""
+def assemble(parts, p, slots, bones=rig.BONES, expressions=()):
+    """One mesh with a material slot per piece, skinned to a new armature. Returns both."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.fps = 30
-    parts, p = build(number)
     v = np.concatenate([q.v for q in parts])
-    shade = np.concatenate([np.ones((len(q.v), 3)) if q.shade is None else q.shade for q in parts])
     faces, uv, sheet, slot, offset = [], [], [], [], 0
     for q in parts:
         faces += [tuple(i + offset for i in f) for f in q.faces]
         uv += [c for f in q.uv for c in f]
         sheet += [c for f in q.sheet for c in f]
-        slot += [SLOTS.index(q.slot)] * len(q.faces)
+        slot += [slots.index(q.slot)] * len(q.faces)
         offset += len(q.v)
     mesh = bpy.data.meshes.new("Footballer")
     mesh.from_pydata(v.tolist(), [], faces)
     for name, data in (("UVMap", uv), ("Sheet", sheet)):
         mesh.uv_layers.new(name=name).data.foreach_set("uv", np.array(data, float).ravel())
-    mesh.color_attributes.new("Shade", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.c_[shade, np.ones(len(shade))].astype(np.float32).ravel())
-    for name in SLOTS:
-        other = {"Hand": "Glove" if FACES[number].get("keeper") else name}
-        mesh.materials.append(bpy.data.materials.new(other.get(name, name)))
+    if any(q.shade is not None for q in parts):
+        shade = np.concatenate([np.ones((len(q.v), 3)) if q.shade is None else q.shade for q in parts])
+        mesh.color_attributes.new("Shade", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.c_[shade, np.ones(len(shade))].astype(np.float32).ravel())
+    for name in slots:
+        mesh.materials.append(bpy.data.materials.new(name))
     mesh.polygons.foreach_set("material_index", slot)
     mesh.shade_smooth()
-    crease(mesh, np.array(slot), np.array([np.mean([c[1] for c in f]) for q in parts for f in q.sheet]))
+    if "Shirt" in slots:
+        crease(mesh, np.array(slot), np.array([np.mean([c[1] for c in f]) for q in parts for f in q.sheet]))
     if any(q.facing is not None for q in parts):
         # Where the direction is zero, that of the surface stays.
         mesh.normals_split_custom_set_from_vertices(np.concatenate([np.zeros_like(q.v) if q.facing is None else q.facing for q in parts]).tolist())
     obj = bpy.data.objects.new("Footballer", mesh)
     scene.collection.objects.link(obj)
-    obj.shape_key_add(name="Basis", from_mix=False)
-    for name in heads.EXPRESSIONS:
+    if expressions:
+        obj.shape_key_add(name="Basis", from_mix=False)
+    for name in expressions:
         key = obj.shape_key_add(name=name, from_mix=False)
         key.data.foreach_set("co", (v + np.concatenate([q.moves.get(name, np.zeros_like(q.v)) for q in parts])).ravel())
         key.value = 0
-    groups = [obj.vertex_groups.new(name=b) for b in rig.BONES]
+    groups = {b: obj.vertex_groups.new(name=b) for b in bones}
     offset = 0
     for q in parts:
         w = q.w.copy()
@@ -699,27 +704,32 @@ def assemble(number):
         w[w < np.maximum(small, .004)] = 0
         w /= w.sum(1, keepdims=True)
         for i, b in zip(*np.nonzero(w)):
-            groups[b].add([int(i) + offset], float(w[i, b]), "REPLACE")
+            groups[rig.BONES[b]].add([int(i) + offset], float(w[i, b]), "REPLACE")
         offset += len(q.v)
-    arm = skeleton(p)
+    arm = skeleton(p, bones)
     obj.parent = arm
     obj.modifiers.new("Armature", "ARMATURE").object = arm
-    # The T-pose tells the game how each bone of this body relates to the shared motion data.
-    pose_from(arm, rig.tpose(p))
+    return obj, arm
+
+
+def dressed(number):
+    """A body with the T-pose, which tells the game how each of its bones relates to the shared motion data. Returns the armature and the joints."""
+    him = build(number)
+    slots = [{"Hand": "Glove"}.get(s, s) if BODIES[number].get("keeper") else s for s in SLOTS]
+    for q in him.parts:
+        q.slot = slots[SLOTS.index(q.slot)]
+    obj, arm = assemble(him.parts, him.p, slots)
+    pose_from(arm, rig.tpose(him.p))
     action = bpy.data.actions.new("TPose")
     arm.animation_data_create().action = action
     for b in rig.BONES:
         arm.pose.bones[b].keyframe_insert("rotation_quaternion", frame=0)
-    scene.frame_start = scene.frame_end = 0
-    return obj, arm, p
+    bpy.context.scene.frame_start = bpy.context.scene.frame_end = 0
+    return obj, arm, him.p
 
 
-def export(number):
-    name = "Footballer" + (str(number) if number else "")
-    obj, arm, _ = assemble(number)
-    folder = ROOT / "tools" / "blender"
-    bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=str(folder / (name + ".blend")), compress=True)
+def export(name, obj):
+    """What stands in the scene, for the game."""
     bpy.ops.export_scene.gltf(filepath=str(ROOT / "godot" / "models" / (name + ".glb")), export_format="GLB", export_yup=True, export_apply=False,
                               export_animations=True, export_animation_mode="ACTIONS", export_optimize_animation_size=False, export_force_sampling=False,
                               export_materials="EXPORT", export_image_format="NONE", export_tangents=False, export_vertex_color="ACTIVE", export_influence_nb=4,
@@ -729,5 +739,5 @@ def export(number):
 
 if __name__ == "__main__":
     chosen = [int(a) for a in sys.argv[sys.argv.index("--") + 1:]] if "--" in sys.argv else []
-    for number in chosen or range(len(FACES)):
-        export(number)
+    for number in chosen or range(len(BODIES)):
+        export(f"Body{number}", dressed(number)[0])
