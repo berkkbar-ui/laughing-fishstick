@@ -29,14 +29,18 @@
 - When both choose the same club, the visitors wear its change colours.
 
 ### Presentation
-- Ten new footballers with their own faces, builds and heights of 1.75 to 1.92 m, moved by motion capture: gaits, kicks, headers, dives, skills and celebrations. The foot that carries the weight stays where it was set down, and the body leans and turns with inertia. Men push off low from a standstill, brake side on or square, lean into bends, and no two run quite alike. Shots, tackles and falls each have three or more forms, and whoever goes down gets up the way people do. Shoulders lean on each other, a knock sends the upper body the way it came from while the legs run on, and a goalkeeper pushes off, stretches and lands in free fall. A movement that interrupts another carries its speed over, knees and elbows bend only the way joints do, and the boot meets the ball.
-- Ten faces with hair in locks or curls, eyebrows drawn hair by hair, stubble, mouths that close, eyes that follow the ball, blinking, effort, joy and grief. Kits with crests, numbers and names, draped shorts, knitted socks, sweat and grass stains. Matches in the afternoon, the evening or under floodlights.
+- Twelve new footballers with their own faces, builds and heights of 1.75 to 1.92 m, moved by motion capture: gaits, kicks, headers, dives, skills and celebrations. The foot that carries the weight stays where it was set down, and the body leans and turns with inertia. Men push off low from a standstill, brake side on or square, lean into bends, and no two run quite alike. Shots, tackles and falls each have three or more forms, and whoever goes down gets up the way people do. Shoulders lean on each other, a knock sends the upper body the way it came from while the legs run on, and a goalkeeper pushes off, stretches and lands in free fall. A movement that interrupts another carries its speed over, knees and elbows bend only the way joints do, and the boot meets the ball.
+- Twelve faces built from the statistics of scanned heads and from published measurements of young men, so that they differ as real people do. Skin whose colour is worked out from pigment and blood, hair in locks or curls, eyebrows and beards drawn hair by hair, eyes that follow the ball, blinking, effort, joy and grief. Kits with crests, numbers and names, draped shorts, knitted socks, sweat and grass stains. Matches in the afternoon, the evening or under floodlights.
 - New stadium, pitch, kits, ball, nets, crowd, light and sound.
 - Walk-out, line-ups, stadium flyover, replays from several angles, cards, set-piece cameras, half-time and full-time statistics.
 - A commentator speaks about goals, saves, misses, cards and the score, names the players on the ball and never says the same thing twice in a match. His voice is made by a computer.
 - The pitch shows tufts and thin places from the stand too, and its mowing bands turn light and dark with the side one looks from.
 - The stands sing for their club, groan, jeer, applaud and roar, each at its own reason. Those near a scorer jump up and crowd towards him, and his team-mates run to him from all sides and reach him before the replays begin. Opponents make way.
 - Team-mates put their hands on each other's shoulders around the scorer instead of reaching through him.
+- The television camera stands where UEFA wants it, on the halfway line and about 15 degrees above the centre spot, and only turns.
+- The grass throws light back up into the shade, the stadium shows in the ball and the boots, and a thin haze hangs under the floodlights.
+- The whistle blows once for a stop, twice for the break and three times for the end. Kicks, whistle, post and net are heard from where they happen and echo from the stands. A gamepad shakes at shots, tackles, the post and goals.
+- Coaches and substitutes at the touchline, who rise for a goal and suffer after a miss.
 - Four cameras, television, close, high and behind the goal, each with its height and zoom.
 - Close-ups at fouls, offsides, missed chances and saves. Half-time and full time show the best moments again.
 - A squad screen with every stat of every player, where players change places and roles. The line-ups show positions and ratings.
@@ -45,6 +49,7 @@
 - New scoreboard and radar, and settings with three levels of picture quality, full screen, vertical sync and a frame rate display.
 
 ### Engineering
+- The game closes every time. It used to hang now and then, because the engine waited for work that nobody did any more.
 - One pipeline tests the simulation and builds the game side by side, on current tools, and a release publishes that build without making it again.
 - Tests are grouped by subject. Every asset can be rebuilt from its sources with one script each.
 

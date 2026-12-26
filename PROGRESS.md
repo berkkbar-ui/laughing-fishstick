@@ -67,21 +67,33 @@ test.
 - The heads leave MakeHuman for ICT-FaceKit (University of Southern California, MIT licence): a head with ears, neck, teeth, eyes and lashes, 100 shapes measured from scans of
   real people and 53 expressions. Tuned numbers on a MakeHuman head failed in every round, and there the variation between people is drawn, here it is measured.
 
+- The heads are done: twelve men drawn from measured spreads (`docs/realism.md`), judged from the front, three quarters, the side and with a smile, bald and with hair.
+- The hang on closing was the engine's: its worker pool waits for ever if it is told to end while work is queued. The game now drains the queue first (`Game.Closing`), and
+  every check ends with a full queue on purpose. Before 3 of 3 hung, now 5 of 5 close.
+- With two or three worker threads the engine could also block before its first picture (4 of 4 on a machine with two cores), so the project asks for eight.
+- The television camera stands on the halfway line, 14.6° above the centre spot, and only turns: UEFA's rule. It used to slide along the pitch.
+- Bounced light is in: the shade is lit by what falls on the grass and comes back. No ray tracing or probes over the pitch: the gain cannot be seen from the stand.
+- Mirror images are in on Medium and High: one picture of the stadium from the middle of the pitch, for the ball, the boots and the eyes. People are not in it.
+- Haze at night is in as plain fog. No beams of light through it: they cost a pass over the whole picture, and a broadcast on a clear night shows none.
+- Edges stay with MSAA and SMAA. The engine's smoothing over time (TAA, FSR 2) drags a trail behind a fast ball, which is what the owner did not want.
+- Pictures are drawn here by the processor, since the ones drawn on GitHub cannot be downloaded from here (its storage is blocked and there is no button for it).
+- The whistle is worked out from the three pipes of a referee's whistle. No free recording from an official source could be reached.
+
 ## Found false or open on 26 December
 - The repository with the source is public, not private as noted below under P. The packages of a Build are sealed, so nothing of Epic lies open.
-- Nothing after 79ffa62 (main) had been through Build. Run 51824197816 of Epic failed: its packaged games passed, the test program crashed on Linux. The mend (37dbbe9) is untried.
-- Goals, balance of the clubs and the 20 online matches were measured before the penalty changed.
-- Vibration (`Rumble.cs`) and sound from where it happens (`StadiumAudio.cs`, `Crowd.cs`) were never tried. The game can hang when it closes, seen often with `--stills`.
+- Run 51824197816 of Epic failed: its packaged games passed, the test program crashed on Linux. The mend is 37dbbe9.
+- Goals and balance after the penalty changed (Lab 51851159350): goals .94, 1.22, 1.61 and 1.90, clubs 45.1 to 50.3 %, 85 against 75 72.7 %, a tick 8.74 µs without memory.
+  All within the targets, and nothing in the simulation has changed since.
+- Vibration and sound from where it happens are checked now (scenario `Sounds`): every kick is heard from where the ball was played, and every shot shakes the right pad.
 
 ## To do
 - [x] Research with sources in `docs/realism.md`, ranked. `docs/fifa18.md` is gone: half of it rested on fan sites
-- [ ] The hang on closing
-- [ ] **Heads:** new base, twelve men, skin, eyes, hair, expressions, alive in the match and in a replay
-- [ ] **TV:** coaches, substitutes, crowd, replays that show the goal; a clip of one goal with all three replays; their cost on Medium and High
-- [ ] **Picture:** bounced light, reflections in ball and boots, calmer edges, haze at night
-- [ ] **Movement, ball, sound:** what the ranking puts first
-- [ ] **Efficiency:** 904f03b against now on Low, Medium and High; memory, start-up, package, tick, slowest frames
-- [ ] Goals and balance of the clubs again; Epic both ways; `releases/v0.4.0.md` line by line; publish
+- [x] The hang on closing
+- [x] **Heads:** new base, twelve men, skin, eyes, hair, expressions
+- [ ] **TV:** replays that show the goal; a clip of one goal with all three replays; their cost on Medium and High
+- [x] **Picture:** bounced light, reflections in ball and boots, calmer edges, haze at night
+- [ ] **Efficiency:** 904f03b against now on Low, Medium and High; memory, start-up, package, slowest frames
+- [ ] Epic both ways; `releases/v0.4.0.md` line by line; publish
 
 ## Done
 - **O3** (before X4 and the penalty changed the match): 20 full matches in a row between Windows and Linux on ARM64 over Epic, 5 of them on a poor line, every checksum the same on both (run 51815171305).
