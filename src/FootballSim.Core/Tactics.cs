@@ -42,11 +42,24 @@ namespace FootballSim
                 else if (i == sides[team].Chaser && Carrier < 0 && !Dead && (!attack || Receiver < 0)) p.Target = lead;
                 else if (attack) p.Target = AttackPoint(p, carrier, line, ref supports);
                 else p.Target = DefendPoint(p, carrier, goal, lead, marks[i - team * 11]);
+                p.Haste = Hastens(p, attack, marks[i - team * 11]);
                 // Whoever does not know his place is never quite where he should be.
                 if (p.Strange > 0 && !p.Keeper && !Dead && i != Receiver && i != sides[team].Chaser)
                     p.Target += new V(Sin(Tick * .0031f + 1.7f * i), Sin(Tick * .0043f + 2.9f * i)) * (5 * p.Strange);
                 if (Dead && !attack && !p.Keeper) p.Target = KeepOff(p.Target);
             }
+        }
+
+        // Who runs as fast as he can to where he belongs: whoever has the ball behind him while the others attack, whose man is getting away, who covers
+        // the one at the ball, and who goes along when his side breaks.
+        bool Hastens(Player p, bool attack, int mark)
+        {
+            int dir = Direction(p.Team);
+            if (Dead || p.Keeper) return false;
+            if (attack) return Breaking(p.Team) && Row(p) >= 1;
+            if (p.Id == sides[p.Team].Cover) return true;
+            if (mark >= 0 && Bursting(Players[mark]) && Dist(Players[mark].P, Ball.P) < 35) return true;
+            return (p.P.X - Ball.P.X) * dir > 3 && Dist(p.P, p.Target) > 6 && Len(Players[Last].Velocity) > 4;
         }
 
         // Whether he plays his position in a certain way. Somebody lost in it has enough to do with the position itself.
@@ -97,8 +110,11 @@ namespace FootballSim
                     sides[team].Cover = i;
                 }
             }
-            if (Carrier < 0 && !Dead && Receiver >= 0 && Receiver / 11 != team && Tick - Players[Last].LastAction >= 28 - 5 * Grade(team)) StepIn(team);
+            if (Carrier < 0 && !Dead && Receiver >= 0 && Receiver / 11 != team && Tick - Players[Last].LastAction >= Reading(team)) StepIn(team);
         }
+
+        // Ticks until the computer's defenders set out for a pass: from a third of a second down to a fifth, which is what people take to see and decide.
+        int Reading(int team) => (int)(40 - 5 * Grade(team));
 
         // Reading a pass: the defender who can get to its path before the receiver does steps in and goes for it.
         void StepIn(int team)
@@ -142,7 +158,7 @@ namespace FootballSim
                 if (Players[i].RunUntil > Tick) runners++;
             bool breaking = Breaking(team);
             if (runners >= (breaking || sides[team].Mentality > 0 ? 3 : 2) || bx <= -30 || V.Dot(carrier.Face, new V(dir, 0)) <= .2f
-                || Tick < sides[team].NextRun || Rand() >= (.32f + .06f * Grade(team)) * (breaking ? 2 : 1)) return;
+                || Tick < sides[team].NextRun || Rand() >= (.32f + .06f * Grade(team)) * 1.6f * (breaking ? 2 : 1)) return;
             Player? runner = null;
             float bestGap = 3, across = 0;
             for (int i = team * 11 + 1; i < team * 11 + 11; i++)
@@ -161,7 +177,7 @@ namespace FootballSim
             }
             if (runner == null) return;
             Send(runner, new V(dir * Min(End - 7, line + 10), across * .85f), breaking);
-            sides[team].NextRun = Tick + (int)((breaking ? 70 : 160) * (1 - .25f * sides[team].Mentality) * (sides[team].Plan switch { Call.Possession => 1.6f, Call.LongBall => .75f, _ => 1 }));
+            sides[team].NextRun = Tick + (int)((breaking ? 44 : 100) * (1 - .25f * sides[team].Mentality) * (sides[team].Plan switch { Call.Possession => 1.6f, Call.LongBall => .75f, _ => 1 }));
             Teams[team].Runs++;
         }
 

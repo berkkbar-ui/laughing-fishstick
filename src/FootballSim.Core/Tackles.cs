@@ -13,13 +13,18 @@ namespace FootballSim
         // Outfield slide duration. Keepers dive for DiveTicks instead.
         public const int SlideTicks = 58;
 
-        void StartTackle(Player p, Command order)
+        // How far in front of him the boot of a standing tackle comes down, and how far it wins the ball round there.
+        const float Boot = .72f, Sweep = .6f;
+
+        // Two different things that never turn into each other: the standing tackle, with a step or two towards the ball if a person asks for it from a
+        // little too far away, and the slide.
+        void StartTackle(Player p, Command order, bool human)
         {
             if (p.Cooldown > 0 || Tick - p.LungeTick < Lunge + 22 || p.Kicking(Tick)) return;
             float d = Dist(p.P, Ball.P);
             p.TackleTick = Tick;
             Teams[p.Team].Tackles++;
-            if (order.Action == Act.Slide || order.Sprint && Len(p.Velocity) > 4f && d > 1.3f && d < 6.5f && V.Dot(p.Face, Unit(Ball.P - p.P)) > .35f)
+            if (order.Action == Act.Slide)
             {
                 // Assisted slide: steer toward where the ball will be when the boot arrives, within 25 degrees.
                 float speed = Max(Len(p.Velocity) * 1.1f, 7f);
@@ -36,31 +41,52 @@ namespace FootballSim
                 Teams[p.Team].Slides++;
                 return;
             }
-            p.LungeTick = Tick;
+            p.LungeTick = Tick + (human ? StepIn(p) : 0);
             p.LungeFoot = Cross2(p.Face, Ball.P - p.P) > 0 ? 0 : 1;
             V to = Unit(Ball.P + Ball.Velocity * (Lunge * Dt) - p.P);
             if (to != default && V.Dot(to, p.Face) > 0) p.Face = Unit(Lerp(p.Face, to, .7f));
             Teams[p.Team].StandingTackles++;
         }
 
+        // The ticks a person's player runs at the ball before his boot goes out: none when it is within reach, and none when it is too far for a tackle.
+        int StepIn(Player p)
+        {
+            const int longest = 20;
+            for (int n = 0; n <= longest; n += 2)
+            {
+                var at = Ball.After(n + Lunge);
+                float run = Max(Len(p.Velocity), 5) * (n + Lunge) * Dt;
+                if (at.H < .6f && Dist(at.P, p.P) < Boot + Sweep * .6f + run && V.Dot(Unit(at.P - p.P), p.Face) > .1f) return n;
+            }
+            return 0;
+        }
+
         // The lunging boot arrives: it wins the ball if the ball is there, otherwise the tackler is off balance.
         void ResolveLunge(Player p)
         {
-            V foot = p.P + p.Face * .72f + Left(p.Face) * (p.LungeFoot == 0 ? .14f : -.14f);
+            V foot = p.P + p.Face * Boot + Left(p.Face) * (p.LungeFoot == 0 ? .14f : -.14f);
+            bool human = Human(p);
             Player? c = Carrier >= 0 ? Players[Carrier] : null;
             if (c != null && c.Team == p.Team) return;
-            if (Ball.H < .6f && Dist(foot, Ball.P) < .6f + .04f * p.Is(Stat.StandingTackle) && (c == null || !c.Holding && Rand() < Duel(p, c)))
+            if (Ball.H < .6f && Dist(foot, Ball.P) < Sweep + .04f * p.Is(Stat.StandingTackle) + (human ? .1f : 0) && (c == null || !c.Holding && Rand() < Duel(p, c) + (human ? Timing : 0)))
             {
                 Teams[p.Team].StandingWon++;
                 WinBall(p, c);
                 Selected[p.Team] = p.Id;
-                if (Dist(p.P, Ball.P) < .95f && Rand() < .55f)
+                if (Dist(p.P, Ball.P) < (human ? 1.4f : .95f) && Rand() < (human ? .85f : .55f))
                 {
-                    // Block tackle: the ball stays with the tackler.
+                    // Block tackle: the ball stays with the tackler, who comes away with it while the other one is still falling into where it was.
                     Carrier = p.Id;
-                    Ball.Velocity = p.Velocity + p.Face * .6f;
+                    if (human && c != null)
+                    {
+                        // He puts his weight behind the ball, which stops him, and goes on with it.
+                        V way = Past(p, c);
+                        (Ball.Velocity, p.Velocity) = (way * 3.4f, way * Min(Len(p.Velocity), 2.6f));
+                    }
+                    else Ball.Velocity = p.Velocity + p.Face * .6f;
+                    if (c != null) Beaten(c, p.Face);
                     p.TouchTick = Tick; p.TouchKind = 3; p.TouchFoot = p.LungeFoot;
-                    p.Cooldown = 6;
+                    p.Cooldown = human ? 20 : 6;
                 }
                 else
                 {
@@ -79,6 +105,25 @@ namespace FootballSim
         }
 
         const float TripRisk = .8f;
+        // Whoever presses the button at the right moment has judged better than a throw of the dice.
+        const float Timing = .14f;
+
+        // Where the winner of a tackle takes the ball: where he wants to go, but round the other man and not into him.
+        V Past(Player p, Player c)
+        {
+            V foe = Unit(c.P - Ball.P), way = orders[p.Id].Move == default ? p.Face : Unit(orders[p.Id].Move);
+            float across = Cross2(foe, way), side = Abs(across) > .1f ? Sign(across) : p.LungeFoot == 0 ? 1 : -1;
+            return V.Dot(foe, way) < .2f ? way : Rotate(foe, side * 1.35f);
+        }
+
+        // He has lost the ball to a clean tackle: a stumble, and his run is over.
+        void Beaten(Player p, V push)
+        {
+            p.StumbleTick = Tick;
+            p.StumbleDir = push;
+            p.Velocity *= .6f;
+            p.Cooldown = Math.Max(p.Cooldown, 40);
+        }
 
         // Ticks until he is ready again after a challenge: fewer the quicker he reacts.
         static int Sooner(Player p, int ticks) => (int)(ticks * (1 - .15f * p.Is(Stat.Reactions)));
@@ -116,7 +161,8 @@ namespace FootballSim
                     Ball.Lift = .5f;
                 }
             }
-            if (p.Slide == 0) { p.Cooldown = Sooner(p, 52); p.Down = Sooner(p, 46); }
+            // Whoever has got the ball is up again sooner than whoever has missed it.
+            if (p.Slide == 0) (p.Cooldown, p.Down) = p.KickResult == 1 ? (Sooner(p, 34), Sooner(p, 30)) : (Sooner(p, 52), Sooner(p, 46));
             else if (p.Cooldown > 0) p.Cooldown--;
         }
 

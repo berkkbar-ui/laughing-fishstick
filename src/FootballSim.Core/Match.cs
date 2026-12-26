@@ -24,7 +24,12 @@ namespace FootballSim
     // What one team is up to, besides its score.
     sealed class TeamState
     {
-        public TeamState Copy() => (TeamState)MemberwiseClone();
+        public TeamState Copy()
+        {
+            var copy = (TeamState)MemberwiseClone();
+            copy.Waiting = (ValueTuple<int, int>[])Waiting.Clone();
+            return copy;
+        }
         // Someone is at the controls of this team this tick and steers its selected player. Skipping: has asked to cut the stoppage short.
         public bool Manned, Skipping;
         // The players pressing and covering, and until when the player keeps a selection he made himself.
@@ -301,12 +306,13 @@ namespace FootballSim
             if (order.Action is >= Act.Pass and <= Act.Shoot)
                 RequestKick(p, order, human);
             else if (order.Action is Act.Tackle or Act.Slide && !p.Keeper && Carrier != p.Id)
-                StartTackle(p, order);
+                StartTackle(p, order, human);
             if (p.Slide > 0 || p.Kicking(Tick)) return;
 
             // At a kick-off he waits over the ball.
             if (setPiece && p.Id == Carrier) { order.Move = default; order.Sprint = false; }
-            if (p.LungeTick > Tick - 14 && p.LungeTick > 0) order.Move *= .3f;
+            if (p.LungeTick > Tick) (order.Move, order.Sprint, order.Jockey) = (Unit(Ball.P + Ball.Velocity * .08f - p.P), true, false);
+            else if (p.LungeTick > Tick - 14 && p.LungeTick > 0) order.Move *= .3f;
             if (p.Id == Carrier && !p.Holding && !setPiece) order.Move = FollowBall(p, order.Move);
             if (human && Receiver == p.Id && Carrier < 0) order = Meet(p, order);
             if (order.Pull && !setPiece) Grab(p);

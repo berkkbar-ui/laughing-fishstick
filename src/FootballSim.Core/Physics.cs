@@ -368,6 +368,8 @@ namespace FootballSim
         public int Team => Id / 11;
         // His place in the formation, as in Positions.Of. He begins in that of his number in the match and may be sent to another one.
         public int Spot;
+        // Whether he has to be in his place as soon as he can.
+        public bool Haste;
         // What is left of him for the rest of the match, from 1 at kick-off, and what a metre takes of it. His breath never comes back beyond it.
         public float Fresh = 1, Wear;
         public bool Keeper => Id % 11 == 0;

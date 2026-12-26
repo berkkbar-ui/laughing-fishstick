@@ -15,7 +15,8 @@ namespace FootballSim
         {
             V delta = p.Target - p.P;
             bool attack = PossessionTeam == p.Team, chasing = p.Id == sides[p.Team].Chaser;
-            var c = Go(p, delta, p.Drift / Dt, chasing && !attack || p.Keeper || p.RunUntil > Tick || !attack && InForce(p.Team, Call.Trap) && Row(p) == 0, p.Keeper ? 6 : 4);
+            bool hurry = chasing && !attack || p.Keeper || p.RunUntil > Tick || !attack && InForce(p.Team, Call.Trap) && Row(p) == 0 || p.Haste;
+            var c = hurry ? Go(p, delta, p.Drift / Dt, true, p.Keeper ? 6 : 4) : Drift(p, delta, p.Drift / Dt, attack && delta.X * Direction(p.Team) > 0 && Ball.P.X * Direction(p.Team) > -10 ? 1.2f : 3);
             if (p.Id == Carrier) return Carry(p, c);
             bool pending = p.IntentUntil >= Tick;
             // Ball chasers and receivers run to the earliest point where they can meet the ball.
@@ -62,6 +63,17 @@ namespace FootballSim
             p.PlanAct = Act.Loft;
             p.PlanPower = .7f;
             return true;
+        }
+
+        // Keep up with a place in the team without hurry: walk when it is near, jog when it is further, run when it is far. soon: how many seconds he takes
+        // over the way there. Nobody shuffles about for half a metre.
+        static Command Drift(Player p, V way, V flow, float soon)
+        {
+            float far = Len(way);
+            V go = Limit(flow, 1.2f) + way / soon * Math.Clamp((far - .4f) / .8f, 0, 1);
+            float speed = Len(go);
+            if (speed < .5f) go = default;
+            return new Command { Move = Limit(go, p.Pace) / p.Pace, Sprint = true };
         }
 
         // Run to a point, which may be moving, and stop on it: he closes on it at a speed he can still brake from in the distance
@@ -172,7 +184,7 @@ namespace FootballSim
         static Command Lunging(Player p, Command c, V aim)
         {
             p.Face = aim;
-            c.Action = Act.Tackle;
+            c.Action = Act.Slide;
             c.Sprint = true;
             c.Move = aim;
             return c;
@@ -461,12 +473,13 @@ namespace FootballSim
             plan.Offer(ref plan.Shot, value, Act.Shoot, plan.Point, -1, .8f);
         }
 
-        // What giving the ball away costs beyond the ground lost: the rest of the move.
-        const float Loss = .004f;
+        // What giving the ball away costs beyond the ground lost: the rest of the move. What a high ball, which takes longer to control and gives everybody
+        // time to get there, and a through ball that does not go behind anybody are worth less than one to feet.
+        const float Loss = .004f, HighBall = .03f, Pointless = .04f;
 
         // Ground gained counts for itself, and more in a short match, which leaves no time to build up patiently.
         // A side that counters or plays it long values it more, one that keeps the ball less.
-        float Gain(int team, V dest) => .0029f * (dest.X - Ball.P.X) * Direction(team)
+        float Gain(int team, V dest) => .0026f * (dest.X - Ball.P.X) * Direction(team)
             * (sides[team].Plan switch { Call.LongBall => 1.35f, Call.Counter => 1.15f, Call.Possession => .65f, _ => 1 } + .08f * sides[team].Mentality);
 
         // The gain if the ball arrives, less what the other side gains if it does not.
@@ -486,7 +499,7 @@ namespace FootballSim
             float d = Dist(Ball.P, feet);
             bool air = d > 32 || p.Holding;
             float safe = PassSafety(p, feet, air ? Loft(d) : Launch(d, 6), air, q.Id);
-            float value = PassValue(p.Team, feet, safe, .35f) * Jitter(p.Team);
+            float value = PassValue(p.Team, feet, safe, .35f) * Jitter(p.Team) - (air ? HighBall : 0);
             // A pass towards his own line that runs on a few metres is a corner.
             if ((feet + Unit(feet - Ball.P) * 9).X * dir < -End) value -= .015f;
             if (sides[p.Team].GiveGoFrom == q.Id && Tick < sides[p.Team].GiveGoUntil) value += .02f;
@@ -510,7 +523,8 @@ namespace FootballSim
                 // Compare the runner's arrival to the pass with the actual through-ball speed.
                 if (Arrive(q, space, .8f, 0) > RollTime(pace, d) + .35f) continue;
                 float safe = PassSafety(p, space, pace, false, q.Id);
-                plan.Offer(ref plan.Through, PassValue(p.Team, space, safe, .5f) * Jitter(p.Team), Act.Through, space, q.Id, .5f);
+                bool behind = space.X * dir > Line(p.Team) - 3;
+                plan.Offer(ref plan.Through, PassValue(p.Team, space, safe, .5f) * Jitter(p.Team) - (behind ? 0 : Pointless), Act.Through, space, q.Id, .5f);
             }
         }
 

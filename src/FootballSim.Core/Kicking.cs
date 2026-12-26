@@ -323,6 +323,9 @@ namespace FootballSim
             _ => 1.4f * p.Is(Stat.Finishing) + (p.Is(Stat.LongShots) - 1.4f * p.Is(Stat.Finishing)) * Math.Clamp((distance - 15) / 5, 0, 1)
         };
 
+        // The help with shots, as a share of the usual error: the better the marksman, the more he makes of it.
+        static float Helped(float eye) => .37f - .06f * eye;
+
         void Shoot(Player p, Kick kind, float composure)
         {
             int t = p.Team, dir = Direction(t);
@@ -334,7 +337,7 @@ namespace FootballSim
             float aim = ShotAim(p, kind, toGoal, distance);
             // From long range a shot at full pace gives accuracy away: about one in three is on target from 25 m.
             float beyond = Max(0, distance - 16), spread = (1.88f + distance * .188f + .033f * beyond * beyond) * (1.65f - composure) * (1 - .12f * eye)
-                * (human ? p.KickAssist == Assist.Assisted ? .34f : .43f : Level[t] switch { 0 => .75f, 1 => .62f, 2 => .5f, _ => .43f });
+                * (human ? p.KickAssist == Assist.Assisted ? Helped(eye) : .43f : Level[t] switch { 0 => .75f, 1 => .62f, 2 => .5f, _ => .43f });
             float error = Math.Clamp((Rand() + Rand() + Rand() - 1.5f) * 2 * spread, -Post * 2.2f, Post * 2.2f);
             error *= Min(1.3f, distance / Max(1, Abs(toGoal.X)));
             float power = human ? p.KickPower : Math.Clamp(.45f + .3f * composure + Max(0, distance - 14) * .02f, 0, 1);

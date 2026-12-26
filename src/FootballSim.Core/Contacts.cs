@@ -35,7 +35,7 @@ namespace FootballSim
                 float d = V.DistanceSquared(p.P, Ball.P);
                 bool hands = Hands(p);
                 // Standing hands: generous for slow balls, tight for a struck shot the keeper has to react to.
-                float reach = hands ? (p.Rushing ? 1.3f : Len(Ball.Velocity) > 16 ? .45f : 1.0f) : p.Id == Receiver ? .85f : TooSoon(p) ? Body : .68f + (passer >= 0 && passer / 11 != p.Team ? Steal(p) : 0);
+                float reach = hands ? (p.Rushing ? 1.3f : Len(Ball.Velocity) > 16 ? .45f : 1.0f) : p.Id == Receiver ? .85f : TooSoon(p) ? Body : .68f + (passer >= 0 && passer / 11 != p.Team ? Steal(p) + (Human(p) ? .16f : 0) : 0);
                 float top = hands ? 2.15f : 1.95f;
                 float rise = Rise(p, Tick);
                 // A shot at head height only hits who stands in its way. One under a jumping wall goes through.
@@ -82,14 +82,16 @@ namespace FootballSim
             bool shot = shooter >= 0 || passer >= 0 && passer / 11 != t && Players[passer].KickKind == Kick.Cross;
             if (passer >= 0 && passer != p.Id && passer / 11 == t) stats.Completed++;
             else if (passer >= 0 && passer / 11 != t) stats.Interceptions++;
+            // A pass that a person has read stays at his player's foot.
+            bool stolen = human && passer >= 0 && passer / 11 != t;
             Last = p.Id;
             Receiver = passer = shooter = -1;
             p.LastAction = Tick;
             // Time on the ball: a receiver in space settles and looks up before choosing; a pressed one acts quickly.
             if (fresh) p.Decision = Tick + (human ? 0 : (int)((14 + 10 * (3 - Grade(t)) + Rand() * 22) * (1 - .15f * p.Is(Stat.Reactions)) + Math.Min(Space(t, p.P), 8) * 7));
-            if (fresh && (struck && speed > 6 || speed > (shot ? 12 : 18))) Block(p, shot);
+            if (fresh && (struck && speed > 6 || speed > (shot ? 12 : stolen ? 23 : 18))) Block(p, shot);
             else if (Ball.H > 1.55f) NodOn(p, speed);
-            else Cushion(p, cmd, human, speed);
+            else Cushion(p, cmd, human, speed, stolen);
         }
 
         // A fast ball into a body is a block, not a controlled touch. A shot or a cross often only glances off him and runs on.
@@ -119,13 +121,13 @@ namespace FootballSim
         }
 
         // First touch: cushion it, or push it into space along the stick. Pressure and pace make it heavier.
-        void Cushion(Player p, Command cmd, bool human, float speed)
+        void Cushion(Player p, Command cmd, bool human, float speed, bool stolen = false)
         {
             float pressure = Max(0, 1 - Space(p.Team, p.P) / 4);
             V intent = human ? cmd.Move : FirstTouchDirection(p);
             bool push = intent.LengthSquared() > .1f;
             V along = push ? Unit(intent) : p.Face;
-            float quality = Math.Clamp(p.Rate(Stat.BallControl) * (1 - (.45f - .1f * p.Is(Stat.Composure)) * pressure) * (1 - Max(0, speed - 8) / 30) * (Ball.H > .5f ? .85f : 1), .2f, 1);
+            float quality = Math.Clamp(p.Rate(Stat.BallControl) * (1 - (.45f - .1f * p.Is(Stat.Composure)) * pressure) * (1 - Max(0, speed - 8) / 30) * (Ball.H > .5f ? .85f : 1), stolen ? .8f : .2f, 1);
             // Left dead at his feet, or pushed as far ahead as he can follow: further at a sprint than from standing.
             bool sprint = human && cmd.Sprint;
             float time = push ? .45f : .3f, pace = Max(0, V.Dot(p.Velocity, along));

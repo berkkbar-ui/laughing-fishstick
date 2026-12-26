@@ -61,7 +61,7 @@ public class Tackling(ITestOutputHelper log)
     }
 
     [Fact]
-    public void SprintingTackleBecomesARealSlideThatEndsInRecovery()
+    public void ASlideIsARealSlideThatEndsInRecovery()
     {
         var m = Duel(false);
         var p = m.Players[9];
@@ -69,7 +69,7 @@ public class Tackling(ITestOutputHelper log)
         int slideTicks = 0, recovery = 0;
         for (int i = 0; i < 160; i++)
         {
-            m.Step(new Command { Action = i == 0 ? Act.Tackle : Act.None, Sprint = true, Move = -V.UnitX }, new Command());
+            m.Step(new Command { Action = i == 0 ? Act.Slide : Act.None, Sprint = true, Move = -V.UnitX }, new Command());
             if (p.Slide > 0) { slideTicks++; Assert.InRange(p.Face.X, -1.01f, -.99f); }
             else if (slideTicks > 0 && p.Cooldown > 0) recovery++;
             Assert.True(float.IsFinite(p.P.X));
@@ -80,6 +80,34 @@ public class Tackling(ITestOutputHelper log)
         // Back to normal movement: the player answers a new stick direction again.
         for (int i = 0; i < 90; i++) m.Step(new Command { Move = V.UnitY }, new Command());
         Assert.True(p.Velocity.Y > 3f);
+    }
+
+    // The standing tackle stays on its feet at any speed, and a step or two take it to a ball that is just out of reach.
+    [Fact]
+    public void AStandingTackleNeverSlidesAndStepsUpToTheBall()
+    {
+        int won = 0, tried = 0;
+        for (uint seed = 1; seed <= 40; seed++)
+            foreach (float away in new[] { 1.4f, 2f, 2.4f })
+            {
+                var m = new Match(seed) { State = Phase.Play, Tick = 1200, Last = 12 };
+                foreach (var q in m.Players) q.P = new V(-40 + q.Id * 2, 30 + q.Team * 3);
+                var (p, foe) = (m.Players[9], m.Players[12]);
+                (foe.P, foe.Face) = (V.Zero, V.UnitX);
+                (p.P, p.Face, p.Velocity) = (new V(.4f + away, 0), -V.UnitX, new V(-3.5f, 0));
+                m.Ball = new Ball { P = new V(.4f, 0), H = MathGame.R };
+                m.GiveBall(12);
+                m.Selected[0] = 9;
+                tried++;
+                for (int i = 0; i < 50; i++)
+                {
+                    m.Step(new Command { Action = i == 0 ? Act.Tackle : Act.None, Sprint = true, Move = -V.UnitX }, new Command());
+                    Assert.Equal(0, m.Players[9].Slide);
+                }
+                if (m.Teams[0].StandingWon > 0) won++;
+            }
+        log.WriteLine($"{won} of {tried} tackles from up to 2.4 m win the ball");
+        Assert.InRange(won / (double)tried, .5, .95);
     }
 
     [Fact]
@@ -94,7 +122,7 @@ public class Tackling(ITestOutputHelper log)
             var p = m.Players[9];
             p.P = new V(-2.4f, 0.05f * seed); p.Face = V.UnitX; p.Velocity = new V(6.5f, 0);
             for (int i = 0; i < 120 && m.State == Phase.Play; i++)
-                m.Step(new Command { Action = Act.Tackle, Sprint = true, Move = V.UnitX }, new Command());
+                m.Step(new Command { Action = Act.Slide, Sprint = true, Move = V.UnitX }, new Command());
             fouls += m.Teams[0].Fouls;
             if (m.Teams[0].Fouls == 0) continue;
             Whistle(m);
@@ -124,8 +152,8 @@ public class Tackling(ITestOutputHelper log)
         var m = new Match(2) { State = Phase.Play, Tick = 321 };
         var p = m.Players[1]; p.P = V.Zero; p.Face = V.UnitX; p.Velocity = V.UnitX * 6; m.Selected[0] = 1;
         m.Ball = new Ball { P = new V(6, 0), H = .11f };
-        for (int i = 0; i < 60; i++) m.Step(new Command { Sprint = true, Action = i == 0 ? Act.Tackle : Act.None });
-        Assert.Equal(1, m.Teams[0].Tackles);
+        for (int i = 0; i < 60; i++) m.Step(new Command { Sprint = true, Action = i == 0 ? Act.Slide : Act.None });
+        Assert.Equal((1, 1), (m.Teams[0].Tackles, m.Teams[0].Slides));
     }
 
     [Fact]
@@ -140,7 +168,7 @@ public class Tackling(ITestOutputHelper log)
         m.Ball = new Ball { P = new V(.45f, 0), H = MathGame.R };
         for (int t = 0; t < 50; t++)
         {
-            m.Step(new Command { Action = t == 0 ? Act.Tackle : Act.None, Sprint = true, Move = -V.UnitX }, new Command());
+            m.Step(new Command { Action = t == 0 ? Act.Slide : Act.None, Sprint = true, Move = -V.UnitX }, new Command());
             if (p.LastAction == m.Tick && p.Contact == Touch.Tackle)
             {
                 Assert.NotEqual(12, m.Carrier);

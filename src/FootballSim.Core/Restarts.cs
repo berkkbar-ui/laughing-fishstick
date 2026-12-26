@@ -210,7 +210,7 @@ namespace FootballSim
                 return false;
             }
             Settle(p);
-            return State != Phase.Throw || far < .05f && V.Dot(p.Face, takeFace) > .998f;
+            return State != Phase.Throw || far < .05f && Len(p.Velocity) < .05f && V.Dot(p.Face, takeFace) > .998f;
         }
 
         // After the whistle: players slow down and drift towards their places while the ball rolls to a stop.
