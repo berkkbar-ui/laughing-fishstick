@@ -257,8 +257,6 @@ namespace FootballSim
         Command Order(Player p, Command? input, bool human)
         {
             var order = input ?? Bot(p);
-            if (input.HasValue && Receiver == p.Id && order.Move == default && order.Action == Act.None)
-                order.Move = Bot(p).Move;
             if (order.Action is Act.Switch or Act.Support) order.Action = Act.None;
             if (human) order = Defend(p, order);
             else if (p.Id == sides[p.Team].Pressing && Tick <= sides[p.Team].PressUntil) order = Close(p, order);
@@ -304,11 +302,25 @@ namespace FootballSim
             if (setPiece && p.Id == Carrier) { order.Move = default; order.Sprint = false; }
             if (p.LungeTick > Tick - 14 && p.LungeTick > 0) order.Move *= .3f;
             if (p.Id == Carrier && !p.Holding && !setPiece) order.Move = FollowBall(p, order.Move);
+            if (human && Receiver == p.Id && Carrier < 0) order = Meet(p, order);
             if (order.Pull && !setPiece) Grab(p);
             p.Move(order, Ball.P, p.Id == Carrier);
             if (order.Jockey && p.Id == Carrier && !setPiece) TurnAway(p, order.Move);
             StandOff(p);
             if (p.Rushing) Teams[p.Team].RushTicks++;
+        }
+
+        // The man a pass is meant for runs to meet it by himself. Whoever plays goes on holding the stick, and until the ball is there that says where to
+        // take it next, not where to run: it only bends his way a little. Without help it moves him as always.
+        Command Meet(Player p, Command order)
+        {
+            if (order.Assist == Assist.Manual && order.Move != default) return order;
+            var run = Bot(p);
+            V way = Unit(run.Move), aside = order.Move - way * V.Dot(order.Move, way);
+            order.Move = Limit(run.Move + aside * (order.Assist == Assist.Assisted ? .2f : .45f), 1);
+            order.Sprint = run.Sprint || order.Sprint && through;
+            order.Jockey = false;
+            return order;
         }
 
         // A carrier whose ball has run ahead goes after it rather than leaving it to roll loose.

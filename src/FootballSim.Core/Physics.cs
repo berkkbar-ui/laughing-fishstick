@@ -360,7 +360,7 @@ namespace FootballSim
         // The latest jump in a wall (see Match.Rise).
         public int LeapTick = -1000;
         // Ticks left in a slide tackle or keeper dive (steering locked while > 0).
-        public int Slide, Down, Bookings, FallTick = -999;
+        public int Slide, Down, Bookings, Offences, FallTick = -999;
         public bool SentOff => Bookings >= 2;
         public int Team => Id / 11;
         public bool Keeper => Id % 11 == 0;
