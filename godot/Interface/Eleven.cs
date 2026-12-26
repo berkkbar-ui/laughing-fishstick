@@ -87,9 +87,9 @@ internal sealed class Playing(Match match, int side, Action<Command> order) : El
 
     public override void Reform(Shape shape) => Do(Match.Reform(shape));
     public override void Replan(Call plan) => Do(new() { Call = plan == Call.None ? Plan : plan });
-    public override void Assign(int place, int role) => Do(Match.Assign(place, role));
-    public override void Trade(int place, int other) => Do(Match.Trade(place, other));
-    public override void Bring(int bench, int place) => Do(Match.Bring(bench, place));
+    public override void Assign(int place, int role) => Do(Match.Assign(Player(place), role));
+    public override void Trade(int place, int other) => Do(Match.Trade(Player(place), Player(other)));
+    public override void Bring(int bench, int place) => Do(Match.Bring(bench, Player(place)));
     public void Bolder(int by) => Do(new() { Call = by > 0 ? Call.Bolder : Call.Calmer });
 
     // The match as it is now, when it has gone on meanwhile.

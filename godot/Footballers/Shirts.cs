@@ -55,10 +55,11 @@ internal sealed class Shirts
 
     private static Vector2 Corner(int cell) => new Vector2(cell % Columns, cell / Columns) * Cell;
 
-    public void Print(Fixture fixture)
+    // men: the numbers of all 22.
+    public void Print(Fixture fixture, (int Number, bool Band)[] men)
     {
         this.fixture = fixture;
-        for (int i = 0; i < names.Length; i++) (names[i].Text, numbers[i].Text) = (fixture.Player(i).ToUpperInvariant(), $"{fixture.Number(i)}");
+        for (int i = 0; i < names.Length; i++) (names[i].Text, numbers[i].Text) = (fixture.Named(i / 11, men[i].Number).ToUpperInvariant(), $"{men[i].Number}");
         badges.Board.QueueRedraw();
         page.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
     }

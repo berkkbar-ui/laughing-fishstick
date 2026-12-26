@@ -74,13 +74,13 @@ internal sealed partial class Scenarios
         Press(Key.Up);
         Check(menu.RowName is "Home team" or "Away team", $"up from kick off lead the teams: {menu.RowName}");
         // Each choice with either of the two, and back again.
-        (string Row, Menu.Page Page, bool[] Way)[] tiles = [("Kick off", Menu.Page.Setup, []), ("Play online", Menu.Page.Online, [true]), ("My team", Menu.Page.Squad, [true, false]), ("Settings", Menu.Page.Settings, [false])];
+        (string Row, Menu.Page Page, string Way)[] tiles = [("Kick off", Menu.Page.Setup, ""), ("My team", Menu.Page.Squad, "D"), ("Play online", Menu.Page.Online, "DL"), ("Settings", Menu.Page.Settings, "DR")];
         foreach (var (row, page, way) in tiles)
             foreach (bool pad in new[] { true, false })
             {
                 menu.Open(Menu.Page.Home);
-                // To the right (true) or down from the first tile, and no press more than that.
-                foreach (bool right in way) if (pad) Pad(right ? JoyButton.DpadRight : JoyButton.DpadDown); else Press(right ? Key.Right : Key.Down);
+                // Down, left or right from the first tile, and no press more than that.
+                foreach (char to in way) if (pad) Pad(to == 'D' ? JoyButton.DpadDown : to == 'L' ? JoyButton.DpadLeft : JoyButton.DpadRight); else Press(to == 'D' ? Key.Down : to == 'L' ? Key.Left : Key.Right);
                 Check(menu.RowName == row, $"{way.Length} presses lead to {row}: {menu.RowName}");
                 if (pad) Pad(JoyButton.A); else Press(Key.Enter);
                 bool there = menu.Now == page;

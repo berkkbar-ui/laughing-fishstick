@@ -21,8 +21,9 @@ namespace FootballSim
         Hunt,
         Swap,
         Join,
-        // Changes for good. Power says which, in steps of 1/127: the formation; two men by their places who change them; a man of the bench and the
-        // place he takes; a place and which of its roles is played there.
+        // Changes for good. Power says which, in steps of 1/127: the formation; two men who change places; a man of the bench and the man he comes on for;
+        // a man and which of the roles of his place he plays. The men are 0 to 10 in the order of their ids and not their places, which another change
+        // may have altered by the time the order is heard.
         Form,
         Trade,
         Change,
@@ -74,9 +75,9 @@ namespace FootballSim
         // The orders that make a change.
         private static Command Tell(Call call, int detail) => new() { Call = call, Power = detail / 127f };
         public static Command Reform(Shape shape) => Tell(Call.Form, (int)shape);
-        public static Command Trade(int place, int other) => Tell(Call.Trade, place * 11 + other);
-        public static Command Bring(int bench, int place) => Tell(Call.Change, bench * 11 + place);
-        public static Command Assign(int place, int role) => Tell(Call.Duty, place * 11 + role);
+        public static Command Trade(Player one, Player other) => Tell(Call.Trade, one.Id % 11 * 11 + other.Id % 11);
+        public static Command Bring(int bench, Player off) => Tell(Call.Change, bench * 11 + off.Id % 11);
+        public static Command Assign(Player man, int role) => Tell(Call.Duty, man.Id % 11 * 11 + role);
         // Obey an order at once, on a copy that shows what would come of it.
         public void Obey(int team, in Command order) => Hear(team, order);
 
@@ -110,7 +111,7 @@ namespace FootballSim
         }
 
         // The role of a man in his place, by its number among those that can be played there.
-        void Assign(Player p, int role)
+        void Give(Player p, int role)
         {
             var roles = Roles.Of(Positions.Line(p.Place));
             if (role < roles.Length) Assign(p, p.Spot, roles[role]);
@@ -119,17 +120,18 @@ namespace FootballSim
         void Trade(int team, int a, int b)
         {
             if (a is < 1 or > 10 || b is < 1 or > 10 || a == b) return;
-            Player one = InPlace(team, a), other = InPlace(team, b);
-            Assign(one, b, one.Role);
-            Assign(other, a, other.Role);
+            Player one = Players[team * 11 + a], other = Players[team * 11 + b];
+            (int here, int there) = (one.Spot, other.Spot);
+            Assign(one, there, one.Role);
+            Assign(other, here, other.Role);
         }
 
         // A change is made as soon as the ball is out of play. The same man asked for again is let alone.
-        void Ask(int team, int bench, int spot)
+        void Ask(int team, int bench, int man)
         {
             var side = sides[team];
-            if (spot > 10 || !Available(team, bench)) return;
-            int id = InPlace(team, spot).Id;
+            if (man > 10 || !Available(team, bench)) return;
+            int id = team * 11 + man;
             bool again = Array.Exists(side.Waiting, w => w == (id, bench));
             var others = Array.FindAll(side.Waiting, w => w.Id != id && w.Bench != bench);
             if (again) { side.Waiting = others; return; }
@@ -171,7 +173,7 @@ namespace FootballSim
                 case Call.Form: Reform(team, (Shape)detail); break;
                 case Call.Trade: Trade(team, detail / 11, detail % 11); break;
                 case Call.Change: Ask(team, detail / 11, detail % 11); break;
-                case Call.Duty: if (detail / 11 <= 10) Assign(InPlace(team, detail / 11), detail % 11); break;
+                case Call.Duty: if (detail / 11 <= 10) Give(Players[team * 11 + detail / 11], detail % 11); break;
                 case Call.None: return;
                 case Call.Bolder: side.Mentality = Math.Min(side.Mentality + 1, Boldest); break;
                 case Call.Calmer: side.Mentality = Math.Max(side.Mentality - 1, -Boldest); break;
@@ -205,7 +207,7 @@ namespace FootballSim
             var side = sides[team];
             const float first = 58, between = 7;
             if (minute < first + between * side.Changes || side.Waiting.Length > 0) return;
-            if (Fresher(team) is var (id, man) && id >= 0) Ask(team, man, Players[id].Spot);
+            if (Fresher(team) is var (id, man) && id >= 0) Ask(team, man, id % 11);
         }
 
         // The change that would do a side the most good now: who goes off and who of the bench comes on, or -1 when nobody is tired enough.

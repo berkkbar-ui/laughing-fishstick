@@ -16,6 +16,7 @@ internal sealed partial class Hud
     private Tape tape = null!;
     // The caption at the bottom of the picture.
     private Incident news;
+    private string newsName = "";
     private int newsAt;
     private float newsAge = 99, reveal;
     private string clock = "00:00", minute = "", scoreline = "";
@@ -60,10 +61,14 @@ internal sealed partial class Hud
             if (tape.Now - changedAt > ChangeShown * 120) changes.Clear();
             (changedAt, changedBy) = (tape.Now, e.Player / 11);
             changes.Add((changedBy, fixture.Player(e.Player), fixture.Named(changedBy, e.Other)));
+            // Whoever comes on has not scored yet.
+            goals[e.Player] = 0;
             return;
         }
         if (e.Kind is not (FootballSim.Moment.Goal or FootballSim.Moment.Yellow or FootballSim.Moment.Red or FootballSim.Moment.Offside or FootballSim.Moment.Penalty)) return;
         news = e;
+        // He may be replaced while his name is still shown.
+        newsName = fixture.Player(e.Player);
         newsAt = tape.Now;
         if (e.Kind == FootballSim.Moment.Goal) headline = Headline(e);
         minute = $"{(int)known.Minute + 1}'";

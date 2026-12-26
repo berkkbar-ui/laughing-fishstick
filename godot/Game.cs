@@ -144,7 +144,6 @@ public partial class Game : Node3D
         audio.Rumble.Load(match, fixture.TwoPlayers ? [home, away] : [home]);
         cast.Line.Load(known, fixture, cast.Letters);
         known.Happened += Gasp;
-        known.Happened += e => { if (e.Kind == Moment.Change) cast.Change(playing, e.Player); };
         (shown, chance) = ((-1, -1), (0, -1000));
     }
 
@@ -449,6 +448,7 @@ public partial class Game : Node3D
             return;
         }
         director.Cue(ahead);
+        cast.Swap(playing, director.Reeled?.Men);
         bool live = !director.Replaying;
         // Behind the taker of a free kick or penalty the marker would hang in the middle of the picture.
         bool marked = live && director.Now != Director.View.Taker;

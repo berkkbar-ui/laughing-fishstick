@@ -41,22 +41,36 @@ internal sealed class Cast
 
     public void Dress(Fixture fixture)
     {
-        shirts.Print(fixture);
+        for (int i = 0; i < 22; i++) worn[i] = Wears(fixture, null, i);
+        shirts.Print(fixture, worn);
         for (int i = 0; i < People.Length; i++) Dress(fixture, i);
+    }
+
+    // Who the 22 are at present: the number of each and whether he wears the armband.
+    private readonly (int Number, bool Band)[] worn = new (int, bool)[22];
+    private static (int, bool) Wears(Fixture fixture, int[]? then, int i) => (then?[i] ?? fixture.Number(i), i == fixture.Captain(i / 11, then));
+
+    // Before each picture: somebody may have come on for another one, and a replay shows those who were there. then: their numbers, see Reel.
+    public void Swap(Fixture fixture, int[]? then)
+    {
+        uint changed = 0;
+        for (int i = 0; i < 22; i++)
+        {
+            var now = Wears(fixture, then, i);
+            if (now == worn[i]) continue;
+            worn[i] = now;
+            changed |= 1u << i;
+        }
+        if (changed == 0) return;
+        shirts.Print(fixture, worn);
+        for (int i = 0; i < 22; i++) if ((changed >> i & 1) != 0) Dress(fixture, i);
     }
 
     private void Dress(Fixture fixture, int i)
     {
-        if (i < 22) People[i].Become(fixture.Teams[i / 11].Club, fixture.Number(i));
+        if (i < 22) People[i].Become(fixture.Teams[i / 11].Club, worn[i].Number);
         else People[i].Become(-1, i, Athlete.Stranger(fixture, i - 22));
-        People[i].Kit(i < 22 ? fixture.Club(i / 11) : null, i < 22 && i % 11 == 0 ? fixture.Keeper(i / 11) : null, shirts.Texture, i < 22 && i == fixture.Captain(i / 11));
-    }
-
-    // Somebody has come on for another one.
-    public void Change(Fixture fixture, int player)
-    {
-        shirts.Print(fixture);
-        Dress(fixture, player);
+        People[i].Kit(i < 22 ? fixture.Club(i / 11) : null, i < 22 && i % 11 == 0 ? fixture.Keeper(i / 11) : null, shirts.Texture, i < 22 && worn[i].Band);
     }
 
     // The recorded match between two pictures. marks: the marker under each player, see Athlete.Render. slips: how far each is shown from his

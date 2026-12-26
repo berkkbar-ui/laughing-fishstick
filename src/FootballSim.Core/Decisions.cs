@@ -18,7 +18,7 @@ namespace FootballSim
             bool hurry = chasing && !attack || p.Keeper || p.RunUntil > Tick || !attack && InForce(p.Team, Call.Trap) && Row(p) == 0 || p.Haste;
             // Forward with the attack he goes quickly, everywhere else he takes his time, most of all when the others have the ball in front of the block.
             // Once his side has the ball in the other half nobody strolls: whoever arrives late there is no help to it.
-            float soon = !attack ? (Row(p) == 0 ? 2.6f : 4.6f) - 1.2f * p.Is(Stat.Marking) : delta.X * Direction(p.Team) > 0 && Ball.P.X * Direction(p.Team) > -10 ? 1.2f : 3;
+            float soon = !attack ? (Row(p) == 0 ? 2.6f : 4.6f) - 2 * p.Is(Stat.Marking) : delta.X * Direction(p.Team) > 0 && Ball.P.X * Direction(p.Team) > -10 ? 1.2f : 3;
             var c = hurry ? Go(p, delta, p.Drift / Dt, true, p.Keeper ? 6 : 4)
                 : attack && Ball.P.X * Direction(p.Team) > 0 ? Go(p, delta, p.Drift / Dt, false, 4) : Drift(p, delta, p.Drift / Dt, soon);
             if (p.Id == Carrier) return Carry(p, c);

@@ -84,12 +84,13 @@ internal sealed class Fixture
     public int Number(int id) => (Match?.Players[id].Who ?? Teams[id / 11].Players[id % 11]).Number;
     public string Player(int id) => Named(id / 11, Number(id));
     public string Named(int team, int number) => Squads.Clubs[Teams[team].Club].Names[number - 1];
-    // Who wears the armband, by his id in the match: the number ten, or the next in line while he is not on the pitch.
-    public int Captain(int team)
+    // Who wears the armband, by his id in the match: the number ten, or the next in line while he is not on the pitch. then: the numbers of all 22 at
+    // another moment.
+    public int Captain(int team, int[]? then = null)
     {
         foreach (int number in (ReadOnlySpan<int>)[10, 4, 8, 3, 7, 6, 2, 5, 9])
             for (int id = team * 11 + 1; id < team * 11 + 11; id++)
-                if (Number(id) == number) return id;
+                if ((then?[id] ?? Number(id)) == number) return id;
         return team * 11 + 1;
     }
     // The match that is played with it, in which others may have come on.

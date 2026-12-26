@@ -23,7 +23,7 @@ internal sealed class Menu
     public readonly Online Online;
     private readonly Dictionary<Page, Screen> screens;
     private readonly Stack<Page> back = new();
-    private static readonly string version = ProjectSettings.GetSetting("application/config/version").AsString();
+    public static readonly string Version = ProjectSettings.GetSetting("application/config/version").AsString();
 
     // What the game does when a row asks for it.
     public Action Start = () => { }, Resume = () => { }, Quit = () => { }, Close = () => { }, Changed = () => { }, Applied = () => { };
@@ -283,7 +283,12 @@ internal sealed class Menu
             GoBack();
             return;
         }
-        if (pressed && Beside && mouse.Position.Y is > TabY and < TabY + TabH)
+        if (pressed && Now == Page.Home)
+        {
+            int tab = Array.FindIndex(Heads(), h => h.HasPoint(mouse.Position));
+            if (tab >= 0) { Slide(Tabs[tab].Page); return; }
+        }
+        else if (pressed && Beside && mouse.Position.Y is > TabY and < TabY + TabH)
         {
             float from = 64;
             for (int i = 0; i < Tabs.Length; from += tabs[i++])
@@ -307,9 +312,9 @@ internal sealed class Menu
         if (Screen.Cover >= 1) Paint.Backdrop();
         else if (Screen.Cover > 0) Paint.Box(-400, -200, 2400, 1300, new(Palette.Night, Screen.Cover));
         Screen.Behind();
-        if (Now is not (Page.Result or Page.Ask)) Top();
+        if (!Screen.Whole && Now is not (Page.Result or Page.Ask)) Top();
         if (Notice != "" && Now is not (Page.Online or Page.Room or Page.Keys)) Tell();
-        if (Now != Page.Result) Footer();
+        if (!Screen.Whole && Now != Page.Result) Footer();
         for (int i = 0; i < Screen.Rows.Count; i++) Base(Screen.Rows[i], i);
         if (Row!.Look != Look.Bare) Paint.Box(Light.Position.X, Light.Position.Y, Light.Size.X, Light.Size.Y, Row.Look == Look.Main ? Palette.Lime : Palette.Navy);
         for (int i = 0; i < Screen.Rows.Count; i++) Draw(Screen.Rows[i], i == Cursor);
@@ -351,6 +356,22 @@ internal sealed class Menu
             x += Painter.Width(Name(way[i]), 23) + 34;
             if (i < steps - 1) Paint.Arrow(x - 18, TabY + TabH / 2, 1, 6, Palette.Quiet);
         }
+    }
+
+    // The same tabs as the first page has them: plain words, the open one with a bar under it.
+    private static readonly string[] words = [.. Tabs.Select(t => t.Name[..1] + t.Name[1..].ToLowerInvariant())];
+    private static readonly Rect2[] heads = [.. words.Select((w, i) => new Rect2(64 + words[..i].Sum(b => Painter.Width(b, 25, Painter.Name) + 38), 40, Painter.Width(w, 25, Painter.Name), 48))];
+    private static Rect2[] Heads() => heads;
+    public void Words()
+    {
+        for (int i = 0; i < words.Length; i++)
+        {
+            bool open = Tabs[i].Page == Now;
+            Paint.Text(words[i], heads[i].Position.X, 72, 25, open ? Palette.Chalk : Palette.Ash, 0, Painter.Name);
+            if (open) Paint.Box(heads[i].Position.X, 84, heads[i].Size.X, 4, Palette.Ember, 2);
+        }
+        float x = heads[^1].End.X + 34;
+        foreach (string part in Prompts.Pad ? (ReadOnlySpan<string>)["LB", "RB"] : ["Tab"]) x += Paint.Key(part, x, 64) + 8;
     }
 
     private static string Name(Page page) => page switch
@@ -400,7 +421,6 @@ internal sealed class Menu
             x += 42 + Painter.Width("Change", 21) + 30;
         }
         foreach (var (button, what) in Screen.More) x = Paint.Prompt(Prompts.Menu(button), what, x, y) + 30;
-        if (Now == Page.Home) Paint.Over(version, 1536, y + 7, 19, Palette.Pale, -1);
     }
 
     // What lies under a row where the cursor is not.

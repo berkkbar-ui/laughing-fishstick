@@ -44,8 +44,10 @@ internal sealed class Director
     public View Now { get; private set; }
     // The recorded tick to show, with its fraction.
     public double Moment { get; private set; }
-    // The pictures around a moment. The replays of a goal end long after the tape has forgotten it: the reel keeps it for them.
-    public (Picture A, Picture B, float T) Read(double moment) => (Now is View.HighReplay or View.ShotReplay or View.LowReplay ? reel.Goal : Scene)?.Read(moment) ?? tape.Read(moment);
+    // The scene that is shown from the reel, if there is one. The replays of a goal end long after the tape has forgotten it: the reel keeps it for them.
+    public Reel.Scene? Reeled => Now is View.HighReplay or View.ShotReplay or View.LowReplay ? reel.Goal : Scene;
+    // The pictures around a moment.
+    public (Picture A, Picture B, float T) Read(double moment) => Reeled?.Read(moment) ?? tape.Read(moment);
     public bool Replaying => Now is View.HighReplay or View.ShotReplay or View.LowReplay or View.Best;
     // How fast the moment moves on.
     public float Rate { get; private set; } = 1;

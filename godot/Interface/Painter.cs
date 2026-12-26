@@ -8,6 +8,8 @@ internal sealed partial class Painter
 {
     // Title: names and headings. Figures: scores and clocks, whose digits are all equally wide. Semi and Plain: everything that is read.
     public static readonly Font Title = GD.Load<Font>("res://fonts/Title.ttf"), Figures = GD.Load<Font>("res://fonts/Figures.ttf"),
+        // The first page: names on tiles, and what is read beside them.
+        Name = GD.Load<Font>("res://fonts/Name.ttf"), Body = GD.Load<Font>("res://fonts/Body.ttf"),
         Semi = GD.Load<Font>("res://fonts/Semi.ttf"), Plain = GD.Load<Font>("res://fonts/Text.ttf"), Signs = GD.Load<Font>("res://fonts/Icons.ttf");
     private static readonly Texture2D stadium = GD.Load<Texture2D>("res://textures/backdrop.webp");
     private static readonly string[] Numbers = [.. Enumerable.Range(0, 200).Select(i => i.ToString())];
@@ -80,6 +82,52 @@ internal sealed partial class Painter
     {
         Box(x, y, w, h, new(Palette.Head, .96f));
         Text(text, x + 16, y + h / 2 + 8.5f, 25, Palette.Paper, 0, Title);
+    }
+
+    // A picture that fills a card with round corners, whatever the shape of either, light from its upper edge to its lower one as two colours say.
+    private readonly Vector2[] card = new Vector2[4 * (Steps + 1)], places = new Vector2[4 * (Steps + 1)];
+    private readonly Color[] shades = new Color[4 * (Steps + 1)];
+    private const int Steps = 6;
+    public void Card(Texture2D? picture, Rect2 to, float radius, Color above, Color below)
+    {
+        Round(to, radius);
+        var size = picture?.GetSize() ?? Vector2.One;
+        var part = to.Size / Mathf.Max(to.Size.X / size.X, to.Size.Y / size.Y);
+        for (int i = 0; i < card.Length; i++)
+        {
+            var share = (card[i] - to.Position) / to.Size;
+            places[i] = ((size - part) / 2 + part * share) / size;
+            shades[i] = above.Lerp(below, share.Y);
+        }
+        Board.DrawPolygon(card, shades, picture == null ? null : places, picture);
+    }
+
+    // A line around such a card.
+    public void Ring(Rect2 to, float radius, Color color, float width)
+    {
+        Round(to, radius);
+        for (int i = 0; i < card.Length; i++) Board.DrawLine(card[i], card[(i + 1) % card.Length], color, width, true);
+    }
+
+    private void Round(Rect2 to, float radius)
+    {
+        for (int i = 0; i < card.Length; i++)
+        {
+            int corner = i / (Steps + 1);
+            float angle = Mathf.Pi + (corner + i % (Steps + 1) / (float)Steps) * Mathf.Pi / 2;
+            var middle = new Vector2(corner is 1 or 2 ? to.End.X - radius : to.Position.X + radius, corner >= 2 ? to.End.Y - radius : to.Position.Y + radius);
+            card[i] = middle + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+        }
+    }
+
+    // From one colour on the left to another on the right.
+    private readonly Color[] sides = new Color[4];
+    public void Shade(float x, float y, float w, float h, Color left, Color right) => Shade(x, y, w, h, left, right, right, left);
+    public void Shade(float x, float y, float w, float h, Color a, Color b, Color c, Color d)
+    {
+        (corners[0], corners[1], corners[2], corners[3]) = (new(x, y), new(x + w, y), new(x + w, y + h), new(x, y + h));
+        (sides[0], sides[1], sides[2], sides[3]) = (a, b, c, d);
+        Board.DrawPolygon(corners, sides);
     }
 
     // Around what the cursor stands on where that has colours of its own.
@@ -192,6 +240,22 @@ internal sealed partial class Painter
         if (ink is Color color) Text(what, x + 5, y + 7, Said, color);
         else Over(what, x + 5, y + 7, Said, Palette.Paper);
         return x + 5 + Width(what, Said);
+    }
+
+    // The same on the first page: a key is an outline and nothing more. Key returns how wide it is, Hint where what it does ends.
+    public float Key(string part, float x, float y)
+    {
+        float w = Math.Max(28, Width(part, 16, Name) + 18);
+        Ring(new(x, y - 14, w, 28), part.Length == 1 && Prompts.Round(part) ? 14 : 7, Palette.Ash, 1.5f);
+        Text(part, x, y + 6, 16, Palette.Chalk, w, Name);
+        return w;
+    }
+
+    public float Hint(string button, string what, float x, float y)
+    {
+        x += Key(button, x, y) + 10;
+        Text(what, x, y + 6, 18, Palette.Ash, 0, Body);
+        return x + Width(what, 18, Body);
     }
 
     // One cap, or a sign between two of them. Returns how wide it is.

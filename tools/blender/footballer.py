@@ -14,7 +14,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import human, kit, rig
-from mesh import PLAIN, Part, beyond, border, compact, hem, nearest, normals, pick, ramp, refine, rims, smooth
+from mesh import PLAIN, Part, beyond, border, compact, cut, hem, nearest, normals, pick, ramp, refine, rims, smooth
 
 ROOT = Path(__file__).resolve().parents[2]
 SLOTS = ["Skin", "Hand", "Shirt", "Shorts", "Socks", "Boots"]
@@ -83,57 +83,19 @@ def stand(number):
     return raw, lift, v, p
 
 
-# Edges longer than this, in metres, are split so many times. A chord of 22 mm on a thigh is less than 1 mm off its round.
-FINE = dict(Shirt=(.022, 1), Socks=(.022, 2))
+def drapes(angles, count, seed):
+    """The soft folds in which wide cloth falls: so many of them around, no two alike, from -1 to 1."""
+    dice = np.random.default_rng(seed)
+    shift = dice.uniform(0, 2 * np.pi, 3)
+    return .55 * np.sin(count * angles + shift[0]) + .3 * np.sin((count - 2) * angles + shift[1]) + .15 * np.sin((2 * count - 1) * angles + shift[2])
 
 
-def fabric(obj, held, shrink):
-    """Polyester jersey for Blender's cloth simulation. The vertices in held do not move."""
-    m = obj.modifiers.new("Cloth", "CLOTH")
-    s, hit = m.settings, m.collision_settings
-    s.quality, s.mass, s.air_damping = 5, .18, 3
-    s.tension_stiffness = s.compression_stiffness = 12
-    s.shear_stiffness, s.bending_stiffness = 4, .06
-    s.tension_damping = s.compression_damping = 8
-    s.shrink_min = shrink
-    hit.distance_min, hit.collision_quality, hit.use_self_collision = .003, 2, False
-    group = obj.vertex_groups.new(name="Pin")
-    if len(held):
-        group.add([int(i) for i in held], 1, "REPLACE")
-        s.vertex_group_mass = "Pin"
-    return m
-
-
-def solid(obj):
-    """Something for cloth to lie on."""
-    obj.modifiers.new("Collision", "COLLISION")
-    c = obj.collision
-    c.thickness_outer, c.thickness_inner, c.cloth_friction = .003, .02, 12
-
-
-def hang(part, body, held, frames=45):
-    """Let a garment fall on the body until it rests. body: vertices and faces. held: a mask of the vertices that are sewn on."""
-    scene = bpy.context.scene
-    made = []
-    for v, faces in (body, (part.v, part.faces)):
-        mesh = bpy.data.meshes.new("Drape")
-        mesh.from_pydata(v.tolist(), [], faces)
-        made.append(bpy.data.objects.new("Drape", mesh))
-        scene.collection.objects.link(made[-1])
-    solid(made[0])
-    m = fabric(made[1], np.where(held)[0], -.02)
-    m.point_cache.frame_end = frames
-    for frame in range(1, frames + 1):
-        scene.frame_set(frame)
-    result = made[1].evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
-    out = np.empty(len(part.v) * 3, np.float32)
-    result.vertices.foreach_get("co", out)
-    part.v = out.reshape(-1, 3).astype(float)
-    for obj in made:
-        mesh = obj.data
-        bpy.data.objects.remove(obj)
-        bpy.data.meshes.remove(mesh)
-    scene.frame_set(0)
+def table(r, row, angle):
+    """What girth found, between its heights and angles."""
+    row, turn = np.clip(row, 0, len(r) - 1.001), (angle + np.pi) / (np.pi / 36)
+    i, k = row.astype(int), np.clip(turn.astype(int), 0, 71)
+    fr, fk = row - i, turn - k
+    return (r[i, k] * (1 - fk) + r[i, k + 1] * fk) * (1 - fr) + (r[i + 1, k] * (1 - fk) + r[i + 1, k + 1] * fk) * fr
 
 
 def girth(points, heights, middle, angles):
@@ -214,25 +176,45 @@ def build(number, fine=True):
     suit = "clothes/male_casualsuit06/male_casualsuit06.mhclo"
     top = lambda verts, o: [i for i, f in enumerate(o.face_uv) if o.uv[list(f)][:, 1].mean() > .58]
 
-    # Shorts end a hand above the knee.
-    hem_z = knee + .108
-    bareskin = v[np.arange(len(v))], everything
+    # Shorts end just above the kneecap.
+    hem_z = knee + .050
 
     def shorts(part):
-        z = part.v[:, 2]
         crotch = p["Hips"][2] - .085
-        # Level the cut edge and widen the legs into a straight cut. Then the cloth hangs as it likes.
-        part.v[:, 2] = np.where(z < hem_z + .035, hem_z + (z - hem_z) * .25, z)
-        low = np.array([x for loop in rims(part.faces) if part.v[loop][:, 2].mean() < crotch for x in loop])
-        part.v[low, 2] = hem_z
-        side = np.where(part.v[:, 0] < 0, 0, 1)
-        axis, foot = np.array([p["Thigh0"], p["Thigh1"]])[side], np.array([p["Leg0"], p["Leg1"]])[side]
-        t = ((part.v[:, 2] - axis[:, 2]) / (foot[:, 2] - axis[:, 2]))[:, None]
-        out = (part.v - axis - (foot - axis) * t) * (1, 1, 0)
-        r = np.linalg.norm(out, axis=1, keepdims=True)
-        part.v = part.v + out / np.maximum(r, 1e-6) * ramp(crotch + .03, hem_z + .03, part.v[:, 2])[:, None] * .038
-        part.v = smooth(part.v, part.faces, 3, ramp(crotch + .12, crotch - .05, part.v[:, 2]) * .8)
         part.v = part.v + normals(part.v, part.faces) * .008
+        cut(part, hem_z)
+        if fine:
+            refine(part, .022)
+        low = np.array([x for loop in rims(part.faces) if part.v[loop][:, 2].mean() < crotch for x in loop])
+        # Each leg is a straight cut that widens towards the hem and touches the thigh nowhere below the seat.
+        side = np.where(part.v[:, 0] < 0, 0, 1)
+        heights, angles = np.arange(crotch + .03, hem_z - .009, -.01), np.arange(73) * np.pi / 36 - np.pi
+        # The skin alone, without the shapes around it that only help to fit clothes, and with points along its edges as its rows lie far apart.
+        edges = np.unique([sorted((f[i - 1], f[i])) for f in everything for i in range(len(f))], axis=0)
+        along = lambda values: np.concatenate([values[edges[:, 0]] * (1 - t) + values[edges[:, 1]] * t for t in (0, .25, .5, .75, 1)])
+        for j in (0, 1):
+            top, foot = p[f"Thigh{j}"], p[f"Leg{j}"]
+            axis = lambda z: top[:2] + (foot - top)[:2] * ((z - top[2]) / (foot[2] - top[2]))[:, None]
+            thigh = along(v)[along(column(f"Thigh{j}", f"Quad{j}", f"Leg{j}")) > .5]
+            thigh = np.c_[thigh[:, :2] - axis(thigh[:, 2]), thigh[:, 2]]
+            close = girth(thigh, heights, 0, angles)
+            r, inward = close.copy(), np.sin(angles) * (1 if j == 0 else -1)
+            for k in range(len(r)):
+                r[k] += .008 + .008 * k / len(r)
+                if k:
+                    r[k] = np.maximum(r[k], r[k - 1] + .0003)
+            r = r + drapes(angles, 5, number * 2 + j) * .006 * np.linspace(0, 1, len(r))[:, None]
+            # The two legs do not run into each other: a gap opens between them from the seat down.
+            room = (np.abs(axis(heights)[:, 0]) - .004 - .16 * (heights[0] - heights))[:, None] / np.maximum(inward, 1e-3)
+            room = np.maximum(room, close + .003)
+            r = np.minimum(r, np.where(inward > .05, room, 9))
+            own = side == j
+            out = part.v[own, :2] - axis(part.v[own, 2])
+            angle = np.arctan2(out[:, 0], out[:, 1])
+            place = axis(part.v[own, 2]) + np.stack((np.sin(angle), np.cos(angle)), 1) * table(r, (heights[0] - part.v[own, 2]) / .01, angle)[:, None]
+            share = ramp(crotch + .020, crotch - .045, part.v[own, 2])[:, None]
+            part.v[own, :2] = part.v[own, :2] * (1 - share) + place * share
+        part.v = smooth(part.v, part.faces, 3, ramp(crotch + .12, crotch + .02, part.v[:, 2]) * ramp(crotch - .10, crotch - .03, part.v[:, 2]) * .8)
         part.v[low, 2] = hem_z
         n = normals(part.v, part.faces)
         part.sheet = [[kit.leg(x[0] * unit, (x[2] - hem_z) * unit + kit.HEM, n[list(f)][:, 1].mean() <= 0) for x in part.v[list(f)]] for f in part.faces]
@@ -241,25 +223,21 @@ def build(number, fine=True):
             a, b = rig.BONES.index(f"Leg{j}"), rig.BONES.index(f"Quad{j}")
             part.w[:, b] += part.w[:, a]
             part.w[:, a] = 0
-        if fine:
-            compact(part)
-            for _ in range(2):
-                refine(part, .027)
-            hang(part, bareskin, part.v[:, 2] > part.v[:, 2].max() - .04)
+        part.w = smooth(part.w, part.faces, 16, ramp(crotch - .06, crotch + .03, part.v[:, 2]))
         for loop in rims(part.faces):
             q = part.v[loop]
             if q[:, 2].mean() < crotch:
                 away = (q.mean(0) - q) * (1, 1, 0)
                 hem(part, loop, away / np.linalg.norm(away, axis=1, keepdims=True), np.array([0, 0, 1.]))
     below = asset("Shorts", suit, lambda verts, o: [i for i, f in enumerate(o.faces) if o.uv[list(o.face_uv[i])][:, 1].mean() < .58
-                                                    and verts[list(f)][:, 2].max() > hem_z - .01], shorts)
+                                                    and verts[list(f)][:, 2].max() > hem_z - .03], shorts)
     trunk = np.where((column(*[b for b in rig.BONES if b.startswith(("Arm", "Biceps", "Fore", "Twist", "Hand", "Finger", "Bend"))]) < .3) & np.isin(np.arange(len(v)), np.unique(np.concatenate(everything)))
                      & (v[:, 2] > knee) & (v[:, 2] < p["Neck"][2]))[0]
     under = np.concatenate((v[trunk], below.v)), np.concatenate((w[trunk], below.w))
     collar = []
-    asset("Shirt", suit, top, lambda part: collar.append(shirt(part, p, under, (v[own], outward[own]), unit, keeper)))
+    asset("Shirt", suit, top, lambda part: collar.append(shirt(part, p, under, (v[own], outward[own]), unit, keeper, number, fine)))
     # What the shirt covers is drawn in, or it comes through as soon as he leans forward.
-    below.v = below.v - normals(below.v, below.faces) * (.014 * ramp(p["Hips"][2] - .130, p["Hips"][2] - .085, below.v[:, 2]))[:, None]
+    below.v = below.v - normals(below.v, below.faces) * (.020 * ramp(p["Hips"][2] - .175, p["Hips"][2] - .115, below.v[:, 2]))[:, None]
     # Socks follow the lower leg, with a guard under the front and a turned band below the knee.
     low = [body[i] for i in np.where((centre[:, 2] < knee - .045) & (centre[:, 2] > p["Foot1"][2] - .025) & (hand < .2) & (np.abs(centre[:, 0]) < .4)
                                      & (centre[:, 1] < p["Foot1"][1] + .11))[0]]
@@ -280,7 +258,7 @@ def build(number, fine=True):
     rim = rim[sock[rim, 2] > knee - .16]
     sock[rim, 2] = top_z
     height[rim] = 1
-    sock = smooth(sock, faces, 2, np.where(np.isin(np.arange(len(sock)), rim), 0, .8)) + n * (.007 * guard + .003 * band)[:, None]
+    sock = smooth(sock, faces, 2, np.where(np.isin(np.arange(len(sock)), rim), 0, .8)) + n * (.007 * guard + .005 * band)[:, None]
     uv = []
     for f in faces:
         q = sock[list(f)]
@@ -291,14 +269,28 @@ def build(number, fine=True):
         angle = np.where(angle - angle[0] > np.pi, angle - 2 * np.pi, np.where(angle - angle[0] < -np.pi, angle + 2 * np.pi, angle))
         uv.append([(.5 + a / (2 * np.pi), h) for a, h in zip(angle, height[list(f)])])
     socks = compact(Part("Socks", sock, faces, uv, list(uv), w.copy()))
-    # They hold on to the shin alone, so that no corner of the rim goes with a bending thigh.
+    # They hold on to the shin alone, so that no corner of the rim goes with a bending thigh, and so does the skin under them, or it would come through.
     for j in (0, 1):
         shin, *above = [rig.BONES.index(f"{n}{j}") for n in ("Leg", "Quad", "Thigh")]
         socks.w[:, shin] += socks.w[:, above].sum(1)
         socks.w[:, above] = 0
+        for q in parts:
+            if q.slot == "Skin":
+                share = ramp(top_z + .035, top_z + .005, q.v[:, 2])
+                q.w[:, shin] += q.w[:, above].sum(1) * share
+                q.w[:, above] *= (1 - share)[:, None]
+    if fine:
+        for _ in range(2):
+            refine(socks, .022)
     for loop in rims(socks.faces):
         q = socks.v[loop]
         if q[:, 2].mean() > knee - .16:
+            # The elastic pulls the edge into an even, level ring.
+            for _ in range(12):
+                q = (np.roll(q, 1, 0) + 2 * q + np.roll(q, -1, 0)) / 4
+            q[:, 2] = top_z
+            socks.v[:, 2] = np.minimum(socks.v[:, 2], top_z - .003)
+            socks.v[loop] = q
             away = (q.mean(0) - q) * (1, 1, 0)
             hem(socks, loop, away / np.linalg.norm(away, axis=1, keepdims=True) * 1.2, np.array([0, 0, -1.]))
     parts.append(socks)
@@ -311,11 +303,6 @@ def build(number, fine=True):
         studs(part, p, floor)
     asset("Boots", "clothes/shoes05/shoes05.mhclo", lambda verts, o: [i for i, f in enumerate(o.face_uv) if not (np.array([o.uv[k] for k in f]).mean(0)[0] > .77
                                                                      and np.array([o.uv[k] for k in f]).mean(0)[1] < .16)], boots)
-    if fine:
-        for q in parts:
-            longest, rounds = FINE.get(q.slot, (0, 0))
-            for _ in range(rounds):
-                refine(q, longest)
     floor = min(q.v[:, 2].min() for q in parts)
     down = np.array([0, 0, floor])
     for q in parts:
@@ -365,7 +352,7 @@ def neckline(part, loop, p, skin, under):
     return v
 
 
-def shirt(part, p, under, skin, unit, keeper):
+def shirt(part, p, under, skin, unit, keeper, seed, fine):
     """Turns the jumper into a football shirt: it hangs straight from the chest and over the shorts, with a collar and turned hems. Returns
     the edge of the collar and the way it stands up."""
     v, n = part.v, normals(part.v, part.faces)
@@ -386,13 +373,13 @@ def shirt(part, p, under, skin, unit, keeper):
         along = (v - a) @ way
         out = v - a - along[:, None] * way
         t = ramp(.35, 1, along / along[arms[j]].max()) * arms[j]
-        v = v + t[:, None] * (way * .046 + out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-6) * (.003 if keeper else .013))
-    # Over the shoulders the cloth lies close: 7 mm off the skin and no more, 14 mm where the sleeve ends.
+        v = v + t[:, None] * (way * .058 + out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-6) * (.003 if keeper else .020))
+    # Over the shoulders the cloth lies close: 7 mm off the skin and no more, two centimetres where the sleeve ends.
     top, room = ramp(p["Arm0"][2] - .12, p["Arm0"][2] - .05, v[:, 2]), np.full(len(v), .007)
     for j in (0, 1):
         a, b = p[f"Arm{j}"], p[f"Fore{j}"]
         down = ((v - a) @ (b - a)) / ((b - a) @ (b - a))
-        top, room = np.where(arms[j], 1, top), np.where(arms[j], .007 + .007 * ramp(.2, .7, down), room)
+        top, room = np.where(arms[j], 1, top), np.where(arms[j], .007 + (.007 if keeper else .013) * ramp(.2, .7, down), room)
     for _ in range(2):
         for i in np.where(top > 0)[0]:
             d = ((skin[0] - v[i]) ** 2).sum(1)
@@ -412,13 +399,11 @@ def shirt(part, p, under, skin, unit, keeper):
             r[k] = np.maximum(r[k], r[k - 1] - .0004)
     for _ in range(3):
         r[1:-1] = (r[:-2] + 2 * r[1:-1] + r[2:]) / 4
+    r = r + drapes(angles, 8, seed) * .007 * ramp(.25, 1, np.arange(len(r)) / len(r))[:, None]
     body = ~(arms[0] | arms[1])
     z = np.where(v[:, 2] < start, start - (start - v[:, 2]) * (start - bottom) / (start - edge), v[:, 2])
     angle = np.arctan2(v[:, 0], v[:, 1] - middle)
-    row, turn = np.clip((heights[0] - z) / .01, 0, len(r) - 1.001), (angle + np.pi) / (np.pi / 36)
-    i, k = row.astype(int), np.clip(turn.astype(int), 0, 71)
-    fr, fk = row - i, turn - k
-    reach = (r[i, k] * (1 - fk) + r[i, k + 1] * fk) * (1 - fr) + (r[i + 1, k] * (1 - fk) + r[i + 1, k + 1] * fk) * fr
+    reach = table(r, (heights[0] - z) / .01, angle)
     hang = np.stack((np.sin(angle) * reach, middle + np.cos(angle) * reach, z), 1)
     share = (ramp(start, start - .10, z) * body)[:, None]
     v = np.where(share > 0, v * (1 - share) + hang * share, v)
@@ -433,7 +418,13 @@ def shirt(part, p, under, skin, unit, keeper):
     share = (ramp(p["Hips"][2] + .16, p["Hips"][2] + .02, v[:, 2]) * body)[:, None]
     tail = np.where(share[:, 0] > 0)[0]
     part.w[tail] = part.w[tail] * (1 - share[tail]) + nearest(v[tail], *under) * share[tail]
-    part.w = smooth(part.w, part.faces, 6, share[:, 0])
+    # One thigh ahead of the other does not tear the hem into two halves.
+    part.w = smooth(part.w, part.faces, 24, share[:, 0])
+    # Thigh and Quad differ only in how they twist. As one bone they leave no more than four that pull at the tail, which is what the game can hold.
+    for j in (0, 1):
+        thigh, quad = (rig.BONES.index(f"{n}{j}") for n in ("Thigh", "Quad"))
+        part.w[:, thigh] += part.w[:, quad]
+        part.w[:, quad] = 0
     neck = next(loop for loop in rims(part.faces) if v[loop][:, 2].mean() > p["Neck"][2] - .08 and abs(v[loop][:, 0].mean()) < .05)
     v = part.v = neckline(part, neck, p, skin, under)
     part.sheet = []
@@ -443,10 +434,14 @@ def shirt(part, p, under, skin, unit, keeper):
             part.sheet.append([kit.torso(x[0] * unit, float(beyond(kit.FLOOR - .014, x[2] * unit, .013)), piece == 1) for x in q])
         else:
             part.sheet.append(around(q, p, piece - 2))
+    # Finer first and hems after: the round surface that refine lays its points on knows no turned edge.
+    if fine:
+        compact(part)
+        refine(part, .022)
     for loop in rims(part.faces):
-        q = v[loop]
+        q = part.v[loop]
         centre = q.mean(0)
-        if loop[0] in neck:
+        if centre[2] > p["Neck"][2] - .08 and abs(centre[0]) < .05:
             # It stands up along the neck.
             out = facing(q, skin)
             up = p["Head"] - p["Neck"]
@@ -700,8 +695,8 @@ def assemble(parts, p, slots, bones=rig.BONES, expressions=()):
     offset = 0
     for q in parts:
         w = q.w.copy()
-        small = np.sort(w, axis=1)[:, -4][:, None]
-        w[w < np.maximum(small, .004)] = 0
+        # Four bones at most hold a point. What the fifth has is taken from all: simply dropping it tears the cloth where the fourth and the fifth change places.
+        w = np.maximum(w - np.maximum(np.sort(w, axis=1)[:, -5][:, None], .004) * (w > 0), 0) if w.shape[1] > 4 else w
         w /= w.sum(1, keepdims=True)
         for i, b in zip(*np.nonzero(w)):
             groups[rig.BONES[b]].add([int(i) + offset], float(w[i, b]), "REPLACE")

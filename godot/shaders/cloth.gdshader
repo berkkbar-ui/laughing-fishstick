@@ -46,6 +46,9 @@ vec4 decal(vec2 at, vec2 where, vec2 centre, vec2 size, vec2 from, vec2 to) {
 	return texture(letters, where + mix(from, to, vec2(q.x, 1. - q.y)) * vec2(1. / 6., .25));
 }
 
+// How far a shirt and a pair of shorts reach from the spine at a height, in metres, as footballer.py cuts them.
+float side(float z) { return part == 0 ? .168 + .046 * smoothstep(1.15, .84, z) : .195 + .15 * (.96 - z); }
+
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * .1031);
 	q += dot(q, q.yzx + 33.33);
@@ -110,7 +113,7 @@ void fragment() {
 				c = mix(mix(c, vec3(.92, .80, .06), band), vec3(.02), edge);
 			}
 		} else if (lettered && back) {
-			vec4 name = decal(vec2(x, z), cell, vec2(0., 1.415), vec2(.30, .066), vec2(0.), vec2(1., .22));
+			vec4 name = decal(vec2(x, z), cell, vec2(0., 1.418), vec2(.34, .075), vec2(0.), vec2(1., .22));
 			vec4 number = decal(vec2(x, z), cell, vec2(0., 1.235), vec2(.300, .285), vec2(.05, .24), vec2(.95, 1.));
 			c = letter(letter(c, name, print), number, print);
 			ink = max(ink, max(name.a, number.a));
@@ -121,9 +124,10 @@ void fragment() {
 		}
 	} else if (part == 1) {
 		z = v * SPAN + SHORTS;
-		// A panel down each outer seam and a band above the hem.
-		c = mix(c, trim, smoothstep(.186, .189, abs(x)));
-		c = mix(c, trim, smoothstep(.166, .168, abs(x)) * (1. - smoothstep(.172, .174, abs(x))));
+		// A panel down each outer seam and a line beside it.
+		float in_ = side(z) - abs(x);
+		c = mix(c, trim, 1. - smoothstep(.013, .015, in_));
+		c = mix(c, trim, smoothstep(.0205, .0215, in_) * (1. - smoothstep(.0245, .0255, in_)));
 		if (lettered && !back) {
 			vec4 number = decal(vec2(x, z), cell, vec2(.105, .735), vec2(.095, .090), vec2(.05, .24), vec2(.95, 1.));
 			c = mix(c, print, number.r * number.a);
@@ -132,8 +136,8 @@ void fragment() {
 			ink = max(number.a, crest.a);
 		}
 		// Two rows of stitches hold the hem, one runs beside the panel.
-		float row = min(min(abs(z - HEM - .017), abs(z - HEM - .021)), abs(abs(x) - .1835));
-		gather = (1. - smoothstep(.0004, .0011, row)) * step(.3, fract((row == abs(abs(x) - .1835) ? z : x) / .0042)) * 1.6;
+		float row = min(min(abs(z - HEM - .017), abs(z - HEM - .021)), abs(in_ - .0175));
+		gather = (1. - smoothstep(.0004, .0011, row)) * step(.3, fract((row == abs(in_ - .0175) ? z : x) / .0042)) * 1.6;
 	} else if (!suited) {
 		// A turned band in the second colour with two rings.
 		c = mix(c, trim, step(.862, v));
@@ -147,7 +151,7 @@ void fragment() {
 		slope = slack * vec2(noise(at + step_.xy) - here, (noise(at + step_.yx) - here) * 2.) / .0013;
 	} else if (part == 2) {
 		vec2 at = vec2(UV2.x, v), step_ = vec2(.0009, .0009) / SOCK;
-		float close = 1. - clamp(fwidth(UV2.x) * SOCK.x / .0034 * 1.6, 0., 1.), here = knit(at, close);
+		float close = 1. - clamp(fwidth(UV2.x) * SOCK.x / .0034 * 2.6, 0., 1.), here = knit(at, close);
 		slope = (vec2(knit(at + vec2(step_.x, 0.), close), knit(at + vec2(0., step_.y), close)) - here) / .0009;
 		// Little light reaches the grooves.
 		gather = clamp(1. - here / .0035, 0., 1.) * .8;
@@ -158,7 +162,7 @@ void fragment() {
 	vec2 k = UV2 * SPAN / .0024;
 	k.x += .5 * mod(floor(k.y), 2.);
 	float near = 1. - clamp(length(fwidth(k)) * .75, 0., 1.), hole = 1. - smoothstep(.16, .36, length(fract(k) - .5));
-	bool vent = part == 0 && v > SHOULDER && abs(x) > .165 && z < 1.32;
+	bool vent = part == 0 && v > SHOULDER && abs(x) > side(z) - .017 && z < 1.335;
 	if (part != 2) shade *= 1. - near * hole * (ink > .5 ? .05 : vent ? .55 : .26);
 	c *= shade;
 
@@ -174,7 +178,7 @@ void fragment() {
 	ROUGHNESS = mix(mix(part == 1 ? .62 : part == 2 ? .92 : .70, .55, ink), .55, wet);
 	SPECULAR = part == 2 ? .12 : .34;
 	NORMAL_MAP = part == 2 ? normalize(vec3(-slope, 1.)) * .5 + .5 : vec3(f.rg, 1.);
-	NORMAL_MAP_DEPTH = part == 2 ? 1. : 1.75;
+	NORMAL_MAP_DEPTH = part == 2 ? 1. : 1.25;
 	AO = part == 2 ? 1. : f.b;
 	AO_LIGHT_AFFECT = .45;
 	if (!FRONT_FACING) ALBEDO *= .30;

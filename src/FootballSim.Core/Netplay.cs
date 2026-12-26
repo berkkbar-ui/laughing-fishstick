@@ -96,6 +96,10 @@ namespace FootballSim
         float lead, theirLead, trip;
         // A press made in a tick that did not pass. It counts in the next one.
         Command missed;
+        // What the bench has called and has not been sent yet, in its order. A call may say what it means by Power, as a kick does: then the two take turns.
+        readonly Queue<(Call Call, float Power)> calls = new(16);
+        // The tick in which the latest of them is obeyed.
+        int called;
 
         // The host gives the setup, and the guest waits for it.
         public Netplay(IChannel channel, MatchSetup? host = null)
@@ -121,6 +125,8 @@ namespace FootballSim
         // After the last whistle: the other side is back in the room and wants to play again.
         public bool Invited { get; private set; }
         public int Ahead => now - settled;
+        // Whether the World has obeyed everything that this side's bench has called.
+        public bool Obeyed => calls.Count == 0 && now >= called;
         // Whether the match stands still because nothing has been heard from the other side for too long.
         public bool Waiting => Link == Link.Playing && Ahead >= Horizon;
         // Seconds since the last word from the other side, and seconds for a command to get there and be confirmed.
@@ -156,25 +162,44 @@ namespace FootballSim
                 // The computer takes over for whoever has gone. What was only presumed of him now counts.
                 while (settled < now) Play(truth!, mine[++settled % Ring], guessed[settled % Ring]);
                 settled = ++now;
-                Play(truth!, Wire.Pack(local), null);
-                Play(World, Wire.Pack(local), null);
+                Store(mine, now + Delay, Wire.Pack(Take(Gather(local))));
+                Play(truth!, mine[now % Ring], null);
+                Play(World, mine[now % Ring], null);
                 return true;
             }
             Settle();
-            var command = local;
-            if (command.Action == Act.None && missed.Action != Act.None) (command.Action, command.Power, command.Style) = (missed.Action, missed.Power, missed.Style);
-            if (command.Trick == Trick.None && missed.Trick != Trick.None) (command.Trick, command.Look) = (missed.Trick, missed.Look);
-            if (command.Call == Call.None && missed.Call != Call.None) (command.Call, command.Power) = (missed.Call, missed.Call >= Call.Form ? missed.Power : command.Power);
-            command.Skip |= missed.Skip;
+            var command = Gather(local);
             if (Ahead >= Horizon || Early()) { missed = command; Tell(); return false; }
-            missed = default;
             now++;
-            Store(mine, now + Delay, Wire.Pack(command));
+            Store(mine, now + Delay, Wire.Pack(Take(command)));
             ulong guess = heard >= now ? theirs[now % Ring] : Wire.Held(theirs[heard % Ring]);
             guessed[now % Ring] = guess;
             Play(World, mine[now % Ring], guess);
             if (now % 2 == 0) Tell();
             return true;
+        }
+
+        // What is pressed now, together with what was pressed in ticks that did not pass. Calls wait in a queue of their own.
+        Command Gather(Command command)
+        {
+            if (command.Call != Call.None) calls.Enqueue((command.Call, command.Power));
+            command.Call = Call.None;
+            if (command.Action == Act.None && missed.Action != Act.None) (command.Action, command.Power, command.Style) = (missed.Action, missed.Power, missed.Style);
+            if (command.Trick == Trick.None && missed.Trick != Trick.None) (command.Trick, command.Look) = (missed.Trick, missed.Look);
+            command.Skip |= missed.Skip;
+            return command;
+        }
+
+        // The tick passes: the next call goes with it, unless a kick needs the Power that says what the call means.
+        Command Take(Command command)
+        {
+            missed = default;
+            if (!calls.TryPeek(out var next) || next.Call >= Call.Form && command.Action != Act.None) return command;
+            calls.Dequeue();
+            command.Call = next.Call;
+            if (next.Call >= Call.Form) command.Power = next.Power;
+            called = now + Delay;
+            return command;
         }
 
         // Tell the other side at once instead of leaving it to wait in vain.

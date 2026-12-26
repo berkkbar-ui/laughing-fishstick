@@ -115,8 +115,8 @@ internal sealed partial class Athlete
                     // One hand is tucked in under the other arm, whose hand lies on the upper arm. Solved so that no limb is inside another one or the chest,
                     // whatever the build: the check of the arms in Checks measures it.
                     bool below = j == free1;
-                    var (wrist, elbow, fingers) = below ? (new Vector3(-side * .015f, -.223f, -.184f), new Vector3(-side * .24f, -1, -.76f), new Vector3(-side * .92f, -.14f, .37f))
-                        : (new Vector3(-side * .087f, -.141f, -.203f), new Vector3(-side * .58f, -.95f, -1), new Vector3(-side * .98f, .05f, .18f));
+                    var (wrist, elbow, fingers) = below ? (new Vector3(-side * .024f, -.225f, -.179f), new Vector3(side * .41f, -1, -.765f), new Vector3(-side * .986f, -.164f, .027f))
+                        : (new Vector3(-side * .083f, -.146f, -.191f), new Vector3(side * .487f, -1, -.798f), new Vector3(-side * .964f, .265f, -.04f));
                     var upright = rig.G[Bone.Chest];
                     rig.LayHand(j, chest + upright * wrist * ((rig.Upper + rig.Lower) / .519f), upright * elbow, upright * fingers, upright * Vector3.Back, w);
                     break;

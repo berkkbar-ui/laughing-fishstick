@@ -60,7 +60,7 @@ namespace FootballSim
             if (p.Id == sides[p.Team].Cover) return true;
             if (mark >= 0 && Bursting(Players[mark]) && Dist(Players[mark].P, Ball.P) < 35) return true;
             // Near his own goal a good marker does not leave his man a yard, a poor one notices late that he has.
-            if (mark >= 0 && Players[mark].P.X * dir < -20 && Dist(p.P, p.Target) > 1.9f - 1.3f * p.Is(Stat.Marking)) return true;
+            if (mark >= 0 && Players[mark].P.X * dir < -20 && Dist(p.P, p.Target) > 1.9f - 1.6f * p.Is(Stat.Marking)) return true;
             return (p.P.X - Ball.P.X) * dir > 3 && Dist(p.P, p.Target) > 6 && Last >= 0 && Len(Players[Last].Velocity) > 4;
         }
 
@@ -340,10 +340,10 @@ namespace FootballSim
             var mark = Players[marked];
             // Goal-side and a step off: tight near goal or on a runner, zonal in midfield.
             float own = mark.P.X * dir;
-            float gap = (own < -30 ? 1.4f : own < -15 ? 2.1f : hunting ? 2.2f : 3.4f) * (1 - .5f * p.Is(Stat.Marking)) * (Plays(p, Role.StepsOut) ? .65f : 1);
-            V goalSide = mark.P + mark.Velocity * (.25f + .15f * p.Is(Stat.Marking)) + Unit(goal - mark.P) * gap + Unit(b - mark.P) * .6f;
+            float gap = (own < -30 ? 1.4f : own < -15 ? 2.1f : hunting ? 2.2f : 3.4f) * (1 - .7f * p.Is(Stat.Marking)) * (Plays(p, Role.StepsOut) ? .65f : 1);
+            V goalSide = mark.P + mark.Velocity * (.25f + .25f * p.Is(Stat.Marking)) + Unit(goal - mark.P) * gap + Unit(b - mark.P) * .6f;
             float w = Bursting(mark) ? .84f : own < -30 ? .8f : own < -10 ? .7f : .4f;
-            w += .24f * p.Is(Stat.Marking) - .35f * p.Strange + (Plays(p, Role.StepsOut) ? .15f : 0);
+            w += .4f * p.Is(Stat.Marking) - .35f * p.Strange + (Plays(p, Role.StepsOut) ? .15f : 0);
             if (Dist(mark.P, b) > 30) w *= .4f;
             return Lerp(zone, goalSide, Math.Clamp(w + .04f * (Grade(team) - 2), 0, .9f));
         }

@@ -2,12 +2,13 @@
 
 What real life measures, what FIFA 18 shows and what our game does, read on 26 December 2026. Only official documents, papers, league statistics, EA's own pages
 and known publications count here. It replaces `fifa18.md`, half of whose sources were fan sites and patch lists that nobody could check. No footage could be
-watched and no picture of FIFA 18 could be opened, so everything about how that game looks comes from its makers' and reviewers' words.
+watched. What is said about the looks of FIFA 18's menus and match display comes from pictures in published reviews, which were looked at and are not in this
+repository, everything else from its makers' and reviewers' words.
 
 ## The gaps, by what a player notices first
 | # | | Real life | FIFA 18 | Ours before | Ours now | Still open |
 |---|---|---|---|---|---|---|
-| 1 | Faces | Measured heads, below | Star players from scans, the others made by hand | Twelve men from the mean of scanned heads, which is the mean of men and women and looked like a boy | Twelve variations of a 3D scan of one grown man, with his skin, his pores and his brows, drawn towards the measured distances of young men | One skin for all twelve, fewer faces than FIFA |
+| 1 | Faces | Measured heads, below | Star players from scans, the others made by hand | Twelve variations of the scan of one man, with one skin for all | 28 different men with a skin and hair of their own, on necks and shoulders at measured heights | Fewer faces than FIFA, and nobody known |
 | 2 | Match camera | Exactly on the halfway line, 12 to 15° above the centre spot, it only turns [1] | Broadcast cameras | 18.7° high, slid along the pitch with the play | It travels along the pitch with the play and keeps the ball and the nearest players in sight, because the owner found the fixed one bad at following. "Television" in the settings is still the fixed one | |
 | 3 | Light in the shade | A lit pitch throws light back up | Cinematic grading, true positions of the sun [2] | A fixed colour, at night a third of what a lit pitch returns | Worked out from what falls on the grass | No light that bounces between the stands |
 | 4 | Movement | Push-off 7.4 to 7.8 N/kg | A pose from motion capture chosen for every frame [3] | Captured gaits, blended, with key poses on top | Livelier captured walks and runs, four ways of carrying oneself, gestures, six celebrations | The largest gap left: FIFA's data base is far larger |
@@ -34,13 +35,22 @@ Distances in millimetres, mean and standard deviation. The first column decides,
 - **What makes a face 23 and not 15 or 40** [8]: from the teens to the twenties a man's nose grows by 3 mm and his face by 2 mm, his chin and brow stand out furthest between 20
   and 40, his lips lose a millimetre and a half, and the opening of his eyes shrinks from 10.4 to 9.8 mm. After 40 the nose widens, the lips thin out and the jaw line breaks up.
   The definitive male shape is there after puberty [11].
-- **For us:** every head starts from "Infinite, 3D Head Scan" by Lee Perry-Smith (CC BY 3.0), a man of about thirty, on which the polygons of the statistical model are laid
-  (`tools/blender/grown.py`), median distance .3 mm. Each man then gets eleven distances from these spreads, no further than one deviation from the mean, and the rest of his head is
-  the most probable one in the statistics of the scans (`tools/blender/heads.py`). His cheeks are made leaner by eye.
+- **For us:** the heads are 28 men of Microsoft's Rocketbox library (MIT), which its makers modelled as different people. Earlier heads were computed from the table above: from the
+  mean of scans, then from one man's scan pulled to these distances. Each number was right and the men still looked like relatives, so the table only checks now.
+
+## Neck and shoulders
+Heights above the ground in centimetres, for men of the US army with a mean height of 175.6 [22], brought to the 181.8 of our first body.
+
+| | Measured | For 181.8 | Ours |
+|---|---|---|---|
+| Chin | 152.4 | 157.8 | 157 to 158 |
+| Seventh vertebra of the neck | 151.9 | 157.2 | covered by the collar |
+| Top of the shoulder | 144.3 | 149.4 | 150.2 |
+| Upper end of the breastbone | 143 | 148.0 | covered by the collar |
 
 ## Skin
 Light passes the epidermis, whose melanin absorbs it (1.3 to 6 % of its volume in light skin, 18 to 43 % in dark), is scattered in the dermis, whose blood absorbs green and blue
-(0.2 to 7 %), and comes back [12] [13] [14]. `tools/blender/optics.py` works that out for 31 wavelengths. It gives .30 and .05 at 550 nm for light and dark skin.
+(0.2 to 7 %), and comes back [12] [13] [14]. That gives .30 and .05 at 550 nm for light and dark skin. The painted skins of the heads run from about .08 to .34 in green.
 
 ## Ball and play
 | | Real life | Ours |
@@ -70,7 +80,7 @@ on a ball from an official source: the known archives are blocked from here.
 7. Menéndez López-Mateos et al., BMC Oral Health 2019, [PMC6714104](https://pmc.ncbi.nlm.nih.gov/articles/PMC6714104)
 8. Sci. Rep. 12 (2022) 21821, [PMC9759541](https://pmc.ncbi.nlm.nih.gov/articles/PMC9759541)
 9. Iranian students, [PMC5878156](https://pmc.ncbi.nlm.nih.gov/articles/PMC5878156). Some of its values contradict each other, so it only serves as a check
-10. University of Southern California, [ICT-FaceKit](https://github.com/USC-ICT/ICT-FaceKit), measured by `heads.measure`
+10. University of Southern California, [ICT-FaceKit](https://github.com/USC-ICT/ICT-FaceKit), measured on the mean head
 11. 1555 people of 3 to 25 years, [PMC4841054](https://pmc.ncbi.nlm.nih.gov/articles/PMC4841054)
 12. S. L. Jacques, [Skin Optics](https://omlc.org/news/jan98/skinoptics.html), Oregon Medical Laser Center
 13. S. Prahl, [Haemoglobin](https://omlc.org/spectra/hemoglobin/summary.html), Oregon Medical Laser Center
@@ -82,3 +92,4 @@ on a ball from an official source: the known archives are blocked from here.
 19. FIFA, [cameras for the video referee](https://ipt.fifa.com/innovation/world-cup-2022/video-assistant-referee-var)
 20. SVG Europe, [Laurent Lachand on directing the final](https://www.sportsvideo.org/2022/12/15/live-from-fifa-world-cup-in-conversation-with-world-cup-final-director-laurent-lachand/)
 21. UEFA, [Stadium Lighting Guide 2023, colour temperature](https://documents.uefa.com/r/UEFA-Stadium-Lighting-Guide-2023-2023/Colour-temperature-Online)
+22. Gordon et al., 2012 Anthropometric Survey of U.S. Army Personnel, NATICK/TR-15/007, 2014: men

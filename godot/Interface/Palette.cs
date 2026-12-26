@@ -13,6 +13,8 @@ internal static class Palette
         // Bars, the page that is open, and what is bad on dark or behind a notice.
         Blue = new("35a3d1"), Magenta = new("e5156b"), Amber = new("ffa24d"),
         Yellow = new("f5cb2e"), Red = new("d3222f"), Turf = new("2a5140"), Mown = new("2f5a46");
+    // The first page: coal, chalk for what is read and ash for what stands beside it, and the orange of the ball for what is chosen.
+    public static readonly Color Coal = new("0b0d11"), Chalk = new("f3f4f6"), Ash = new("a2a8b3"), Ember = new("ff6b2c");
     // The rings and arrows of the first and the second player.
     public static readonly Color[] Markers = [new("ffe45c"), new("9fdcff")];
 

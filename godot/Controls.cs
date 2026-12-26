@@ -153,7 +153,7 @@ internal sealed class Controls(bool away)
         // While the ball is out of play, sprint and pass bring on the substitute that the picture offers.
         if (match.Halted && Held(Button.Sprint) && Pressed(Button.Pass) && match.Fresher(team) is (>= 0 and var tired, var bench))
         {
-            var change = Match.Bring(bench, match.Players[tired].Spot);
+            var change = Match.Bring(bench, match.Players[tired]);
             (order.Call, order.Power) = (change.Call, change.Power);
             return order;
         }

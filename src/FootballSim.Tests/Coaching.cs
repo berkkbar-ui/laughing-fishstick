@@ -161,9 +161,9 @@ public class Coaching(ITestOutputHelper log)
     {
         var m = Real();
         var (one, other) = (m.InPlace(0, 2), m.InPlace(0, 10));
-        m.Step(Match.Trade(2, 10));
+        m.Step(Match.Trade(one, other));
         Assert.Equal((10, 2), (one.Spot, other.Spot));
-        m.Step(Match.Trade(0, 10));
+        m.Step(Match.Trade(m.Players[0], m.InPlace(0, 10)));
         Assert.Equal(0, m.Players[0].Spot);
     }
 
@@ -175,10 +175,10 @@ public class Coaching(ITestOutputHelper log)
         var roles = Roles.Of(Positions.Line(man.Place)).ToArray();
         for (int i = 0; i < roles.Length; i++)
         {
-            m.Step(Match.Assign(2, i));
+            m.Step(Match.Assign(man, i));
             Assert.Equal((roles[i], 2), (man.Role, man.Spot));
         }
-        m.Step(Match.Assign(2, 9));
+        m.Step(Match.Assign(man, 9));
         Assert.Equal(roles[^1], man.Role);
     }
 
@@ -191,7 +191,7 @@ public class Coaching(ITestOutputHelper log)
         var man = m.InPlace(0, 9);
         int off = man.Who.Number, on = m.Lineup(0).Bench[6].Number;
         man.Bookings = 1;
-        m.Step(Match.Bring(6, 9));
+        m.Step(Match.Bring(6, man));
         Assert.Equal((1, 0, off), (m.Waiting(0).Length, m.ChangesMade(0), (int)man.Who.Number));
         for (int i = 0; m.ChangesMade(0) == 0 && i < 120 * 400; i++) m.Step(new Command());
         man = m.Players[man.Id];
@@ -199,7 +199,7 @@ public class Coaching(ITestOutputHelper log)
         Assert.Contains(told, e => e.Kind == Moment.Change && e.Player == man.Id);
         // The bench now holds him who went off only by name: he may not return, nor may the same man come on twice.
         Assert.False(m.Available(0, 6));
-        m.Step(Match.Bring(6, 8));
+        m.Step(Match.Bring(6, m.InPlace(0, 8)));
         Assert.Equal(0, m.Waiting(0).Length);
     }
 
@@ -208,12 +208,12 @@ public class Coaching(ITestOutputHelper log)
     {
         var m = Real();
         // The reserve goalkeeper does not play in the field.
-        m.Step(Match.Bring(0, 5));
+        m.Step(Match.Bring(0, m.InPlace(0, 5)));
         Assert.Equal(0, m.Waiting(0).Length);
-        for (int i = 1; i <= 6; i++) m.Step(Match.Bring(i, i));
+        for (int i = 1; i <= 6; i++) m.Step(Match.Bring(i, m.InPlace(0, i)));
         Assert.Equal(Match.MostChanges, m.Waiting(0).Length);
         // Asked for again, a change is called off.
-        m.Step(Match.Bring(1, 1));
+        m.Step(Match.Bring(1, m.InPlace(0, 1)));
         Assert.Equal(Match.MostChanges - 1, m.Waiting(0).Length);
     }
 

@@ -25,6 +25,8 @@ internal abstract class Screen(Menu menu)
     public virtual int First => 0;
     // How dark the picture behind the page is. 1: it cannot be seen, and the stadium at night takes its place.
     public virtual float Cover => 1;
+    // Whether the page draws the top and the bottom of the screen itself.
+    public virtual bool Whole => false;
     // What other buttons do on this page, for the line at the bottom.
     public virtual IEnumerable<(string Button, string What)> More => [];
     public virtual void Behind() { }

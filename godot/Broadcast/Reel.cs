@@ -10,8 +10,9 @@ internal sealed class Reel
     public const int Before = 330, After = 160, Most = 6;
     private const int Kept = 210;
 
-    // What: the incident. Minute: when it was, as text. Side: the end of the pitch where it happened. Frames: the pictures from Start on.
-    public sealed record Scene(Incident What, string Minute, int Period, int Side, float Worth, int Start, Picture[] Frames)
+    // What: the incident. Men: the shirt numbers of the 22 who were there, as others may have come on by the time it is shown. Minute: when it was, as text.
+    // Side: the end of the pitch where it happened. Frames: the pictures from Start on.
+    public sealed record Scene(Incident What, int[] Men, string Minute, int Period, int Side, float Worth, int Start, Picture[] Frames)
     {
         public (Picture A, Picture B, float T) Read(double moment)
         {
@@ -23,7 +24,7 @@ internal sealed class Reel
 
     private readonly List<Scene> scenes = [];
     // Moments whose end is still to be recorded, by the tick of the tape at which they happened.
-    private readonly List<(int At, Incident What, string Minute, int Period, int Side, float Worth)> coming = [];
+    private readonly List<(int At, Incident What, int[] Men, string Minute, int Period, int Side, float Worth)> coming = [];
     private Match match = null!, known = null!;
     private Tape tape = null!;
     // The latest goal, from the run-up of the shot until the ball lies in the net.
@@ -54,7 +55,7 @@ internal sealed class Reel
             _ => 0
         };
         if (worth <= 25) return;
-        coming.Add((tape.Now - (match.Tick - e.Tick), e, $"{(int)known.Minute + 1}'", known.Period, Math.Sign(ball.P.X), worth));
+        coming.Add((tape.Now - (match.Tick - e.Tick), e, [.. known.Players.Select(p => (int)p.Who.Number)], $"{(int)known.Minute + 1}'", known.Period, Math.Sign(ball.P.X), worth));
     }
 
     // Once a tick, after the tape has recorded it.
@@ -62,12 +63,12 @@ internal sealed class Reel
     {
         for (int i = coming.Count - 1; i >= 0; i--)
         {
-            var (at, what, minute, period, side, worth) = coming[i];
+            var (at, what, men, minute, period, side, worth) = coming[i];
             // Online, the latest ticks may still change until both sides know them.
             if (tape.Now - (match.Tick - known.Tick) < at + Kept + Tape.Lag) continue;
             coming.RemoveAt(i);
             int start = Math.Max(at - Before, 0);
-            Scene Copy() => new(what, minute, period, side, worth, start, [.. Enumerable.Range(start, at + Kept - start).Select(t => tape.Read(t).A.Copy())]);
+            Scene Copy() => new(what, men, minute, period, side, worth, start, [.. Enumerable.Range(start, at + Kept - start).Select(t => tape.Read(t).A.Copy())]);
             if (what.Kind == Moment.Goal) Goal = Copy();
             // A save or a miss that led to a goal is seen with the goal.
             if (scenes.Any(s => Math.Abs(s.Start + Before - at) < After + Before / 2 && s.Worth >= worth)) continue;

@@ -103,6 +103,21 @@ class Sheet:
             (left, top), (right, bottom) = kit.sleeve(j, -4, a, long), kit.sleeve(j, 4, b, long)
             self.draw[layer].rectangle([max(left, .5 * j) * SIZE * 2, (1 - top) * SIZE * 2, min(right, .5 + .5 * j) * SIZE * 2 - 1, (1 - bottom) * SIZE * 2], fill=value)
 
+    def flank(self, layer, inset, low, high, width=None, value=255):
+        """A panel down each side, between two heights, whose edge runs so many metres inside the outline of the shirt; or, with a width, a line along that edge."""
+        heights = np.linspace(low, high, 24)
+        edge = np.interp(heights, *zip(*OUTLINE)) - inset
+        inner = [(float(x), float(z)) for x, z in zip(edge, heights)]
+        outer = [(float(x) + width if width else .40, float(z)) for x, z in zip(edge, heights)]
+        self.both(layer, inner + outer[::-1], value, mirrored=True)
+
+    def fade(self, layer, low, high, value):
+        """The whole width in a colour that is strongest at the lower height and gone at the upper one."""
+        steps = 40
+        for k in range(steps):
+            a, b = low + (high - low) * k / steps, low + (high - low) * (k + 1) / steps
+            self.both(layer, [(-.4, a), (.4, a), (.4, b), (-.4, b)], int(value * (1 - k / steps) ** 1.5))
+
     def collar(self, layer, a=0, b=1, value=255):
         """The collar between two shares of its height."""
         self.draw[layer].rectangle([0, (1 - kit.COLLAR - .034 * b) * SIZE * 2, SIZE * 2, (1 - kit.COLLAR - .034 * a) * SIZE * 2], fill=value)
@@ -118,69 +133,83 @@ class Sheet:
         Image.merge("RGB", [m.resize((SIZE, SIZE), Image.LANCZOS) for m in self.mask]).save(OUT / name, optimize=True)
 
 
+# How far the shirt reaches from the spine at each height, in metres: the mean of the bodies as footballer.py dresses them.
+OUTLINE = [(.80, .220), (.88, .211), (.94, .199), (1.00, .188), (1.06, .179), (1.12, .167), (1.18, .168), (1.24, .171), (1.30, .175), (1.36, .186)]
+
+
 def kits():
-    # Harbour: navy shoulders with a pale piping, navy flanks, and tonal waves that rise towards the chest.
+    # Harbour: fine waves that calm down towards the chest, navy flanks and cuffs, and the blue sinks into navy at the hem.
     s = Sheet()
-    for i in range(20):
-        z0 = .84 + i * .036
-        wave = [(x / 100, z0 + .009 * math.sin(x * .30 + i * .9)) for x in range(-32, 33)]
-        s.both(0, wave + [(x, z + .005 + .0009 * i) for x, z in reversed(wave)], 46 + 4 * i)
-    yoke = [(0, 1.475), (.10, 1.462), (.175, 1.425), (.32, 1.40), (.32, 1.70), (0, 1.70)]
-    s.both(1, yoke, mirrored=True)
-    s.line(2, yoke[:4], .005, mirrored=True)
-    s.both(1, [(.155, .80), (.170, 1.05), (.205, 1.32), (.40, 1.32), (.40, .80)], mirrored=True)
-    s.sleeves(1, 0, .040)
-    s.sleeves(2, .040, .045)
-    s.sleeves(1, .262, .60)
+    for i in range(24):
+        z0, rise = .835 + i * .0235, .0075 - .0002 * i
+        wave = [(x / 100, z0 + rise * math.sin(x * .26 + i * .55)) for x in range(-32, 33)]
+        s.both(0, wave + [(x, z + .0095 - .00022 * i) for x, z in reversed(wave)], max(0, 118 - 5 * i))
+    s.fade(1, .84, 1.06, 110)
+    s.flank(1, .017, .80, 1.335)
+    s.flank(2, .0195, .80, 1.335, .0025)
+    s.sleeves(1, .272, .60)
+    s.sleeves(2, .262, .2665)
     s.collar(1)
-    s.collar(2, .55, .72)
+    s.collar(2, .62, .80)
     s.maker()
-    s.word("NORTHGATE", 0, 1.205, .037, 7)
+    s.word("NORTHGATE", 0, 1.210, .032, 5)
     s.save("kit0.png")
-    # Atlas: a sash from the right shoulder, edged in the dark red of the collar. Backs stay plain behind the name and number.
+    # Atlas: a dark sash with white edges from the right shoulder to the left hip, white cuffs. The back stays plain behind the name and number.
     s = Sheet()
-    for k in range(-24, 25):
-        s.both(1, [(k * .0135 - .0009, .80), (k * .0135 + .0009, .80), (k * .0135 + .0009, 1.70), (k * .0135 - .0009, 1.70)], 70)
-    for layer, grow, value in ((1, .010, 255), (0, 0, 255), (1, 0, 0)):
-        s.polygon(layer, [spot(x, z) for x, z in ((.34, 1.66 + grow), (.34, 1.51 - grow), (-.34, .985 - grow), (-.34, 1.135 + grow))], value)
-    s.sleeves(1, .245, .60)
-    s.sleeves(0, .252, .264)
-    s.collar(0)
-    s.collar(1, .5, 1)
-    s.maker()
-    s.word("VOLTRA", 0, 1.195, .052, 8)
-    s.save("kit1.png")
-    # Union: black sleeves and flanks on yellow, with stripes one shade darker.
-    s = Sheet()
-    for k in range(-4, 5):
-        x = k * .062
-        s.both(0, [(x - .0155, .80), (x + .0155, .80), (x + .0155, 1.70), (x - .0155, 1.70)], 26)
-        for e in (-1, 1):
-            s.both(0, [(x + e * .0155 - .001, .80), (x + e * .0155 + .001, .80), (x + e * .0155 + .001, 1.70), (x + e * .0155 - .001, 1.70)], 150)
-    s.both(1, [(.150, .80), (.176, .95), (.196, 1.33), (.40, 1.33), (.40, .80)], mirrored=True)
-    s.sleeves(1, 0, .60)
-    s.sleeves(1, .236, .244, 0)
-    s.sleeves(1, .252, .260, 0)
+    for k in range(-26, 27):
+        s.both(1, [(k * .0125 - .0008, .80), (k * .0125 + .0008, .80), (k * .0125 + .0008, 1.70), (k * .0125 - .0008, 1.70)], 60)
+    for layer, grow, value in ((0, .0075, 255), (1, .0075, 0), (0, 0, 0), (1, 0, 255)):
+        s.polygon(layer, [spot(x, z) for x, z in ((.34, 1.675 + grow), (.34, 1.535 - grow), (-.34, .925 - grow), (-.34, 1.065 + grow))], value)
+    s.flank(0, .016, .80, 1.335, value=0)
+    s.flank(1, .016, .80, 1.335)
+    s.flank(0, .0185, .80, 1.335, .0025)
+    s.sleeves(0, .262, .60)
+    s.sleeves(1, .254, .262)
     s.collar(1)
+    s.collar(0, .5, 1)
+    s.collar(1, .5, 1, 0)
     s.maker()
-    s.word("MERIDIAN", 0, 1.205, .041, 7)
-    s.save("kit2.png")
-    # Rovers: one broad hoop across the chest between two thin ones, which ends at the side seams.
+    # The white edges of the sash stop short of the name.
+    s.polygon(0, [spot(x, z) for x, z in ((-.125, 1.166), (.125, 1.166), (.125, 1.246), (-.125, 1.246))], 0)
+    s.word("VOLTRA", 0, 1.206, .046, 8)
+    s.save("kit1.png")
+    # Union: black from the collar down the sleeves, black flanks, and pinstripes that fade out on the chest to leave room for the sponsor.
     s = Sheet()
-    for z in range(0, 30):
-        s.both(1, [(-.4, .84 + z * .020), (.4, .84 + z * .020), (.4, .8465 + z * .020), (-.4, .8465 + z * .020)], int(70 * (1 - z / 30)))
-    hoop = lambda layer, a, b, value=255: s.polygon(layer, [spot(x, z) for x, z in ((-.4, a), (.4, a), (.4, b), (-.4, b))], value)
-    hoop(1, 1.125, 1.285, 0)
-    for a, b in ((1.140, 1.270), (1.112, 1.124), (1.286, 1.298)):
-        hoop(0, a, b)
-    s.sleeves(0, .238, .60)
-    s.sleeves(1, .250, .262)
-    s.collar(0)
-    s.collar(1, 0, .4)
+    for k in range(-7, 8):
+        for step in range(28):
+            low, high = .80 + step * .02, .82 + step * .02
+            tone = int(235 * (1 - min(1, max(0, (low - .88) / .27)) * .80))
+            s.both(1, [(k * .030 - .0011, low), (k * .030 + .0011, low), (k * .030 + .0011, high), (k * .030 - .0011, high)], tone)
+    s.both(1, [(.088, 1.70), (.104, 1.50), (.150, 1.405), (.1755, 1.335), (.40, 1.335), (.40, 1.70)], mirrored=True)
+    s.flank(1, .017, .80, 1.34)
+    s.sleeves(1, 0, .60)
+    for start in (.246, .262):
+        s.sleeves(1, start, start + .0075, 0)
+    s.collar(1)
+    s.collar(1, .55, .75, 0)
     s.maker()
-    s.word("POLAR", 0, 1.205, .058, 10)
+    s.word("MERIDIAN", 0, 1.205, .040, 7)
+    s.save("kit2.png")
+    # Rovers: one broad hoop for the sponsor between two thin ones, met by a hoop on the sleeves, over fine dark lines.
+    s = Sheet()
+    for z in range(0, 34):
+        s.both(1, [(-.4, .84 + z * .0165), (.4, .84 + z * .0165), (.4, .8445 + z * .0165), (-.4, .8445 + z * .0165)], int(105 * (1 - z / 40)))
+    hoop = lambda layer, a, b, value=255: s.polygon(layer, [spot(x, z) for x, z in ((-.4, a), (.4, a), (.4, b), (-.4, b))], value)
+    hoop(1, 1.105, 1.300, 0)
+    for a, b in ((1.146, 1.262), (1.122, 1.132), (1.276, 1.286)):
+        hoop(0, a, b)
+    s.flank(0, .016, .80, 1.335, value=0)
+    s.flank(1, .016, .80, 1.335)
+    s.sleeves(0, .150, .215)
+    s.sleeves(0, .136, .141)
+    s.sleeves(0, .224, .229)
+    s.sleeves(1, .270, .60)
+    s.collar(0)
+    s.collar(1, 0, .45)
+    s.maker()
+    s.word("POLAR", 0, 1.204, .056, 10)
     s.save("kit3.png")
-    # Goalkeepers: broken shards that thin out towards the hem, over a dark under layer.
+    # Goalkeepers: broken shards that thin out towards the hem, dark flanks and forearms.
     s = Sheet()
     rng = np.random.default_rng(3)
     for row in range(26):
@@ -188,9 +217,9 @@ def kits():
             z, x, w = 1.66 - row * .034, col * .040 + (row % 2) * .020, .040
             tone = int(max(0, 190 - row * 9 - rng.integers(0, 95)))
             s.both(0, [(x, z), (x + w, z), (x + w / 2 + rng.uniform(-.006, .006), z - .034)], tone)
-    s.both(1, [(.165, .80), (.182, 1.05), (.205, 1.32), (.40, 1.32), (.40, .80)], mirrored=True)
-    s.sleeves(1, .165, 1.2, long=True)
-    s.sleeves(1, .262, .275)
+    s.flank(1, .017, .80, 1.335)
+    s.sleeves(1, .205, 1.2, long=True)
+    s.sleeves(1, .180, .192, long=True)
     s.collar(1)
     s.maker()
     s.word("KICK OFF", 0, 1.205, .039, 7)

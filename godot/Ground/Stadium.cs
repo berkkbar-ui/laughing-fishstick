@@ -223,7 +223,6 @@ internal sealed class Stadium
             {
                 RotationDegrees = new(-FloodDrop, 52 + (i / 2 * 180) + (i % 2 * 76), 0),
                 LightColor = new Color(FloodColor),
-                LightAngularDistance = 1.2f,
                 LightCullMask = ~Bowl,
                 SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
                 ShadowEnabled = true,
@@ -233,6 +232,8 @@ internal sealed class Stadium
                 DirectionalShadowMaxDistance = 130,
                 ShadowBias = .04f,
                 ShadowNormalBias = 1.2f,
+                // Soft by a fixed amount. Worked out from the size of the lamps, as the engine can do, it left bright dots in the shadow under every chin.
+                ShadowBlur = 1.8f,
                 Visible = false
             };
             root.AddChild(floods[i]);

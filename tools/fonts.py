@@ -1,9 +1,9 @@
 """Cuts the typefaces of the game from two families under the SIL Open Font License: Barlow for the interface, narrow and tall as on television, and
-Archivo for the print on shirts and boards.
+Archivo for the print on shirts and boards and for the first page of the menus.
 
     python tools/fonts.py          needs fonttools
 
-Writes godot/fonts/{Title,Figures,Semi,Text,Print}.ttf, Barlow-OFL.txt and Archivo-OFL.txt. In Figures all digits are equally wide, so that a running
+Writes godot/fonts/{Title,Figures,Semi,Text,Print,Name,Body}.ttf, Barlow-OFL.txt and Archivo-OFL.txt. In Figures all digits are equally wide, so that a running
 clock stands still.
 """
 import io
@@ -15,8 +15,11 @@ from fontTools.varLib import instancer
 
 FONTS = Path(__file__).resolve().parents[1] / "godot" / "fonts"
 SOURCE = "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/"
+ARCHIVO = "archivo/Archivo%5Bwdth,wght%5D.ttf"
 CUTS = dict(Title="barlowcondensed/BarlowCondensed-SemiBold.ttf", Figures="barlowcondensed/BarlowCondensed-SemiBold.ttf",
-            Semi="barlowcondensed/BarlowCondensed-SemiBold.ttf", Text="barlowsemicondensed/BarlowSemiCondensed-Medium.ttf", Print="archivo/Archivo%5Bwdth,wght%5D.ttf")
+            Semi="barlowcondensed/BarlowCondensed-SemiBold.ttf", Text="barlowsemicondensed/BarlowSemiCondensed-Medium.ttf", Print=ARCHIVO, Name=ARCHIVO, Body=ARCHIVO)
+# Width in percent and weight of what is cut from Archivo.
+AXES = dict(Print=(70, 700), Name=(108, 680), Body=(100, 500))
 
 
 def read(name):
@@ -25,9 +28,8 @@ def read(name):
 
 def cut(name, source):
     font = TTFont(io.BytesIO(read(source)))
-    # Width in percent and weight.
-    if "fvar" in font:
-        font = instancer.instantiateVariableFont(font, dict(wdth=70, wght=700))
+    if name in AXES:
+        font = instancer.instantiateVariableFont(font, dict(zip(("wdth", "wght"), AXES[name])))
     if name == "Figures":
         table = font["GSUB"].table
         lookups = {i for r in table.FeatureList.FeatureRecord if r.FeatureTag == "tnum" for i in r.Feature.LookupListIndex}

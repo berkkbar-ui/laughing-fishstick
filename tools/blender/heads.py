@@ -276,9 +276,17 @@ def build(number):
     corners = [[on_sheet(c, id(f) in mouths) for c in f[2]] for f in skin]
     triangles = [f[1] for f in skin]
     face = Part("Head", v.copy(), triangles + lower, corners + plain, corners + plain, w.copy(), moves=moves)
-    # Under the collar the skin gives way and ends, so that it does not come through when the shoulders rise.
+    # Under the collar the skin goes straight down, not out along the shoulders, gives way and ends. Otherwise it comes through the shirt when he leans over.
+    low = used[face.v[used, 2] < chin]
+    for i in low:
+        inside = axis(face.v[i, 2])[:2]
+        way, spokes = face.v[i, :2] - inside, ring[:, :2] - inside
+        long = np.linalg.norm(spokes, axis=1)
+        near = np.argmax(spokes @ way / long)
+        if face.v[i, 2] < ring[near, 2]:
+            face.v[i, :2] = inside + way * min(1, (long[near] - .002) / np.linalg.norm(way))
     out, below = normals(face.v, face.faces), np.zeros(len(v))
-    for i in used[face.v[used, 2] < chin]:
+    for i in low:
         near = np.argmin(((ring - face.v[i]) ** 2).sum(1))
         away, aside = face.v[i] - ring[near], ring[near] - ring.mean(0)
         aside = aside - aside @ up[near] * up[near]

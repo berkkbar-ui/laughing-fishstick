@@ -2,7 +2,7 @@
 
 blender --background --factory-startup --python tools/blender/folds.py
 Red and green hold the tangent-space normal, blue the occlusion in the creases. Every body shares the kit's unwrap, so
-one simulation serves them all. The seams and stitching of the CC0 suit are kept on top.
+one simulation serves them all.
 """
 import math
 import sys
@@ -19,7 +19,8 @@ import textures
 
 OUT = Path(__file__).resolve().parents[2] / "godot" / "textures"
 SIZE, FRAMES = 2048, 56
-DENSE = {"Shirt": 2, "Shorts": 3}
+# How often each mesh is halved for the simulation, down to edges of about 15 mm. The folds are halved once more after it.
+DENSE = {"Shirt": 1, "Shorts": 2}
 
 
 def posed(v, w, p, amount):
@@ -57,6 +58,31 @@ def dense(obj, levels):
     return obj
 
 
+def fabric(obj, held, shrink):
+    """Polyester jersey for Blender's cloth simulation. The vertices in held do not move."""
+    m = obj.modifiers.new("Cloth", "CLOTH")
+    s, hit = m.settings, m.collision_settings
+    s.quality, s.mass, s.air_damping = 5, .18, 3
+    s.tension_stiffness = s.compression_stiffness = 12
+    # Any softer and it falls into dozens of narrow ripples like silk.
+    s.shear_stiffness, s.bending_stiffness = 4, 1
+    s.tension_damping = s.compression_damping = 8
+    s.shrink_min = shrink
+    hit.distance_min, hit.collision_quality, hit.use_self_collision = .003, 2, False
+    group = obj.vertex_groups.new(name="Pin")
+    if len(held):
+        group.add([int(i) for i in held], 1, "REPLACE")
+        s.vertex_group_mass = "Pin"
+    return m
+
+
+def solid(obj):
+    """Something for cloth to lie on."""
+    obj.modifiers.new("Collision", "COLLISION")
+    c = obj.collision
+    c.thickness_outer, c.thickness_inner, c.cloth_friction = .003, .02, 12
+
+
 def vertices(mesh):
     v = np.empty(len(mesh.vertices) * 3, np.float32)
     mesh.vertices.foreach_get("co", v)
@@ -75,7 +101,8 @@ def drape(part, body, faces, p):
     start = part.v
     shirt = part.slot == "Shirt"
     cloth = dense(add("Cloth", start, part.faces, part.uv), DENSE[part.slot])
-    smooth = dense(add("Base", posed(part.v, part.w, p, 1), part.faces, part.uv), DENSE[part.slot])
+    # In the same two steps as the cloth, so that the points of both have the same numbers.
+    smooth = dense(dense(add("Base", posed(part.v, part.w, p, 1), part.faces, part.uv), DENSE[part.slot]), 1)
     v, w = body
     collider = add("Body", posed(v, w, p, 0), faces)
     collider.shape_key_add(name="Basis")
@@ -86,12 +113,13 @@ def drape(part, body, faces, p):
             if frame <= 36:
                 key.value = value
                 key.keyframe_insert("value", frame=frame)
-    footballer.solid(collider)
+    solid(collider)
     at = vertices(cloth.data)
     # The waistband holds the shorts; the neckband holds the shirt.
     held = np.where(at[:, 2] > (p["Neck"][2] + .005 if shirt else at[:, 2].max() - .035))[0]
-    m = footballer.fabric(cloth, held, -.035 if shirt else -.03)
+    m = fabric(cloth, held, -.05 if shirt else -.02)
     m.point_cache.frame_end = FRAMES
+    cloth.modifiers.new("Finer", "SUBSURF").levels = 1
     for frame in range(1, FRAMES + 1):
         scene.frame_set(frame)
         if frame % 14 == 0:
@@ -196,15 +224,10 @@ def compose(path):
     calm = np.clip((rough - .045) / .05, 0, 1)[..., None]
     print("calmed", (calm > .5).mean().round(4), "of the sheet", flush=True)
     value = value * (1 - calm) + broad * calm
-    suit = human.PACK / "clothes" / "male_casualsuit06"
-    seams = np.asarray(Image.open(suit / "male_casualsuit06_normal.png").convert("RGB").resize((SIZE, SIZE), Image.LANCZOS), float) / 255
-    shade = np.asarray(Image.open(suit / "male_casualsuit06_ao.png").convert("L").resize((SIZE, SIZE), Image.LANCZOS), float) / 255
-    # Only the cloth itself: the suit's picture carries a signature beside it.
-    slope = (value[..., :2] - .5) * 2 * 1.15 + (seams[..., :2] - .5) * 2 * .55 * (weight > .5)
-    shade = np.where(weight[..., 0] > .5, shade, 1)
+    slope = (value[..., :2] - .5) * 2 * 1.15
     length = np.linalg.norm(slope, axis=-1, keepdims=True)
     slope *= np.minimum(1, .93 / np.maximum(length, 1e-6))
-    crease = np.clip(1 - np.maximum(value[..., 2] - .5, 0) * 1.1, .35, 1) * (.35 + .65 * shade)
+    crease = np.clip(1 - np.maximum(value[..., 2] - .5, 0) * 1.1, .35, 1)
     out = np.dstack((slope * .5 + .5, crease))
     Image.fromarray((np.clip(out, 0, 1) * 255 + .5).astype(np.uint8)).save(OUT / "folds.png")
 

@@ -35,7 +35,7 @@ internal sealed partial class Hud
         Color? card = news.Kind switch { FootballSim.Moment.Yellow => Palette.Yellow, FootballSim.Moment.Red => Palette.Red, _ => null };
         // As low as it can be, above the names when those are shown.
         bool low = director.Now != Director.View.Play || match.State == Phase.Goal;
-        Third(club, fixture.Player(news.Player), title, goal ? scoreline : minute, goal ? minute : "", card, goal ? 132 : 88, (low ? 860 : 716) - (goal ? 132 : 88), open);
+        Third(club, newsName, title, goal ? scoreline : minute, goal ? minute : "", card, goal ? 132 : 88, (low ? 860 : 716) - (goal ? 132 : 88), open);
     }
 
     // The lower third: the club, a name and what there is to say about it, and at the end on white the score or the minute.
@@ -93,7 +93,8 @@ internal sealed partial class Hud
         paint.Text("REPLAY", Edge - 92, Upper + 31, 27, Palette.Paper);
         if (director.Scene is not Reel.Scene scene) return;
         // Whose moment it was: of a save the keeper's.
-        Third(fixture.Club(scene.What.Player / 11), fixture.Player(scene.What.Player), fixture.Club(scene.What.Player / 11).Name, scene.Minute, "", null, 88, 772, 1);
+        int who = scene.What.Player, side = who / 11;
+        Third(fixture.Club(side), fixture.Named(side, scene.Men[who]), fixture.Club(side).Name, scene.Minute, "", null, 88, 772, 1);
     }
 
     // Broad leaning bands in the club's colours cross the picture and hide the cut.

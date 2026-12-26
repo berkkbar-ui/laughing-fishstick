@@ -28,6 +28,36 @@ def compact(part):
     return part
 
 
+def cut(part, height, near=.006):
+    """Take off whatever lies below a height, in a straight line through the faces. Points as near to it as this are moved onto it, so that no splinters
+    are left."""
+    z = part.v[:, 2]
+    z[np.abs(z - height) < near] = height
+    v, w, made = list(part.v), list(part.w), {}
+    mix = lambda a, b, t: tuple(x + (y - x) * t for x, y in zip(a[:2], b[:2]))
+    faces, uv, sheet = [], [], []
+    for f, c, d in zip(part.faces, part.uv, part.sheet):
+        if max(z[list(f)]) <= height:
+            continue
+        rows = []
+        for i, a in enumerate(f):
+            k = (i + 1) % len(f)
+            b = f[k]
+            if z[a] >= height:
+                rows.append((a, c[i], d[i]))
+            if (z[a] - height) * (z[b] - height) < 0:
+                t, edge = (height - z[a]) / (z[b] - z[a]), (min(a, b), max(a, b))
+                if edge not in made:
+                    made[edge] = len(v)
+                    v.append(part.v[a] + (part.v[b] - part.v[a]) * t)
+                    w.append(part.w[a] + (part.w[b] - part.w[a]) * t)
+                rows.append((made[edge], mix(c[i], c[k], t), mix(d[i], d[k], t)))
+        for target, column in zip((faces, uv, sheet), zip(*rows)):
+            target.append(tuple(column) if target is faces else list(column))
+    part.v, part.w, part.faces, part.uv, part.sheet = np.array(v), np.array(w), faces, uv, sheet
+    return compact(part)
+
+
 def normals(v, faces):
     n = np.zeros_like(v)
     for f in faces:
@@ -90,9 +120,15 @@ def border(part, loop, rings, place):
 
 def hem(part, loop, inward, up):
     """Turn an open edge inside, so that the cloth has a thickness."""
-    own = {i: c for f, q in zip(part.faces, part.sheet) for i, c in zip(f, q)}
-    v = part.v[loop]
-    border(part, loop, [v + inward * .0035 - up * .001, v + inward * .005 + up * .014], lambda k, i: own[loop[i % len(loop)]])
+    # Each face goes on with the place on the sheet of the one it grows from: two that meet at a seam lie far apart there.
+    own = {(f[i], f[i - 1]): (q[i], q[i - 1]) for f, q in zip(part.faces, part.sheet) for i in range(len(f))}
+    own |= {(b, a): (y, x) for (a, b), (x, y) in own.items()}
+    v, first = part.v[loop], len(part.sheet)
+    border(part, loop, [v + inward * .0035 - up * .001, v + inward * .005 + up * .014], lambda k, i: None)
+    for k in range(2):
+        for i in range(len(loop)):
+            here, there = own[loop[i], loop[(i + 1) % len(loop)]]
+            part.sheet[first + k * len(loop) + i] = [there, here, here, there]
 
 
 def refine(part, longest):
