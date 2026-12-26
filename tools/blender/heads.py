@@ -179,6 +179,13 @@ def thin(v, faces, share):
     return out
 
 
+def crown(faces, way):
+    """The polygons of a tooth that the gums leave bare. way: 1 if it stands up, -1 if it hangs down. The crown of a front tooth is 9 to 11 mm long."""
+    y = model()["mean"][:, 1] * way
+    edge = max(y[list(f)].max() for f in faces)
+    return [f for f in faces if y[list(f)].min() > edge - 11.5]
+
+
 class Head:
     """The head of one man on his body: v are all vertices of the model in game metres, moves how far each expression shifts them."""
 
@@ -197,7 +204,9 @@ class Head:
         # The neck stands on that of the body: both have their middle in one place where the collar lies, and from the chin down one skin runs into the other.
         ring = used[np.abs(self.v[used, 2] - (self.chin - .055)) < .006]
         self.v[:, 1] += axis(self.chin - .055)[1] - (self.v[ring, 1].min() + self.v[ring, 1].max()) / 2
-        into = ramp(self.chin - .012, self.chin - .060, self.v[:, 2])
+        # The collar stands higher behind the neck than in front of it.
+        behind = np.clip((axis(self.chin)[1] - self.v[:, 1]) / .055, 0, 1)
+        into = ramp(self.chin - .012, self.chin - .060, self.v[:, 2] - .055 * behind)
         for i in used[into[used] > 0]:
             middle = axis(self.v[i, 2])
             out = (self.v[i] - middle) * (1, 1, 0)
@@ -223,7 +232,7 @@ class Head:
 
     def loose(self, slot, faces, mark, share):
         """A thinner copy of some polygons that all have one place on the sheet."""
-        v, faces = thin(self.v, faces, share)
+        v, faces = thin(self.v, faces, share) if share < 1 else (self.v, faces)
         carried = lambda values: nearest(v, self.v, values, 1)
         uv = [[mark] * len(f) for f in faces]
         return Part(slot, v, faces, uv, uv, carried(self.w), moves={k: carried(d) for k, d in self.moves.items()})
@@ -234,8 +243,8 @@ class Head:
         # Polygons of the teeth from the second bicuspid on the left to that on the right, above and below: the model's own table.
         upper = [17593, 17718, 17886, 17980, 18054, 18128, 18202, 18276, 18370, 18538, 18663]
         lower = [19832, 19973, 20104, 20194, 20289, 20373, 20457, 20552, 20642, 20773, 20914]
-        parts = [self.loose("Eye", polygons(a, b), (3, first + 4.5 - min(k, 9 - k)), .45)
-                 for first, row in ((0, upper), (20, lower)) for k, (a, b) in enumerate(zip(row[:-1], row[1:]))]
+        parts = [self.loose("Eye", crown(polygons(a, b), way), (3, first + 4.5 - min(k, 9 - k)), 1)
+                 for first, row, way in ((0, upper, -1), (20, lower, 1)) for k, (a, b) in enumerate(zip(row[:-1], row[1:]))]
         return [*parts, self.loose("Eye", polygons(14034, 17006), (4, 0), .14), self.loose("Eye", polygons(11144, 13226), (5, 0), .20)]
 
     def lashes(self):

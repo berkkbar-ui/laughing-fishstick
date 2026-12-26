@@ -64,6 +64,8 @@ void fragment() {
 	vec3 stem = hair * (.70 + .5 * dot(skin, vec3(.33))) * mix(1., .75 + .5 * tuft.b, middling);
 	// Skin shines through fair hair as short as this.
 	stem = mix(stem, skin * .60, .35 * fair);
+	// Deep in longer hair the roots lie in its shade.
+	stem *= mix(1., .45, long_ * smoothstep(.45, .95, m.r) * COLOR.r);
 	ALBEDO = mix(skin * (1. - mix(.90, .70 - .45 * fair, long_) * scalp) * mix(vec3(1.), mix(vec3(.13, .125, .13), hair * 1.6 + .30, smoothstep(.012, .035, hair_light)), .85 * stubble), stem, cover);
 	// The forehead, the nose and the lips shine a little more than the cheeks, and sweat lies in patches.
 	float oily = smoothstep(.17, .04, abs(UV.x - .5)) * smoothstep(.05, .10, UV.y) * smoothstep(.36, .30, UV.y), film = dirt * smoothstep(.35, .75, tuft.b * .5 + noise(at * 2.) * .3 + .2);

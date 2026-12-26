@@ -71,8 +71,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
-      - run: apt-get update && apt-get install -y --no-install-recommends mesa-vulkan-drivers xvfb xauth ffmpeg
-      - run: dotnet build godot/FootballKickOff.csproj && godot --headless --path godot --import
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends mesa-vulkan-drivers xvfb xauth ffmpeg
+          dotnet build godot/FootballKickOff.csproj
+          godot --headless --path godot --import
       # Split into words on purpose: these are the arguments.
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" godot --path godot --audio-driver Dummy -- $RUN
         env:
@@ -81,11 +84,12 @@ jobs:
         run: |
           mkdir -p out
           cd "$XDG_DATA_HOME/godot/app_userdata/Football Kick Off"
-          for first in $(ls | grep -E -- '-0*0\.(png|jpg)$' || true); do
-            name=${first%-*}
-            ffmpeg -v error -framerate 30 -pattern_type glob -i "$name-*.${first##*.}" -pix_fmt yuv420p -crf 20 "$GITHUB_WORKSPACE/out/$name.mp4"
+          shopt -s nullglob
+          for first in film-*-0000.png; do
+            name=${first%-0000.png}
+            ffmpeg -v error -framerate 30 -i "$name-%04d.png" -pix_fmt yuv420p -crf 20 "$GITHUB_WORKSPACE/out/$name.mp4"
           done
-          cp still-*.png "$GITHUB_WORKSPACE/out/" || true
+          for still in still-*.png; do cp "$still" "$GITHUB_WORKSPACE/out/"; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
