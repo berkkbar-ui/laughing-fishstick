@@ -271,18 +271,33 @@ public partial class Game : Node3D
     private ulong closing;
     private int leaving;
 
+    // The last task that the workers of the engine get, or -1.
+    private long last = -1;
+
+    // Whether the game is on its way out. The engine waits for its workers when it ends. Those that find it waiting while tasks are still queued go back to sleep,
+    // nobody wakes them again, and it waits for ever (WorkerThreadPool::exit_languages_threads in Godot 4.8). Pictures queue such tasks whenever a new shader is
+    // needed. So no more pictures are drawn, and one last task goes to the end of the queue: when it is done, nothing is left.
     private bool Closing()
     {
-        if (closing > 0 && Time.GetTicksMsec() >= closing)
+        if (closing == 0 || Time.GetTicksMsec() < closing) return closing > 0;
+        if (last < 0)
         {
+            RenderingServer.RenderLoopEnabled = false;
+            last = WorkerThreadPool.AddTask(Callable.From(() => { }), false, "The last one");
+        }
+        else if (!drained && WorkerThreadPool.IsTaskCompleted(last))
+        {
+            drained = true;
+            WorkerThreadPool.WaitForTaskCompletion(last);
             // Pictures and materials that nobody uses any more go back to the engine now. .NET would free them whenever it likes, and once the
             // renderer is gone that can crash.
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GetTree().Quit(leaving);
         }
-        return closing > 0;
+        return true;
     }
+    private bool drained;
 
     public override void _Notification(int what)
     {

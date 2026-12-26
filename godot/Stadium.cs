@@ -122,7 +122,8 @@ internal sealed class Stadium
         net.SetShaderParameter("age", age);
     }
 
-    // The light at one hour: the sun, the four floodlights, the sky and the air.
+    // The light at one hour: the sun, the four floodlights, the sky and the air. Air of density d hides 1 - exp(-d x) of what lies x metres away behind its own light: at
+    // night, when the floodlights fill it, a seventh of the far stand.
     private sealed record Hour(Vector3 Sun, string SunColor, float SunEnergy, float Floods, float House, string Top, string Horizon, string Glow, string Cloud, float Spread,
         float Ambient, string Haze, float Density, float Exposure, float Lamps, float Boards);
 
@@ -133,7 +134,7 @@ internal sealed class Stadium
         // Evening: low and warm from behind one corner, long shadows, the floodlights just switched on.
         new(new(-34, 58, 0), "ffc48a", 2.7f, .16f, .12f, "4c639c", "d9b9a6", "ffb878", "ffd9bc", 1.2f, .66f, "d6b8a8", .0006f, 1.05f, 4, .52f),
         // Night: four floodlit corners, and stands lit by little more than what spills over.
-        new(new(-58, -34, 0), "ffffff", 0, .74f, .5f, "0d1424", "26324a", "000000", "1d2536", 0, .7f, "33415c", .0009f, 1.12f, 7, .42f)
+        new(new(-58, -34, 0), "ffffff", 0, .74f, .5f, "0d1424", "26324a", "000000", "1d2536", 0, .7f, "4a5870", .0014f, 1.12f, 7, .42f)
     ];
 
     public static readonly string[] HourNames = ["Afternoon", "Evening", "Night"];

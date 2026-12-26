@@ -29,6 +29,8 @@ internal abstract class Checks(Game game)
     protected void Finish(bool passed)
     {
         foreach (string error in Game.Errors!.Seen) GD.Print($"FAIL {error}");
+        // The game has to close while the workers still have plenty to do, as they do when shaders compile: see Closing in Game.cs. If it cannot, the run never ends.
+        for (int i = 0; i < 64; i++) WorkerThreadPool.AddTask(Callable.From(() => System.Threading.Thread.Sleep(4)), false, "Busy");
         Game.Leave(passed && Game.Errors.Seen.IsEmpty ? 0 : 1);
     }
 
