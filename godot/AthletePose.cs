@@ -601,6 +601,7 @@ internal sealed partial class Athlete
 
     // An official's arm: out towards the goal, or up with a card or the flag.
     private float signal;
+    private bool pointing;
     // On the bench: the hips on the seat, the feet on the ground in front of it and the hands on the thighs.
     private void Sit(BodyFrame p, float dt, bool jump)
     {
@@ -647,13 +648,16 @@ internal sealed partial class Athlete
     private void Signal(BodyFrame p, float dt, bool jump)
     {
         if (id < 22) return;
-        signal = jump ? 0 : Mathf.MoveToward(signal, p.Gesture == Gesture.None ? 0 : 1, dt * 4);
+        bool signals = p.Gesture is Gesture.Point or Gesture.YellowCard or Gesture.RedCard or Gesture.Flag;
+        signal = jump ? 0 : Mathf.MoveToward(signal, signals ? 1 : 0, dt * 4);
+        if (signals) pointing = p.Gesture == Gesture.Point;
         bool card = p.Gesture is Gesture.YellowCard or Gesture.RedCard;
-        if (signal > 0 && p.Gesture != Gesture.Sit)
+        if (signal > 0)
         {
-            var shoulder = rig.At[Bone.Arm(1)];
-            var to = p.Gesture == Gesture.Point ? new Vector3(.34f, .06f, -.42f) : new Vector3(.10f, .52f, -.10f);
-            rig.ReachHand(1, rig.At[Bone.Hand(1)].Lerp(shoulder + to, Ease(0, 1, signal)));
+            // The open hand points along the arm. A card or a flag goes up.
+            var (shoulder, share) = (rig.At[Bone.Arm(1)], Ease(0, 1, signal));
+            if (pointing) rig.LayHand(1, shoulder + new Vector3(.34f, .06f, -.42f), new(1, -.6f, .2f), new(.55f, .05f, -.8f), new(-.8f, -.5f, -.3f), share);
+            else rig.ReachHand(1, rig.At[Bone.Hand(1)].Lerp(shoulder + new Vector3(.10f, .52f, -.10f), share));
         }
         if (prop == null) return;
         if (id == 22)

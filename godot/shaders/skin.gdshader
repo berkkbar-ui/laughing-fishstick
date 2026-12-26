@@ -16,7 +16,9 @@ instance uniform float dirt : instance_index(0) = 0.;
 bool clothed(vec2 uv) { return suited && (uv.x < .635 && uv.y < .865 || uv.y < .20); }
 
 void vertex() {
-	if (clothed(UV)) VERTEX += NORMAL * .016;
+	// Trousers are wider than sleeves. The legs lie in this box of the sheet.
+	bool leg = abs(UV.x - .38) < .26 && abs(UV.y - .69) < .09;
+	if (clothed(UV)) VERTEX += NORMAL * (leg ? .025 : .016);
 }
 
 void fragment() {

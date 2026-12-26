@@ -39,8 +39,8 @@ internal sealed class Touchline
         known.Happened += Hear;
         for (int i = 0; i < people.Length; i++)
         {
-            var shirt = fixture.Club(Side(i)).Shirt;
-            people[i].Kit(null, null, letters, i < 2 ? new Color(i == 0 ? "1a1d24" : "23222a") : shirt.Lerp(new Color("14171d"), .45f));
+            var (shirt, night) = (fixture.Club(Side(i)).Shirt, new Color("14171d"));
+            people[i].Kit(null, null, letters, i < 2 ? new(night, shirt.Lerp(night, .35f), i, true) : new(shirt.Lerp(night, .45f), night, Side(i), false));
             (place[i], pace[i], heading[i]) = (Seat(i), 0, Mathf.Pi);
         }
     }

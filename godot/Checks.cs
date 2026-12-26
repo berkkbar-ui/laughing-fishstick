@@ -536,6 +536,8 @@ internal sealed class Stills : Checks
         }
         if (view == "intro") Game.StageTime = tick / 100.0;
         bool menu = Game.stage == Game.Stage.Menu;
+        // The coach has to come to rest first: the last two figures of the tick are twentieths of a second.
+        for (int i = 0; view == "coach" && i < tick % 100; i++) Game.cast.Line.Show(.05f, Game.camera, Game.cast.Ball);
         if (view is not "pause") Game.Picture(menu ? 1 : view == "intro" ? 0 : 1e-5f, 0);
         if (view is not ("body" or "face" or "back" or "side" or "keeper" or "someone" or "coach"))
         {

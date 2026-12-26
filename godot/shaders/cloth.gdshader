@@ -18,6 +18,8 @@ uniform bool captain = false;
 uniform float seed = 0.;
 // 0 shirt, 1 shorts, 2 socks.
 uniform int part = 0;
+// A tracksuit instead of a kit, for the people beside the pitch: a jacket with a zip, and trousers that fall over the shoes.
+uniform bool suited = false;
 // How far loose cloth trails behind the body, in metres, and the dirt of the match from 0 to 1.
 instance uniform vec3 sway : instance_index(1) = vec3(0.);
 instance uniform float dirt : instance_index(0) = 0.;
@@ -34,6 +36,7 @@ void vertex() {
 	VERTEX += sway * loose * away;
 	float wave = sin(TIME * 13. + seed * 40. + VERTEX.y * 24. + VERTEX.x * 9.) + .6 * sin(TIME * 21. + seed * 17. - VERTEX.y * 41. + VERTEX.z * 23.);
 	VERTEX += NORMAL * wave * loose * (.0008 + speed * .10);
+	if (suited) VERTEX += NORMAL * (part == 2 ? mix(.032, .019, smoothstep(0., .7, v)) : part == 0 ? .009 * step(v, COLLAR) : -.004 * smoothstep(.80, HEM, v * SPAN + SHORTS));
 }
 
 // A box of the page of letters, placed on the sheet: centre and size in metres.
@@ -91,6 +94,11 @@ void fragment() {
 		c = mix(mix(c, secondary, m.r), trim, m.g);
 		c = mix(c, legible(print, c), m.b);
 		ink = m.b;
+		if (suited) {
+			c = mix(primary, secondary, step(1.40, z) * step(SHOULDER + .001, v));
+			ink = 0.;
+			if (!back) c = mix(c, print * .5, (1. - smoothstep(.0025, .0035, abs(x))) * step(SHOULDER + .001, v));
+		}
 		if (v > COLLAR - .003) {
 			// Ribbed knit around the neck.
 			gather = abs(fract(UV2.x * 110.) - .5) * 2.;
@@ -106,7 +114,7 @@ void fragment() {
 			vec4 number = decal(vec2(x, z), cell, vec2(0., 1.235), vec2(.300, .285), vec2(.05, .24), vec2(.95, 1.));
 			c = letter(letter(c, name, print), number, print);
 			ink = max(ink, max(name.a, number.a));
-		} else if (lettered) {
+		} else if (lettered || suited && !back) {
 			vec4 crest = decal(vec2(x, z), badge, vec2(.083, 1.337), vec2(.088, .088), vec2(0.), vec2(1.));
 			c = mix(c, crest.rgb, crest.a);
 			ink = max(ink, crest.a);
@@ -126,13 +134,18 @@ void fragment() {
 		// Two rows of stitches hold the hem, one runs beside the panel.
 		float row = min(min(abs(z - HEM - .017), abs(z - HEM - .021)), abs(abs(x) - .1835));
 		gather = (1. - smoothstep(.0004, .0011, row)) * step(.3, fract((row == abs(abs(x) - .1835) ? z : x) / .0042)) * 1.6;
-	} else {
+	} else if (!suited) {
 		// A turned band in the second colour with two rings.
 		c = mix(c, trim, step(.862, v));
 		c = mix(c, primary, step(.895, v) * (1. - step(.915, v)) + step(.935, v) * (1. - step(.955, v)));
 	}
 	vec2 slope = vec2(0.);
-	if (part == 2) {
+	if (part == 2 && suited) {
+		// Trousers crease where they meet the shoes.
+		vec2 at = vec2(UV2.x * 5. + seed, v * 13.), step_ = vec2(.02, 0.);
+		float slack = .0045 * smoothstep(.75, .05, v), here = noise(at);
+		slope = slack * vec2(noise(at + step_.xy) - here, (noise(at + step_.yx) - here) * 2.) / .0013;
+	} else if (part == 2) {
 		vec2 at = vec2(UV2.x, v), step_ = vec2(.0009, .0009) / SOCK;
 		float close = 1. - clamp(fwidth(UV2.x) * SOCK.x / .0034 * 1.6, 0., 1.), here = knit(at, close);
 		slope = (vec2(knit(at + vec2(step_.x, 0.), close), knit(at + vec2(0., step_.y), close)) - here) / .0009;

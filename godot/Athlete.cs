@@ -5,6 +5,9 @@ using System.Collections.Generic;
 
 // One footballer on the pitch: body, face, kit and the markers under his feet. AthleteFrame.cs samples a player from the
 // simulation, AthletePose.cs turns that sample into a pose, and Rig.cs puts the pose on the skeleton.
+// Beside the pitch: the colour of jacket and trousers and that of the shoulders, whose crest is on the chest, and whether he is the coach.
+internal sealed record Tracksuit(Color Cloth, Color Yoke, int Side, bool Coach);
+
 internal sealed partial class Athlete
 {
     // Outfield bodies, then goalkeepers' bodies with gloves. See FACES in tools/blender/footballer.py.
@@ -141,20 +144,22 @@ internal sealed partial class Athlete
         if (!on) ring.Visible = nextRing.Visible = chevron.Visible = false;
     }
 
-    // Dress a player of a club, or an official when there is no club. glaring: the colour of a goalkeeper, or null for the others. suit: the colour of
-    // somebody in long clothes beside the pitch.
-    public void Kit(Club? club, Color? glaring, Texture2D letters, Color? suit = null)
+    // Dress a player of a club, or an official when there is no club. glaring: the colour of a goalkeeper, or null for the others. beside: what somebody
+    // beside the pitch wears.
+    public void Kit(Club? club, Color? glaring, Texture2D letters, Tracksuit? beside = null)
     {
         ResetAction();
         ResetPose();
         bool keeper = glaring != null;
         int team = id / 11 % 2;
         var look = Looks[face];
-        var hair = HairColors[look.Hair[team]];
+        // A coach is twenty years older than his players, and his hair shows it.
+        var hair = beside is { Coach: true } ? HairColors[look.Hair[team]].Lerp(new("8c8a88"), .55f) : HairColors[look.Hair[team]];
+        var suit = beside?.Cloth;
         var shirt = glaring ?? club?.Shirt ?? suit ?? Club.Official;
         bool plain = keeper || club == null;
-        var shorts = club == null ? suit?.Darkened(.2f) ?? new Color("15171b") : keeper ? shirt.Darkened(.55f) : club.Shorts;
-        var second = plain ? shirt.Lerp(Colors.Black, .45f) : club!.Second;
+        var shorts = club == null ? suit ?? new Color("15171b") : keeper ? shirt.Darkened(.55f) : club.Shorts;
+        var second = beside?.Yoke ?? (plain ? shirt.Lerp(Colors.Black, .45f) : club!.Second);
         var trim = plain ? shirt.Darkened(.72f) : club!.Trim;
         var print = !plain ? club!.Print : shirt.Luminance > .42f ? new Color("10141c") : new Color("fbfbf6");
         int sheet = plain ? Club.KeeperSheet : club!.Index;
@@ -179,7 +184,8 @@ internal sealed partial class Athlete
                     m.SetShaderParameter("grain", Shaders.Picture("concrete.jpg"));
                     m.SetShaderParameter("outline", print.Luminance > .5f ? trim.Darkened(.2f) : second.Luminance > .5f ? second : shirt);
                     m.SetShaderParameter("cell", Shirts.Place(id));
-                    m.SetShaderParameter("badge", Shirts.Place(Shirts.Badge + team));
+                    m.SetShaderParameter("badge", Shirts.Place(Shirts.Badge + (beside?.Side ?? team)));
+                    m.SetShaderParameter("suited", suit != null);
                     m.SetShaderParameter("lettered", club != null);
                     m.SetShaderParameter("captain", club != null && id % 11 == 9);
                     m.SetShaderParameter("seed", id * .37f);
@@ -216,11 +222,11 @@ internal sealed partial class Athlete
                 {
                     var m = Shaders.Material("boots");
                     Color[] uppers = [new("16181d"), new("f2f2ee"), new("ff5a1f"), new("d7f23a"), new("1fb7e8"), new("e8296b")];
-                    int style = (id * 5 + 2) % uppers.Length;
+                    int style = suit != null ? 0 : (id * 5 + 2) % uppers.Length;
                     m.SetShaderParameter("marks", Shaders.Picture("boots.png"));
                     m.SetShaderParameter("upper", uppers[style]);
                     m.SetShaderParameter("accent", style is 0 or 5 ? new Color("f2f2ee") : new Color("16181d"));
-                    m.SetShaderParameter("sole", style is 0 ? new Color("ff5a1f") : new Color("23262c"));
+                    m.SetShaderParameter("sole", suit != null ? new Color("f2f2ee") : style is 0 ? new Color("ff5a1f") : new Color("23262c"));
                     return m;
                 }
                 case "Glove":
