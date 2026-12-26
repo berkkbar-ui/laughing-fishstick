@@ -6,11 +6,17 @@ using System.Collections.Generic;
 // Drawing on one full-screen control of 1600 x 900 units: panels, type, buttons, crests and pitches.
 internal sealed class Painter
 {
-    public static readonly Font Bold = GD.Load<Font>("res://fonts/BarlowCondensed-Bold.ttf"),
-        Semi = GD.Load<Font>("res://fonts/BarlowCondensed-SemiBold.ttf"), Medium = GD.Load<Font>("res://fonts/BarlowCondensed-Medium.ttf");
+    // Head: titles and the one thing to press. Bold: figures and names. Semi and Medium: everything that is read.
+    public static readonly Font Head = GD.Load<Font>("res://fonts/BarlowCondensed-ExtraBoldItalic.ttf"), Bold = GD.Load<Font>("res://fonts/BarlowCondensed-Bold.ttf"),
+        Semi = GD.Load<Font>("res://fonts/Barlow-SemiBold.ttf"), Medium = GD.Load<Font>("res://fonts/Barlow-Medium.ttf"), Signs = GD.Load<Font>("res://fonts/Icons.ttf");
     private static readonly Vector2[] Shield = [new(-46, -44), new(-20, -50), new(0, -56), new(20, -50), new(46, -44), new(45, 6), new(38, 27), new(22, 44), new(0, 58), new(-22, 44), new(-38, 27), new(-45, 6)];
     private static readonly string[] Numbers = CreateNumbers();
-    private readonly Dictionary<(Color, float), StyleBoxFlat> boxes = [];
+    private readonly Dictionary<(Color, float), StyleBoxFlat> boxes = [], glows = [];
+    // A panel of dark glass: its body with a hairline round it and the shadow under it.
+    private readonly StyleBoxFlat glass = new() { BgColor = Palette.Panel, AntiAliasing = true, BorderColor = new(1, 1, 1, .1f), ShadowColor = new(0, 0, 0, .34f), ShadowSize = 14, ShadowOffset = new(0, 5) };
+    private const int Round = 7;
+    private readonly Vector2[] rim = new Vector2[4 * Round];
+    private readonly Color[] tints = new Color[4 * Round];
     private readonly Vector2[] corners = new Vector2[4], triangle = new Vector2[3], outline = new Vector2[Shield.Length],
         // From the top of the shield down its right side to the tip, and all the way round.
         half = new Vector2[7], edge = new Vector2[Shield.Length + 1];
@@ -20,6 +26,7 @@ internal sealed class Painter
     {
         layer.AddChild(Board);
         Board.Draw += draw;
+        glass.SetBorderWidthAll(1);
     }
 
     private static string[] CreateNumbers()
@@ -48,11 +55,70 @@ internal sealed class Painter
         Board.DrawStyleBox(box, new(x, y, w, h));
     }
 
+    // A panel that stands before the picture behind it, a little lighter at the top as if lit from there.
+    public void Glass(float x, float y, float w, float h, float radius = 12)
+    {
+        if (w < 2 || h < 2) return;
+        glass.SetCornerRadiusAll((int)radius);
+        Board.DrawStyleBox(glass, new(x, y, w, h));
+        Fade(x + 1, y + 1, w - 2, Mathf.Min(h - 2, 120), radius - 1, new(1, 1, 1, .06f), new(1, 1, 1, 0));
+    }
+
+    // From one colour to another, down or across. Its edges are not smooth, so it lies on a box of its shape or runs into nothing.
+    public void Fade(float x, float y, float w, float h, float radius, Color from, Color to, bool across = false)
+    {
+        radius = Mathf.Min(radius, Mathf.Min(w, h) / 2);
+        for (int c = 0; c < 4; c++)
+        {
+            Vector2 middle = new(c is 1 or 2 ? x + w - radius : x + radius, c < 2 ? y + radius : y + h - radius);
+            for (int i = 0; i < Round; i++)
+            {
+                var at = middle + Vector2.FromAngle(Mathf.Pi + Mathf.Pi / 2 * (c + i / (Round - 1f))) * radius;
+                rim[c * Round + i] = at;
+                tints[c * Round + i] = from.Lerp(to, across ? (at.X - x) / w : (at.Y - y) / h);
+            }
+        }
+        if (radius > .5f) { Board.DrawPolygon(rim, tints); return; }
+        (corners[0], corners[1], corners[2], corners[3]) = (new(x, y), new(x + w, y), new(x + w, y + h), new(x, y + h));
+        (sides[0], sides[1], sides[2], sides[3]) = (from, across ? to : from, to, across ? from : to);
+        Board.DrawPolygon(corners, sides);
+    }
+    private readonly Color[] sides = new Color[4];
+
+    // Light that a thing throws around itself.
+    public void Glow(float x, float y, float w, float h, float radius, Color color, float size = 18)
+    {
+        if (!glows.TryGetValue((color, radius * 1000 + size), out var glow))
+        {
+            glow = new StyleBoxFlat { DrawCenter = false, ShadowColor = color, ShadowSize = (int)size };
+            glow.SetCornerRadiusAll((int)radius);
+            glows[(color, radius * 1000 + size)] = glow;
+        }
+        Board.DrawStyleBox(glow, new(x, y, w, h));
+    }
+
+    // What the cursor stands on, and the one thing to press.
+    public void Lit(float x, float y, float w, float h, float radius = 10)
+    {
+        Glow(x, y, w, h, radius, new(Palette.Accent, .35f));
+        Box(x, y, w, h, Palette.Ice, radius);
+    }
+
+    public void Main(float x, float y, float w, float h, float radius = 10)
+    {
+        Glow(x, y, w, h, radius, new(Palette.Deep, .4f), 22);
+        Box(x, y, w, h, Palette.Accent.Lerp(Palette.Deep, .5f), radius);
+        Fade(x + .5f, y + .5f, w - 1, h - 1, radius, Palette.Accent, Palette.Deep.Lerp(Palette.Accent, .25f));
+    }
+
+    // A sign from the icon typeface, with its middle at a point.
+    public void Icon(string sign, float x, float y, int size, Color color) => Board.DrawString(Signs, new(x - size / 2f, y + size / 2f), sign, HorizontalAlignment.Left, -1, size, color);
+
     // The full length in a quiet colour, and share of it, 0 to 1, in the given one.
     public void Bar(float x, float y, float w, float h, float share, Color color)
     {
-        Box(x, y, w, h, Palette.Track);
-        Box(x, y, w * share, h, color);
+        Box(x, y, w, h, Palette.Track, h / 2);
+        if (w * share >= h) Box(x, y, w * share, h, color, h / 2);
     }
 
     // width > 0 centres the text in it, width < 0 ends the text at x.
@@ -117,26 +183,27 @@ internal sealed class Painter
         foreach (string part in Prompts.Parts(button))
         {
             float w = CapWidth(part);
-            if (part is "+" or "/") Text(part, x, y + 8, 22, ink, w);
+            if (part is "+" or "/") Text(part, x, y + 6, 17, ink, w);
             else
             {
-                Box(x, y - 14, w, 28, Palette.Ice, part.Length == 1 && Prompts.Round(part) ? 14 : 6);
-                Text(part, x, y + 8, 21, Palette.Ink, w, Bold);
+                Box(x, y - 13, w, 27, new(0, 0, 0, .45f), part.Length == 1 && Prompts.Round(part) ? 13 : 6);
+                Box(x, y - 14, w, 26, Palette.Ice, part.Length == 1 && Prompts.Round(part) ? 13 : 6);
+                Text(part, x, y + 6, 20, Palette.Ink, w, Bold);
             }
             x += w + 4;
         }
-        Text(what, x + 5, y + 8, 24, ink);
-        return x + 5 + Width(what, 24);
+        Text(what, x + 4, y + 6, 18, ink);
+        return x + 4 + Width(what, 18);
     }
 
     public static float PromptWidth(string button, string what)
     {
-        float w = 5 + Width(what, 24);
+        float w = 4 + Width(what, 18);
         foreach (string part in Prompts.Parts(button)) w += CapWidth(part) + 4;
         return w;
     }
 
-    private static float CapWidth(string part) => part is "+" or "/" ? 12 : Math.Max(28, Width(part, 21, Bold) + 16);
+    private static float CapWidth(string part) => part is "+" or "/" ? 12 : Math.Max(26, Width(part, 20, Bold) + 16);
 
     // The outline of a pitch, seen from above with the main stand at the bottom.
     public void Pitch(float x, float y, float w, float h, Color color, float line = 1.5f)
@@ -153,19 +220,36 @@ internal sealed class Painter
         }
     }
 
-    // Eleven numbered shirts in their places on a pitch, attacking to the right.
-    public void Formation(Fixture fixture, int team, float x, float y, float w, float h, int chosen = -1)
+    // Where a place of a formation lies on a pitch that is attacked to the right, as shares of its length and width.
+    public static Vector2 Spot(Shape shape, int place) => Positions.Of(shape)[place] is var at ? new(place == 0 ? .065f : .56f + at.X * .0225f, .5f - at.Y / 53) : default;
+
+    // Eleven numbered shirts in their places on a pitch.
+    public void Formation(Fixture fixture, int team, float x, float y, float w, float h, float size = 1)
     {
-        var (club, side) = (fixture.Club(team), fixture.Teams[team]);
-        Pitch(x, y, w, h, new Color(Palette.Ice, .25f));
-        var places = Positions.Of(side.Shape);
+        var side = fixture.Teams[team];
+        Pitch(x, y, w, h, new Color(Palette.Ice, .22f));
         for (int i = 0; i < 11; i++)
         {
-            float dx = x + w * (i == 0 ? .06f : .56f + places[i].X * .0215f), dy = y + h * (.5f - places[i].Y / 54);
-            Dot(dx, dy, i == chosen ? 18 : 14.5f, i == chosen ? Palette.Accent : Palette.Ice);
-            Dot(dx, dy, 13, i == 0 ? fixture.Keeper(team) : club.Shirt);
-            Text(Number(side.Players[i].Number), dx - 14, dy + 7, 20, i == 0 ? Palette.Ink : club.Print, 28, Bold);
+            var at = new Vector2(x, y) + Spot(side.Shape, i) * new Vector2(w, h);
+            Jersey(fixture.Club(team), i == 0 ? fixture.Keeper(team) : null, at.X, at.Y, .3f * size, side.Players[i].Number);
         }
+    }
+
+    // A shirt with its number, 100 units wide at scale 1. keeper: the colour of a goalkeeper's.
+    private static readonly Vector2[] Cut = [new(-17, -46), new(-7, -40), new(7, -40), new(17, -46), new(34, -39), new(52, -14), new(37, -2), new(29, -11), new(29, 46), new(-29, 46), new(-29, -11), new(-37, -2), new(-52, -14), new(-34, -39)];
+    private readonly Vector2[] cut = new Vector2[Cut.Length], seam = new Vector2[Cut.Length + 1];
+    public void Jersey(Club club, Color? keeper, float x, float y, float scale, int number)
+    {
+        for (int k = 0; k <= Cut.Length; k++) seam[k] = new Vector2(x, y) + Cut[k % Cut.Length] * scale;
+        Array.Copy(seam, cut, cut.Length);
+        Board.DrawColoredPolygon(cut, keeper ?? club.Shirt);
+        // The sleeves in the second colour of the club.
+        if (keeper == null)
+            for (int way = -1; way < 2; way += 2)
+                Four(new Vector2(x, y) + new Vector2(way * 45, -23) * scale, new Vector2(x, y) + new Vector2(way * 52, -14) * scale, new Vector2(x, y) + new Vector2(way * 37, -2) * scale, new Vector2(x, y) + new Vector2(way * 31, -9) * scale, club.Second);
+        Board.DrawPolyline(seam, new(Palette.Ink, .55f), 1.4f, true);
+        int size = (int)(46 * scale);
+        if (size >= 10) Text(Number(number), x - 50 * scale, y + 22 * scale, size, keeper == null ? club.Print : Palette.Ink, 100 * scale, Bold);
     }
 
     // The right half of a badge in one colour, and its edge as a line.
@@ -213,6 +297,10 @@ internal sealed class Painter
                 Shape(second, new(8, -38), new(-25, 6), new(-4, 6), new(-11, 40), new(25, -8), new(5, -8), new(20, -38));
                 break;
         }
+
+        // Light from the upper left, and a fine edge round it.
+        Shade(x, y, scale * .87f, new(0, 0, 0, .13f));
+        Outline(x, y, scale * 1.07f, new(1, 1, 1, .9f), Mathf.Max(1, scale));
 
         void Sheet(Color color, float size)
         {

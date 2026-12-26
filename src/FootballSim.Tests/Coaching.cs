@@ -147,7 +147,7 @@ public class Coaching(ITestOutputHelper log)
         var before = Numbers(m);
         foreach (var shape in Enum.GetValues<Shape>())
         {
-            m.Step(Match.Tell(Call.Form, (int)shape));
+            m.Step(Match.Reform(shape));
             Assert.Equal(shape, m.Formation(0));
             Assert.Equal(before, Numbers(m));
             Assert.Equal(Enumerable.Range(0, 11), Enumerable.Range(0, 11).Select(i => m.Players[i].Spot).Order());
@@ -161,10 +161,25 @@ public class Coaching(ITestOutputHelper log)
     {
         var m = Real();
         var (one, other) = (m.InPlace(0, 2), m.InPlace(0, 10));
-        m.Step(Match.Tell(Call.Trade, 2 * 11 + 10));
+        m.Step(Match.Trade(2, 10));
         Assert.Equal((10, 2), (one.Spot, other.Spot));
-        m.Step(Match.Tell(Call.Trade, 0 * 11 + 10));
+        m.Step(Match.Trade(0, 10));
         Assert.Equal(0, m.Players[0].Spot);
+    }
+
+    [Fact]
+    public void ARoleCanBeGivenDuringAMatch()
+    {
+        var m = Real();
+        var man = m.InPlace(0, 2);
+        var roles = Roles.Of(Positions.Line(man.Place)).ToArray();
+        for (int i = 0; i < roles.Length; i++)
+        {
+            m.Step(Match.Assign(2, i));
+            Assert.Equal((roles[i], 2), (man.Role, man.Spot));
+        }
+        m.Step(Match.Assign(2, 9));
+        Assert.Equal(roles[^1], man.Role);
     }
 
     [Fact]
@@ -176,7 +191,7 @@ public class Coaching(ITestOutputHelper log)
         var man = m.InPlace(0, 9);
         int off = man.Who.Number, on = m.Lineup(0).Bench[6].Number;
         man.Bookings = 1;
-        m.Step(Match.Tell(Call.Change, 6 * 11 + 9));
+        m.Step(Match.Bring(6, 9));
         Assert.Equal((1, 0, off), (m.Waiting(0).Length, m.ChangesMade(0), (int)man.Who.Number));
         for (int i = 0; m.ChangesMade(0) == 0 && i < 120 * 400; i++) m.Step(new Command());
         man = m.Players[man.Id];
@@ -184,7 +199,7 @@ public class Coaching(ITestOutputHelper log)
         Assert.Contains(told, e => e.Kind == Moment.Change && e.Player == man.Id);
         // The bench now holds him who went off only by name: he may not return, nor may the same man come on twice.
         Assert.False(m.Available(0, 6));
-        m.Step(Match.Tell(Call.Change, 6 * 11 + 8));
+        m.Step(Match.Bring(6, 8));
         Assert.Equal(0, m.Waiting(0).Length);
     }
 
@@ -193,12 +208,12 @@ public class Coaching(ITestOutputHelper log)
     {
         var m = Real();
         // The reserve goalkeeper does not play in the field.
-        m.Step(Match.Tell(Call.Change, 0 * 11 + 5));
+        m.Step(Match.Bring(0, 5));
         Assert.Equal(0, m.Waiting(0).Length);
-        for (int i = 1; i <= 6; i++) m.Step(Match.Tell(Call.Change, i * 11 + i));
+        for (int i = 1; i <= 6; i++) m.Step(Match.Bring(i, i));
         Assert.Equal(Match.MostChanges, m.Waiting(0).Length);
         // Asked for again, a change is called off.
-        m.Step(Match.Tell(Call.Change, 1 * 11 + 1));
+        m.Step(Match.Bring(1, 1));
         Assert.Equal(Match.MostChanges - 1, m.Waiting(0).Length);
     }
 

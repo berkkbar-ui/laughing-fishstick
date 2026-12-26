@@ -18,6 +18,8 @@ namespace FootballSim
         bool Dead => State != Phase.Play || setPiece;
         // Play may start: the taker stands over the ball.
         public bool Placed => State == Phase.Play && setPiece;
+        // Whether everybody waits for the ball to come back into play, which is the time for changes.
+        public bool Halted => State is Phase.Stopped or Phase.Throw or Phase.Corner or Phase.GoalKick or Phase.FreeKick or Phase.Goal or Phase.Interval;
         // Whether somebody is lining up a shot at a free kick or a penalty (see Preview).
         public bool Lining => Shooting || State is Phase.Penalty or Phase.Shootout && duel is Duel11.Waiting or Duel11.RunUp;
         public bool Throwing => restartKind == Phase.Throw;

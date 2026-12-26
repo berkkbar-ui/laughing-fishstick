@@ -3,7 +3,7 @@ using Godot;
 // Every setting in its group, with a word about the one under the cursor.
 internal sealed class SettingsScreen(Menu menu) : Screen(menu)
 {
-    private const float Wide = 724, High = 50, Gap = 6, Second = 416;
+    private const float Wide = 724, High = 50, Gap = 6, Second = 428;
 
     public override void Build()
     {
@@ -17,21 +17,21 @@ internal sealed class SettingsScreen(Menu menu) : Screen(menu)
                 y += High + Gap;
             }
             if (g < settings.Groups.Length - 1) continue;
-            Add("Keys and buttons", "Which key does what, and which button on a gamepad.", () => Menu.Enter(Menu.Page.Keys));
-            Add("Restore defaults", "Everything on this page as it was in the beginning. Your keys stay as they are.", () => Change(settings.Restore));
-            Add("Credits and licences", "Whose work is in the game.", () => Menu.Enter(Menu.Page.Credits));
-            Add("Show the log file", "What the game writes down as it runs. It helps if something went wrong.", () => OS.ShellOpen(ProjectSettings.GlobalizePath("user://logs")));
+            Add("Controls", Icon.Keys, "Which key does what, and which button on a gamepad.", () => Menu.Enter(Menu.Page.Keys));
+            Add("Restore defaults", Icon.Back, "Everything on this page as it was in the beginning. Your keys stay as they are.", () => Change(settings.Restore));
+            Add("Credits and licences", Icon.Paper, "Whose work is in the game.", () => Menu.Enter(Menu.Page.Credits));
+            Add("Show the log file", Icon.Info, "What the game writes down as it runs. It helps if something went wrong.", () => OS.ShellOpen(ProjectSettings.GlobalizePath("user://logs")));
 
-            void Add(string name, string help, System.Action act)
+            void Add(string name, string sign, string help, System.Action act)
             {
-                Rows.Add(new(new(x, y, Wide, High), name, Look.Button, act, Help: help));
+                Rows.Add(new(new(x, y, Wide, High), name, Look.Button, act, Help: help, Sign: sign));
                 y += High + Gap;
             }
         }
     }
 
     private static float Column(int group) => group % 2 == 0 ? Left : Right - Wide;
-    private static float Line(int group) => group < 2 ? Top + 26 : Second;
+    private static float Line(int group) => group < 2 ? Top + 24 : Second;
 
     // Save a setting if it moved, and put it to work.
     private void Change(System.Action change)
@@ -53,10 +53,11 @@ internal sealed class SettingsScreen(Menu menu) : Screen(menu)
 
     public override void Behind()
     {
-        for (int g = 0; g < Menu.Settings.Groups.Length; g++) Paint.Text(Menu.Settings.Groups[g].Name, Column(g), Line(g) + 4, 26, Palette.Accent, 0, Painter.Bold);
+        for (int g = 0; g < Menu.Settings.Groups.Length; g++) Paint.Text(Menu.Settings.Groups[g].Name, Column(g) + 2, Line(g) + 6, 25, Palette.Accent, 0, Painter.Head);
         if (Menu.Row is not { Help: not "" } row) return;
-        Paint.Box(Left, 730, Right - Left, 86, Palette.Panel, 6);
-        Paint.Text(row.Name, Left + 24, 764, 26, Palette.Ice, 0, Painter.Bold);
-        Paint.Text(row.Help, Left + 24, 798, 25, Palette.Muted);
+        Paint.Glass(Left, 750, Right - Left, 76);
+        Paint.Icon(Icon.Info, Left + 36, 788, 30, Palette.Accent);
+        Paint.Text(row.Name, Left + 70, 781, 19, Palette.Ice);
+        Paint.Text(row.Help, Left + 70, 808, 17, Palette.Muted, 0, Painter.Medium);
     }
 }

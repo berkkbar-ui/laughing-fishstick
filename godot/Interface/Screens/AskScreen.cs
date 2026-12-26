@@ -19,9 +19,9 @@ internal sealed class AskScreen(Menu menu) : Screen(menu)
 
     public override void Behind()
     {
-        Paint.Box(452, 300, 696, 314, Palette.Panel, 6);
-        Paint.Box(452, 300, 696, 6, Palette.Warning);
-        Paint.Text(question.ToUpperInvariant(), 452, 382, 48, Palette.Ice, 696, Painter.Bold);
-        Paint.Text(detail, 452, 436, 26, Palette.Muted, 696);
+        Paint.Glass(452, 290, 696, 324, 16);
+        Paint.Icon(Icon.Warning, 800, 342, 48, Palette.Warning);
+        Paint.Text(question.ToUpperInvariant(), 452, 414, 52, Palette.Ice, 696, Painter.Head);
+        Paint.Text(detail, 452, 454, 19, Palette.Muted, 696, Painter.Medium);
     }
 }

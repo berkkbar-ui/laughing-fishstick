@@ -148,6 +148,13 @@ internal sealed class Controls(bool away)
         // Nobody but the taker and the wall has anything to do while the ball is dead.
         bool dead = match.State is Phase.Throw or Phase.Corner or Phase.GoalKick or Phase.FreeKick || match.Placed, ours = match.Last / 11 == team;
         bool penalty = match.State is Phase.Penalty or Phase.Shootout;
+        // While the ball is out of play, sprint and pass bring on the substitute that the picture offers.
+        if (match.Halted && Held(Button.Sprint) && Pressed(Button.Pass) && match.Fresher(team) is (>= 0 and var tired, var bench))
+        {
+            var change = Match.Bring(bench, match.Players[tired].Spot);
+            (order.Call, order.Power) = (change.Call, change.Power);
+            return order;
+        }
         if (match.State != Phase.Play && !dead && !penalty)
         {
             // The same button that confirms in the menus cuts a stoppage short.

@@ -57,7 +57,7 @@ internal sealed class Settings
         Crowd = Setting.Volume("Crowd", "How loud the supporters are.", "crowd", 8),
         Effects = Setting.Volume("Effects", "How loud the ball, the players and the menus are.", "effects", 8),
         Whistle = Setting.Volume("Whistle", "How loud the referee's whistle is.", "whistle", 7),
-        Assist = Setting.Choice("Passing help", "Assisted finds the team-mate and the strength for you, Semi only bends the pass towards him, Manual goes exactly where you aim.", "assist", 0, ["Assisted", "Semi", "Manual"]);
+        Assist = Setting.Choice("Help with passes and shots", "Assisted finds the team-mate, the strength and the corner for you. Semi only bends the ball towards them. Manual goes exactly where you aim.", "assist", 0, ["Assisted", "Semi", "Manual"]);
     // As the page of settings groups them.
     public readonly (string Name, Setting[] Settings)[] Groups;
     private readonly Setting[] all;
@@ -148,12 +148,13 @@ internal sealed class Settings
             string section = Club.All[club].Short;
             if (!file.HasSection(section)) continue;
             var team = Lineup.Of(club);
-            team = Lineup.Of(club, (Shape)Whole(section, "shape", (int)team.Shape, Fixture.Shapes.Length));
+            var squad = Squads.Clubs[club].Players;
+            team = Lineup.Of(club, (Shape)Whole(section, "shape", (int)team.Shape, Fixture.Shapes.Length)).With(Eleven.Plans[Whole(section, "plan", Array.IndexOf(Eleven.Plans, team.Plan), Eleven.Plans.Length)]);
             var numbers = file.GetValue(section, "players", Array.Empty<int>()).AsInt32Array();
             var roles = file.GetValue(section, "roles", Array.Empty<int>()).AsInt32Array();
-            for (int place = 1; place < Math.Min(numbers.Length, 11); place++)
-                for (int other = place + 1; other < 11; other++)
-                    if (team.Players[other].Number == numbers[place]) team = team.Swap(place, other);
+            // Eleven different men of this club with a goalkeeper in goal, or else its usual ones.
+            if (numbers.Distinct().Count() == 11 && numbers.All(n => n >= 1 && n <= squad.Length) && Enumerable.Range(0, 11).All(i => squad[numbers[i] - 1].Keeper == (i == 0)))
+                for (int place = 0; place < 11; place++) team = team.With(place, squad[numbers[place] - 1]);
             for (int place = 0; place < Math.Min(roles.Length, 11); place++)
                 if (Roles.Of(Positions.Line(team.Position(place))).Contains((Role)roles[place])) team = team.With(place, (Role)roles[place]);
             fixture.Keep(team);
@@ -188,6 +189,7 @@ internal sealed class Settings
                 continue;
             }
             file.SetValue(section, "shape", (int)team.Shape);
+            file.SetValue(section, "plan", Array.IndexOf(Eleven.Plans, team.Plan));
             file.SetValue(section, "players", team.Players.ToArray().Select(p => p.Number).ToArray());
             file.SetValue(section, "roles", team.Roles.ToArray().Select(r => (int)r).ToArray());
         }

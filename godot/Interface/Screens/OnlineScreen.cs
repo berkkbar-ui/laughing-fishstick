@@ -16,10 +16,10 @@ internal sealed class OnlineScreen(Menu menu) : Screen(menu)
 
     public override void Build()
     {
-        Button(Left + 36, Top + 296, Wide - 72, 88, "Open a match", () => Go(() => Online.Open()), true);
+        Button(Left + 36, Top + 296, Wide - 72, 88, "Open a match", () => Go(() => Online.Open()), true, Icon.Open);
         Rows.Add(new(new(Second + 36, Top + 150, 460, 100), "Code", Look.Bare, () => Type(System.Math.Max(code.IndexOf(' '), 0))));
         Button(Second + 512, Top + 150, 174, 100, "Paste", () => { if (!Menu.Paste(DisplayServer.ClipboardGet())) Menu.Say("There is no code to paste. Copy it first, then come back here."); });
-        Button(Second + 36, Top + 296, Wide - 72, 88, "Join", Join, true);
+        Button(Second + 36, Top + 296, Wide - 72, 88, "Join", Join, true, Icon.Join);
     }
 
     private void Join()
@@ -97,18 +97,18 @@ internal sealed class OnlineScreen(Menu menu) : Screen(menu)
         string say = Menu.Notice != "" ? Menu.Notice : Online.Trouble;
         if (say != "")
         {
-            Paint.Box(Left, Top + High + 24, Right - Left, 64, Palette.Warning, 6);
-            Paint.Text(say, Left, Top + High + 65, 28, Palette.Ink, Right - Left);
+            Paint.Box(Left, Top + High + 24, Right - Left, 60, Palette.Warning, 10);
+            Paint.Text(say, Left, Top + High + 61, 20, Palette.Ink, Right - Left);
         }
-        Paint.Text("Then you see each other's teams, and the match begins when both are ready. It works between Windows, Mac and Linux.", Left, 700, 26, Palette.Ice);
-        Paint.Text("Online play runs over Epic Online Services. Epic sees your internet address and a made-up number for this device. Your friend does not see your address.", Left, 736, 23, Palette.Muted);
+        Paint.Text("Then you see each other's teams, and the match begins when both are ready. It works between Windows, Mac and Linux.", Left, 700, 19, Palette.Ice);
+        Paint.Text("Online play runs over Epic Online Services. Epic sees your internet address and a made-up number for this device. Your friend does not see your address.", Left, 732, 16, Palette.Muted, 0, Painter.Medium);
     }
 
     private void Heading(float x, string name, string help)
     {
-        Paint.Box(x, Top, Wide, High, Palette.Panel, 6);
-        Paint.Text(name, x + 36, Top + 68, 52, Palette.Ice, 0, Painter.Bold);
-        Paint.Text(help, x + 36, Top + 110, 26, Palette.Muted);
+        Paint.Glass(x, Top + 14, Wide, High - 14, 14);
+        Paint.Text(name, x + 36, Top + 76, 50, Palette.Ice, 0, Painter.Head);
+        Paint.Text(help, x + 36, Top + 110, 18, Palette.Muted, 0, Painter.Medium);
     }
 
     public override void Over()
@@ -120,7 +120,7 @@ internal sealed class OnlineScreen(Menu menu) : Screen(menu)
         {
             float x = row.Area.Position.X + i * 93, y = row.Area.Position.Y, h = row.Area.Size.Y;
             bool here = Typing ? i == place : on;
-            Paint.Box(x, y, 86, h, here ? Palette.Ice : Palette.Tile, 6);
+            Paint.Box(x, y, 86, h, here ? Palette.Ice : Palette.Tile, 10);
             Paint.Text(code[i].ToString(), x, y + 75, 66, here ? Palette.Ink : Palette.Ice, 86, Painter.Bold);
             if (code[i] == ' ') Paint.Box(x + 26, y + 72, 34, 3, here ? Palette.Ink : Palette.Muted);
         }

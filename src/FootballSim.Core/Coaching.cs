@@ -21,10 +21,12 @@ namespace FootballSim
         Hunt,
         Swap,
         Join,
-        // Changes for good. Power says which, in steps of 1/127: the formation; two men by their places who change them; a man of the bench and a place.
+        // Changes for good. Power says which, in steps of 1/127: the formation; two men by their places who change them; a man of the bench and the
+        // place he takes; a place and which of its roles is played there.
         Form,
         Trade,
-        Change
+        Change,
+        Duty
     }
 
     public sealed partial class Match
@@ -69,8 +71,14 @@ namespace FootballSim
             return Players[team * 11];
         }
 
-        // The order that makes a change. detail: see Call.
-        public static Command Tell(Call call, int detail) => new() { Call = call, Power = detail / 127f };
+        // The orders that make a change.
+        private static Command Tell(Call call, int detail) => new() { Call = call, Power = detail / 127f };
+        public static Command Reform(Shape shape) => Tell(Call.Form, (int)shape);
+        public static Command Trade(int place, int other) => Tell(Call.Trade, place * 11 + other);
+        public static Command Bring(int bench, int place) => Tell(Call.Change, bench * 11 + place);
+        public static Command Assign(int place, int role) => Tell(Call.Duty, place * 11 + role);
+        // Obey an order at once, on a copy that shows what would come of it.
+        public void Obey(int team, in Command order) => Hear(team, order);
 
         // Somebody takes the field in a place. A metre wears a man of the usual stamina out so much that he has three quarters left after a whole match.
         void Enter(Player p, Profile who, Position place, Role role)
@@ -99,6 +107,13 @@ namespace FootballSim
             var position = Positions.Of(sides[p.Team].Shape)[place].Position;
             p.Spot = place;
             p.Be(p.Who, position, FootballSim.Lineup.Fitting(role, position));
+        }
+
+        // The role of a man in his place, by its number among those that can be played there.
+        void Assign(Player p, int role)
+        {
+            var roles = Roles.Of(Positions.Line(p.Place));
+            if (role < roles.Length) Assign(p, p.Spot, roles[role]);
         }
 
         void Trade(int team, int a, int b)
@@ -156,6 +171,7 @@ namespace FootballSim
                 case Call.Form: Reform(team, (Shape)detail); break;
                 case Call.Trade: Trade(team, detail / 11, detail % 11); break;
                 case Call.Change: Ask(team, detail / 11, detail % 11); break;
+                case Call.Duty: if (detail / 11 <= 10) Assign(InPlace(team, detail / 11), detail % 11); break;
                 case Call.None: return;
                 case Call.Bolder: side.Mentality = Math.Min(side.Mentality + 1, Boldest); break;
                 case Call.Calmer: side.Mentality = Math.Max(side.Mentality - 1, -Boldest); break;

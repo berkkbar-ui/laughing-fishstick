@@ -7,13 +7,13 @@ using System.Collections.Generic;
 internal enum Look { Line, Tile, Button, Main, Bare }
 
 // Something the cursor can stand on. Act: what choosing it does. Turn: what left and right do; a row with only that is a choice.
-internal sealed record Row(Rect2 Area, string Name, Look Look, Action? Act, Action<int>? Turn = null, Func<string>? Value = null, string Help = "", Func<float>? Share = null);
+internal sealed record Row(Rect2 Area, string Name, Look Look, Action? Act, Action<int>? Turn = null, Func<string>? Value = null, string Help = "", Func<float>? Share = null, string Sign = "");
 
 // One page of the menus: its rows, and what it draws behind and over them.
 internal abstract class Screen(Menu menu)
 {
     // The edges of everything on a page, and where its body begins and ends.
-    protected const float Left = 64, Right = 1536, Top = 112, Bottom = 840;
+    protected const float Left = 64, Right = 1536, Top = 120, Bottom = 836;
     protected readonly Menu Menu = menu;
     protected Painter Paint => Menu.Paint;
     protected Fixture Fixture => Menu.Fixture;
@@ -24,7 +24,9 @@ internal abstract class Screen(Menu menu)
     // The row on which the cursor begins.
     public virtual int First => 0;
     // How much of the match behind the page is covered.
-    public virtual float Cover => .9f;
+    public virtual float Cover => .62f;
+    // What other buttons do on this page, for the line at the bottom.
+    public virtual IEnumerable<(string Button, string What)> More => [];
     public virtual void Behind() { }
     public virtual void Over() { }
     public virtual void Opened() { }
@@ -34,8 +36,9 @@ internal abstract class Screen(Menu menu)
     // Whether something of the page's own has changed since it was drawn.
     public virtual bool Stale() => false;
 
-    protected void Button(float x, float y, float w, float h, string name, Action act, bool main = false) => Rows.Add(new(new(x, y, w, h), name, main ? Look.Main : Look.Button, act));
-    protected void Choice(float x, float y, float w, float h, string name, Func<string> value, Action<int> turn, Look look = Look.Line, string help = "", Func<float>? share = null) =>
-        Rows.Add(new(new(x, y, w, h), name, look, null, turn, value, help, share));
+    protected void Button(float x, float y, float w, float h, string name, Action act, bool main = false, string sign = "") =>
+        Rows.Add(new(new(x, y, w, h), name, main ? Look.Main : Look.Button, act, Sign: sign));
+    protected void Choice(float x, float y, float w, float h, string name, Func<string> value, Action<int> turn, Look look = Look.Line, string help = "", Func<float>? share = null, string sign = "") =>
+        Rows.Add(new(new(x, y, w, h), name, look, null, turn, value, help, share, sign));
     protected static int Turned(int value, int by, int count) => (value + by + count) % count;
 }

@@ -5,9 +5,9 @@ using System;
 // Good and bad are blue and orange, which every kind of colour vision tells apart, and a word, a number or a shape always says the same as the colour.
 internal static class Palette
 {
-    public static readonly Color Ink = new("0b1220"), Panel = new("111a2cf4"), Tile = new("1c2842"), Track = new("3a4a6a"), Ice = new("f4f7fb"), Muted = new("b4c0d4"),
-        // Muted on white, where the cursor stands.
-        Shade = new("46536b"), Accent = new("5cc4f2"), Warning = new("ffa24d"), Yellow = new("f7d154"), Red = new("e5484d");
+    public static readonly Color Ink = new("070b14"), Panel = new("0d1525ea"), Tile = new("1b2742"), Track = new("34425f"), Ice = new("f5f8fc"), Muted = new("aebbd2"),
+        // Muted on white, where the cursor stands. Deep: what the accent runs into.
+        Shade = new("46536b"), Accent = new("4fd1ff"), Deep = new("2f8bff"), Warning = new("ffa24d"), Yellow = new("f7d154"), Red = new("ff4d55");
     // The rings and arrows of the first and the second player.
     public static readonly Color[] Markers = [new("ffe45c"), new("9fdcff")];
 

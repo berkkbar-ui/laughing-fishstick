@@ -16,7 +16,7 @@ internal static partial class Prompts
     public static string Of(string button, Controls who) => who.Gamepad ? button : Buttons().Replace(button, m => Keys(m.Value, who));
 
     // A button of the menus.
-    public static string Menu(string button) => Pad ? button : button switch { "A" => "Enter", "B" => "Esc", "LB" => "Q", "RB" => "E", _ => button };
+    public static string Menu(string button) => Pad ? button : button switch { "A" => "Enter", "B" => "Esc", "X" => "R", "Y" => "F", _ => button };
 
     // The faces of a gamepad are round, and so are its buttons here.
     public static bool Round(string part) => part is "A" or "B" or "X" or "Y";

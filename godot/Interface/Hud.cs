@@ -1,6 +1,7 @@
 using Godot;
 using FootballSim;
 using System;
+using System.Collections.Generic;
 
 // The television graphics over a match: score bug, captions, line-ups, statistics, radar and the wipe before a replay.
 internal sealed class Hud
@@ -34,7 +35,8 @@ internal sealed class Hud
     {
         (match, this.known, fixture, director, tape, controls) = (m, known, f, d, t, pads);
         (Line, Notice) = (null, "");
-        newsAt = factAt = -10000;
+        newsAt = factAt = changedAt = -10000;
+        changes.Clear();
         (clockSeconds, fact, factMinute) = (-1, -1, 0);
         Array.Clear(goals);
         Array.Clear(reds);
@@ -47,6 +49,13 @@ internal sealed class Hud
         if (e.Kind == FootballSim.Moment.Red) reds[e.Player / 11]++;
         // The row of kicks tells the story of a shootout.
         if (known.State == Phase.Shootout) return;
+        if (e.Kind == FootballSim.Moment.Change)
+        {
+            if (tape.Now - changedAt > ChangeShown * 120) changes.Clear();
+            (changedAt, changedBy) = (tape.Now, e.Player / 11);
+            changes.Add((changedBy, fixture.Player(e.Player), fixture.Named(changedBy, e.Other)));
+            return;
+        }
         if (e.Kind is not (FootballSim.Moment.Goal or FootballSim.Moment.Yellow or FootballSim.Moment.Red or FootballSim.Moment.Offside or FootballSim.Moment.Penalty)) return;
         news = e;
         newsAt = tape.Now;
@@ -66,11 +75,19 @@ internal sealed class Hud
         paint.Board.QueueRedraw();
     }
 
-    private static readonly string[] Mentalities = ["Ultra defensive", "Defensive", "Balanced", "Attacking", "Ultra attacking"];
+    // Who has come on for whom at the latest stoppage.
+    private readonly List<(int Team, string On, string Off)> changes = [];
+    private int changedAt, changedBy;
+    private const float ChangeShown = 5.5f;
+
+    // The minute of a match as the clock in the corner shows it.
+    public static string Clock(Match match) => match.State == Phase.Interval ? match.IntervalTitle : $"{(int)match.Minute + 1}'";
+
+    public static readonly string[] Mentalities = ["Ultra defensive", "Defensive", "Balanced", "Attacking", "Ultra attacking"];
     private static readonly Call[] Orders = [Call.Trap, Call.Hunt, Call.Swap, Call.Join];
     private readonly bool[,] inForce = new bool[2, 4];
 
-    private static string Name(Call call) => call switch
+    public static string Name(Call call) => call switch
     {
         Call.Counter => "Counter-attack",
         Call.Pressure => "High pressure",
@@ -80,7 +97,7 @@ internal sealed class Hud
         Call.Hunt => "Team press",
         Call.Swap => "Swap wings",
         Call.Join => "Centre-back forward",
-        _ => "Normal game plan"
+        _ => "Balanced"
     };
 
     // Notice a change of mentality, plan or order, to show it for a moment.
@@ -121,10 +138,15 @@ internal sealed class Hud
                 for (int t = 0; t < 2; t++) if (fixture.Ours(t)) Tactics(t, t == 0 ? 44 : 1236);
                 DeadBall();
                 if (match.State != Phase.Shootout) Fact();
+                Offer();
             }
         }
         if (reveal > 0) Facts.Draw(paint, fixture, known, 420, 196 + 40 * (1 - Ease(reveal)), 760, match.State == Phase.Finished ? "FULL TIME" : match.IntervalTitle);
-        else if (!director.Replaying) Caption();
+        else if (!director.Replaying)
+        {
+            Caption();
+            Changes();
+        }
         if (match.Break > 60 && match.State is Phase.Goal or Phase.Interval) Skip();
         Wipe();
         if (Line != null) Connection();
@@ -140,19 +162,19 @@ internal sealed class Hud
     {
         if (Line!.Link != Link.Playing) return;
         int ms = (int)(Line.Trip * 1000), bars = Line.Waiting ? 0 : Math.Clamp(4 - ms / 50, 1, 4);
-        const float x = 1440, y = 96;
-        paint.Box(x, y, 116, 32, Palette.Panel, 4);
+        const float x = 1440, y = 92;
+        paint.Box(x, y, 116, 32, new(Palette.Ink, .7f), 8);
         for (int i = 0; i < 4; i++) paint.Box(x + 12 + i * 7, y + 21 - i * 4, 5, 5 + i * 4, i >= bars ? Palette.Track : bars > 1 ? Palette.Accent : Palette.Warning, 1);
-        paint.Text(Painter.Number(Math.Min(ms, 999)), x + 76, y + 24, 22, Palette.Ice, -1, Painter.Bold);
-        paint.Text("ms", x + 81, y + 24, 21, Palette.Muted);
+        paint.Text(Painter.Number(Math.Min(ms, 999)), x + 78, y + 23, 20, Palette.Ice, -1, Painter.Bold);
+        paint.Text("ms", x + 83, y + 22, 15, Palette.Muted);
     }
 
     private void Notify()
     {
-        float w = Painter.Width(Notice, 27) + 60, x = 800 - w * .5f;
-        paint.Box(x, 104, w, 48, Palette.Panel, 4);
-        paint.Box(x, 104, 6, 48, Palette.Warning);
-        paint.Text(Notice, x, 137, 27, Palette.Ice, w);
+        float w = Painter.Width(Notice, 20) + 84, x = 800 - w * .5f;
+        paint.Glass(x, 104, w, 50);
+        paint.Icon(Icon.Wait, x + 30, 129, 24, Palette.Warning);
+        paint.Text(Notice, x + 54, 136, 20, Palette.Ice);
     }
 
     public bool Meter;
@@ -160,9 +182,9 @@ internal sealed class Hud
     private void FrameRate()
     {
         double rate = Engine.GetFramesPerSecond();
-        paint.Box(1452, 36, 104, 32, Palette.Panel, 4);
-        paint.Text(Painter.Number(Math.Min((int)rate, 999)), 1512, 60, 22, rate < 55 ? Palette.Warning : Palette.Ice, -1, Painter.Bold);
-        paint.Text("fps", 1517, 60, 21, Palette.Muted);
+        paint.Box(1452, 36, 104, 32, new(Palette.Ink, .7f), 8);
+        paint.Text(Painter.Number(Math.Min((int)rate, 999)), 1514, 59, 20, rate < 55 ? Palette.Warning : Palette.Ice, -1, Painter.Bold);
+        paint.Text("fps", 1519, 58, 15, Palette.Muted);
     }
 
     private void ScoreBug()
@@ -175,31 +197,32 @@ internal sealed class Hud
             clock = $"{seconds / 60:00}:{seconds % 60:00}";
         }
         bool kicks = match.State == Phase.Shootout || match.Teams[0].Kicks + match.Teams[1].Kicks > 0;
-        const float x = 44, y = 36, h = 46, score = x + 224;
-        paint.Box(x, y, 96, h, Palette.Ink);
-        paint.Text(kicks ? "PENS" : clock, x, y + 33, 28, Palette.Ice, 96);
-        paint.Box(x + 96, y, 368, h, Palette.Panel);
-        paint.Box(score, y, 112, h, Palette.Ice);
+        const float x = 44, y = 34, h = 44, time = 92, side = 118, middle = 104, score = x + time + side, w = time + 2 * side + middle;
+        paint.Glass(x, y, w, h, 9);
+        paint.Text(kicks ? "PENS" : clock, x, y + 31, 26, Palette.Ice, time, Painter.Bold);
         for (int t = 0; t < 2; t++)
         {
             var club = fixture.Club(t);
-            // The dot or diamond is the one of this team on the radar.
-            float left = t == 0 ? x + 102 : score + 112;
-            paint.Box(t == 0 ? x + 96 : x + 458, y, 6, h, club.Shirt);
-            paint.Man(t, t == 0 ? left + 22 : left + 100, y + h / 2, 8, Palette.Ice);
-            paint.Man(t, t == 0 ? left + 22 : left + 100, y + h / 2, 6, club.Shirt);
-            paint.Text(club.Short, t == 0 ? left + 32 : left, y + 33, 30, Palette.Ice, 90, Painter.Bold);
-            for (int i = 0; i < reds[t]; i++) paint.Box((t == 0 ? left + 8 : left + 8) + i * 15, y + h + 5, 11, 15, Palette.Red, 2);
+            float left = t == 0 ? x + time : score + middle;
+            // A block in the colours of the club, and at its outer edge the dot or diamond that it has on the radar.
+            paint.Box(left, y, side, h, club.Shirt);
+            paint.Fade(left, y, side, h, 0, new(1, 1, 1, .14f), new(0, 0, 0, .16f));
+            paint.Box(t == 0 ? left : left + side - 5, y, 5, h, club.Second);
+            float legend = t == 0 ? left + 19 : left + side - 19;
+            paint.Man(t, legend, y + h / 2, 7, club.Print);
+            paint.Man(t, legend, y + h / 2, 4.6f, club.Shirt);
+            paint.Text(club.Short, t == 0 ? left + 26 : left + 4, y + 33, 31, club.Print, side - 30, Painter.Bold);
+            for (int i = 0; i < reds[t]; i++) paint.Box(left + 8 + i * 15, y + h + 6, 11, 15, Palette.Red, 2);
         }
-        paint.Text(Painter.Number(known.Teams[0].Goals), score, y + 36, 36, Palette.Ink, 52, Painter.Bold);
-        paint.Text(Painter.Number(known.Teams[1].Goals), score + 60, y + 36, 36, Palette.Ink, 52, Painter.Bold);
-        paint.Box(score + 51, y + 22, 10, 3, Palette.Ink);
+        paint.Text(Painter.Number(known.Teams[0].Goals), score, y + 35, 37, Palette.Ice, middle / 2 - 4, Painter.Bold);
+        paint.Text(Painter.Number(known.Teams[1].Goals), score + middle / 2 + 4, y + 35, 37, Palette.Ice, middle / 2 - 4, Painter.Bold);
+        paint.Box(score + middle / 2 - 5, y + h / 2 - 1, 10, 3, Palette.Muted, 1);
         if (!kicks && match.Added > 0 && match.Remaining <= match.Added)
         {
             int minutes = (int)Math.Ceiling(match.Added * 45.0 / (Fixture.HalfMinutes[fixture.Half] * 60 * 120));
-            paint.Box(x, y + h + 2, 96, 30, Palette.Accent);
-            paint.Text("+", x + 34, y + h + 25, 23, Palette.Ink, 0, Painter.Bold);
-            paint.Text(Painter.Number(minutes), x + 48, y + h + 25, 23, Palette.Ink, 0, Painter.Bold);
+            paint.Box(x + 14, y + h + 5, time - 28, 27, Palette.Accent, 8);
+            paint.Text("+", x + 29, y + h + 26, 22, Palette.Ink, 0, Painter.Bold);
+            paint.Text(Painter.Number(minutes), x + 43, y + h + 26, 22, Palette.Ink, 0, Painter.Bold);
         }
         string? note = match.State switch
         {
@@ -209,8 +232,9 @@ internal sealed class Hud
         };
         if (note != null)
         {
-            paint.Box(score, y + h + 2, 112, 30, Palette.Accent);
-            paint.Text(note, score, y + h + 25, 21, Palette.Ink, 112, Painter.Bold);
+            float wide = Painter.Width(note, 20, Painter.Bold) + 26;
+            paint.Box(score + middle / 2 - wide / 2, y + h + 5, wide, 27, Palette.Accent, 8);
+            paint.Text(note, score + middle / 2 - wide / 2, y + h + 25, 20, Palette.Ink, wide, Painter.Bold);
         }
         if (kicks) Shootout();
     }
@@ -221,8 +245,8 @@ internal sealed class Hud
         for (int t = 0; t < 2; t++)
         {
             float y = 88 + t * 36;
-            paint.Box(44, y, 224, 34, Palette.Panel);
-            paint.Box(44, y, 6, 34, fixture.Club(t).Shirt);
+            paint.Box(44, y, 224, 33, new(Palette.Ink, .78f), 8);
+            paint.Box(50, y + 7, 4, 19, fixture.Club(t).Shirt, 2);
             paint.Text(fixture.Club(t).Short, 60, y + 25, 23, Palette.Ice, 0, Painter.Bold);
             var s = match.Teams[t];
             paint.Text(Painter.Number(s.Penalties), 256, y + 25, 25, Palette.Ice, -1, Painter.Bold);
@@ -278,26 +302,85 @@ internal sealed class Hud
             _ => "OFFSIDE"
         };
         // As low as it can be, above the radar when that is shown.
-        float x = 500 - (1 - open) * 60, y = director.Now == Director.View.Play && match.State != Phase.Goal ? 620 : 768, w = 600 * open;
-        if (w < 40) return;
-        paint.Box(x, y, w, 64, Palette.Panel);
-        paint.Box(x, y, 8, 64, club.Shirt);
-        paint.Box(x, y + 64, w, 34, goal ? Palette.Accent : Palette.Ice);
+        bool low = director.Now != Director.View.Play || match.State == Phase.Goal;
+        if (goal) Banner(club, title, open, low ? 700 : 590);
+        else
+        {
+            const float w = 520, h = 76;
+            float x = 800 - w / 2 - (1 - open) * 50, y = low ? 770 : 640;
+            if (open < .05f) return;
+            paint.Glass(x, y, w * open, h);
+            if (open < .92f) return;
+            paint.Crest(club, x + 44, y + h / 2, .5f);
+            paint.Text(fixture.Player(news.Player).ToUpperInvariant(), x + 86, y + 39, 34, Palette.Ice, 0, Painter.Head);
+            bool card = news.Kind is FootballSim.Moment.Yellow or FootballSim.Moment.Red;
+            if (card) paint.Box(x + 88, y + 49, 11, 15, news.Kind == FootballSim.Moment.Red ? Palette.Red : Palette.Yellow, 2);
+            paint.Text(title, x + (card ? 106 : 87), y + 63, 16, Palette.Muted);
+            paint.Text(minute, x + w - 24, y + 49, 32, Palette.Accent, -1, Painter.Bold);
+        }
+    }
+
+    // A goal: across the picture in the colours of the club, with the scorer in large letters.
+    private void Banner(Club club, string title, float open, float y)
+    {
+        const float w = 860, h = 120;
+        float x = 800 - w / 2, wide = w * open;
+        if (open < .03f) return;
+        float left = 800 - wide / 2;
+        paint.Glow(left, y, wide, h, 14, new(0, 0, 0, .4f), 24);
+        paint.Box(left, y, wide, h, club.Shirt, 14);
+        paint.Fade(left, y, wide, h, 13, new(1, 1, 1, .12f), new(0, 0, 0, .22f));
         if (open < .9f) return;
-        paint.Crest(club, x + 50, y + 32, .48f);
-        paint.Text(fixture.Player(news.Player).ToUpperInvariant(), x + 92, y + 46, 40, Palette.Ice, 0, Painter.Bold);
-        paint.Text(goal ? scoreline : Painter.Number(fixture.Number(news.Player)), x + w - 24, y + 46, 40, goal ? Palette.Ice : Palette.Muted, -1, Painter.Bold);
-        if (news.Kind is FootballSim.Moment.Yellow or FootballSim.Moment.Red)
-            paint.Box(x + w - 100, y + 14, 26, 36, news.Kind == FootballSim.Moment.Red ? Palette.Red : Palette.Yellow, 3);
-        paint.Text(title, x + 24, y + 90, 26, Palette.Ink, 0, Painter.Bold);
-        paint.Text(minute, x + w - 24, y + 90, 26, Palette.Ink, -1, Painter.Bold);
+        paint.Slant(x + 128, y, 7, h, club.Second, .22f);
+        paint.Slant(x + 142, y, 3, h, club.Second, .22f);
+        paint.Crest(club, x + 74, y + h / 2, .86f);
+        paint.Text(title, x + 184, y + 42, 28, new(club.Print, .82f), 0, Painter.Head);
+        paint.Text(fixture.Player(news.Player).ToUpperInvariant(), x + 182, y + 99, 66, club.Print, 0, Painter.Head);
+        paint.Box(x + w - 208, y, 208, h, new(Palette.Ink, .86f), 14);
+        paint.Text(scoreline, x + w - 208, y + 66, 58, Palette.Ice, 208, Painter.Bold);
+        paint.Text(minute, x + w - 208, y + 100, 22, Palette.Accent, 208, Painter.Bold);
+    }
+
+    // Who comes on and who goes off.
+    private void Changes()
+    {
+        double age = (tape.Now - changedAt + ahead) / 120.0;
+        if (age > ChangeShown || changes.Count == 0) return;
+        float open = Ease(age * 4) * Ease((ChangeShown - age) * 4), w = 430, h = 58 * changes.Count + 12, x = 44 - (1 - open) * 40, y = 690 - h;
+        if (open < .3f) return;
+        paint.Glass(x, y, w, h);
+        for (int i = 0; i < changes.Count; i++)
+        {
+            var (team, on, off) = changes[i];
+            float line = y + 8 + i * 58;
+            paint.Crest(fixture.Club(team), x + 34, line + 28, .4f);
+            paint.Icon(Icon.Up, x + 76, line + 17, 20, Palette.Accent);
+            paint.Text(on, x + 94, line + 24, 20, Palette.Ice);
+            paint.Icon(Icon.Down, x + 76, line + 41, 20, Palette.Warning);
+            paint.Text(off, x + 94, line + 47, 17, Palette.Muted, 0, Painter.Medium);
+        }
+        paint.Text("CHANGE", x + w - 20, y + 32, 22, Palette.Muted, -1, Painter.Head);
+    }
+
+    // A tired man and who could replace him, on offer whenever the ball is out of play. Two buttons bring him on, without a menu.
+    private void Offer()
+    {
+        for (int t = 0; t < 2; t++)
+        {
+            if (!fixture.Ours(t) || !match.Halted || match.Fresher(t) is not (>= 0 and var id, var bench)) continue;
+            string text = $"{fixture.Named(t, match.Lineup(t).Bench[bench].Number)} for {fixture.Player(id)}", key = Prompts.Of("RT+A", controls[t]);
+            float w = Painter.PromptWidth(key, text) + 64, x = t == 0 ? 44 : 1556 - w;
+            paint.Glass(x, 738, w, 42, 10);
+            paint.Icon(Icon.Trade, x + 26, 759, 24, Palette.Accent);
+            paint.Prompt(key, text, x + 46, 760, Palette.Ice);
+        }
     }
 
     private void Radar()
     {
-        const float x = 667, y = 736, w = 266, h = 133;
-        paint.Box(x - 10, y - 10, w + 20, h + 20, new Color(Palette.Ink, .55f), 6);
-        paint.Pitch(x, y, w, h, new Color(Palette.Ice, .4f), 1.2f);
+        const float w = 236, h = 150, x = 800 - w / 2, y = 728;
+        paint.Fade(x - 12, y - 12, w + 24, h + 24, 14, new(Palette.Ink, .34f), new(Palette.Ink, .62f));
+        paint.Pitch(x, y, w, h, new Color(Palette.Ice, .34f), 1.1f);
         for (int i = 0; i < 22; i++)
         {
             var p = match.Players[i];
@@ -312,26 +395,39 @@ internal sealed class Hud
         paint.Dot(bx, by, 3.4f, Colors.White);
     }
 
+    // Who is under control on each side: his number and name, how fresh he is, and how hard the kick will be that is being held.
     private void PlayerCard(int t, float x)
     {
         int id = match.Selected[t];
         var player = match.Players[id];
-        const float y = 802, w = 320;
-        paint.Box(x, y, w, 50, Palette.Panel);
-        paint.Box(x, y, 6, 50, fixture.Club(t).Shirt);
-        paint.Text(Painter.Number(fixture.Number(id)), x + 14, y + 36, 31, Palette.Muted, 44, Painter.Bold);
-        paint.Text(fixture.Player(id), x + 66, y + 35, 29, Palette.Ice);
+        const float y = 800, w = 320, h = 50;
+        bool left = t == 0;
+        paint.Fade(x - 14, y, w + 28, h, 10, new(Palette.Ink, left ? .86f : .1f), new(Palette.Ink, left ? .1f : .86f), true);
+        float at = left ? x + 26 : x + w - 26;
+        paint.Jersey(fixture.Club(t), player.Keeper ? fixture.Keeper(t) : null, at, y + 25, .4f, fixture.Number(id));
+        paint.Text(fixture.Player(id).ToUpperInvariant(), left ? x + 60 : x + w - 60, y + 30, 31, Palette.Ice, left ? 0 : -1, Painter.Head);
         // The arrow over his head.
-        if (fixture.Ours(t)) paint.Arrow(x + w - 24, y + 25, 0, 10, Palette.Markers[t]);
-        if (player.Bookings > 0) paint.Box(x + w - 60, y + 14, 15, 21, Palette.Yellow, 2);
-        // Stamina.
-        paint.Bar(x, y + 50, w, 7, player.Stamina, player.Stamina > .3f ? Palette.Accent : Palette.Warning);
+        float name = Painter.Width(fixture.Player(id).ToUpperInvariant(), 31, Painter.Head);
+        if (fixture.Ours(t)) paint.Arrow(left ? x + 78 + name : x + w - 78 - name, y + 19, 0, 8, Palette.Markers[t]);
+        if (player.Bookings > 0) paint.Box(left ? x + 94 + name : x + w - 106 - name, y + 10, 12, 17, Palette.Yellow, 2);
+        // His breath, and behind it what is left of it for the match.
+        float bar = left ? x + 61 : x + w - 61 - 170, full = left ? bar : bar + 170;
+        paint.Box(bar, y + 38, 170, 5, new(Palette.Track, .9f), 2);
+        Length(player.Fresh, new(Palette.Ice, .34f));
+        Length(player.Stamina, player.Stamina > .3f ? Palette.Accent : Palette.Warning);
         // Power of the kick being held, with marks where it begins to be a lot and too much.
         float power = fixture.Ours(t) ? controls[t].Power : 0;
         if (power <= 0) return;
-        paint.Box(x, y - 28, w, 20, Palette.Panel);
-        paint.Bar(x + 4, y - 24, w - 8, 12, power, power > .82f ? Palette.Warning : power > .6f ? Palette.Yellow : Palette.Accent);
-        foreach (float mark in Marks) paint.Box(x + 3 + (w - 8) * mark, y - 26, 2, 16, Palette.Ice);
+        paint.Box(x, y - 26, w, 18, new(Palette.Ink, .8f), 9);
+        float inside = w - 8;
+        paint.Box(x + 4, y - 22, Mathf.Max(10, inside * power), 10, power > .82f ? Palette.Warning : power > .6f ? Palette.Yellow : Palette.Accent, 5);
+        foreach (float mark in Marks) paint.Box(x + 3 + inside * mark, y - 24, 2, 14, Palette.Ice);
+
+        void Length(float share, Color color)
+        {
+            float wide = 170 * share;
+            if (wide > 5) paint.Box(left ? full : full - wide, y + 38, wide, 5, color, 2);
+        }
     }
     private static readonly float[] Marks = [.6f, .82f];
 
@@ -340,26 +436,32 @@ internal sealed class Hud
     {
         if (controls[t].Offer is Call[] offer)
         {
-            paint.Box(x, 624, 320, 136, Palette.Panel, 4);
+            paint.Glass(x, 604, 320, 156);
             for (int i = 0; i < 4; i++)
             {
-                // Up, left, down, right. A dot stands before what is in force.
-                float left = i switch { 1 => x, 3 => x + 160, _ => x + 80 }, line = 624 + (i switch { 0 => 40, 2 => 114, _ => 77 });
+                // Up, left, down, right, each with its key. A dot stands before what is in force.
+                float left = i switch { 1 => x, 3 => x + 160, _ => x + 80 }, line = 604 + (i switch { 0 => 28, 2 => 122, _ => 75 });
                 bool on = match.InForce(t, offer[i]);
-                paint.Text(Name(offer[i]), left, line, 24, on ? Palette.Accent : Palette.Ice, 160);
-                if (on) paint.Dot(left + 72 - Painter.Width(Name(offer[i]), 24) / 2, line - 8, 4, Palette.Accent);
+                string key = Prompts.Name(controls[t].Bindings[(int)Button.TacticUp + i]);
+                float cap = Math.Max(24, Painter.Width(key, 17, Painter.Bold) + 12);
+                paint.Box(left + 80 - cap / 2, line - 17, cap, 22, on ? Palette.Accent : Palette.Ice, 6);
+                if (controls[t].Gamepad) paint.Icon(Way[i], left + 80, line - 6, 17, Palette.Ink);
+                else paint.Text(key, left + 80 - cap / 2, line, 17, Palette.Ink, cap, Painter.Bold);
+                paint.Text(Name(offer[i]), left, line + 25, 15, on ? Palette.Accent : Palette.Ice, 160);
             }
             return;
         }
         float age = (tape.Now + ahead - told[t].At) / 120;
         if (age > 2.6f) return;
-        float open = Ease(age * 6) * Ease((2.6f - age) * 4), y = 728;
-        paint.Box(x, y, 320 * open, 40, Palette.Panel);
+        float open = Ease(age * 6) * Ease((2.6f - age) * 4), y = 722;
+        if (open < .05f) return;
+        paint.Glass(x, y, 320 * open, 42, 10);
         if (open < .9f) return;
-        paint.Text(told[t].Text, x + 18, y + 29, 26, Palette.Ice);
+        paint.Text(told[t].Text, x + 18, y + 28, 18, Palette.Ice);
         for (int i = 0; i < Mentalities.Length; i++)
-            paint.Box(x + 222 + i * 17, y + 14, 13, 12, i <= told[t].Mentality + Match.Boldest ? Palette.Accent : Palette.Track);
+            paint.Box(x + 222 + i * 17, y + 18, 13, 6, i <= told[t].Mentality + Match.Boldest ? Palette.Accent : Palette.Track, 3);
     }
+    private static readonly string[] Way = [Icon.Up, Icon.Left, Icon.Down, Icon.Right];
 
     private static readonly (string Key, string What)[]
         AtGoal = [("L", "Aim"), ("R", "Run-up"), ("B", "Curl"), ("LB+B", "Drive"), ("X", "Cross"), ("A", "Pass")],
@@ -387,8 +489,8 @@ internal sealed class Hud
         var who = controls[ours ? side : 1 - side];
         float w = 14;
         foreach (var (key, what) in keys) w += Painter.PromptWidth(Prompts.Of(key, who), what) + 26;
-        float x = 800 - w * .5f, y = director.Now == Director.View.Play ? 672 : 736;
-        paint.Box(x, y, w, 46, Palette.Panel, 4);
+        float x = 800 - w * .5f, y = director.Now == Director.View.Play ? 658 : 740;
+        paint.Glass(x, y, w, 46, 12);
         x += 20;
         foreach (var (key, what) in keys) x = paint.Prompt(Prompts.Of(key, who), what, x, y + 23, Palette.Ice) + 26;
 
@@ -399,24 +501,23 @@ internal sealed class Hud
     {
         string button = controls[fixture.Seat].Gamepad ? "A" : "Enter";
         float w = Painter.PromptWidth(button, "Skip") + 28;
-        paint.Box(1556 - w, 812, w, 46, Palette.Panel, 4);
+        paint.Glass(1556 - w, 812, w, 46, 12);
         paint.Prompt(button, "Skip", 1556 - w + 14, 835, Palette.Ice);
     }
 
     private void ReplayTag()
     {
-        paint.Box(1420, 36, 136, 44, Palette.Panel);
-        paint.Box(1420, 36, 6, 44, Palette.Accent);
-        paint.Text("REPLAY", 1426, 68, 29, Palette.Ice, 130, Painter.Bold);
+        paint.Glass(1412, 34, 144, 44, 9);
+        paint.Slant(1424, 44, 6, 24, Palette.Accent, .22f);
+        paint.Text("REPLAY", 1430, 68, 31, Palette.Ice, 122, Painter.Head);
         if (director.Scene is not Reel.Scene scene) return;
         // Whose moment it was: of a save the keeper's.
         var club = fixture.Club(scene.What.Player / 11);
-        const float x = 44, y = 802, w = 480;
-        paint.Box(x, y, w, 56, Palette.Panel);
-        paint.Box(x, y, 6, 56, club.Shirt);
-        paint.Crest(club, x + 44, y + 28, .42f);
-        paint.Text(fixture.Player(scene.What.Player).ToUpperInvariant(), x + 82, y + 40, 34, Palette.Ice, 0, Painter.Bold);
-        paint.Text(scene.Minute, x + w - 22, y + 39, 30, Palette.Muted, -1, Painter.Bold);
+        const float x = 44, y = 790, w = 420, h = 64;
+        paint.Glass(x, y, w, h);
+        paint.Crest(club, x + 40, y + h / 2, .44f);
+        paint.Text(fixture.Player(scene.What.Player).ToUpperInvariant(), x + 78, y + 45, 38, Palette.Ice, 0, Painter.Head);
+        paint.Text(scene.Minute, x + w - 22, y + 43, 30, Palette.Accent, -1, Painter.Bold);
     }
 
     // Slanted bands in the club's colours cross the picture and hide the cut.
@@ -441,19 +542,18 @@ internal sealed class Hud
         {
             float open = Ease(t * 1.6 - .5) * Ease((Parade.Flyover - t) * 3);
             if (open <= 0) return;
-            float w = 980 * open, x = 800 - w * .5f;
-            paint.Box(x, 636, w, 124, Palette.Panel);
-            paint.Box(x, 760, w, 40, Palette.Accent);
+            float w = 980 * open, x = 800 - w * .5f, y = 634;
+            paint.Glass(x, y, w, 150, 16);
             if (open < .92f) return;
             for (int side = 0; side < 2; side++)
             {
                 var club = fixture.Club(side);
-                paint.Box(side == 0 ? x : x + w - 8, 636, 8, 124, club.Shirt);
-                paint.Crest(club, side == 0 ? 386 : 1214, 698, .98f);
-                paint.Text(club.Name.ToUpperInvariant(), side == 0 ? 452 : 858, 721, 62, Palette.Ice, 290, Painter.Bold);
+                paint.Fade(side == 0 ? x + 1 : x + w / 2, y + 1, w / 2 - 1, 104, side == 0 ? 0 : 0, new(club.Shirt, side == 0 ? .7f : 0), new(club.Shirt, side == 0 ? 0 : .7f), true);
+                paint.Crest(club, side == 0 ? 384 : 1216, y + 54, .86f);
+                paint.Text(club.Name.ToUpperInvariant(), side == 0 ? 446 : 854, y + 78, 64, Palette.Ice, 300, Painter.Head);
             }
-            paint.Text("V", 755, 714, 44, Palette.Muted, 90, Painter.Bold);
-            paint.Text($"KICK OFF CUP  -  {fixture.Club(0).Name.ToUpperInvariant()} PARK", x, 789, 27, Palette.Ink, w, Painter.Bold);
+            paint.Text("V", 755, y + 70, 40, Palette.Muted, 90, Painter.Head);
+            paint.Text($"Kick Off Cup at {fixture.Club(0).Name} Park", x, y + 134, 19, Palette.Accent, w);
             return;
         }
         t -= Parade.Flyover + Parade.Walkout;
@@ -467,24 +567,24 @@ internal sealed class Hud
     {
         if (open <= 0) return;
         var club = fixture.Club(team);
-        const float y = 500, h = 300;
+        const float y = 500, h = 310;
         float w = 1240 * open, x = 800 - w * .5f;
-        paint.Box(x, y, w, h, Palette.Panel, 4);
-        paint.Box(x, y, w, 6, club.Shirt);
+        paint.Glass(x, y, w, h, 16);
         if (open < .94f) return;
-        paint.Crest(club, x + 84, y + 78, .9f);
-        paint.Text(club.Name.ToUpperInvariant(), x + 150, y + 74, 56, Palette.Ice, 0, Painter.Bold);
+        paint.Fade(x + 1, y + 1, w - 2, 120, 15, new(club.Shirt, .5f), new(club.Shirt, 0));
+        paint.Crest(club, x + 80, y + 70, .86f);
+        paint.Text(club.Name.ToUpperInvariant(), x + 144, y + 74, 62, Palette.Ice, 0, Painter.Head);
         var side = fixture.Teams[team];
-        paint.Text($"{Fixture.Shapes[(int)side.Shape]}     overall {side.Rating}", x + 152, y + 112, 28, Palette.Accent, 0, Painter.Bold);
+        paint.Text($"{Fixture.Shapes[(int)side.Shape]}     overall {side.Rating}", x + 146, y + 104, 20, Palette.Ice);
         for (int i = 0; i < 11; i++)
         {
-            float left = x + 40 + i / 4 * 264, top = y + 174 + i % 4 * 35;
-            paint.Text(Painter.Number(side.Players[i].Number), left, top, 28, Palette.Muted, 32, Painter.Bold);
-            paint.Text(fixture.Player(team * 11 + i), left + 42, top, 28, Palette.Ice);
-            paint.Text(side.Position(i).ToString(), left + 158, top, 23, Palette.Muted);
-            paint.Text(Painter.Number(side.Overall(i)), left + 206, top, 28, Palette.Ice, 0, Painter.Bold);
+            float left = x + 40 + i / 4 * 268, top = y + 172 + i % 4 * 35;
+            paint.Text(Painter.Number(side.Players[i].Number), left, top, 26, Palette.Accent, 32, Painter.Bold);
+            paint.Text(fixture.Player(team * 11 + i), left + 42, top - 1, 20, Palette.Ice);
+            paint.Text(side.Position(i).ToString(), left + 170, top - 1, 15, Palette.Muted, 0, Painter.Medium);
+            paint.Text(Painter.Number(side.Overall(i)), left + 212, top, 26, Palette.Ice, 0, Painter.Bold);
         }
         // The formation, attacking to the right.
-        paint.Formation(fixture, team, x + w - 400, y + 34, 366, 236);
+        paint.Formation(fixture, team, x + w - 390, y + 34, 360, 246);
     }
 }

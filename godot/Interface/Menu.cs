@@ -10,14 +10,13 @@ internal sealed class Menu
 {
     public enum Page { None, Home, Setup, Online, Room, Squad, Settings, Keys, Credits, Pause, Result, Ask }
 
-    // The bands at the top and at the bottom.
-    private const float Head = 84, Foot = 848;
+    // Where the names of the buttons begin.
+    private const float Foot = 846;
 
     public readonly Painter Paint;
     public readonly Fixture Fixture;
     public readonly Settings Settings;
     public readonly Online Online;
-    private readonly Backdrop backdrop;
     private readonly Dictionary<Page, Screen> screens;
     private readonly Stack<Page> back = new();
     private static readonly string version = ProjectSettings.GetSetting("application/config/version").AsString();
@@ -26,6 +25,9 @@ internal sealed class Menu
     public Action Start = () => { }, Resume = () => { }, Quit = () => { }, Close = () => { }, Changed = () => { }, Applied = () => { };
     // A sound for the cursor that moves (false) and for something chosen (true).
     public Action<bool> Sound = _ => { };
+    // An order for a side of the match behind the pages, which it obeys once it goes on, and whether it has obeyed all of them.
+    public Action<int, Command> Orders = (_, _) => { };
+    public Func<int, bool> Quiet = _ => true;
     // What is being played, for the pages over a match.
     public Fixture? Playing { get; private set; }
     public Match? Match { get; private set; }
@@ -34,14 +36,13 @@ internal sealed class Menu
     public int Cursor { get; private set; }
     // Something the player should know at once.
     public string Notice { get; private set; } = "";
-    // Seconds since the cursor came to its row, which grows into its place.
-    private float still = 1;
-    public float Grown => Mathf.SmoothStep(0, 1, still);
+    // The light behind the row under the cursor, which glides from one to the next, and how far a page has come in, from 0 to 1.
+    public Rect2 Light { get; private set; }
+    private float open = 1;
 
     public Menu(CanvasLayer layer, Fixture fixture, Settings settings, Online online)
     {
         (Fixture, Settings, Online) = (fixture, settings, online);
-        backdrop = new Backdrop(layer);
         Paint = new Painter(layer, Draw);
         Paint.Board.MouseFilter = Control.MouseFilterEnum.Stop;
         Paint.Board.GuiInput += Click;
@@ -73,7 +74,7 @@ internal sealed class Menu
     public Page Seen => Now == Page.Ask && back.Count > 0 ? back.Peek() : Now;
     // Whether two teams stand behind the page, and whether a match does.
     public bool Staged => Seen is Page.Setup or Page.Room;
-    private bool Within => (back.Count == 0 ? Now : back.Last()) is Page.Pause or Page.Result;
+    public bool Within => (back.Count == 0 ? Now : back.Last()) is Page.Pause or Page.Result;
 
     public void Load(Fixture playing, Match match) => (Playing, Match) = (playing, match);
 
@@ -125,6 +126,8 @@ internal sealed class Menu
         if (page == Page.None) return;
         Screen.Opened();
         Renew();
+        Light = Row!.Area;
+        open = 0;
     }
 
     // The rows of the page anew, with the cursor on its first one, or on the one of this name if there still is one.
@@ -143,14 +146,13 @@ internal sealed class Menu
     public void Hover(int row)
     {
         if (Cursor == row) return;
-        (Cursor, still) = (row, 0);
+        Cursor = row;
         Paint.Board.QueueRedraw();
     }
 
-    // Every picture. What happens elsewhere may change the page, and the cursor grows into its row.
+    // Every picture. What happens elsewhere may change the page, and the light glides to the row under the cursor.
     public void Refresh(float dt = 0)
     {
-        backdrop.Update(dt, Club.All[Fixture.Teams[0].Club], Now != Page.None && !Staged && !Within, Seen == Page.Home);
         if (Now == Page.None) return;
         if (Now == Page.Room || back.Contains(Page.Room))
         {
@@ -158,8 +160,15 @@ internal sealed class Menu
             while (Now != Page.Room && Online.Room?.Theirs == null) Show(back.Pop());
             if (!Online.Busy) Open(Page.Online);
         }
-        if (Screen.Stale() || still < 1) Paint.Board.QueueRedraw();
-        still = Settings.Tested ? 1 : Mathf.Min(still + dt * 11, 1);
+        var to = Row!.Area;
+        if (Screen.Stale() || Light != to) Paint.Board.QueueRedraw();
+        float way = Settings.Tested ? 1 : 1 - Mathf.Exp(-dt * 26);
+        Light = new(Light.Position.Lerp(to.Position, way), Light.Size.Lerp(to.Size, way));
+        if (Light.Position.DistanceTo(to.Position) + Light.Size.DistanceTo(to.Size) < .5f) Light = to;
+        open = Settings.Tested ? 1 : Mathf.Min(open + dt * 6, 1);
+        float there = 1 - Mathf.Pow(1 - open, 3);
+        Paint.Board.Modulate = new(1, 1, 1, there);
+        Paint.Board.Position = new(0, 14 * (1 - there));
     }
 
     // A code from the clipboard. Returns whether there was one.
@@ -252,7 +261,7 @@ internal sealed class Menu
         Prompts.Pad = false;
         var button = e as InputEventMouseButton;
         bool pressed = button is { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right };
-        if (pressed && mouse.Position.Y > Foot && mouse.Position.X < 230)
+        if (pressed && mouse.Position.Y > Foot && mouse.Position.X < 200)
         {
             GoBack();
             return;
@@ -272,9 +281,17 @@ internal sealed class Menu
     private void Draw()
     {
         if (Now == Page.None) return;
-        if (Screen.Cover > 0 && (Within || Now == Page.Ask)) Paint.Box(0, 0, 1600, 900, new Color(Palette.Ink, Screen.Cover));
+        // The picture behind a page is darkened as far as the page needs it, and always where the title and the buttons stand.
+        if (Screen.Cover > 0) Paint.Box(-40, -40, 1680, 980, new Color(Palette.Ink, Screen.Cover));
+        if (Now is not (Page.Result or Page.Ask))
+        {
+            Paint.Fade(-40, -40, 1680, 240, 0, new(Palette.Ink, .85f), new(Palette.Ink, 0));
+            Paint.Fade(-40, 700, 1680, 240, 0, new(Palette.Ink, 0), new(Palette.Ink, .92f));
+        }
         Screen.Behind();
         if (Now is not (Page.Result or Page.Ask)) Header(Now != Page.Home);
+        foreach (var row in Screen.Rows) Base(row);
+        if (Row!.Look != Look.Bare) Paint.Lit(Light.Position.X, Light.Position.Y, Light.Size.X, Light.Size.Y, 9);
         for (int i = 0; i < Screen.Rows.Count; i++) Draw(Screen.Rows[i], i == Cursor);
         Screen.Over();
         if (Now != Page.Result) Footer();
@@ -285,39 +302,53 @@ internal sealed class Menu
     {
         if (named)
         {
-            Paint.Box(0, 0, 1600, Head, Palette.Ink);
-            Paint.Box(64, 26, 7, 34, Palette.Accent);
+            Paint.Slant(64, 40, 9, 40, Palette.Accent, .22f);
             Paint.Text(Now switch
             {
-                Page.Setup => "KICK OFF",
+                Page.Setup => "MATCH",
                 Page.Online or Page.Room => "PLAY ONLINE",
-                Page.Squad => "SQUADS",
-                Page.Keys => "KEYS AND BUTTONS",
+                Page.Squad => "TEAM",
+                Page.Keys => "CONTROLS",
                 Page.Pause => "PAUSED",
                 _ => Now.ToString().ToUpperInvariant()
-            }, 86, 60, 46, Palette.Ice, 0, Painter.Bold);
+            }, 92, 80, 54, Palette.Ice, 0, Painter.Head);
         }
         if (Notice == "" || Now is Page.Online or Page.Room or Page.Keys) return;
-        float w = Mathf.Min(Painter.Width(Notice, 26) + 48, 1472);
-        Paint.Box(800 - w / 2, Head + 6, w, 46, Palette.Warning, 6);
-        Paint.Text(Notice, 800 - w / 2, Head + 38, 26, Palette.Ink, w);
+        float w = Mathf.Min(Painter.Width(Notice, 20) + 84, 1472);
+        Paint.Glass(800 - w / 2, 36, w, 52);
+        Paint.Icon(Icon.Warning, 800 - w / 2 + 30, 62, 26, Palette.Warning);
+        Paint.Text(Notice, 800 - w / 2 + 54, 69, 20, Palette.Ice);
     }
 
     // What the buttons do here, from left to right.
     private void Footer()
     {
-        if (Now != Page.Home) Paint.Box(0, Foot, 1600, 900 - Foot, Palette.Ink);
         var row = Row!;
-        float x = Paint.Prompt(Prompts.Menu("B"), Now == Page.Home ? "Quit" : Now == Page.Pause ? "Resume" : "Back", 64, 874, Palette.Ice) + 36;
-        if (row.Act != null) x = Paint.Prompt(Prompts.Menu("A"), "Select", x, 874, Palette.Ice) + 36;
+        const float y = 874;
+        float x = Paint.Prompt(Prompts.Menu("B"), Now == Page.Home ? "Quit" : Now == Page.Pause ? "Resume" : "Back", 64, y, Palette.Ice) + 32;
+        if (row.Act != null) x = Paint.Prompt(Prompts.Menu("A"), "Select", x, y, Palette.Ice) + 32;
         if (row.Turn != null)
         {
-            Paint.Arrow(x + 7, 874, -1, 9, Palette.Ice);
-            Paint.Arrow(x + 27, 874, 1, 9, Palette.Ice);
-            Paint.Text("Change", x + 46, 882, 24, Palette.Ice);
-            x += 46 + Painter.Width("Change", 24) + 36;
+            Paint.Arrow(x + 7, y - 1, -1, 8, Palette.Ice);
+            Paint.Arrow(x + 25, y - 1, 1, 8, Palette.Ice);
+            Paint.Text("Change", x + 40, y + 6, 18, Palette.Ice);
+            x += 40 + Painter.Width("Change", 18) + 32;
         }
-        if (Now == Page.Home) Paint.Text($"version {version}", 1536, 882, 22, Palette.Muted, -1);
+        foreach (var (button, what) in Screen.More) x = Paint.Prompt(Prompts.Menu(button), what, x, y, Palette.Ice) + 32;
+        if (Now == Page.Home) Paint.Text($"Version {version}", 1536, y + 6, 17, Palette.Muted, -1, Painter.Medium);
+    }
+
+    // What lies under a row where the cursor is not.
+    private void Base(Row row)
+    {
+        var a = row.Area;
+        if (row.Look == Look.Bare) return;
+        if (row.Look == Look.Main) Paint.Main(a.Position.X, a.Position.Y, a.Size.X, a.Size.Y);
+        else
+        {
+            Paint.Box(a.Position.X, a.Position.Y, a.Size.X, a.Size.Y, new(Palette.Tile, .84f), 9);
+            Paint.Box(a.Position.X + 9, a.Position.Y, a.Size.X - 18, 1, new(1, 1, 1, .09f));
+        }
     }
 
     private void Draw(Row row, bool on)
@@ -325,29 +356,30 @@ internal sealed class Menu
         var a = row.Area;
         var (x, y, w, h) = (a.Position.X, a.Position.Y, a.Size.X, a.Size.Y);
         if (row.Look == Look.Bare) return;
-        // The row under the cursor is white and grows a little beyond its place.
-        float grow = on ? 3 * Grown : 0;
-        Paint.Box(x - grow, y - grow, w + 2 * grow, h + 2 * grow, on ? Palette.Ice : row.Look == Look.Main ? Palette.Accent : Palette.Tile, 6);
-        if (on) Paint.Box(x - grow, y + h * .2f, 5, h * .6f, Palette.Accent);
-        float line = y + h / 2 + 10;
+        float middle = y + h / 2;
         var (ink, quiet) = on ? (Palette.Ink, Palette.Shade) : (Palette.Ice, Palette.Muted);
         switch (row.Look)
         {
             case Look.Main:
-                Paint.Text(row.Name.ToUpperInvariant(), x, line + 5, h > 90 ? 50 : 36, Palette.Ink, w, Painter.Bold);
+                int size = h > 90 ? 58 : 40;
+                float wide = Painter.Width(row.Name.ToUpperInvariant(), size, Painter.Head) + (row.Sign == "" ? 0 : size + 10), left = x + (w - wide) / 2;
+                if (row.Sign != "") Paint.Icon(row.Sign, left + size * .45f, middle, size, Palette.Ink);
+                Paint.Text(row.Name.ToUpperInvariant(), left + wide - Painter.Width(row.Name.ToUpperInvariant(), size, Painter.Head), middle + size * .34f, size, Palette.Ink, 0, Painter.Head);
                 break;
             case Look.Button:
-                Paint.Text(row.Name, x + 22, line, 28, ink);
-                Paint.Arrow(x + w - 26, y + h / 2, 1, 8, quiet);
+                if (row.Sign != "") Paint.Icon(row.Sign, x + 34, middle, 26, on ? Palette.Deep : Palette.Accent);
+                Paint.Text(row.Name, x + (row.Sign == "" ? 22 : 62), middle + 7, 21, ink);
+                Paint.Arrow(x + w - 24, middle, 1, 7, quiet);
                 break;
             case Look.Tile:
-                Paint.Text(row.Name, x, y + 38, 23, quiet, w);
-                Paint.Text(row.Value!(), x, y + 80, 36, ink, w, Painter.Bold);
-                for (int way = -1; on && way < 2; way += 2) Paint.Arrow(x + w / 2 + way * (w / 2 - 20), y + 68, way, 10, ink);
+                Paint.Text(row.Name, x, y + 34, 17, quiet, w, Painter.Medium);
+                Paint.Text(row.Value!(), x, y + 76, 38, ink, w, Painter.Bold);
+                for (int way = -1; on && way < 2; way += 2) Paint.Arrow(x + w / 2 + way * (w / 2 - 20), y + 64, way, 9, ink);
                 break;
             default:
-                Paint.Text(row.Name, x + 22, line, 27, quiet);
-                Value(row, x + w - 22, y + h / 2, on, ink);
+                if (row.Sign != "") Paint.Icon(row.Sign, x + 30, middle, 23, on ? Palette.Deep : Palette.Muted);
+                Paint.Text(row.Name, x + (row.Sign == "" ? 20 : 54), middle + 7, 19, quiet, 0, Painter.Medium);
+                Value(row, x + w - 20, middle, on, ink);
                 break;
         }
     }
@@ -357,17 +389,19 @@ internal sealed class Menu
     {
         string text = row.Value!();
         bool turns = on && row.Turn != null;
-        if (turns) Paint.Arrow(right - 6, middle, 1, 9, ink);
-        right -= 24;
-        Paint.Text(text, right, middle + 10, 28, ink, -1, Painter.Bold);
+        if (turns) Paint.Arrow(right - 5, middle, 1, 8, ink);
+        right -= 22;
+        Paint.Text(text, right, middle + 7, 20, ink, -1);
         if (row.Share is Func<float> share)
         {
-            right -= 80;
-            Paint.Box(right - 200, middle - 3, 200, 6, on ? new Color("c5cedd") : Palette.Track);
-            Paint.Box(right - 200, middle - 3, 200 * share(), 6, on ? Palette.Shade : Palette.Accent);
+            right -= 72;
+            float full = share();
+            Paint.Box(right - 200, middle - 3, 200, 6, on ? new Color("c5cedd") : Palette.Track, 3);
+            if (full > .03f) Paint.Box(right - 200, middle - 3, 200 * full, 6, on ? Palette.Deep : Palette.Accent, 3);
+            Paint.Dot(right - 200 + 200 * full, middle, 7, on ? Palette.Deep : Palette.Ice);
             right -= 200;
         }
-        else right -= Painter.Width(text, 28, Painter.Bold);
-        if (turns) Paint.Arrow(right - 18, middle, -1, 9, ink);
+        else right -= Painter.Width(text, 20);
+        if (turns) Paint.Arrow(right - 16, middle, -1, 8, ink);
     }
 }

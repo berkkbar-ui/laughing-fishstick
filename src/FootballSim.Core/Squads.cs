@@ -112,7 +112,8 @@ namespace FootballSim
         int Sum { get { int sum = 0; for (int i = 0; i < 11; i++) sum += Overall(i); return sum; } }
 
         // The men of the squad who are not in the eleven, by number.
-        public Profile[] Bench => Array.FindAll(Squads.Clubs[Club].Players, man => Array.FindIndex(players, p => p.Number == man.Number) < 0);
+        private Profile[]? bench;
+        public Profile[] Bench => bench ??= Array.FindAll(Squads.Clubs[Club].Players, man => Array.FindIndex(players, p => p.Number == man.Number) < 0);
 
         internal static Lineup Best(int club, Shape form, Call plan, ReadOnlySpan<Profile> men, ReadOnlySpan<Role> tasks)
         {

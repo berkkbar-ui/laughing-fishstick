@@ -27,6 +27,8 @@ public partial class Game : Node3D
     internal Commentary commentary = null!;
     internal Hud hud = null!;
     internal Menu menu = null!;
+    // What each side has decided on the page Team, one order for each tick to come.
+    private readonly Queue<Command>[] orders = [new(), new()];
     // The match on show and, online, the same match as far as both sides know it.
     internal Match match = null!;
     private Match known = null!;
@@ -74,6 +76,8 @@ public partial class Game : Node3D
                 Prepare();
             },
             Applied = Apply,
+            Orders = (side, order) => orders[side].Enqueue(order),
+            Quiet = side => orders[side].Count == 0,
             Sound = audio.Click
         };
         // A check that starts the game several times has a file of its own, and takes up what is in it like any player.
@@ -121,6 +125,8 @@ public partial class Game : Node3D
     private void Load(Fixture fixture, Match next, Match certain)
     {
         (playing, match, known) = (fixture, next, certain);
+        fixture.Match = certain;
+        foreach (var waiting in orders) waiting.Clear();
         home.Team = fixture.Seat;
         pads = fixture.Seat == 0 ? [home, away] : [away, home];
         tape = new Tape();
@@ -346,9 +352,18 @@ public partial class Game : Node3D
 
     private bool Over => match.State == Phase.Finished && director.Now == Director.View.Ground && director.Shown > 80;
 
+    // What a side does with its buttons, and with it the next order of its bench.
+    private Command? Ordered(int side, Command? c)
+    {
+        if (c is not Command own || own.Call != default || own.Action != Act.None || !orders[side].TryDequeue(out var order)) return c;
+        (own.Call, own.Power) = (order.Call, order.Power);
+        return own;
+    }
+
     // One tick of the match and everything that listens to it.
     internal void Step(Command? h, Command? a)
     {
+        (h, a) = (Ordered(0, h), Ordered(1, a));
         match.Step(h, a);
         Follow(h, a);
     }
@@ -377,7 +392,7 @@ public partial class Game : Node3D
     {
         command.Skip |= cut && stage == Stage.Live;
         cut = false;
-        line.Advance(checks?.Order(match) ?? command);
+        line.Advance(Ordered(playing.Seat, checks?.Order(match) ?? command)!.Value);
         if (line.Link == Link.Desynced)
         {
             string file = System.IO.Path.Combine(OS.GetUserDataDir(), $"desync-{System.DateTime.Now:yyyyMMdd-HHmmss}.match");
@@ -421,20 +436,10 @@ public partial class Game : Node3D
     // Draw one frame. ahead: the fraction of a tick since the last one.
     internal void Picture(float dt, float ahead)
     {
-        bool studied = stage == Stage.Menu;
-        studio.Open(studied, camera, stadium);
-        // Most of the menus are flat, and then nothing else has to be drawn.
-        GetViewport().Disable3D = studied && !menu.Staged;
-        if (studied)
+        studio.Open(stage == Stage.Menu);
+        if (stage == Stage.Menu)
         {
-            if (!menu.Staged) return;
-            bool room = menu.Seen == Menu.Page.Room;
-            var shown = room ? online.Meeting : fixture;
-            if (dressed != (shown.Teams[0], shown.Teams[1])) Dress(shown);
-            bool met = !room || online.Room?.Theirs != null;
-            cast.Line.Hide();
-            studio.Film(cast, camera, met || shown.Seat == 0, met || shown.Seat == 1, (float)StageTime, dt);
-            director.SetFocus(0);
+            Behind(dt);
             return;
         }
         if (stage == Stage.Intro)
@@ -473,6 +478,20 @@ public partial class Game : Node3D
         // Behind a scene from earlier they are as they are now.
         stadium.Surge(dt, cast.People[match.Last].Position, match.State == Phase.Goal && !match.OwnGoal && !director.Replaying && director.Age > 200);
         hud.Update(ahead);
+    }
+
+    // The captains and the stadium behind the menus.
+    private void Behind(float dt)
+    {
+        bool room = menu.Seen == Menu.Page.Room;
+        var shown = room ? online.Meeting : fixture;
+        if (dressed != (shown.Teams[0], shown.Teams[1])) Dress(shown);
+        stadium.Time = shown.Hour;
+        bool met = !room || online.Room?.Theirs != null;
+        float subject = studio.Film(cast, camera, met || shown.Seat == 0, met || shown.Seat == 1, !menu.Staged, (float)StageTime, dt);
+        director.SetFocus(subject);
+        stadium.Near(subject);
+        stadium.Update(dt, .3f, .3f, default, 9);
     }
 
     // The marker of a free kick at goal or a penalty, for the person who takes it. With two people at one screen the keeper would see where a penalty

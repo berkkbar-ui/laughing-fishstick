@@ -59,7 +59,7 @@ internal sealed record Club(string Short, Color Shirt, Color Shorts, Color Secon
 internal sealed class Fixture
 {
     public static readonly int[] HalfMinutes = [3, 4, 5, 6];
-    public static readonly string[] Shapes = ["4-3-3", "4-4-2", "3-5-2"], Levels = ["Beginner", "Amateur", "Professional", "World Class"];
+    public static readonly string[] Shapes = ["4-3-3", "4-4-2", "3-5-2", "4-2-3-1", "5-3-2", "3-4-3"], Levels = ["Beginner", "Amateur", "Professional", "World Class"];
     public readonly Lineup[] Teams = [Lineup.Of(0), Lineup.Of(1)];
     // Each club as it was last sent out, with everything that has been changed about it.
     private readonly Lineup?[] known = new Lineup?[global::Club.All.Length];
@@ -81,8 +81,11 @@ internal sealed class Fixture
     // Whether somebody at this machine plays this side.
     public bool Ours(int team) => team == Seat || TwoPlayers;
     // Players by their id in the match, 0 to 21.
-    public int Number(int id) => Teams[id / 11].Players[id % 11].Number;
-    public string Player(int id) => Squads.Clubs[Teams[id / 11].Club].Names[Number(id) - 1];
+    public int Number(int id) => (Match?.Players[id].Who ?? Teams[id / 11].Players[id % 11]).Number;
+    public string Player(int id) => Named(id / 11, Number(id));
+    public string Named(int team, int number) => Squads.Clubs[Teams[team].Club].Names[number - 1];
+    // The match that is played with it, in which others may have come on.
+    public Match? Match;
 
     // What was agreed with an opponent on another machine. The hour is this machine's own affair.
     public static Fixture Agreed(MatchSetup setup, int seat, int hour)

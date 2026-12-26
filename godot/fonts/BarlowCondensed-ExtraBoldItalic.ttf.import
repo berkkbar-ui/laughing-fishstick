@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://cekd6de2qiue"
-path="res://.godot/imported/BarlowCondensed-Medium.ttf-6de474806325db9163b5510637100b25.fontdata"
+uid="uid://bajfo7au7ilt4"
+path="res://.godot/imported/BarlowCondensed-ExtraBoldItalic.ttf-7c4357c8e04776668591826e6fecb488.fontdata"
 
 [deps]
 
-source_file="res://fonts/BarlowCondensed-Medium.ttf"
-dest_files=["res://.godot/imported/BarlowCondensed-Medium.ttf-6de474806325db9163b5510637100b25.fontdata"]
+source_file="res://fonts/BarlowCondensed-ExtraBoldItalic.ttf"
+dest_files=["res://.godot/imported/BarlowCondensed-ExtraBoldItalic.ttf-7c4357c8e04776668591826e6fecb488.fontdata"]
 
 [params]
 
