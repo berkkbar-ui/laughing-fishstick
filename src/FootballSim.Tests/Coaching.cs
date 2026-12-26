@@ -129,4 +129,95 @@ public class Coaching(ITestOutputHelper log)
         m.Teams[1].Goals = 3;
         while (m.State != Phase.Finished) { m.Step(new Command()); Assert.Equal((0, Call.None), (m.Mentality(0), m.Strategy(0))); }
     }
+
+    // A match of a real club against the computer, well under way, in open play.
+    private static Match Real(int club = 0)
+    {
+        var m = new Match(11, Lineup.Of(club), Lineup.Of(1), 180, false);
+        while (m.State != Phase.Play || m.Tick < 900) m.Step(new Command());
+        return m;
+    }
+
+    private static int[] Numbers(Match m) => [.. Enumerable.Range(0, 11).Select(i => (int)m.Players[i].Who.Number)];
+
+    [Fact]
+    public void AnotherFormationMovesTheSameElevenMen()
+    {
+        var m = Real();
+        var before = Numbers(m);
+        foreach (var shape in Enum.GetValues<Shape>())
+        {
+            m.Step(Match.Tell(Call.Form, (int)shape));
+            Assert.Equal(shape, m.Formation(0));
+            Assert.Equal(before, Numbers(m));
+            Assert.Equal(Enumerable.Range(0, 11), Enumerable.Range(0, 11).Select(i => m.Players[i].Spot).Order());
+            Assert.All(Enumerable.Range(0, 11), i => Assert.Equal(Positions.Of(shape)[m.Players[i].Spot].Position, m.Players[i].Place));
+            Assert.Equal(0, m.Players[0].Spot);
+        }
+    }
+
+    [Fact]
+    public void TwoMenTradePlacesButNobodyTradesWithTheKeeper()
+    {
+        var m = Real();
+        var (one, other) = (m.InPlace(0, 2), m.InPlace(0, 10));
+        m.Step(Match.Tell(Call.Trade, 2 * 11 + 10));
+        Assert.Equal((10, 2), (one.Spot, other.Spot));
+        m.Step(Match.Tell(Call.Trade, 0 * 11 + 10));
+        Assert.Equal(0, m.Players[0].Spot);
+    }
+
+    [Fact]
+    public void ASubstituteComesOnAtTheNextStoppageAndNobodyComesBack()
+    {
+        var m = Real();
+        List<Incident> told = [];
+        m.Happened += told.Add;
+        var man = m.InPlace(0, 9);
+        int off = man.Who.Number, on = m.Lineup(0).Bench[6].Number;
+        man.Bookings = 1;
+        m.Step(Match.Tell(Call.Change, 6 * 11 + 9));
+        Assert.Equal((1, 0, off), (m.Waiting(0).Length, m.ChangesMade(0), (int)man.Who.Number));
+        for (int i = 0; m.ChangesMade(0) == 0 && i < 120 * 400; i++) m.Step(new Command());
+        man = m.Players[man.Id];
+        Assert.Equal((on, 1f, 0, 9), ((int)man.Who.Number, man.Fresh, man.Bookings, man.Spot));
+        Assert.Contains(told, e => e.Kind == Moment.Change && e.Player == man.Id);
+        // The bench now holds him who went off only by name: he may not return, nor may the same man come on twice.
+        Assert.False(m.Available(0, 6));
+        m.Step(Match.Tell(Call.Change, 6 * 11 + 8));
+        Assert.Equal(0, m.Waiting(0).Length);
+    }
+
+    [Fact]
+    public void FiveChangesAreAllowedAndAKeeperOnlyForAKeeper()
+    {
+        var m = Real();
+        // The reserve goalkeeper does not play in the field.
+        m.Step(Match.Tell(Call.Change, 0 * 11 + 5));
+        Assert.Equal(0, m.Waiting(0).Length);
+        for (int i = 1; i <= 6; i++) m.Step(Match.Tell(Call.Change, i * 11 + i));
+        Assert.Equal(Match.MostChanges, m.Waiting(0).Length);
+        // Asked for again, a change is called off.
+        m.Step(Match.Tell(Call.Change, 1 * 11 + 1));
+        Assert.Equal(Match.MostChanges - 1, m.Waiting(0).Length);
+    }
+
+    [Fact]
+    public void MenTireAndTheComputerBringsOnFreshOnes()
+    {
+        double fresh = 0, changes = 0;
+        const int games = 16;
+        for (uint g = 1; g <= games; g++)
+        {
+            var m = new Match(g * 7919, Lineup.Of((int)g % 4), Lineup.Of((int)(g + 1) % 4), 180, false);
+            while (m.Minute < 57 && m.State != Phase.Finished) m.Step();
+            fresh += m.Players.Where(p => !p.Keeper).Average(p => p.Fresh) / games;
+            while (m.State != Phase.Finished) m.Step();
+            Assert.All(new[] { 0, 1 }, t => Assert.InRange(m.ChangesMade(t), 0, Match.MostChanges));
+            changes += (m.ChangesMade(0) + m.ChangesMade(1)) / 2.0 / games;
+        }
+        log.WriteLine($"left after an hour {fresh:F2}, changes a side {changes:F1}");
+        Assert.InRange(fresh, .6, .9);
+        Assert.InRange(changes, 2.5, 5);
+    }
 }

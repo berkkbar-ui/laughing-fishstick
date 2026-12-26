@@ -394,7 +394,7 @@ namespace FootballSim
         static readonly V[] CornerGuards = { new V(46, 3), new V(17, 1), default, default, default, default, default, default, new V(4.5f, 1.2f), new V(1.6f, 3.6f) };
         static readonly int[] CornerMarks = { -1, -1, 4, 3, 7, 2, 1, 0, -1, -1 };
 
-        int Rank(Player p) => 10 - p.Id % 11;
+        int Rank(Player p) => 10 - p.Spot;
         // Three or four men, picked from the front, stand in the wall.
         int WallSize => Dist(Ball.P, new V(Direction(Last / 11) * End, 0)) < 24 ? 4 : 3;
         bool InWall(Player p) => p.Team != Last / 11 && !p.Keeper && Rank(p) >= 1 && Rank(p) <= WallSize;
@@ -415,7 +415,7 @@ namespace FootballSim
             {
                 if (!attack && CornerMarks[role] >= 0)
                 {
-                    var man = Players[(1 - p.Team) * 11 + 10 - CornerMarks[role]];
+                    var man = InPlace(1 - p.Team, 10 - CornerMarks[role]);
                     if (man.Id == Last) man = Players[(1 - p.Team) * 11 + 5];
                     // Between him and the goal, with half an eye on the ball.
                     place = man.P + man.Velocity * .2f + Unit(new V(-dir * End, 0) - man.P) * .75f + Unit(Ball.P - man.P) * .3f;

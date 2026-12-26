@@ -96,7 +96,10 @@ namespace FootballSim
     {
         FourThreeThree,
         FourFourTwo,
-        ThreeFiveTwo
+        ThreeFiveTwo,
+        FourTwoThreeOne,
+        FiveThreeTwo,
+        ThreeFourThree
     }
 
     // Passing assistance: Assisted picks the receiver from the stick, Semi only snaps to a team-mate close to
@@ -363,6 +366,10 @@ namespace FootballSim
         public int Slide, Down, Bookings, Offences, FallTick = -999;
         public bool SentOff => Bookings >= 2;
         public int Team => Id / 11;
+        // His place in the formation, as in Positions.Of. He begins in that of his number in the match and may be sent to another one.
+        public int Spot;
+        // What is left of him for the rest of the match, from 1 at kick-off, and what a metre takes of it. His breath never comes back beyond it.
+        public float Fresh = 1, Wear;
         public bool Keeper => Id % 11 == 0;
 
         public V P, Velocity, Face, Lean, Target;
@@ -498,7 +505,8 @@ namespace FootballSim
             float speed = Len(Velocity);
             Advance(Dt);
             float spent = .022f * (1 - .28f * Is(Stat.Stamina)) * (Has(Talent.Engine) ? .75f : 1);
-            Stamina = Math.Clamp(Stamina + Dt * (speed > 6 ? -spent : speed < 3 ? .014f : .002f), 0, 1);
+            Fresh = Max(.4f, Fresh - Wear * speed * Dt * (speed > 6 ? 2 : 1));
+            Stamina = Math.Clamp(Stamina + Dt * (speed > 6 ? -spent : speed < 3 ? .014f : .002f), 0, Fresh);
             if (!carrying) Shield = 0;
             Travel();
             Cooldown--;

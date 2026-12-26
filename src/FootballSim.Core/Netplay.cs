@@ -42,7 +42,7 @@ namespace FootballSim
                 Trick = (Trick)Math.Min((int)(bits >> 4 & 15), (int)Trick.Knock),
                 Style = (Style)Math.Min((int)(bits >> Styled & 7), (int)Style.Ground),
                 Assist = (Assist)Math.Min((int)(bits >> Assisted & 3), (int)Assist.Manual),
-                Call = (Call)Math.Min((int)(bits >> Called & 15), (int)Call.Join),
+                Call = (Call)Math.Min((int)(bits >> Called & 15), (int)Call.Change),
                 Sprint = (flags & 1) != 0,
                 Jockey = (flags & 2) != 0,
                 Contain = (flags & 4) != 0,
@@ -164,7 +164,7 @@ namespace FootballSim
             var command = local;
             if (command.Action == Act.None && missed.Action != Act.None) (command.Action, command.Power, command.Style) = (missed.Action, missed.Power, missed.Style);
             if (command.Trick == Trick.None && missed.Trick != Trick.None) (command.Trick, command.Look) = (missed.Trick, missed.Look);
-            if (command.Call == Call.None) command.Call = missed.Call;
+            if (command.Call == Call.None && missed.Call != Call.None) (command.Call, command.Power) = (missed.Call, missed.Call >= Call.Form ? missed.Power : command.Power);
             command.Skip |= missed.Skip;
             if (Ahead >= Horizon || Early()) { missed = command; Tell(); return false; }
             missed = default;

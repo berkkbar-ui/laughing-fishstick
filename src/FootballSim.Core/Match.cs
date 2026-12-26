@@ -38,6 +38,11 @@ namespace FootballSim
         public int Mentality, TrapUntil = -1, HuntUntil = -1;
         public Call Plan;
         public bool Swapped, Joined;
+        // The formation it plays now, the changes that wait for the ball to be out of play, how many have been made and who has gone off, by shirt number.
+        public Shape Shape;
+        public (int Id, int Bench)[] Waiting = [];
+        public int Changes;
+        public uint Gone;
     }
 
     public sealed partial class Match
@@ -159,17 +164,17 @@ namespace FootballSim
             for (int i = 0; i < 22; i++)
             {
                 var side = Lineup(i / 11);
-                Players[i] = new Player { Id = i };
-                Players[i].Be(side.Players[i % 11], side.Position(i % 11), side.Roles[i % 11]);
+                Players[i] = new Player { Id = i, Spot = i % 11 };
+                Enter(Players[i], side.Players[i % 11], side.Position(i % 11), side.Roles[i % 11]);
             }
-            for (int t = 0; t < 2; t++) sides[t].Plan = Lineup(t).Plan;
+            for (int t = 0; t < 2; t++) (sides[t].Plan, sides[t].Shape) = (Lineup(t).Plan, Lineup(t).Shape);
 
             Kickoff();
         }
 
         V Slot(Player p)
         {
-            var place = Positions.Of(Lineup(p.Team).Shape)[p.Id % 11];
+            var place = Positions.Of(sides[p.Team].Shape)[p.Spot];
             return new V(place.X, place.Y);
         }
 
@@ -183,8 +188,9 @@ namespace FootballSim
             sides[0].Manned = home.HasValue;
             sides[1].Manned = away.HasValue;
             HearSkips(home, away);
-            Hear(0, home?.Call ?? Call.None);
-            Hear(1, away?.Call ?? Call.None);
+            Hear(0, home ?? default);
+            Hear(1, away ?? default);
+            if (State is Phase.KickOff or Phase.Throw or Phase.GoalKick or Phase.Corner or Phase.FreeKick or Phase.Interval) for (int t = 0; t < 2; t++) Substitute(t);
             if (State is Phase.Shootout or Phase.Penalty) { Penalty(home, away); return; }
             // The clock stops for the interval and while a goal is celebrated and replayed.
             if (State == Phase.Interval) { Rest(); return; }
@@ -415,9 +421,9 @@ namespace FootballSim
 
     }
 
-    public enum Moment : byte { KickOff, Goal, Save, Miss, Foul, Yellow, Red, Penalty, Offside, Corner, HalfTime, FullTime }
+    public enum Moment : byte { KickOff, Goal, Save, Miss, Foul, Yellow, Red, Penalty, Offside, Corner, HalfTime, FullTime, Change }
 
-    // Something worth telling the audience: who did it and, for a foul, who suffered it.
+    // Something worth telling the audience: who did it and, for a foul, who suffered it. A change: who came on, and the number that went off.
     public readonly record struct Incident(int Tick, Moment Kind, int Player, int Other);
 
     public readonly struct ContactEvent

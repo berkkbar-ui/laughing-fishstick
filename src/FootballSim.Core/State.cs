@@ -74,6 +74,7 @@ namespace FootballSim
                 Real(p.P.X);
                 Real(p.P.Y);
                 Real(p.Stamina);
+                Add(p.Spot * 32 + p.Who.Number);
             }
             return sum;
         }

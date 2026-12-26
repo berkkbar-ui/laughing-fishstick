@@ -51,7 +51,7 @@ namespace FootballSim
             }
         }
 
-        static Shape ShapeOf(string text) => text switch { "4-3-3" => Shape.FourThreeThree, "4-4-2" => Shape.FourFourTwo, _ => Shape.ThreeFiveTwo };
+        static Shape ShapeOf(string text) => text switch { "4-3-3" => Shape.FourThreeThree, "4-4-2" => Shape.FourFourTwo, "4-2-3-1" => Shape.FourTwoThreeOne, "5-3-2" => Shape.FiveThreeTwo, "3-4-3" => Shape.ThreeFourThree, _ => Shape.ThreeFiveTwo };
     }
 
     // Eleven men in their places, and what each is to do there. It never changes: a swap makes a new one.
@@ -85,11 +85,37 @@ namespace FootballSim
             }
         }
 
-        // A club's own men in the places of a formation that make the best team.
+        // A club's own first eleven in the places of a formation that make the best team.
         public static Lineup Of(int club, Shape? shape = null, Call? plan = null)
         {
             var roster = Squads.Clubs[club];
-            var form = shape ?? roster.Shape;
+            return Best(club, shape ?? roster.Shape, plan ?? roster.Plan, roster.Players.AsSpan(0, 11), roster.Roles.AsSpan(0, 11));
+        }
+
+        // The same eleven in another formation, everybody where he helps most.
+        public Lineup In(Shape shape) => Best(Club, shape, Plan, players, roles);
+
+        // The best eleven of the whole squad for this formation: the best sum over all places, found by trying every exchange until none helps.
+        public Lineup Strongest()
+        {
+            var team = this;
+            for (bool better = true; better;)
+            {
+                better = false;
+                for (int place = 0; place < 11; place++)
+                    foreach (var man in team.Bench)
+                        if (man.Keeper == (place == 0) && team.With(place, man).In(Shape) is var other && other.Sum > team.Sum) (team, better) = (other, true);
+            }
+            return team;
+        }
+
+        int Sum { get { int sum = 0; for (int i = 0; i < 11; i++) sum += Overall(i); return sum; } }
+
+        // The men of the squad who are not in the eleven, by number.
+        public Profile[] Bench => Array.FindAll(Squads.Clubs[Club].Players, man => Array.FindIndex(players, p => p.Number == man.Number) < 0);
+
+        internal static Lineup Best(int club, Shape form, Call plan, ReadOnlySpan<Profile> men, ReadOnlySpan<Role> tasks)
+        {
             // The best sum for every set of men in the first places, one place after another.
             var best = new int[1 << 10];
             var last = new int[1 << 10];
@@ -106,20 +132,20 @@ namespace FootballSim
                     int next = set | 1 << who;
                     if (next == set) continue;
                     // Between two equal teams the one in which more men play their first position.
-                    var man = roster.Players[who + 1];
+                    var man = men[who + 1];
                     int sum = best[set] + 16 * man.Overall(position) + (man.Main == position ? 9 : 0) + (who + 1 == place ? 1 : 0);
                     if (sum > best[next]) (best[next], last[next]) = (sum, who);
                 }
             }
             var players = new Profile[11];
             var roles = new Role[11];
-            (players[0], roles[0]) = (roster.Players[0], roster.Roles[0]);
+            (players[0], roles[0]) = (men[0], tasks[0]);
             for (int set = best.Length - 1, place = 10; place > 0; set &= ~(1 << last[set]), place--)
             {
-                players[place] = roster.Players[last[set] + 1];
-                roles[place] = Fitting(roster.Roles[last[set] + 1], Positions.Of(form)[place].Position);
+                players[place] = men[last[set] + 1];
+                roles[place] = Fitting(tasks[last[set] + 1], Positions.Of(form)[place].Position);
             }
-            return new Lineup(club, form, plan ?? roster.Plan, players, roles);
+            return new Lineup(club, form, plan, players, roles);
         }
 
         // A team of eleven ordinary men without a plan, for tests and measurements.
@@ -135,7 +161,7 @@ namespace FootballSim
             return new Lineup(club, shape, Call.None, players, roles);
         }
 
-        static Role Fitting(Role wish, Position position) => FootballSim.Roles.Of(Positions.Line(position)).Contains(wish) ? wish : FootballSim.Roles.Usual(position);
+        internal static Role Fitting(Role wish, Position position) => FootballSim.Roles.Of(Positions.Line(position)).Contains(wish) ? wish : FootballSim.Roles.Usual(position);
 
         // Two men change places. Each keeps his role where it makes sense. The goalkeeper stays in goal.
         public Lineup Swap(int a, int b)
@@ -161,6 +187,15 @@ namespace FootballSim
             return new Lineup(Club, Shape, Plan, men, roles);
         }
 
+        // Somebody from the bench for the man in a place, with the role he plays for his club where that makes sense.
+        public Lineup Bring(int place, Profile man)
+        {
+            if (man.Keeper != (place == 0)) return this;
+            return With(place, man).With(place, Squads.Clubs[Club].Roles[man.Number - 1]);
+        }
+
+        public Lineup With(Call plan) => new(Club, Shape, plan, players, roles);
+
         // The same team, every man's stats moved until each is rated so in his place: for measurements.
         public Lineup Rated(int rating)
         {
@@ -184,7 +219,7 @@ namespace FootballSim
         // Null when it is not a team: a packet is not to be trusted.
         public static Lineup? Read(ReadOnlySpan<byte> from)
         {
-            if (from.Length < Size || from[0] >= Squads.Clubs.Length || from[1] > (byte)Shape.ThreeFiveTwo || (Call)from[2] is not (Call.None or Call.Counter or Call.Pressure or Call.Possession or Call.LongBall)) return null;
+            if (from.Length < Size || from[0] >= Squads.Clubs.Length || from[1] > (byte)Shape.ThreeFourThree || (Call)from[2] is not (Call.None or Call.Counter or Call.Pressure or Call.Possession or Call.LongBall)) return null;
             var players = new Profile[11];
             var roles = new Role[11];
             for (int i = 0; i < 11; i++)

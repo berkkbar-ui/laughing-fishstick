@@ -20,7 +20,11 @@ namespace FootballSim
         Trap,
         Hunt,
         Swap,
-        Join
+        Join,
+        // Changes for good. Power says which, in steps of 1/127: the formation; two men by their places who change them; a man of the bench and a place.
+        Form,
+        Trade,
+        Change
     }
 
     public sealed partial class Match
@@ -42,11 +46,116 @@ namespace FootballSim
             _ => call != Call.None && sides[team].Plan == call
         };
 
-        void Hear(int team, Call call)
+        // Laws of the Game, Law 3: five substitutes, and nobody comes back.
+        public const int MostChanges = 5;
+        const int ChangeTicks = 4 * 120;
+
+        public Shape Formation(int team) => sides[team].Shape;
+        public int ChangesMade(int team) => sides[team].Changes;
+        public ReadOnlySpan<(int Id, int Bench)> Waiting(int team) => sides[team].Waiting;
+        // Whether somebody of the bench, by his place in Lineup.Bench, can still come on.
+        public bool Available(int team, int bench) =>
+            bench >= 0 && Lineup(team).Bench is var men && bench < men.Length && (sides[team].Gone & 1u << men[bench].Number) == 0 && !On(team, men[bench].Number);
+        bool On(int team, int number)
+        {
+            for (int i = team * 11; i < team * 11 + 11; i++) if (Players[i].Who.Number == number) return true;
+            return false;
+        }
+
+        // The man who plays in a place of the formation now.
+        public Player InPlace(int team, int spot)
+        {
+            for (int i = team * 11; i < team * 11 + 11; i++) if (Players[i].Spot == spot) return Players[i];
+            return Players[team * 11];
+        }
+
+        // The order that makes a change. detail: see Call.
+        public static Command Tell(Call call, int detail) => new() { Call = call, Power = detail / 127f };
+
+        // Somebody takes the field in a place. A metre wears a man of the usual stamina out so much that he has three quarters left after a whole match.
+        void Enter(Player p, Profile who, Position place, Role role)
+        {
+            p.Be(who, place, role);
+            (p.Fresh, p.Stamina) = (1, 1);
+            const float usual = .25f, metresPerSecond = 3.4f;
+            p.Wear = usual * (1 - .28f * p.Is(Stat.Stamina)) * (p.Has(Talent.Engine) ? .75f : 1) / (2 * half * Dt * metresPerSecond);
+        }
+
+        // Everybody goes to where he helps most in another formation. The men stay who they are, only their places change.
+        void Reform(int team, Shape shape)
+        {
+            if (shape == sides[team].Shape || shape > Shape.ThreeFourThree) return;
+            var (men, roles) = (new Profile[11], new Role[11]);
+            for (int i = 0; i < 11; i++) if (InPlace(team, i) is var p) (men[i], roles[i]) = (p.Who, p.Role);
+            var next = FootballSim.Lineup.Best(Lineup(team).Club, shape, Call.None, men, roles);
+            sides[team].Shape = shape;
+            for (int i = team * 11; i < team * 11 + 11; i++)
+                for (int place = 0; place < 11; place++)
+                    if (ReferenceEquals(next.Players[place], Players[i].Who)) Assign(Players[i], place, next.Roles[place]);
+        }
+
+        void Assign(Player p, int place, Role role)
+        {
+            var position = Positions.Of(sides[p.Team].Shape)[place].Position;
+            p.Spot = place;
+            p.Be(p.Who, position, FootballSim.Lineup.Fitting(role, position));
+        }
+
+        void Trade(int team, int a, int b)
+        {
+            if (a is < 1 or > 10 || b is < 1 or > 10 || a == b) return;
+            Player one = InPlace(team, a), other = InPlace(team, b);
+            Assign(one, b, one.Role);
+            Assign(other, a, other.Role);
+        }
+
+        // A change is made as soon as the ball is out of play. The same man asked for again is let alone.
+        void Ask(int team, int bench, int spot)
         {
             var side = sides[team];
+            if (spot > 10 || !Available(team, bench)) return;
+            int id = InPlace(team, spot).Id;
+            bool again = Array.Exists(side.Waiting, w => w == (id, bench));
+            var others = Array.FindAll(side.Waiting, w => w.Id != id && w.Bench != bench);
+            if (again) { side.Waiting = others; return; }
+            if (Players[id].SentOff || Lineup(team).Bench[bench].Keeper != Players[id].Keeper || side.Changes + others.Length >= MostChanges) return;
+            side.Waiting = [.. others, (id, bench)];
+        }
+
+        void Substitute(int team)
+        {
+            var side = sides[team];
+            if (side.Waiting.Length == 0) return;
+            // Whoever is about to take the restart does so first.
+            bool still = State is Phase.KickOff or Phase.Interval;
+            (int Id, int Bench)[] later = still ? [] : Array.FindAll(side.Waiting, w => w.Id == Last);
+            foreach (var (id, bench) in side.Waiting)
+            {
+                var p = Players[id];
+                if (p.SentOff || side.Changes >= MostChanges || !still && id == Last) continue;
+                int off = p.Who.Number;
+                var man = Lineup(team).Bench[bench];
+                side.Gone |= 1u << off;
+                side.Changes++;
+                Enter(p, man, p.Place, FootballSim.Lineup.Fitting(Squads.Clubs[Lineup(team).Club].Roles[man.Number - 1], p.Place));
+                (p.Bookings, p.Offences) = (0, 0);
+                // He runs on at the halfway line, in front of the benches, while the restart waits for him.
+                if (!still) (p.P, p.Velocity, p.Face, pause) = (new V((team == 0 ? -1.2f : 1.2f) * (1 + side.Changes), 1 - Side), default, V.UnitY, Math.Max(pause, ChangeTicks));
+                Tell(Moment.Change, id, off);
+            }
+            side.Waiting = later;
+        }
+
+        void Hear(int team, in Command order)
+        {
+            var side = sides[team];
+            int detail = (int)MathF.Round(order.Power * 127);
+            var call = order.Call;
             switch (call)
             {
+                case Call.Form: Reform(team, (Shape)detail); break;
+                case Call.Trade: Trade(team, detail / 11, detail % 11); break;
+                case Call.Change: Ask(team, detail / 11, detail % 11); break;
                 case Call.None: return;
                 case Call.Bolder: side.Mentality = Math.Min(side.Mentality + 1, Boldest); break;
                 case Call.Calmer: side.Mentality = Math.Max(side.Mentality - 1, -Boldest); break;
@@ -70,6 +179,34 @@ namespace FootballSim
             side.Plan = lead < 0 && minute > 80 ? Call.LongBall : lead < 0 && minute > 60 ? Call.Pressure : lead > 0 && minute > 70 ? Call.Counter : Lineup(team).Plan;
             // The last throw of the dice.
             side.Joined = lead == -1 && minute > 86;
+            Refresh(team, minute);
+        }
+
+        // Fresh legs: from the hour on, one tired man after another gives way to the best man on the bench for his place, if that makes the team better.
+        // One who has been booked goes sooner. Half a team rarely has much left after an hour, so the changes come about where real coaches make them.
+        void Refresh(int team, float minute)
+        {
+            var side = sides[team];
+            const float first = 58, between = 7;
+            if (minute < first + between * side.Changes || side.Waiting.Length > 0) return;
+            if (Fresher(team) is var (id, man) && id >= 0) Ask(team, man, Players[id].Spot);
+        }
+
+        // The change that would do a side the most good now: who goes off and who of the bench comes on, or -1 when nobody is tired enough.
+        public (int Id, int Bench) Fresher(int team)
+        {
+            if (sides[team].Changes >= MostChanges) return (-1, -1);
+            var bench = Lineup(team).Bench;
+            (int id, int man, float most) = (-1, -1, 1.5f);
+            for (int i = team * 11 + 1; i < team * 11 + 11; i++)
+            {
+                var p = Players[i];
+                if (p.SentOff || p.Fresh > .9f) continue;
+                float now = p.Who.Overall(p.Place) - 34 * (1 - p.Fresh) - 3 * p.Bookings;
+                for (int b = 0; b < bench.Length; b++)
+                    if (!bench[b].Keeper && Available(team, b) && bench[b].Overall(p.Place) - now is var gain && gain > most) (id, man, most) = (i, b, gain);
+            }
+            return (id, man);
         }
 
         // The position a player takes up in the formation, which orders can change.
@@ -79,7 +216,7 @@ namespace FootballSim
             var side = sides[p.Team];
             if (side.Swapped && slot.X >= -1 && Abs(slot.Y) > 14) slot.Y = -slot.Y;
             // Number 4 of a back four, number 3 of a back three.
-            if (side.Joined && p.Id % 11 == (Slot(Players[p.Team * 11 + 4]).X < -1 ? 3 : 2)) slot = new V(14, slot.Y * .3f);
+            if (side.Joined && p.Spot == (Slot(InPlace(p.Team, 4)).X < -1 ? 3 : 2)) slot = new V(14, slot.Y * .3f);
             return slot;
         }
     }

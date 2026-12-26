@@ -208,6 +208,18 @@ namespace FootballSim
             [
                 (Position.GK, -50, 0), (Position.CB, -14, -18), (Position.CB, -14, 0), (Position.CB, -14, 18), (Position.RWB, -1, -21.6f),
                 (Position.CM, -2, -9), (Position.CAM, 4, 0), (Position.CM, -2, 9), (Position.LWB, -1, 21.6f), (Position.ST, 14, -9.5f), (Position.ST, 14, 9.5f)
+            ],
+            [
+                (Position.GK, -50, 0), (Position.RB, -14, -20.25f), (Position.CB, -14, -6.75f), (Position.CB, -14, 6.75f), (Position.LB, -14, 20.25f),
+                (Position.CDM, -4, -6.75f), (Position.CDM, -4, 6.75f), (Position.RM, 5.5f, -19), (Position.CAM, 5.5f, 0), (Position.LM, 5.5f, 19), (Position.ST, 14, 0)
+            ],
+            [
+                (Position.GK, -50, 0), (Position.RWB, -12, -21.6f), (Position.CB, -14, -11), (Position.CB, -15, 0), (Position.CB, -14, 11), (Position.LWB, -12, 21.6f),
+                (Position.CM, 0, -11), (Position.CDM, -4, 0), (Position.CM, 0, 11), (Position.ST, 14, -8), (Position.ST, 14, 8)
+            ],
+            [
+                (Position.GK, -50, 0), (Position.CB, -14, -16), (Position.CB, -14, 0), (Position.CB, -14, 16), (Position.RM, 0, -21),
+                (Position.CM, -2, -7), (Position.CM, -2, 7), (Position.LM, 0, 21), (Position.RW, 14, -17), (Position.ST, 14, 0), (Position.LW, 14, 17)
             ]
         ];
     }

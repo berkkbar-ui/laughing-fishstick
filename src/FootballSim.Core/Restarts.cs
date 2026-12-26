@@ -83,7 +83,7 @@ namespace FootballSim
             nextPenalty = penalty;
             advantageEnd = 0;
             Carrier = Receiver = passer = shooter = striker = -1;
-            if (penalty) Tell(Moment.Penalty, team * 11 + 9);
+            if (penalty) Tell(Moment.Penalty, InPlace(team, 9).Id);
         }
 
         void Restart(Phase state, int team, V spot)
@@ -122,7 +122,7 @@ namespace FootballSim
             {
                 var p = Players[i];
                 if (p.SentOff) continue;
-                float d = state == Phase.KickOff ? Math.Abs(i % 11 - 9) : V.DistanceSquared(p.P, spot) + (p.Grounded(Tick) ? 400 : 0);
+                float d = state == Phase.KickOff ? Math.Abs(p.Spot - (sides[team].Shape is Shape.FourTwoThreeOne ? 10 : 9)) : V.DistanceSquared(p.P, spot) + (p.Grounded(Tick) ? 400 : 0);
                 // A free kick within range and a corner go to the best at it among those near.
                 if (state == Phase.FreeKick && InRange(team, spot)) d = d * .3f - 300 * p.Is(Stat.FreeKicks);
                 if (state == Phase.Corner) d = d * .5f - 600 * p.Is(Stat.Crossing);
@@ -262,7 +262,7 @@ namespace FootballSim
         {
             BallInNet();
             int scorers = 1 - conceding, age = GoalBreak - pause;
-            var hero = Players[OwnGoal ? scorers * 11 + 9 : Last];
+            var hero = OwnGoal ? InPlace(scorers, 9) : Players[Last];
             V corner = new V(Direction(scorers) * 45, hero.P.Y >= 0 ? 29.5f : -29.5f);
             for (int i = 0; i < 22 && age < GoalBreak; i++)
             {

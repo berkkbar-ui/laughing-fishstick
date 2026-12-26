@@ -428,7 +428,7 @@ public class Ratings(ITestOutputHelper log)
     public void TheFileIsComplete()
     {
         Assert.Equal(4, Squads.Clubs.Length);
-        Assert.Equal(44, Squads.Clubs.SelectMany(c => c.Names).Distinct().Count());
+        Assert.Equal(72, Squads.Clubs.SelectMany(c => c.Names).Distinct().Count());
         Assert.All(Squads.Weights, w => Assert.Equal(100, w.Sum(x => x)));
         foreach (var (main, i) in Squads.Mains.Select((w, i) => (w, i)))
         {
@@ -443,13 +443,15 @@ public class Ratings(ITestOutputHelper log)
         Assert.Equal(Enum.GetValues<Position>(), played.Order());
         foreach (var club in Squads.Clubs)
         {
-            Assert.Equal(11, club.Players.Length);
-            Assert.Equal(Enumerable.Range(1, 11), club.Players.Select(p => (int)p.Number));
+            Assert.Equal(18, club.Players.Length);
+            Assert.Equal(Enumerable.Range(1, 18), club.Players.Select(p => (int)p.Number));
             Assert.True(Lineup.Of(club.Index).Official);
-            for (int i = 0; i < 11; i++)
+            Assert.Equal(club.Players[11..], Lineup.Of(club.Index).Bench);
+            for (int i = 0; i < 18; i++)
             {
                 var p = club.Players[i];
-                Assert.Equal(i == 0, p.Keeper);
+                // Two goalkeepers, one in goal and one on the bench.
+                Assert.Equal(i is 0 or 11, p.Keeper);
                 Assert.All(Enumerable.Range(p.Keeper ? Profile.Outfield : 0, p.Keeper ? 12 : 29), k => Assert.InRange(p[(Stat)k], 1, 99));
                 Assert.Contains(club.Roles[i], Roles.Of(Positions.Line(p.Main)).ToArray());
                 // A main position is his best one, and out of position he is worth less.
