@@ -396,9 +396,9 @@ def shirt(part, p, under, skin, unit, keeper):
     heights, angles = np.arange(start + .02, bottom - .021, -.01), np.arange(73) * np.pi / 36 - np.pi
     r = girth(under[0], heights, middle, angles)
     for k in range(len(r)):
-        r[k] += .012 + .015 * k / len(r)
+        r[k] += .009 + .007 * k / len(r)
         if k:
-            r[k] = np.maximum(r[k], r[k - 1] - .0003)
+            r[k] = np.maximum(r[k], r[k - 1] - .0012)
     for _ in range(3):
         r[1:-1] = (r[:-2] + 2 * r[1:-1] + r[2:]) / 4
     body = ~(arms[0] | arms[1])
@@ -441,7 +441,7 @@ def shirt(part, p, under, skin, unit, keeper):
                 near = np.argsort(((skin[0][None] - q[:, None]) ** 2).sum(2), axis=1)[:, :4]
                 away = skin[1][near].mean(1)
                 away /= np.linalg.norm(away, axis=1, keepdims=True)
-                q = q + away * np.maximum(.0045 - ((q - skin[0][near].mean(1)) * away).sum(1), 0)[:, None]
+                q = q + away * np.maximum(.0075 - ((q - skin[0][near].mean(1)) * away).sum(1), 0)[:, None]
             part.v[loop] = q
             up = p["Head"] - p["Neck"]
             up = up / np.linalg.norm(up)
@@ -449,7 +449,7 @@ def shirt(part, p, under, skin, unit, keeper):
             out = out - (out @ up)[:, None] * up
             out /= np.linalg.norm(out, axis=1, keepdims=True)
             collar = q.copy(), up
-            rings = [q + out * a + up * b for a, b in ((.0016, .001), (.0018, .005), (.0006, .0105), (-.0012, .0130), (-.0034, .0118), (-.0044, .004))]
+            rings = [q + out * a + up * b for a, b in ((.0016, .001), (.0018, .006), (.0008, .0130), (-.0010, .0155), (-.0032, .0143), (-.0044, .004))]
             border(part, loop, rings, lambda k, i: (i / len(loop), kit.COLLAR + .003 + .028 * k / 6))
         elif abs(centre[0]) > .15:
             j = 0 if centre[0] < 0 else 1

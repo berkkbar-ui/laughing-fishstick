@@ -10,7 +10,7 @@ internal sealed class BroadcastCamera(Camera3D camera)
         // Match is made for playing: it travels with the ball, so that up on the stick is up in the picture everywhere on the pitch, and looks down a little more
         // steeply, so that the room between the men can be seen. Television stands as UEFA asks for its main camera (Regulations of the Champions League 2025/26, E.2.1): exactly on the halfway line, 12 to 15 degrees above
         // the centre spot. It only turns. Here that is on a gantry before the front of the upper tier.
-        [(18.5f, 47, 16.6f, 21.5f, .94f), (14.6f, 56, 18.5f, 24.5f, 0), (12.5f, 50, 13, 17.5f, .92f), (33, 56, 28, 33, .6f), (13.5f, 25, 15, 19, 1)];
+        [(19, 56, 18.5f, 24, .94f), (14.6f, 56, 18.5f, 24.5f, 0), (12.5f, 50, 13, 17.5f, .92f), (33, 56, 28, 33, .6f), (13.5f, 25, 15, 19, 1)];
     // Which of them, and from 0 to 10 how high it stands and how near it shows the play.
     public int View, Height = 5, Zoom = 5;
     // The direction in which the camera behind the goal looks along the pitch.
@@ -43,7 +43,8 @@ internal sealed class BroadcastCamera(Camera3D camera)
         wish = jump ? target : wish.Lerp(target, 1 - Mathf.Exp(-9 * dt));
         target = wish;
         target.X = Mathf.Clamp(target.X + lean, -45, 45);
-        target.Z = Mathf.Clamp(target.Z, -27, 27);
+        // Not so near that the people before the camera get into the picture.
+        target.Z = Mathf.Clamp(target.Z, -27, 22);
         jump |= focus.DistanceSquaredTo(target) > 40 * 40;
         if (jump)
         {

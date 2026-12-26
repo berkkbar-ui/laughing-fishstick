@@ -152,7 +152,7 @@ void fragment() {
 		// Little light reaches the grooves.
 		gather = clamp(1. - here / .0035, 0., 1.) * .8;
 	}
-	float shade = part == 2 ? 1. : mix(1., f.b * f.b, .85);
+	float shade = part == 2 ? 1. : mix(1., max(f.b * f.b, .42), .85);
 	shade *= 1. - (part == 2 ? .34 : .16 * (1. - clamp(fwidth(UV2.x * 110.), 0., 1.))) * gather;
 	// The weave: small dimples in rows, open mesh down the flanks. It melts into the colour with distance.
 	vec2 k = UV2 * SPAN / .0024;
