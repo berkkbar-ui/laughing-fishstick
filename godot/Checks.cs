@@ -537,14 +537,14 @@ internal sealed class Stills : Checks
         if (view == "intro") Game.StageTime = tick / 100.0;
         bool menu = Game.stage == Game.Stage.Menu;
         if (view is not "pause") Game.Picture(menu ? 1 : view == "intro" ? 0 : 1e-5f, 0);
-        if (view is not ("body" or "face" or "back" or "side" or "keeper" or "someone"))
+        if (view is not ("body" or "face" or "back" or "side" or "keeper" or "someone" or "coach"))
         {
             if (view == "cam") Game.hud.Shown = false;
             return;
         }
         Game.hud.Shown = false;
         Game.director.SetFocus(0);
-        var who = Game.cast.People[view == "keeper" ? 0 : view == "someone" ? chosen : Game.match.Last];
+        var who = view == "coach" ? Game.cast.Line.Coach(0) : Game.cast.People[view == "keeper" ? 0 : view == "someone" ? chosen : Game.match.Last];
         var side = who.Forward.Cross(Vector3.Up);
         (Vector3 at, float height, float fov) = view switch
         {

@@ -9,6 +9,7 @@ internal sealed class Studio
     private readonly ShaderMaterial wall = Shaders.Material("wall"), floor = Shaders.Material("stage");
     // Light along the edges of each player, in the colour of his club.
     private readonly SpotLight3D[] edges = new SpotLight3D[2];
+    private const float Edge = 22;
     private readonly Godot.Environment air = new()
     {
         BackgroundMode = Godot.Environment.BGMode.Color,
@@ -27,9 +28,14 @@ internal sealed class Studio
         root.AddChild(new MeshInstance3D { Mesh = new QuadMesh(), MaterialOverride = wall, ExtraCullMargin = 1000, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         root.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new(9, 7) }, MaterialOverride = floor });
         foreach (var material in new[] { wall, floor }) material.SetShaderParameter("ink", Palette.Ink);
-        Lamp(new(-2.4f, 3.4f, 4.2f), new(0, 1, 0), "ffe8d0", 4.4f);
-        Lamp(new(2.8f, 2.6f, 3.6f), new(0, 1.1f, 0), "e6efff", 1.2f);
-        for (int side = 0; side < 2; side++) edges[side] = Lamp(new((side * 2 - 1) * 1.9f, 2.3f, -2), new((side * 2 - 1) * .62f, 1.2f, 0), "ffffff", 16);
+        Lamp(new(-2.4f, 3.4f, 4.2f), new(0, 1, 0), "ffe8d0", 6);
+        Lamp(new(2.8f, 2.4f, 4.2f), new(0, 1.1f, 0), "e6efff", 2.4f);
+        // Each from behind his own man and past the other one, whose nose and lips would catch a white spark of it.
+        for (int side = 0; side < 2; side++)
+        {
+            edges[side] = Lamp(new((side * 2 - 1) * 1.5f, 2.6f, -2.2f), new((side * 2 - 1) * .75f, 1.1f, .1f), "ffffff", Edge);
+            (edges[side].SpotAngle, edges[side].LightSpecular) = (17, .3f);
+        }
         root.Visible = false;
     }
 
@@ -69,9 +75,9 @@ internal sealed class Studio
         lit = new(Mathf.MoveToward(lit.X, home ? 1 : 0, dt * 2.5f), Mathf.MoveToward(lit.Y, away ? 1 : 0, dt * 2.5f));
         wall.SetShaderParameter("lit", lit);
         floor.SetShaderParameter("lit", lit);
-        (edges[0].LightEnergy, edges[1].LightEnergy) = (16 * lit.X, 16 * lit.Y);
+        (edges[0].LightEnergy, edges[1].LightEnergy) = (Edge * lit.X, Edge * lit.Y);
         camera.Position = new(.16f * Mathf.Sin(time * .21f), 1.18f, 4.9f);
-        camera.Fov = 29;
-        camera.LookAt(new Vector3(0, 1.02f, 0));
+        camera.Fov = 27;
+        camera.LookAt(new Vector3(0, 1.06f, 0));
     }
 }
