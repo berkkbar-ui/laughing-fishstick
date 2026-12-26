@@ -69,7 +69,8 @@ test.
 
 - The heads are done: twelve men drawn from measured spreads (`docs/realism.md`), judged from the front, three quarters, the side and with a smile, bald and with hair.
 - The hang on closing was the engine's: its worker pool waits for ever if it is told to end while work is queued. The game now drains the queue first (`Game.Closing`), and
-  every check ends with a full queue on purpose. Before 3 of 3 hung, now 5 of 5 close.
+  every check ends with a full queue on purpose. Before 3 of 3 hung, now 5 of 5 close,
+  and so did every packaged game in four runs of Epic.
 - With two or three worker threads the engine could also block before its first picture (4 of 4 on a machine with two cores), so the project asks for eight.
 - The television camera stands on the halfway line, 14.6° above the centre spot, and only turns: UEFA's rule. It used to slide along the pitch.
 - Bounced light is in: the shade is lit by what falls on the grass and comes back. No ray tracing or probes over the pitch: the gain cannot be seen from the stand.
@@ -88,8 +89,9 @@ test.
 
 ## Found false or open on 26 December
 - The repository with the source is public, not private as noted below under P. The packages of a Build are sealed, so nothing of Epic lies open.
-- Run 51824197816 of Epic failed: its packaged games passed, the test program crashed on Linux. The mend is 37dbbe9.
-- Goals and balance after the penalty changed (Lab 51851159350): goals .94, 1.22, 1.61 and 1.90, clubs 45.1 to 50.3 %, 85 against 75 72.7 %, a tick 8.74 µs without memory.
+- Run 51824197816 of Epic failed: its packaged games passed, the test program crashed on Linux. The mend, 37dbbe9, has held in
+  four runs since, both ways: 51869408390, 51869410247, 51890681591 and 51890683554, sixteen matches and the packaged games, every checksum the same.
+- Goals and balance after the penalty changed (Lab 51851159350, and again 51889769193 on main): goals .94, 1.22, 1.61 and 1.90, clubs 45.1 to 50.3 %, 85 against 75 72.7 %, a tick 8.74 µs without memory.
   All within the targets, and nothing in the simulation has changed since.
 - Vibration and sound from where it happens are checked now (scenario `Sounds`): every kick is heard from where the ball was played, and every shot shakes the right pad.
 
@@ -97,10 +99,10 @@ test.
 - [x] Research with sources in `docs/realism.md`, ranked. `docs/fifa18.md` is gone: half of it rested on fan sites
 - [x] The hang on closing
 - [x] **Heads:** new base, twelve men, skin, eyes, hair, expressions
-- [ ] **TV:** replays that show the goal; a clip of one goal with all three replays; their cost on Medium and High
+- [x] **TV:** three replays that show the goal, seen in a film of one; coaches, substitutes and crowd made new
 - [x] **Picture:** bounced light, reflections in ball and boots, calmer edges, haze at night
 - [x] **Efficiency:** 904f03b against now on Low, Medium and High; memory, package, slowest frames
-- [ ] Epic both ways; `releases/v0.4.0.md` line by line; publish
+- [ ] Epic both ways on the final commit; publish
 
 ## Done
 - **O3** (before X4 and the penalty changed the match): 20 full matches in a row between Windows and Linux on ARM64 over Epic, 5 of them on a poor line, every checksum the same on both (run 51815171305).
