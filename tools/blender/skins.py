@@ -63,7 +63,8 @@ def bake(values, size=SIZE):
 
 # The hairline round the head, by the angle from straight ahead in degrees: how high it lies. Over the forehead 60 mm above the root of the nose (men of 18 to 25
 # have 65 mm to it along the skin, PMC5878156), back at the temples, down as a sideburn to the middle of the ear, round the ear and low on the nape.
-HAIRLINE = np.array([(0, 57), (14, 58), (28, 56), (38, 50), (46, 36), (52, 18), (57, 4), (63, -14), (72, -20), (80, -18), (92, 2), (104, -2), (113, -14), (122, -36), (135, -58), (155, -66), (180, -68)])
+# A grown man's goes back over the temples, which a boy's does not.
+HAIRLINE = np.array([(0, 58), (12, 60), (24, 65), (33, 66), (41, 57), (48, 36), (52, 18), (57, 4), (63, -14), (72, -20), (80, -18), (92, 2), (104, -2), (113, -14), (122, -36), (135, -58), (155, -66), (180, -68)])
 AXIS = -78              # the middle of the skull lies this far behind the eyes
 
 
@@ -169,21 +170,34 @@ def head():
     # (2010) 141; how much is tuned by eye.
     at = lambda a, b, c, wide: np.exp(-(((np.abs(x) - a) ** 2 + (y - b) ** 2 + (z - c) ** 2) / wide ** 2))
     tip = v[heads.TIP]
-    blood = 1 + .75 * at(40, -30, 22, 17) + 1.0 * at(0, tip[1], tip[2], 11) + .8 * at(13, tip[1] - 6, tip[2] - 14, 7) + .35 * at(0, marks[8][1] + 8, marks[8][2], 14) + 1.1 * ear
+    blood = 1 + .35 * at(40, -30, 22, 17) + .6 * at(0, tip[1], tip[2], 11) + .8 * at(13, tip[1] - 6, tip[2] - 14, 7) + .35 * at(0, marks[8][1] + 8, marks[8][2], 14) + 1.1 * ear
     lids = np.min([np.linalg.norm(p - marks[i], axis=-1) for i in range(36, 48)], 0)
     blood += .9 * np.exp(-(lids / 3.2) ** 2) - .25 * ramp(20, 45, y)
     blood = blood * (1 + .10 * spots[0] + .06 * spots[1] + .05 * spots[2])
-    blood = blood * (1 - lips) + 7.0 * lips * (1 + .06 * spots[1])
+    blood = blood * (1 - lips) + 3.4 * lips * (1 + .06 * spots[1])
     # Pigment: a little more on the forehead, under the eyes and where the beard grows, less in the lips.
     pigment = 1 + .10 * ramp(15, 40, y) + .22 * np.exp(-(((np.abs(x) - 30) / 15) ** 2 + ((y + 13) / 7) ** 2)) * (z > -20) + .10 * beard + .35 * np.exp(-(lids / 2.5) ** 2)
-    pigment = pigment * (1 - np.roll(spots[0], 700, 0) * .04 + np.roll(spots[1], 700, 1) * .03 + np.roll(spots[2], 300, 0) * .025)
+    pigment = pigment * (1 - np.roll(spots[0], 700, 0) * .04 + np.roll(spots[1], 700, 1) * .05 + np.roll(spots[2], 300, 0) * .05)
     save("head_maps.png", np.stack((np.sqrt(np.clip(blood, 0, None) / 12), np.sqrt(np.clip(pigment, 0, None) / 2), free), -1))
     save("head_masks.png", np.stack((scalp, beard, lips), -1)[::2, ::2])
     # Relief in millimetres. Pores lie .5 to 1 mm apart and are wider beside the nose; fine lines join them; the lips have creases from rim to rim.
     dot = 330 / SIZE
     fine, coarse = cells((SIZE, SIZE), .75 / dot, 2), cells((SIZE, SIZE), 1.6 / dot, 3)
     wide = np.exp(-(((np.abs(x) - 18) / 16) ** 2 + ((y + 28) / 16) ** 2)) * (z > 0)
-    height = -.020 * (1 + 1.2 * wide) * np.clip(1 - fine[..., 0] / .42, 0, 1) - .012 * np.exp(-((coarse[..., 1] - coarse[..., 0]) / .16) ** 2) + .012 * spots[1] + .020 * spots[4]
+    height = -.032 * (1 + 1.2 * wide) * np.clip(1 - fine[..., 0] / .42, 0, 1) - .012 * np.exp(-((coarse[..., 1] - coarse[..., 0]) / .16) ** 2) + .012 * spots[1] + .020 * spots[4]
+    # The folds of a grown face: from the wings of the nose round the corners of the mouth, under the eyes and across the forehead.
+    def fold(points, deep, wide):
+        at, line = np.stack((np.abs(x), y), -1)[near_face], np.array(points)
+        t = np.linspace(0, 1, 24)
+        curve = np.stack([np.interp(t, np.linspace(0, 1, len(line)), line[:, k]) for k in (0, 1)], 1)
+        off = np.min([np.hypot(at[:, 0] - a, at[:, 1] - b) for a, b in curve], 0)
+        height[near_face] -= deep * np.exp(-(off / wide) ** 2)
+    near_face = (z > 5) & (np.abs(x) < 60) & (y > -80) & (y < 62)
+    nose, mouth, inner, outer = marks[35], marks[54], marks[42], marks[45]
+    fold([(nose[0] + 7, nose[1] + 5), (mouth[0] + 5, mouth[1] + 13), (mouth[0] + 9, mouth[1] + 2), (mouth[0] + 9, mouth[1] - 6)], .30, 2.6)
+    fold([(inner[0] + 1, inner[1] - 7), ((inner[0] + outer[0]) / 2, inner[1] - 13), (outer[0] - 1, outer[1] - 9)], .16, 2.2)
+    for high in (36, 46):
+        fold([(0, high), (18, high + 1.5), (34, high - 1)], .07, 1.6)
     crease = np.sin(x * 2 * np.pi / 1.9 + 1.3 * spots[4] + .8 * spots[1]) * .5 + np.sin(x * 2 * np.pi / 1.1 + 2 * spots[4]) * .3
     height = height * (1 - lips) * (1 - .5 * ear) + lips * .035 * crease
     dy, dx = np.gradient(soft(height, .7) / dot)

@@ -25,19 +25,19 @@ STUD = .009
 FACES = [
     dict(tall=1.80, build=(.74, .40, .52, .55), background=dict(white=.6, hispanic=.4), seed=2, mood="easy", hair="quiff"),
     dict(tall=1.84, build=(.80, .36, .58, .55), background=dict(african=1), seed=103, mood="calm", hair="fade"),
-    dict(tall=1.73, build=(.62, .36, .40, .55), background=dict(asian=1), seed=209, mood="easy", hair="parted"),
-    dict(tall=1.89, build=(.92, .50, .64, .55), background=dict(white=1), seed=300, mood="calm", hair="crop"),
-    dict(tall=1.88, build=(.76, .40, .78, .55), background=dict(white=1), seed=403, mood="keen", hair="swept", keeper=True),
+    dict(tall=1.73, build=(.62, .36, .40, .55), background=dict(asian=1), seed=209, mood="easy", hair="quiff"),
+    dict(tall=1.89, build=(.92, .50, .64, .55), background=dict(white=1), seed=300, mood="calm", hair="crew"),
+    dict(tall=1.88, build=(.76, .40, .78, .55), background=dict(white=1), seed=403, mood="keen", hair="slick", keeper=True),
     dict(tall=1.78, build=(.66, .30, .50, .55), background=dict(african=.6, white=.4), seed=503, mood="open", hair="afro"),
-    dict(tall=1.75, build=(.68, .38, .46, .55), background=dict(white=1), seed=601, mood="open", hair="crew"),
+    dict(tall=1.75, build=(.68, .38, .46, .55), background=dict(white=1), seed=601, mood="open", hair="crop"),
     dict(tall=1.82, build=(.94, .52, .56, .55), background=dict(african=.9, hispanic=.1), seed=702, mood="keen", hair="curls"),
-    dict(tall=1.85, build=(.60, .30, .60, .55), background=dict(white=1), seed=802, mood="easy", hair="swept"),
+    dict(tall=1.85, build=(.60, .30, .60, .55), background=dict(white=1), seed=802, mood="easy", hair="parted"),
     dict(tall=1.92, build=(.82, .41, .72, .55), background=dict(african=.9, white=.1), seed=901, mood="calm", hair="none", keeper=True),
     dict(tall=1.77, build=(.78, .42, .48, .55), background=dict(hispanic=.7, asian=.3), seed=1000, mood="easy", hair="fringe"),
     dict(tall=1.83, build=(.72, .34, .56, .55), background=dict(white=.6, hispanic=.4), seed=1101, mood="calm", hair="slick"),
 ]
 ATHLETE = {"legs/*-upperleg-muscle-incr": .6, "legs/*-lowerleg-muscle-incr": .55, "arms/*-upperarm-shoulder-muscle-incr": .3, "arms/*-lowerarm-muscle-incr": .3,
-           "stomach/stomach-tone-incr": .5, "neck/neck-scale-horiz-incr": .22, "neck/neck-scale-vert-decr": .35}
+           "stomach/stomach-tone-incr": .5, "neck/neck-scale-horiz-incr": .36, "neck/neck-scale-vert-decr": .35}
 # Distance between the shoulder joints as a share of the height. With the muscle around them it makes a man 27 % as wide as
 # he is tall: soldiers measure 29 % (ANSUR II), and footballers are leaner. MakeHuman's athletes come out at 31 to 33 %.
 SHOULDERS = .207

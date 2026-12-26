@@ -528,7 +528,7 @@ internal sealed class Stills : Checks
         {
             Game.hud.Shown = false;
             bool face = view is "head" or "front" or "profile" or "joy" or "eyes";
-            Game.director.SetFocus(face ? 1.1f : view == "legs" ? 2 : view == "hands" ? .9f : 4.2f);
+            Game.director.SetFocus(face ? 2.4f : view == "legs" ? 2 : view == "hands" ? .9f : 4.2f);
             Game.stadium.Near(Game.director.Subject);
             var hidden = BodyFrame.Standing(new(0, 0, 300), 0) with { Hidden = true };
             // The scorer's face, while his arms stay out of the way.
@@ -541,9 +541,9 @@ internal sealed class Stills : Checks
                 // Level with his eyes, however tall he is, and in front of the middle of his head.
                 var man = Game.cast.People[tick];
                 var middle = man.Head + man.Forward * (view == "eyes" ? .08f : .03f) + Vector3.Up * .04f;
-                Game.camera.Position = middle + Vector3.Back * 1.15f;
+                Game.camera.Position = middle + Vector3.Back * 2.4f;
                 Game.camera.LookAt(middle);
-                Game.camera.Fov = view == "eyes" ? 3.6f : 20;
+                Game.camera.Fov = view == "eyes" ? 1.8f : 9.6f;
                 return;
             }
             Game.camera.Position = view switch { "legs" => new(0, .75f, 2), "hands" => new(.30f, .95f, 1.05f), _ => new(0, 1.15f, 4.2f) };

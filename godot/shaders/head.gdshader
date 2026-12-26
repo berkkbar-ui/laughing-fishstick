@@ -45,7 +45,7 @@ void fragment() {
 	for (int i = 0; i < 3; i++) dark *= 1. + 2.4 * clamp(2. - 2. * distance(at, moles[i].xy * SHEET) / max(moles[i].z, 1e-3), 0., 1.);
 	vec3 skin = pigment(sqrt(melanin) * dark, sqrt(blood) * red);
 	// The skin of the lips is thin and clear, and light goes deeper there than the layers of pigment() allow. By eye.
-	skin *= mix(vec3(1.), vec3(1.06, .80, .78), m.b);
+	skin *= mix(vec3(1.), vec3(1.02, .88, .86), m.b);
 	// Pores, which the sheet with its six dots to the millimetre is too coarse for.
 	skin *= 1. - .20 * fine.b * near * (1. - m.b);
 

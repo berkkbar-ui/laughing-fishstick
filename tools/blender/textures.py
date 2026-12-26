@@ -114,11 +114,11 @@ def brows():
     # small tufts, thin out towards the nose and lean outwards.
     cell = Image.new("L", (1024, 1024))
     pen = ImageDraw.Draw(cell)
-    for count, foot, reach, dark in ((230, 508, 430, 255), (90, 1020, 250, 110)):
+    for count, foot, reach, dark in ((130, 508, 330, 235), (50, 1020, 170, 80)):
         for _ in range(count):
             t = chance.random() ** .85
             x, lean = 24 + 976 * (t + math.sin(t * 95) * .006), math.radians(chance.normal(90 - 34 * (t - .35), 8))
-            length, y = reach * chance.uniform(.55, 1) * np.interp(t, (0, .25, .8, 1), (.45, .85, 1, .8)), foot
+            length, y = reach * chance.uniform(.55, 1) * np.interp(t, (0, .25, .8, 1), (.45, .85, .80, .30)), foot
             for step in range(8):
                 to = x + math.cos(lean) * length / 8, y - math.sin(lean) * length / 8
                 pen.line([(x, y), to], dark, max(1, round(9 * (1 - step / 8.5))))

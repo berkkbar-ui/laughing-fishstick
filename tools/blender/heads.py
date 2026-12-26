@@ -28,7 +28,7 @@ EYES = (21451, 22221), (23021, 23791)      # the white of the left and of the ri
 MEN = dict(face_length=(118.2, 7.0), bizygomatic=(141.5, 6.9), bigonial=(119.2, 10.4), nose_length=(50.5, 4.1), nose_breadth=(34.3, 4.1), nose_protrusion=(20.7, 2.7),
            lip_length=(48.6, 4.2), pupils=(62.9, 3.6), head_breadth=(151.2, 6.0), head_length=(195.0, 7.4), lips=(14.7, 3.7))
 # Footballers carry about five kilograms less fat than those workers of the same height. In the face it is missing over the cheekbones and on the jaw: by eye.
-LEAN = dict(bizygomatic=-4.5, bigonial=-9, head_breadth=-1)
+LEAN = dict(bizygomatic=-4.5, bigonial=-7, head_breadth=-2, lips=-1.6, pupils=-1)
 SHIFT = dict(white={},
              african=dict(face_length=2.7, nose_breadth=7.6, nose_protrusion=-2.3, nose_length=-1.2, lip_length=3.7, pupils=3.4, head_length=1.5),
              hispanic=dict(nose_breadth=2.7, lip_length=1.5, pupils=1.3),
@@ -80,7 +80,7 @@ def expected(background):
     return {k: (mean + LEAN.get(k, 0) + sum(share * SHIFT[b].get(k, 0) for b, share in background.items()), sd) for k, (mean, sd) in MEN.items()}
 
 
-def fit(background, seed, spread=.7, within=1.0, exact=.2):
+def fit(background, seed, spread=.6, within=1.0, exact=.2):
     """The head of one man: his shares in the hundred shapes.
 
     His measurements are drawn from those of his background, no further than `within` standard deviations from the mean, and everything else from the model itself with
@@ -108,10 +108,24 @@ def head(shares):
     return model()["mean"] + np.tensordot(shares, model()["shapes"], 1)
 
 
+def even(v, share=.8):
+    """Most of what differs between the two halves of a face goes. Nobody is quite symmetrical, but scans of unknown people are less so than faces that please."""
+    from scipy.spatial import cKDTree
+    mean = model()["mean"]
+    other = cKDTree(mean).query(mean * (-1, 1, 1))[1]
+    return v * (1 - share / 2) + v[other] * (-1, 1, 1) * share / 2
+
+
 def trained(v):
     """The face of a man who runs ten kilometres twice a week, out of the same head: hollow below the cheekbones, a firm edge to the jaw with nothing hanging under it, and
-    a stronger brow and chin. The model's hundred shapes hardly know such faces, because few of the people who were scanned had one. Sculpted by eye."""
+    a stronger brow and chin. The mean of the model is the mean of men and women, with a brow that stands out by one millimetre instead of five and lies too high over
+    the eyes, so without this every face looks like a boy's. Sculpted by eye."""
     v = v.copy()
+    m = v[MARKS]
+    # The lower face of a man is longer, and his skull smaller for the size of his face.
+    below, above = np.minimum(v[:, 1] - m[33][1], 0), np.maximum(v[:, 1] - m[24][1] - 8, 0)
+    v[:, 1] += .055 * below * (v[:, 1] > m[8][1] - 25) - .085 * above
+    v[:, 0] *= 1 - .03 * np.clip(above / 50, 0, 1)
     m = v[MARKS]
     # A little narrower the further down, in front of the ears.
     low = np.clip((v[SELLION, 1] - v[:, 1]) / 75, 0, 1) * ramp(20, 60, v[:, 2])
@@ -130,6 +144,7 @@ def trained(v):
         push(jaw[5] + (0, -15, -22), (-.5 * s, .8, -.3), 6, 14)                  # below its edge
         push((brow + inner) / 2 + (0, -5, 0), (0, -.25, 1), 3, 9)              # the ridge over the eye
         push(jaw[7], (.7 * s, -.2, .3), 1.9, 8)
+        push(brow + (0, -2, 0), (0, -1, .1), 2.6, 11)                            # the brow itself, lower and straighter
     push(v[MENTON] + (0, 9, 0), (0, 0, 1), 3, 12)
     return v + out
 
@@ -219,7 +234,7 @@ class Head:
 
     def __init__(self, spec, crown, axis, radius):
         """crown: how high the top of the skull is. axis: the middle of the body's neck at a height. radius: how far the body's skin is from it that way."""
-        raw = trained(head(fit(spec["background"], spec["seed"]))) + shift(MOODS[spec["mood"]] | dict(eyeBlink=RELAXED))
+        raw = trained(even(head(fit(spec["background"], spec["seed"])))) + shift(MOODS[spec["mood"]] | dict(eyeBlink=RELAXED))
         # Some of the scanned people held their lips a little apart. The jaw closes until they meet.
         upper, lower = MARKS[62], MARKS[66]
         jaw = shift(dict(jawOpen=1))
@@ -302,7 +317,7 @@ class Head:
         for marks in (self.marks[21:16:-1], self.marks[22:27]):
             line = np.stack([np.polyval(np.polyfit(np.linspace(0, 1, 5), marks[:, k], 3), along) for k in range(3)], 1)
             # The landmarks are set along the upper edge of the brow, and men's lie lower over the eye than that.
-            line -= (0, 0, .0074)
+            line -= (0, 0, .0080)
             way = np.gradient(line, axis=0)
             faces += [tuple(len(out) + a for a in f) for f in cells]
             for at, ahead in zip(line, way):
