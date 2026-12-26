@@ -39,87 +39,87 @@ position ST  Finishing 18 Movement 14 BallControl 10 Heading 9 ShotPower 9 React
 club Harbour 4-3-3 Possession
 #  name       foot  positions    role         strengths          acc spr | fin lon pow mov vol pen | sho lng vis cro cur fre | dri con agi bal rct com | mar sta sli int hea | str end agg jum
 #                                                                  rea spr | cat par | len dis | rdg rec | rus str | ang com
- 1 Reed       R 3 GK           OffHisLine   Cat                 79  78 |  80  80 |  79  84 |  78  80 |  64  69 |  79  82
- 2 Okafor     R 3 RB/RWB/CB    Overlaps     Engine              79  76 |  48  50  62  57  46  53 |  72  69  64  79  66  51 |  73  72  75  74  75  76 |  73  73  73  78  64 |  63  85  67  74
- 3 Costa      R 3 CB           StaysBack    Reader              58  64 |  42  39  62  41  42  44 |  75  74  58  46  45  40 |  57  69  59  61  77  78 |  78  85  76  80  80 |  76  69  80  80
- 4 Ishikawa   L 4 CB/CDM       StepsUp      Switcher            60  66 |  42  38  55  39  37  45 |  79  78  57  49  43  40 |  52  68  55  59  75  73 |  79  80  74  75  74 |  79  68  73  79
- 5 Bennett    L 2 LB/LWB       TucksIn      -                   75  73 |  51  55  64  55  49  45 |  79  70  64  72  66  55 |  70  77  72  75  77  71 |  76  77  76  71  61 |  61  76  70  73
- 6 Silva      R 4 CM/CAM       Attacks      Curler              73  75 |  69  81  79  77  73  71 |  81  79  79  79  86  72 |  82  86  84  77  82  83 |  70  78  68  78  63 |  72  82  77  71
- 7 Navarro    R 3 CDM/CM/CB    Holds        Reader/Switcher     64  68 |  58  66  72  59  61  61 |  85  87  77  66  64  62 |  72  75  73  72  72  76 |  78  77  78  82  64 |  80  77  81  75
- 8 Arslan     L 3 CM/CAM/CDM   BoxToBox     Specialist          71  70 |  70  78  76  75  70  74 |  80  78  84  76  82  94 |  73  77  73  77  79  76 |  66  70  68  72  66 |  68  81  70  68
- 9 Doyle      L 3 RW/RM/CAM    CutsInside   Curler              80  84 |  84  73  73  75  74  72 |  76  68  77  80  84  79 |  79  75  87  78  77  79 |  42  44  42  46  56 |  58  75  57  63
-10 Vega       R 4 ST/CAM       Link         Showman             81  78 |  87  76  83  79  84  83 |  78  64  71  65  78  68 |  79  82  77  75  83  85 |  40  38  37  38  70 |  80  77  75  84
-11 Bako       R 3 LW/LM/ST     HugsTheLine  Starter             89  75 |  70  71  71  76  73  73 |  72  74  78  79  76  70 |  80  74  83  82  72  72 |  37  40  36  46  53 |  56  73  51  65
-12 Brandt     R 3 GK           OnHisLine    -                   84  77 |  66  79 |  71  72 |  81  70 |  63  57 |  74  71
-13 Sorel      R 4 CB/CDM       StaysBack    Tower               64  65 |  37  38  64  45  34  41 |  66  68  51  48  37  37 |  53  65  59  61  74  76 |  79  80  70  78  91 |  83  67  77  90
-14 Falk       L 3 LB/LWB       Overlaps     Starter             71  71 |  43  49  62  52  45  40 |  74  68  61  71  63  53 |  67  73  69  73  73  65 |  73  77  72  70  60 |  54  66  69  70
-15 Mbeki      R 3 CDM/CM       Holds        Reader              53  63 |  52  56  67  54  57  57 |  77  81  71  57  57  61 |  58  68  67  62  62  63 |  73  70  68  80  59 |  68  71  73  67
-16 Ortega     R 2 CM/CDM       BoxToBox     -                   66  68 |  62  78  76  71  65  64 |  76  78  75  75  77  92 |  72  78  69  73  73  78 |  62  68  61  70  60 |  66  82  65  62
-17 Lindahl    L 3 LW/LM        CutsInside   Showman             84  68 |  64  66  67  73  68  69 |  62  64  71  81  69  65 |  71  72  70  78  65  70 |  31  35  30  41  46 |  45  66  48  57
-18 Hale       R 3 ST           Runner       Tower               80  74 |  82  78  76  76  72  76 |  73  64  64  57  69  65 |  79  74  66  72  73  81 |  31  38  30  37  78 |  80  74  70  75
+ 1 Reed       R 3 GK           OffHisLine   Cat                 79  79 |  81  81 |  79  85 |  79  81 |  64  70 |  80  83
+ 2 Okafor     R 3 RB/RWB/CB    Overlaps     Engine              79  77 |  49  51  62  58  47  54 |  72  70  65  80  66  52 |  74  73  75  75  76  77 |  73  74  74  79  64 |  64  86  68  74
+ 3 Costa      R 3 CB           StaysBack    Reader              59  65 |  43  39  63  42  43  44 |  76  75  59  46  46  41 |  58  69  60  62  78  78 |  79  86  77  80  81 |  77  70  80  81
+ 4 Ishikawa   L 4 CB/CDM       StepsUp      Switcher            61  67 |  42  39  56  40  37  46 |  80  79  57  50  44  41 |  52  69  56  60  75  74 |  80  81  74  76  75 |  80  68  74  80
+ 5 Bennett    L 2 LB/LWB       TucksIn      -                   76  73 |  52  56  65  55  50  46 |  80  70  65  73  67  55 |  71  78  73  75  78  72 |  77  77  77  72  62 |  61  77  71  74
+ 6 Silva      R 4 CM/CAM       Attacks      Curler              73  76 |  70  82  79  78  74  72 |  81  80  80  80  86  73 |  83  87  84  78  83  84 |  70  79  69  79  63 |  73  83  78  71
+ 7 Navarro    R 3 CDM/CM/CB    Holds        Reader/Switcher     65  69 |  59  66  73  60  62  61 |  86  88  78  66  65  63 |  73  75  74  73  73  76 |  79  78  79  82  65 |  81  78  81  76
+ 8 Arslan     L 3 CM/CAM/CDM   BoxToBox     Specialist          72  71 |  70  79  77  76  70  75 |  81  79  84  77  83  95 |  73  78  74  78  79  77 |  67  71  68  73  67 |  69  81  71  69
+ 9 Doyle      L 3 RW/RM/CAM    CutsInside   Curler              81  84 |  85  74  74  75  75  73 |  77  68  78  81  85  79 |  80  76  88  78  78  80 |  43  44  43  47  57 |  58  76  58  64
+10 Vega       R 4 ST/CAM       Link         Showman             81  79 |  88  77  83  80  85  84 |  78  65  72  66  78  69 |  80  83  77  76  84  86 |  40  39  38  39  70 |  81  78  76  84
+11 Bako       R 3 LW/LM/ST     HugsTheLine  Starter             90  76 |  71  71  72  77  74  73 |  73  75  79  79  77  71 |  81  74  84  83  73  72 |  38  41  37  46  54 |  57  74  51  66
+12 Brandt     R 3 GK           OnHisLine    -                   85  78 |  66  80 |  72  73 |  81  71 |  64  58 |  74  72
+13 Sorel      R 4 CB/CDM       StaysBack    Tower               65  66 |  37  39  65  46  34  42 |  67  69  51  49  38  38 |  53  66  60  62  74  77 |  80  81  70  79  92 |  84  67  78  91
+14 Falk       L 3 LB/LWB       Overlaps     Starter             72  71 |  44  50  63  52  46  41 |  75  68  62  72  64  53 |  68  74  70  73  74  66 |  74  77  73  71  61 |  54  67  70  71
+15 Mbeki      R 3 CDM/CM       Holds        Reader              53  64 |  53  57  67  55  58  58 |  77  82  72  58  57  62 |  59  69  67  63  63  64 |  73  71  69  81  59 |  69  72  74  67
+16 Ortega     R 2 CM/CDM       BoxToBox     -                   67  69 |  63  78  77  72  66  64 |  77  79  76  75  78  93 |  73  78  70  74  74  78 |  63  69  62  70  61 |  67  83  65  63
+17 Lindahl    L 3 LW/LM        CutsInside   Showman             85  69 |  64  67  68  74  68  70 |  63  65  71  82  70  66 |  71  73  71  79  65  71 |  32  36  30  42  47 |  46  66  49  58
+18 Hale       R 3 ST           Runner       Tower               81  74 |  83  79  77  76  73  77 |  74  64  65  58  70  65 |  80  75  67  72  74  82 |  32  38  31  38  79 |  80  75  71  76
 
 club Atlas 4-4-2 LongBall
 #  name       foot  positions    role         strengths          acc spr | fin lon pow mov vol pen | sho lng vis cro cur fre | dri con agi bal rct com | mar sta sli int hea | str end agg jum
 #                                                                  rea spr | cat par | len dis | rdg rec | rus str | ang com
- 1 Novak      R 2 GK           OnHisLine    Mindreader          81  77 |  83  79 |  87  70 |  81  79 |  68  69 |  78  81
- 2 Santos     R 2 RB/RWB/CB    StaysHome    Sweeper             78  86 |  48  55  68  67  52  52 |  73  72  75  83  72  53 |  70  76  81  78  83  76 |  74  80  82  81  75 |  72  82  83  73
- 3 Kane       R 3 CB           StepsOut     Tower               72  70 |  45  49  68  49  43  47 |  73  76  60  52  45  44 |  58  71  64  69  81  81 |  82  86  82  83  95 |  89  73  83  92
- 4 Idris      L 3 CB/CDM       StaysBack    Oak                 63  71 |  42  45  63  43  37  43 |  71  73  60  47  47  37 |  53  69  61  66  78  76 |  82  80  80  78  82 |  91  68  86  82
- 5 Paz        L 3 LB/LWB/CB    Overlaps     Server              78  83 |  53  60  71  60  50  48 |  76  72  69  88  69  53 |  70  80  79  79  82  76 |  74  82  77  79  72 |  74  83  83  81
- 6 Andersen   R 3 RM/RW        HugsTheLine  Server              84  91 |  75  80  84  82  73  75 |  79  77  81  90  85  79 |  85  84  87  86  81  77 |  62  61  53  68  62 |  69  84  73  73
- 7 Keller     R 4 CM/CDM       Holds        Switcher            75  78 |  66  75  85  78  67  73 |  87  91  91  82  74  70 |  81  79  83  84  80  77 |  72  77  69  81  69 |  81  86  78  72
- 8 Torres     R 3 CM/CAM/CDM   BoxToBox     Hammer              72  75 |  70  83  85  79  65  72 |  84  88  82  75  75  76 |  81  82  80  78  82  77 |  72  74  68  76  68 |  75  81  77  73
- 9 Aydin      L 2 LM/LW/LWB    TracksBack   Engine              83  82 |  71  75  73  73  73  67 |  76  77  78  80  75  70 |  80  78  84  78  83  72 |  58  59  52  66  65 |  68  84  76  73
-10 Park       R 4 ST           Target       Tower/Oak           76  74 |  85  77  81  87  75  80 |  71  70  74  63  72  72 |  78  84  74  72  81  80 |  42  39  39  49  93 |  91  75  77  90
-11 Sato       L 4 ST/LW        Runner       Hammer              88  90 |  86  75  85  80  80  81 |  68  67  72  64  69  73 |  78  77  74  79  83  79 |  38  41  35  42  77 |  77  72  72  84
-12 Reyes      R 4 GK           OnHisLine    -                   72  78 |  69  68 |  64  64 |  75  74 |  65  49 |  66  68
-13 Varga      R 4 CB/CDM       StaysBack    -                   65  63 |  36  38  63  46  35  39 |  66  72  54  44  36  37 |  47  63  61  63  74  71 |  71  82  75  73  84 |  80  72  76  77
-14 Osman      R 3 RB/RWB       StaysHome    Engine              76  84 |  51  50  59  58  50  53 |  68  69  70  79  68  51 |  67  80  74  75  81  74 |  75  80  74  75  70 |  67  76  82  74
-15 Holm       R 4 CM/CDM       BoxToBox     Switcher            72  69 |  63  78  75  71  71  61 |  80  78  74  73  82  60 |  75  85  77  74  80  82 |  67  73  67  74  58 |  74  77  73  65
-16 Ferreira   R 2 CAM/CM       Attacks      Curler              76  67 |  70  66  74  77  68  83 |  75  74  81  71  74  87 |  74  71  75  80  66  75 |  50  46  43  51  53 |  61  78  59  55
-17 Nakata     R 3 RM/RW        TracksBack   Starter             80  87 |  69  76  81  78  62  71 |  72  73  74  82  80  73 |  83  86  76  82  76  76 |  49  60  50  62  57 |  60  86  72  63
-18 Dietrich   R 2 ST           Runner       Hammer              69  73 |  80  69  79  79  73  75 |  79  58  60  57  65  70 |  66  74  69  69  79  77 |  35  39  31  43  66 |  80  78  78  70
+ 1 Novak      R 2 GK           OnHisLine    Mindreader          80  76 |  82  78 |  86  69 |  80  78 |  67  67 |  77  80
+ 2 Santos     R 2 RB/RWB/CB    StaysHome    Sweeper             77  85 |  47  54  67  66  51  50 |  72  71  74  82  71  52 |  69  75  80  76  82  75 |  73  79  81  80  74 |  71  81  81  72
+ 3 Kane       R 3 CB           StepsOut     Tower               71  69 |  44  48  67  48  42  46 |  71  75  59  51  44  43 |  57  70  63  68  79  80 |  81  85  81  82  94 |  88  72  82  90
+ 4 Idris      L 3 CB/CDM       StaysBack    Oak                 62  70 |  41  44  62  42  36  42 |  70  71  59  46  46  36 |  52  68  60  65  77  74 |  81  79  79  77  81 |  90  67  85  81
+ 5 Paz        L 3 LB/LWB/CB    Overlaps     Server              76  82 |  52  59  70  59  49  47 |  75  71  67  87  68  52 |  69  79  78  78  81  75 |  72  81  76  78  71 |  73  82  82  80
+ 6 Andersen   R 3 RM/RW        HugsTheLine  Server              83  89 |  74  79  83  81  72  74 |  78  76  80  88  84  78 |  84  83  86  85  80  76 |  61  59  52  67  61 |  68  83  72  72
+ 7 Keller     R 4 CM/CDM       Holds        Switcher            74  77 |  64  74  84  77  66  72 |  86  90  90  81  72  69 |  80  78  82  83  79  76 |  71  76  67  80  68 |  80  85  77  71
+ 8 Torres     R 3 CM/CAM/CDM   BoxToBox     Hammer              71  74 |  69  81  84  78  64  71 |  83  87  81  74  74  74 |  80  81  79  77  81  76 |  71  73  67  74  67 |  74  80  76  72
+ 9 Aydin      L 2 LM/LW/LWB    TracksBack   Engine              82  81 |  70  74  71  72  72  66 |  75  76  77  79  74  69 |  78  77  83  77  82  71 |  57  58  51  65  63 |  67  83  75  72
+10 Park       R 4 ST           Target       Tower/Oak           75  73 |  84  76  80  85  74  79 |  70  69  73  62  71  71 |  77  82  73  71  80  79 |  41  38  38  48  92 |  89  74  76  89
+11 Sato       L 4 ST/LW        Runner       Hammer              87  89 |  85  74  84  79  78  80 |  67  66  71  63  68  72 |  77  76  72  78  82  78 |  37  40  34  41  76 |  76  70  71  83
+12 Reyes      R 4 GK           OnHisLine    -                   71  77 |  68  67 |  63  63 |  74  72 |  64  48 |  65  67
+13 Varga      R 4 CB/CDM       StaysBack    -                   64  62 |  35  37  62  44  34  38 |  65  71  53  43  35  36 |  46  61  60  62  73  70 |  70  81  74  72  83 |  78  71  75  76
+14 Osman      R 3 RB/RWB       StaysHome    Engine              75  83 |  50  49  58  57  48  52 |  67  68  69  78  67  50 |  66  79  72  74  80  73 |  74  79  73  74  69 |  66  74  81  73
+15 Holm       R 4 CM/CDM       BoxToBox     Switcher            71  68 |  62  77  74  70  70  59 |  79  77  73  72  81  59 |  74  84  76  72  79  81 |  66  72  66  73  57 |  73  76  71  64
+16 Ferreira   R 2 CAM/CM       Attacks      Curler              75  66 |  69  65  73  76  67  82 |  73  73  80  70  73  86 |  73  70  74  79  64  74 |  49  45  42  50  52 |  60  77  58  53
+17 Nakata     R 3 RM/RW        TracksBack   Starter             79  86 |  68  75  80  77  61  70 |  71  71  73  81  79  72 |  82  85  75  81  75  74 |  48  59  49  61  56 |  59  85  71  62
+18 Dietrich   R 2 ST           Runner       Hammer              67  72 |  79  68  78  78  72  74 |  78  57  58  56  64  69 |  65  73  68  68  78  76 |  33  38  30  42  65 |  79  77  77  69
 
 club Union 3-5-2 Pressure
 #  name       foot  positions    role         strengths          acc spr | fin lon pow mov vol pen | sho lng vis cro cur fre | dri con agi bal rct com | mar sta sli int hea | str end agg jum
 #                                                                  rea spr | cat par | len dis | rdg rec | rus str | ang com
- 1 Lindqvist  L 3 GK           OffHisLine   Cat                 76  79 |  82  81 |  77  77 |  81  80 |  71  74 |  80  86
- 2 Mensah     R 3 CB/RB        StepsOut     Sweeper             62  73 |  32  33  54  33  40  44 |  64  70  53  44  38  34 |  53  59  50  62  76  70 |  80  82  82  80  74 |  81  74  79  76
- 3 Duarte     R 2 CB           StaysBack    Tower               59  68 |  37  39  57  39  43  46 |  67  72  52  50  40  41 |  51  65  57  67  77  77 |  82  82  78  78  85 |  78  72  83  77
- 4 Wolff      L 2 CB/LB        StepsOut     Reader              60  65 |  33  40  63  40  40  43 |  67  72  50  47  37  37 |  52  59  56  63  72  75 |  81  80  77  75  77 |  80  69  85  75
- 5 Petrov     R 3 RWB/RB/RM    Overlaps     Engine              73  82 |  52  51  62  65  51  50 |  80  74  63  77  64  55 |  69  71  74  74  73  70 |  79  76  75  82  72 |  72  93  82  78
- 6 Achebe     R 3 CM/CDM       BoxToBox     Engine/Oak          76  75 |  71  78  79  78  67  75 |  80  83  80  73  71  73 |  81  80  73  83  78  85 |  71  81  68  73  67 |  85  88  84  76
- 7 Romano     R 4 CAM/CM/ST    Attacks      Specialist          81  78 |  78  74  81  78  70  86 |  81  81  83  80  76  96 |  79  78  79  79  75  80 |  53  52  51  60  57 |  67  80  66  68
- 8 Haddad     L 3 CM/CDM/CB    Holds        Reader              69  70 |  66  72  76  75  63  69 |  83  76  75  73  74  73 |  71  82  70  76  80  74 |  71  78  69  80  62 |  72  88  82  67
- 9 Quinn      L 2 LWB/LB/LM    Overlaps     Server              78  83 |  49  49  61  55  44  49 |  74  71  67  77  59  49 |  65  75  67  75  75  71 |  72  79  73  75  67 |  64  81  73  73
-10 Moreau     R 3 ST/RW        Runner       Starter             81  78 |  81  79  84  81  76  76 |  74  66  67  65  74  70 |  77  75  70  81  77  85 |  39  44  33  44  83 |  83  83  75  78
-11 Tanaka     R 5 ST/CAM/LW    Link         -                   71  79 |  82  71  78  80  79  75 |  80  62  63  58  67  72 |  69  74  74  72  81  81 |  36  40  35  43  71 |  82  85  73  75
-12 Kovac      R 3 GK           OnHisLine    Cat                 74  73 |  79  76 |  76  78 |  72  76 |  67  72 |  76  83
-13 Bright     R 3 CB/CDM       StaysBack    Oak                 53  62 |  30  33  59  30  33  33 |  59  73  49  48  32  35 |  45  54  54  55  68  71 |  70  81  72  66  72 |  72  64  73  71
-14 Salas      R 3 RWB/RB       Overlaps     -                   69  79 |  57  51  57  65  52  44 |  83  68  60  76  62  51 |  68  68  65  69  67  67 |  75  69  72  77  67 |  71  88  77  75
-15 Edwards    R 3 CM/CDM       BoxToBox     Engine              63  71 |  65  73  84  72  59  70 |  77  84  76  73  76  69 |  76  72  75  76  79  78 |  65  65  68  72  64 |  66  76  66  66
-16 Yoon       R 2 CAM/CM       Attacks      Specialist          75  70 |  71  72  78  67  65  82 |  79  71  78  73  70  92 |  73  77  74  76  75  81 |  49  44  46  59  49 |  58  72  58  60
-17 Marchetti  L 2 LWB/LB       Overlaps     Server              79  84 |  44  45  55  51  38  44 |  68  71  64  75  48  44 |  64  76  57  76  70  68 |  69  71  65  64  60 |  54  76  67  68
-18 Balde      R 3 ST           Runner       Starter             82  70 |  83  67  82  73  81  74 |  70  56  65  57  70  64 |  72  79  71  72  79  77 |  36  30  30  30  61 |  77  77  68  78
+ 1 Lindqvist  L 3 GK           OffHisLine   Cat                 77  81 |  83  83 |  78  79 |  82  82 |  72  76 |  81  88
+ 2 Mensah     R 3 CB/RB        StepsOut     Sweeper             63  75 |  33  35  55  35  41  46 |  65  72  54  46  39  36 |  54  61  51  64  77  72 |  81  84  83  82  75 |  83  75  81  77
+ 3 Duarte     R 2 CB           StaysBack    Tower               61  69 |  39  40  59  40  45  47 |  69  73  54  51  42  42 |  53  66  59  68  79  78 |  84  83  80  79  87 |  79  74  84  79
+ 4 Wolff      L 2 CB/LB        StepsOut     Reader              61  67 |  34  42  64  42  41  45 |  68  74  51  49  38  39 |  53  61  57  65  73  77 |  82  82  78  77  78 |  82  70  87  76
+ 5 Petrov     R 3 RWB/RB/RM    Overlaps     Engine              75  83 |  54  52  64  66  53  51 |  82  75  65  78  66  56 |  71  72  76  75  75  71 |  81  77  77  83  74 |  73  95  83  80
+ 6 Achebe     R 3 CM/CDM       BoxToBox     Engine/Oak          77  77 |  72  80  80  80  68  77 |  81  85  81  75  72  75 |  82  82  74  85  79  87 |  72  83  69  75  68 |  87  89  86  77
+ 7 Romano     R 4 CAM/CM/ST    Attacks      Specialist          83  79 |  80  75  83  79  72  87 |  83  82  85  81  78  97 |  81  79  81  80  77  81 |  55  53  53  61  59 |  68  82  67  70
+ 8 Haddad     L 3 CM/CDM/CB    Holds        Reader              70  72 |  67  74  77  77  64  71 |  84  78  76  75  75  75 |  72  84  71  78  81  76 |  72  80  70  82  63 |  74  89  84  68
+ 9 Quinn      L 2 LWB/LB/LM    Overlaps     Server              80  84 |  51  50  63  56  46  50 |  76  72  69  78  61  50 |  67  76  69  76  77  72 |  74  80  75  76  69 |  65  83  74  75
+10 Moreau     R 3 ST/RW        Runner       Starter             82  80 |  82  81  85  83  77  78 |  75  68  68  67  75  72 |  78  77  71  83  78  87 |  40  46  34  46  84 |  85  84  77  79
+11 Tanaka     R 5 ST/CAM/LW    Link         -                   73  80 |  84  72  80  81  81  76 |  82  63  65  59  69  73 |  71  75  76  73  83  82 |  38  41  37  44  73 |  83  87  74  77
+12 Kovac      R 3 GK           OnHisLine    Cat                 75  75 |  80  78 |  77  80 |  73  78 |  68  74 |  77  85
+13 Bright     R 3 CB/CDM       StaysBack    Oak                 54  64 |  31  35  60  32  34  35 |  60  75  50  50  33  37 |  46  56  55  57  69  73 |  71  83  73  68  73 |  74  65  75  72
+14 Salas      R 3 RWB/RB       Overlaps     -                   71  80 |  59  52  59  66  54  45 |  85  69  62  77  64  52 |  70  69  67  70  69  68 |  77  70  74  78  69 |  72  90  78  77
+15 Edwards    R 3 CM/CDM       BoxToBox     Engine              64  73 |  66  75  85  74  60  72 |  78  86  77  75  77  71 |  77  74  76  78  80  80 |  66  67  69  74  65 |  68  77  68  67
+16 Yoon       R 2 CAM/CM       Attacks      Specialist          77  71 |  73  73  80  68  67  83 |  81  72  80  74  72  93 |  75  78  76  77  77  82 |  51  45  48  60  51 |  59  74  59  62
+17 Marchetti  L 2 LWB/LB       Overlaps     Server              80  86 |  45  47  56  53  39  46 |  69  73  65  77  49  46 |  65  78  58  78  71  70 |  70  73  66  66  61 |  56  77  69  69
+18 Balde      R 3 ST           Runner       Starter             84  71 |  85  68  84  74  83  75 |  72  57  67  58  72  65 |  74  80  73  73  81  78 |  38  31  32  31  63 |  78  79  69  80
 
 club Rovers 4-3-3 Counter
 #  name       foot  positions    role         strengths          acc spr | fin lon pow mov vol pen | sho lng vis cro cur fre | dri con agi bal rct com | mar sta sli int hea | str end agg jum
 #                                                                  rea spr | cat par | len dis | rdg rec | rus str | ang com
- 1 Walsh      R 3 GK           OnHisLine    Cat                 81  82 |  75  79 |  76  74 |  82  79 |  65  61 |  78  75
- 2 Diallo     R 3 RB/RWB/RM    Overlaps     Starter             91  86 |  50  59  63  66  50  54 |  73  72  70  80  73  54 |  74  80  79  76  80  75 |  69  76  76  78  71 |  69  84  76  76
- 3 Ferrer     L 3 CB/LB        StaysBack    Sweeper             76  77 |  43  41  59  43  37  44 |  69  66  58  49  45  36 |  57  61  60  59  73  70 |  77  82  79  81  80 |  82  73  76  76
- 4 Kowalski   R 2 CB/CDM       StaysBack    Tower               68  69 |  41  42  63  43  37  45 |  69  69  54  42  45  44 |  55  67  59  64  78  69 |  74  84  80  80  83 |  91  69  80  78
- 5 Marsh      L 3 LB/LWB/CB    StaysHome    -                   82  84 |  54  57  61  65  48  47 |  75  68  65  80  66  54 |  75  74  77  70  79  75 |  76  76  72  77  65 |  67  77  70  76
- 6 Osei       R 3 CM/CDM       BoxToBox     Engine              91  81 |  74  79  78  76  66  69 |  80  87  80  76  74  77 |  83  79  86  78  78  84 |  69  72  70  77  64 |  72  93  78  71
- 7 Lund       R 3 CDM/CB/CM    Holds        Switcher            69  69 |  56  68  70  61  58  57 |  80  90  75  65  63  63 |  69  74  69  76  78  77 |  77  83  78  80  73 |  77  78  84  73
- 8 Baptiste   L 4 CM/CAM/ST    Attacks      Showman             80  76 |  68  80  74  73  66  74 |  85  82  85  72  74  69 |  85  83  83  76  83  78 |  71  72  66  73  65 |  73  79  75  74
- 9 Rahman     R 3 RW/RM        HugsTheLine  Starter/Showman     89  90 |  79  75  84  81  74  74 |  80  75  81  78  82  75 |  91  81  92  88  84  80 |  39  47  48  53  58 |  65  80  68  73
-10 Castro     R 4 ST/RW        Runner       Curler              88  92 |  83  76  81  87  81  81 |  71  59  71  64  75  70 |  77  76  85  73  85  82 |  36  36  40  48  72 |  77  79  78  82
-11 Yilmaz     R 2 LW/LM/ST     CutsInside   Curler/Showman      90  91 |  82  84  73  80  72  74 |  79  69  79  78  77  78 |  87  78  88  81  78  79 |  37  48  43  43  54 |  58  75  59  65
-12 Hansen     R 4 GK           OnHisLine    -                   74  67 |  75  75 |  75  73 |  69  73 |  52  58 |  75  77
-13 Aguilar    R 3 CB/CDM       StaysBack    Reader              52  62 |  30  32  46  30  38  43 |  60  59  45  40  31  30 |  50  58  45  49  75  64 |  75  75  78  78  67 |  75  73  74  76
-14 Pires      L 4 LB/LWB       Overlaps     Server              73  74 |  49  54  60  57  44  38 |  67  71  60  75  63  46 |  63  77  71  79  72  67 |  74  74  78  78  61 |  64  80  70  78
-15 Stokes     R 3 CDM/CM       Holds        Oak                 55  59 |  48  61  65  55  55  57 |  78  79  73  65  55  54 |  63  70  63  66  71  73 |  70  73  65  81  57 |  74  69  75  61
-16 Nwosu      R 3 CM/CDM       BoxToBox     -                   61  66 |  56  69  76  69  57  62 |  76  75  69  67  70  70 |  69  74  67  72  79  72 |  63  73  63  70  54 |  71  81  76  65
-17 Ito        R 3 RW/RM        HugsTheLine  Showman             88  85 |  75  73  77  73  70  68 |  76  68  76  73  82  77 |  87  77  92  83  84  76 |  30  43  39  52  53 |  58  75  64  70
-18 Lefevre    R 4 ST           Runner       -                   81  80 |  80  68  72  76  78  75 |  61  60  72  61  62  66 |  70  68  69  69  78  70 |  30  38  37  32  73 |  69  64  69  82
+ 1 Walsh      R 3 GK           OnHisLine    Cat                 80  81 |  74  78 |  75  73 |  81  78 |  64  59 |  77  74
+ 2 Diallo     R 3 RB/RWB/RM    Overlaps     Starter             90  85 |  49  58  62  65  49  52 |  72  71  69  79  72  53 |  73  79  78  74  79  74 |  68  75  75  77  70 |  68  83  74  75
+ 3 Ferrer     L 3 CB/LB        StaysBack    Sweeper             75  76 |  42  40  58  42  36  43 |  67  65  57  48  44  35 |  56  60  59  58  71  69 |  76  81  78  80  79 |  81  72  75  74
+ 4 Kowalski   R 2 CB/CDM       StaysBack    Tower               67  68 |  40  41  62  42  36  44 |  68  67  53  41  44  43 |  54  66  58  63  77  67 |  73  83  79  79  82 |  90  68  79  77
+ 5 Marsh      L 3 LB/LWB/CB    StaysHome    -                   80  83 |  53  56  60  64  47  46 |  74  67  63  79  65  53 |  74  73  76  69  78  74 |  74  75  71  76  64 |  66  76  69  75
+ 6 Osei       R 3 CM/CDM       BoxToBox     Engine              90  79 |  73  78  77  75  65  68 |  79  86  79  74  73  76 |  82  78  85  77  77  83 |  68  70  69  76  63 |  71  92  77  70
+ 7 Lund       R 3 CDM/CB/CM    Holds        Switcher            68  68 |  54  67  69  60  57  56 |  79  89  74  64  61  62 |  68  73  68  75  77  76 |  76  82  76  79  72 |  76  77  83  72
+ 8 Baptiste   L 4 CM/CAM/ST    Attacks      Showman             79  75 |  67  78  73  72  65  73 |  84  81  84  71  73  67 |  84  82  82  75  82  77 |  70  71  65  71  64 |  72  78  74  73
+ 9 Rahman     R 3 RW/RM        HugsTheLine  Starter/Showman     88  89 |  78  74  82  80  73  73 |  79  74  80  77  81  74 |  89  80  91  87  83  79 |  38  46  47  52  56 |  64  79  67  72
+10 Castro     R 4 ST/RW        Runner       Curler              87  91 |  82  75  80  85  80  80 |  70  58  70  63  74  69 |  76  74  84  72  84  81 |  35  35  39  47  71 |  75  78  77  81
+11 Yilmaz     R 2 LW/LM/ST     CutsInside   Curler/Showman      89  90 |  81  83  72  79  70  73 |  78  68  78  77  76  77 |  86  77  86  80  77  78 |  36  47  42  42  53 |  57  73  58  64
+12 Hansen     R 4 GK           OnHisLine    -                   73  66 |  74  74 |  74  72 |  68  71 |  51  57 |  74  76
+13 Aguilar    R 3 CB/CDM       StaysBack    Reader              51  61 |  29  31  45  28  37  42 |  59  58  44  39  30  29 |  49  56  44  48  74  63 |  74  74  77  77  66 |  73  72  73  75
+14 Pires      L 4 LB/LWB       Overlaps     Server              72  73 |  48  53  59  56  42  37 |  66  70  59  74  62  45 |  62  76  69  78  71  66 |  73  73  77  77  60 |  63  78  69  77
+15 Stokes     R 3 CDM/CM       Holds        Oak                 54  58 |  47  60  64  54  54  55 |  77  78  72  64  54  53 |  62  69  62  64  70  72 |  69  72  64  80  56 |  73  68  73  60
+16 Nwosu      R 3 CM/CDM       BoxToBox     -                   60  65 |  55  68  75  68  56  61 |  74  74  68  66  69  69 |  68  73  66  71  77  71 |  62  72  62  69  53 |  70  80  75  63
+17 Ito        R 3 RW/RM        HugsTheLine  Showman             87  84 |  74  72  76  72  69  67 |  75  66  75  72  81  76 |  86  76  91  82  83  74 |  29  42  38  51  52 |  57  74  63  69
+18 Lefevre    R 4 ST           Runner       -                   79  79 |  79  67  71  75  77  74 |  60  59  70  60  61  65 |  69  67  68  68  77  69 |  28  37  36  31  72 |  68  63  68  81
