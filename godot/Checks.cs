@@ -333,6 +333,7 @@ internal sealed class Stills : Checks
         if (Game.Option("--studio") != null) game.stadium.Empty();
         if (Game.Option("--pad") != null) Prompts.Pad = true;
         game.Prepare();
+        RenderingServer.ViewportSetMeasureRenderTime(game.GetViewport().GetViewportRid(), true);
     }
 
     // The light and the clubs that the command line asks for.
@@ -374,7 +375,7 @@ internal sealed class Stills : Checks
             string path = System.IO.Path.Combine(OS.GetUserDataDir(), $"still-{view}-{tick}.png");
             Game.GetViewport().GetTexture().GetImage().SavePng(path);
             ulong triangles = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame), draws = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame);
-            GD.Print($"{path}  tick {Game.match.Tick}  {Game.match.State}  {Game.director.Now}  {triangles / 1e6:0.00} million triangles in {draws} draws");
+            GD.Print($"{path}  tick {Game.match.Tick}  {Game.match.State}  {Game.director.Now}  {triangles / 1e6:0.00} million triangles in {draws} draws, {RenderingServer.ViewportGetMeasuredRenderTimeGpu(Game.GetViewport().GetViewportRid()):0} ms");
         }
         if (settle > 0) Show(views[now].View, views[now].Tick);
     }
