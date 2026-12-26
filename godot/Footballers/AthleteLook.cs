@@ -168,8 +168,8 @@ internal sealed partial class Athlete
             head.SetSurfaceOverrideMaterial(s, headSlots[s] switch
             {
                 "Eye" => Made("eye", ("colour", EyeColours[eyes[(face * 5 + twin) % eyes.Length]]), ("seed", self * 1.7f)),
-                "Strands" => Made("strands", ("colours", Shaders.Picture($"head{face}_hair.webp")), ("dye", dye), ("grey", grey)),
-                _ => Made("head", ("colours", Shaders.Picture($"head{face}.webp")), ("relief", Shaders.Picture($"head{face}_relief.webp")), ("dye", dye), ("grey", grey), ("tan_", Twins[twin].Tan))
+                "Strands" => Made("strands", ("strands", Shaders.Picture("strands.webp")), ("colours", Shaders.Picture($"head{face}.webp")), ("dye", dye), ("grey", grey)),
+                _ => Made("head", ("colours", Shaders.Picture($"head{face}.webp")), ("relief", Shaders.Picture($"head{face}_relief.webp")), ("pores", Shaders.Picture("pores.webp")), ("dye", dye), ("grey", grey), ("tan_", Twins[twin].Tan))
             });
 
         Material Cloth(int part)
