@@ -13,7 +13,8 @@ watched and no picture of FIFA 18 could be opened, so everything about how that 
 | 4 | Movement | Push-off 7.4 to 7.8 N/kg | A pose from motion capture chosen for every frame [3] | Captured gaits, blended, with key poses on top | the same | The largest gap left: FIFA's data base is far larger |
 | 5 | Mirror images | Ball, boots and eyes show the lit stands | yes | Only the sky | The stadium from the middle of the pitch | People are not in it |
 | 6 | Atmosphere | 8 microphones for the stadium, more by the pitch [4] | Chants by region, crowds in high resolution [2] | Four chants, four calls, all from the middle | From where they happen | Boot, whistle and post are made by formula, not recorded |
-| 7 | Faces of the crowd | | High resolution [2] | Drawn people on cards | the same | Seen only from afar |
+| 7 | Faces of the crowd | All ages | High resolution [2] | Eight drawn people on cards | Sixteen from 18 to 70, four times as sharp | Still cards: they do not turn |
+| 8 | People at the line | Coaches of 40 to 60 in suits or tracksuits | yes | Footballers in shorts | Tracksuits, grey hair, folded arms | Their faces are those of players |
 
 ## Heads
 Distances in millimetres, mean and standard deviation. The first column decides, the others check it.

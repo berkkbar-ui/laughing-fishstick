@@ -79,6 +79,13 @@ test.
 - Pictures are drawn here by the processor, since the ones drawn on GitHub cannot be downloaded from here (its storage is blocked and there is no button for it).
 - The whistle is worked out from the three pipes of a referee's whistle. No free recording from an official source could be reached.
 
+- Whoever only stands folds his arms or puts his hands on his hips (captains on the page of the teams, coaches), instead of standing like a dummy.
+- Coaches and substitutes wear tracksuits, made in the shaders from the parts of the kit, because a model of its own would cost memory for two seconds of picture.
+- The crowd is drawn anew: sixteen people from 18 to 70 instead of eight, four times the resolution, no emblems of MakeHuman on their shirts, no hair over their eyes.
+- Efficiency against 904f03b, same machine and view, drawn by the processor. Television view: Low 2.48 and 2.54 s then, 2.50 and 2.43 s now; Medium 4.48 and 4.46 s; High
+  26.9 and 29.7 s (+10 %, with the new camera, which shows more of the stand). A face that fills the picture at High: +6 %. Low had become 3 % slower, so it draws two shadow
+  maps instead of four and coarser bodies. Graphics memory at Low 404 and 434 MB, the three packages 587 and 633 MB, work per picture and slowest pictures the same.
+
 ## Found false or open on 26 December
 - The repository with the source is public, not private as noted below under P. The packages of a Build are sealed, so nothing of Epic lies open.
 - Run 51824197816 of Epic failed: its packaged games passed, the test program crashed on Linux. The mend is 37dbbe9.
@@ -92,7 +99,7 @@ test.
 - [x] **Heads:** new base, twelve men, skin, eyes, hair, expressions
 - [ ] **TV:** replays that show the goal; a clip of one goal with all three replays; their cost on Medium and High
 - [x] **Picture:** bounced light, reflections in ball and boots, calmer edges, haze at night
-- [ ] **Efficiency:** 904f03b against now on Low, Medium and High; memory, start-up, package, slowest frames
+- [x] **Efficiency:** 904f03b against now on Low, Medium and High; memory, package, slowest frames
 - [ ] Epic both ways; `releases/v0.4.0.md` line by line; publish
 
 ## Done

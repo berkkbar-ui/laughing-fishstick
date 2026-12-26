@@ -40,7 +40,8 @@
 - The television camera stands where UEFA wants it, on the halfway line and about 15 degrees above the centre spot, and only turns.
 - The grass throws light back up into the shade, the stadium shows in the ball and the boots, and a thin haze hangs under the floodlights.
 - The whistle blows once for a stop, twice for the break and three times for the end. Kicks, whistle, post and net are heard from where they happen and echo from the stands. A gamepad shakes at shots, tackles, the post and goals.
-- Coaches and substitutes at the touchline, who rise for a goal and suffer after a miss.
+- Coaches and substitutes in tracksuits at the touchline, who fold their arms, point, rise for a goal and suffer after a miss.
+- A crowd of men and women from 18 to 70, drawn at four times the resolution.
 - Four cameras, television, close, high and behind the goal, each with its height and zoom.
 - Close-ups at fouls, offsides, missed chances and saves. Half-time and full time show the best moments again.
 - A squad screen with every stat of every player, where players change places and roles. The line-ups show positions and ratings.
