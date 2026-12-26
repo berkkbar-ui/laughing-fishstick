@@ -216,7 +216,7 @@ def build(number, fine=True):
     him.weigh(v, w)
     sheet, _ = skins.unwrap()
     face = compact(him.skin(sheet))
-    parts += [face, eyes(him.eyes, him.v, him.faces), *(compact(q) for q in him.mouth()), him.brows(number), compact(him.lash())]
+    parts += [face, eyes(him.eyes, him.v, him.faces), *(compact(q) for q in him.mouth()), compact(him.lash())]
     if spec["hair"] != "none":
         scalp = hair.Scalp(him, sheet)
         parts.append(hair.curls(scalp, spec["hair"]))
@@ -449,7 +449,7 @@ def shirt(part, p, under, skin, unit, keeper):
             out = out - (out @ up)[:, None] * up
             out /= np.linalg.norm(out, axis=1, keepdims=True)
             collar = q.copy(), up
-            rings = [q + out * a + up * b for a, b in ((.0030, .001), (.0032, .006), (.0005, .015), (-.0025, .0185), (-.0060, .017), (-.0075, .006))]
+            rings = [q + out * a + up * b for a, b in ((.0016, .001), (.0018, .005), (.0006, .0105), (-.0012, .0130), (-.0034, .0118), (-.0044, .004))]
             border(part, loop, rings, lambda k, i: (i / len(loop), kit.COLLAR + .003 + .028 * k / 6))
         elif abs(centre[0]) > .15:
             j = 0 if centre[0] < 0 else 1

@@ -218,12 +218,25 @@ internal sealed class Rig
     }
 
     // Lay a hand somewhere by a share of the way: where the wrist and the elbow go, where the fingers point and where the palm looks.
-    public void LayHand(int side, Vector3 wrist, Vector3 elbow, Vector3 fingers, Vector3 palm, float share)
+    // raise: the arm goes up past the front of the chest. The straight way from a hanging arm to one held high could just as well lead round the back.
+    public void LayHand(int side, Vector3 wrist, Vector3 elbow, Vector3 fingers, Vector3 palm, float share, bool raise = false)
     {
         int upper = Bone.Arm(side), lower = Bone.Fore(side), hand = Bone.Hand(side);
         var (a, b) = (G[upper], G[lower]);
-        Reach(upper, lower, hand, wrist, Upper, Lower, Vector3.Back, .03f, elbow);
-        (G[upper], G[lower]) = (a.Slerp(G[upper], share), b.Slerp(G[lower], share));
+        if (raise && share < 1)
+        {
+            float beside = side == 0 ? -1 : 1;
+            Reach(upper, lower, hand, At[upper] + new Vector3(beside * .06f, -.10f, -.33f), Upper, Lower, Vector3.Back, .03f, new(beside, -.8f, .1f));
+            var (c, d) = (G[upper], G[lower]);
+            (G[upper], G[lower]) = (a, b);
+            Reach(upper, lower, hand, wrist, Upper, Lower, Vector3.Back, .03f, elbow);
+            (G[upper], G[lower]) = (a.Slerp(c, share).Slerp(c.Slerp(G[upper], share), share), b.Slerp(d, share).Slerp(d.Slerp(G[lower], share), share));
+        }
+        else
+        {
+            Reach(upper, lower, hand, wrist, Upper, Lower, Vector3.Back, .03f, elbow);
+            (G[upper], G[lower]) = (a.Slerp(G[upper], share), b.Slerp(G[lower], share));
+        }
         At[lower] = At[upper] + G[upper] * offset[lower];
         At[hand] = At[lower] + G[lower] * offset[hand];
         // In the pose of the model the arms are spread and the palms look down.

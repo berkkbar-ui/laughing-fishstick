@@ -253,6 +253,7 @@ internal sealed partial class Athlete
                     m.SetShaderParameter("hair", hair);
                     m.SetShaderParameter("crop", look.Curl < 0 ? .45f : 1);
                     m.SetShaderParameter("beard", Bearded(look));
+                    m.SetShaderParameter("brow", .10f + .12f * (self * 5 % 6));
                     m.SetShaderParameter("goatee", look.Goatee);
                     m.SetShaderParameter("freckles", look.Freckles);
                     m.SetShaderParameter("moles", look.Moles);

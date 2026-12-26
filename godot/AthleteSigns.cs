@@ -7,8 +7,9 @@ internal sealed partial class Athlete
     // The sign that shows, how far the arms have come to it, and since when it does.
     private Gesture sign;
     private float raised, signed;
-    // The way he points, seen from his body.
-    private Vector3 pointed = Vector3.Forward;
+    // The way he points, seen from his body, how fast that turns, and with which arm.
+    private float pointed, pointing;
+    private int pointer;
 
     // The same two seconds of a match show the same signs, also in a replay: everything is drawn from the tick. target: where he points.
     private Gesture Manner(Player p, Match m, float speed, float far, float gloom, ref Vector3 target)
@@ -63,6 +64,8 @@ internal sealed partial class Athlete
         _ => id % 5 == 4 ? Gesture.Fists : Gesture.None
     };
 
+    internal string Doing(int tick, Player p) => $"sign {sign} up {(raised <= 0 ? 0 : raised >= 1 ? 1 : .5f)} act {(tick - actionTick < 70 ? action : Touch.None)} v{(int)(MathGame.Len(p.Velocity) / 2) * 2} brake {braking > 0} off {off > 0} side {Mathf.Abs(Mathf.AngleDifference(heading, Mathf.Atan2(p.Velocity.Y, p.Velocity.X))) > 1} ready {ready > 0}"; // DIAG
+
     private void Sign(BodyFrame p, float dt, bool jump)
     {
         // Hugging and falling need the arms for themselves.
@@ -83,9 +86,14 @@ internal sealed partial class Athlete
         if (sign == Gesture.Point && p.Target != Vector3.Zero)
         {
             var to = body.ToLocal(p.Target with { Y = body.Position.Y + 1.2f }) - Vector3.Up * 1.2f;
-            if (to.LengthSquared() > .1f) pointed = pointed.Lerp(to.Normalized(), jump ? 1 : 1 - Mathf.Exp(-8 * dt));
+            float way = Mathf.Atan2(to.X, -to.Z);
+            if (raised < .05f) (pointer, pointed, pointing) = (way < 0 ? 0 : 1, way, 0);
+            // Not across his own body and not behind his back.
+            way = pointer == 0 ? Mathf.Clamp(way, -1.6f, .15f) : Mathf.Clamp(way, -.15f, 1.6f);
+            if (jump) (pointed, pointing) = (way, 0);
+            else Spring(ref pointed, ref pointing, way, 7, dt);
         }
-        int free1 = id % 2, one = sign == Gesture.Point ? pointed.X < 0 ? 0 : 1 : id < 22 ? free1 : 1;
+        int free1 = id % 2, one = sign == Gesture.Point ? pointer : id < 22 ? free1 : 1;
         if (sign is Gesture.Fold or Gesture.Akimbo) rig.Move(new Vector3(free1 == 0 ? .028f : -.028f, -.006f, 0) * w);
         if (sign == Gesture.Knees)
         {
@@ -112,7 +120,7 @@ internal sealed partial class Athlete
                 case Gesture.Fists:
                     // Twice a second they come down from beside the head to the chest, hard at first and weaker each time.
                     float beat = Mathf.PosMod(signed * 2, 1), up = 1 - Ease(0, .35f, beat) + Ease(.45f, 1, beat), force = Mathf.Exp(-signed * .25f);
-                    rig.LayHand(j, arm + new Vector3(side * .03f, -.13f + .22f * up * force, -.25f), new(side, -.8f, .1f), new(-side * .25f, 1, -.25f), new(-side * .5f, 0, 1), w);
+                    rig.LayHand(j, arm + new Vector3(side * .03f, -.13f + .22f * up * force, -.25f), new(side, -.8f, .1f), new(-side * .25f, 1, -.25f), new(-side * .5f, 0, 1), w, true);
                     break;
                 case Gesture.Clap:
                     // Above the chest, apart and together.
@@ -124,11 +132,11 @@ internal sealed partial class Athlete
                     rig.LayHand(j, knee + new Vector3(side * .02f, .10f, -.07f), new(side, .1f, .5f), new(side * .1f, -1, -.35f), Vector3.Back, w);
                     break;
                 case Gesture.Sky:
-                    rig.LayHand(j, arm + new Vector3(side * .13f, .50f, -.12f), new(side, .2f, -.2f), new(side * .06f, 1, -.05f), Vector3.Forward, w);
+                    rig.LayHand(j, arm + new Vector3(side * .14f, .44f, -.14f), new(side, .2f, -.2f), new(side * .06f, 1, -.05f), Vector3.Forward, w, true);
                     break;
                 case Gesture.Wide:
                     // What a goal: the arms low and wide, the palms to the crowd.
-                    rig.LayHand(j, arm + new Vector3(side * .44f, -.20f + .03f * Mathf.Sin(signed * 3), -.20f), new(side * .3f, -1, .3f), new(side, .12f, -.3f), Vector3.Forward, w);
+                    rig.LayHand(j, arm + new Vector3(side * .44f, -.20f + .03f * Mathf.Sin(signed * 3), -.20f), new(side * .3f, -1, .3f), new(side, .12f, -.3f), Vector3.Forward, w, true);
                     break;
                 case Gesture.Advantage:
                     // Both arms sweep forward, palms up: play on.
@@ -141,16 +149,15 @@ internal sealed partial class Athlete
                     rig.LayHand(j, chest + new Vector3(-.10f, -.13f, -.20f - .10f * knock), new(1, -.5f, 0), new(-1, .25f, .1f), Vector3.Back, w);
                     break;
                 case Gesture.Ear when j == one:
-                    rig.LayHand(j, head + new Vector3(side * .125f, .05f, -.03f), new(side, .1f, -.3f), new(side * .1f, .8f, .5f), Vector3.Forward, w);
+                    rig.LayHand(j, head + new Vector3(side * .125f, .05f, -.03f), new(side, .1f, -.3f), new(side * .1f, .8f, .5f), Vector3.Forward, w, true);
                     break;
                 case Gesture.Call when j == one:
                     rig.LayHand(j, arm + new Vector3(side * (.10f + .06f * Mathf.Sin(signed * 7)), .50f, -.10f), new(side, .1f, -.2f), new(side * .1f, 1, 0), Vector3.Forward, w);
                     break;
                 case Gesture.Point when j == one:
                 {
-                    // Not across his own body and not behind his back.
-                    var way = new Vector3(side * Mathf.Max(side * pointed.X, -.15f), 0, Mathf.Min(pointed.Z, .1f)).Normalized();
-                    rig.LayHand(j, arm + way * .52f + Vector3.Up * .01f, new(side, -.7f, .2f), way with { Y = .06f }, new(-side * .7f, -.6f, 0), w);
+                    var way = new Vector3(Mathf.Sin(pointed), 0, -Mathf.Cos(pointed));
+                    rig.LayHand(j, arm + way * .47f + Vector3.Up * .01f, new(side, -.7f, .2f), way with { Y = .06f }, new(-side * .7f, -.6f, 0), w, true);
                     break;
                 }
                 case Gesture.YellowCard or Gesture.RedCard or Gesture.Flag when j == 1:

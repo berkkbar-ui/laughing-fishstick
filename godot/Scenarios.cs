@@ -126,6 +126,7 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
         var slid = new float[22, 2];
         int steps = 0, jumps = 0, snaps = 0, ticks = 0, live = 0, slides = 0;
         double slip = 0;
+        var diag = new System.Collections.Generic.Dictionary<string, int>();
         while (ticks < 3600)
         {
             m.Step();
@@ -167,12 +168,19 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
                     var q = who.Joint(b);
                     var by = ticks == 0 ? Quaternion.Identity : (q * joint[i, b].Inverse()).Normalized();
                     var turn = new Vector3(by.X, by.Y, by.Z) * (by.W < 0 ? -240 : 240);
-                    if (live > 60 && turn.DistanceTo(turning[i, b]) > 17) snaps++;
+                    if (live > 60 && turn.DistanceTo(turning[i, b]) > 17)
+                    {
+                        snaps++;
+                        string why = $"DIAG bone {b,2} {who.Doing(m.Tick, p)}";
+                        diag[why] = diag.GetValueOrDefault(why) + 1;
+                    }
                     (joint[i, b], turning[i, b]) = (q, turn);
                 }
             }
         }
         float minutes = 22 * ticks / 7200f;
+        foreach (var g in diag.GroupBy(d => d.Key[..12]).OrderByDescending(g => g.Sum(d => d.Value)).Take(12)) GD.Print($"{g.Key} {g.Sum(d => d.Value)}");
+        foreach (var g in diag.GroupBy(d => d.Key[12..]).OrderByDescending(g => g.Sum(d => d.Value)).Take(22)) GD.Print($"DIAG {g.Sum(d => d.Value)} {g.Key}");
         GD.Print($"  slip under a running player {slip / steps:F2} m/s, slides of a boot over 8 cm {slides / minutes:F1}, jumps {jumps / minutes:F1} and snaps of a joint {snaps / minutes:F0} a player and minute");
         Check(slip / steps < .2, "running feet hold the ground");
         Check(slides / minutes < 2, "no boot slides over the grass where it should stand");

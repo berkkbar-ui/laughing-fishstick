@@ -7,6 +7,7 @@ so that one set serves everybody. Distances are millimetres on the mean head, se
 """
 import bpy  # brings mathutils
 import numpy as np
+from PIL import Image
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 import heads
@@ -64,7 +65,7 @@ def bake(values, size=SIZE):
 # The hairline round the head, by the angle from straight ahead in degrees: how high it lies. Over the forehead 60 mm above the root of the nose (men of 18 to 25
 # have 65 mm to it along the skin, PMC5878156), back at the temples, down as a sideburn to the middle of the ear, round the ear and low on the nape.
 # A grown man's goes back over the temples, which a boy's does not.
-HAIRLINE = np.array([(0, 58), (12, 60), (24, 65), (33, 66), (41, 57), (48, 36), (52, 18), (57, 4), (63, -14), (72, -20), (80, -18), (92, 2), (104, -2), (113, -14), (122, -36), (135, -58), (155, -66), (180, -68)])
+HAIRLINE = np.array([(0, 60), (12, 61), (24, 63), (33, 62), (41, 55), (48, 36), (52, 18), (57, 4), (63, -14), (72, -20), (80, -18), (92, 2), (104, -2), (113, -14), (122, -36), (135, -58), (155, -66), (180, -68)])
 AXIS = -78              # the middle of the skull lies this far behind the eyes
 
 
@@ -142,6 +143,57 @@ def cells(shape, apart, seed):
     return (far / apart).reshape(h, w, 2)
 
 
+# The lips against the skin around them, by colour: a man's are only a little redder.
+LIPS = (.80, .57, .56)
+# Millimetres in one step of the scan's height map, by eye.
+STEP = .016
+
+
+def photo(v, p):
+    """The skin of the scanned man on the model's sheet: its colour against his mean skin, its relief in millimetres and his brows."""
+    import grown
+    colour = np.asarray(Image.open(grown.SCAN / "Map-COL.jpg").convert("RGB")).astype(np.float32) / 255
+    rough = np.asarray(Image.open(grown.SCAN / "Infinite-Level_02_Disp_NoSmoothUV-4096.jpg")).astype(np.float32)
+    light = np.where(colour > .04045, ((colour + .055) / 1.055) ** 2.4, colour / 12.92)
+    # His brows and the marks in the corners of his eyes go. Every man of the game has brows of his own.
+    y, x = np.mgrid[:1024, :1024] / 1024
+    dark = light.mean(2) / soft(light.mean(2), 60)
+    brow = (np.abs(x - .5) < .172) & (y > .232) & (y < .312) & (y - .24 > (np.abs(x - .5) - .10) * .6) & ((dark < .93) | (y < .285) | (np.abs(x - .5) > .135))
+    brow &= ~((y > .275) & (np.abs(x - .5) < .125))
+    red = (np.hypot(np.abs(x - .5) - .047, y - .296) < .010)
+    gone = np.clip(soft((brow | red).astype(np.float32), 3) * 3, 0, 1)
+    keep = 1 - gone
+    # His lips as well: they were shut tight, and the model's lie a little differently.
+    lip = (np.abs(x - .5) < .075) & (np.abs(y - .468) < .032) & (light[..., 0] / soft(light[..., 1], 1) > 2.25)
+    hidden = np.clip(soft(lip.astype(np.float32), 5) * 4, 0, 1)
+    gone = np.maximum(gone, hidden)
+    keep = 1 - gone
+    filled = np.stack([soft(light[..., k] * keep, 14) / np.maximum(soft(keep, 14), 1e-3) for k in range(3)], -1)
+    grain = light / np.maximum(np.stack([soft(light[..., k], 4) for k in range(3)], -1), 1e-3)
+    # How dark his brows are against the skin, 0 to 1, and none of the few hairs above the nose.
+    brows = np.clip((1 - light.mean(2) / filled.mean(2)) / .8, 0, 1) * np.clip(soft(brow.astype(np.float32), 3) * 3, 0, 1) * ramp(.012, .034, np.abs(x - .5))
+    light = light * keep[..., None] + filled * np.roll(grain, 90, 0) * gone[..., None]
+    # Neither do the others share his scars and scratches: what is brighter or redder than the skin around it. Stubble is darker.
+    around = np.stack([soft(light[..., k], 9) for k in range(3)], -1)
+    ratio = light / around
+    flaw = np.clip(soft(((ratio.mean(2) > 1.10) | (ratio[..., 0] / ratio[..., 1] > 1.13)).astype(np.float32), 1.5) * 2.5, 0, 1)[..., None]
+    light = light * (1 - flaw) + around * flaw
+    skin = np.median(light[np.r_[170:225, 330:380]][:, 400:620].reshape(-1, 3), 0)
+    height = (rough - soft(rough, 26)) * STEP
+    height *= 1 - np.asarray(Image.fromarray(np.where(np.abs(y - .468) < .06, 0, gone).astype(np.float32)).resize((4096, 4096)))
+    # Where a polygon crosses the seam of his unwrap, at the back of the head, there is nothing to take.
+    at, _ = bake(grown.places().astype(np.float32))
+    u, w = at[..., 0], 1 - at[..., 1]
+    step = np.hypot(np.gradient(u, axis=1), np.gradient(w, axis=0))
+    good = soft((step < 4 * np.median(step)).astype(np.float32), 2) > .98
+    from scipy.ndimage import map_coordinates
+    pick = lambda q, size: map_coordinates(q, (w * size - .5, u * size - .5), order=1, mode="nearest")
+    tint = np.stack([pick(light[..., k], 1024) for k in range(3)], -1) / skin
+    from scipy.ndimage import distance_transform_edt
+    near = distance_transform_edt(~good, return_distances=False, return_indices=True)
+    return np.clip(tint, .15, 1.6)[near[0], near[1]], np.where(good, pick(height, 4096), 0), np.where(good, pick(brows, 1024), 0)
+
+
 def head():
     v = centre(heads.model()["mean"])
     faces = heads.polygons(0, heads.SKIN)
@@ -166,40 +218,19 @@ def head():
     taper = np.interp(bearing(p), (0, 40, 60, 100, 180), (12, 13, 13, 13, 24))
     scalp = np.clip((depth + ragged) / taper, 0, 1) * (1 - ear)
     beard = growth(p + ragged[..., None] * (0, .8, 0), normal, lips)
-    # Blood, 1 on average: more where vessels lie close under thin skin. The places are those of the haemoglobin maps of J. Jimenez et al., ACM Trans. Graph. 29
-    # (2010) 141; how much is tuned by eye.
-    at = lambda a, b, c, wide: np.exp(-(((np.abs(x) - a) ** 2 + (y - b) ** 2 + (z - c) ** 2) / wide ** 2))
-    tip = v[heads.TIP]
-    blood = 1 + .35 * at(40, -30, 22, 17) + .6 * at(0, tip[1], tip[2], 11) + .8 * at(13, tip[1] - 6, tip[2] - 14, 7) + .35 * at(0, marks[8][1] + 8, marks[8][2], 14) + 1.1 * ear
+    tint, pores, brows = photo(v, p)
+    # The scanned man is painted over where the game has something of its own: hair, lips, and the neck below the collar, where the body begins.
     lids = np.min([np.linalg.norm(p - marks[i], axis=-1) for i in range(36, 48)], 0)
-    blood += .9 * np.exp(-(lids / 3.2) ** 2) - .25 * ramp(20, 45, y)
-    blood = blood * (1 + .10 * spots[0] + .06 * spots[1] + .05 * spots[2])
-    blood = blood * (1 - lips) + 3.4 * lips * (1 + .06 * spots[1])
-    # Pigment: a little more on the forehead, under the eyes and where the beard grows, less in the lips.
-    pigment = 1 + .10 * ramp(15, 40, y) + .22 * np.exp(-(((np.abs(x) - 30) / 15) ** 2 + ((y + 13) / 7) ** 2)) * (z > -20) + .10 * beard + .35 * np.exp(-(lids / 2.5) ** 2)
-    pigment = pigment * (1 - np.roll(spots[0], 700, 0) * .04 + np.roll(spots[1], 700, 1) * .05 + np.roll(spots[2], 300, 0) * .05)
-    save("head_maps.png", np.stack((np.sqrt(np.clip(blood, 0, None) / 12), np.sqrt(np.clip(pigment, 0, None) / 2), free), -1))
-    save("head_masks.png", np.stack((scalp, beard, lips), -1)[::2, ::2])
-    # Relief in millimetres. Pores lie .5 to 1 mm apart and are wider beside the nose; fine lines join them; the lips have creases from rim to rim.
+    bare = (np.clip(1 - depth / 12, 0, 1) * (1 - ear) + ear) * ramp(-150, -115, y) * ramp(-150, -110, z)
+    tint = 1 + (tint - 1) * bare[..., None]
+    crease = soft(pores, 1.2)
+    tint = tint * (1 - lips[..., None]) + lips[..., None] * np.array(LIPS) * (1 + .9 * np.clip(crease, -.12, .12))[..., None]
+    save("head_maps.png", np.concatenate([np.sqrt(np.clip(tint / 2, 0, 1)), brows[..., None]], -1))
+    save("head_masks.png", np.stack((scalp, beard, lips, free), -1)[::2, ::2])
+    # Relief in millimetres: his own pores and lines, and lines between the pores that his scan was too coarse for.
     dot = 330 / SIZE
-    fine, coarse = cells((SIZE, SIZE), .75 / dot, 2), cells((SIZE, SIZE), 1.6 / dot, 3)
-    wide = np.exp(-(((np.abs(x) - 18) / 16) ** 2 + ((y + 28) / 16) ** 2)) * (z > 0)
-    height = -.032 * (1 + 1.2 * wide) * np.clip(1 - fine[..., 0] / .42, 0, 1) - .012 * np.exp(-((coarse[..., 1] - coarse[..., 0]) / .16) ** 2) + .012 * spots[1] + .020 * spots[4]
-    # The folds of a grown face: from the wings of the nose round the corners of the mouth, under the eyes and across the forehead.
-    def fold(points, deep, wide):
-        at, line = np.stack((np.abs(x), y), -1)[near_face], np.array(points)
-        t = np.linspace(0, 1, 24)
-        curve = np.stack([np.interp(t, np.linspace(0, 1, len(line)), line[:, k]) for k in (0, 1)], 1)
-        off = np.min([np.hypot(at[:, 0] - a, at[:, 1] - b) for a, b in curve], 0)
-        height[near_face] -= deep * np.exp(-(off / wide) ** 2)
-    near_face = (z > 5) & (np.abs(x) < 60) & (y > -80) & (y < 62)
-    nose, mouth, inner, outer = marks[35], marks[54], marks[42], marks[45]
-    fold([(nose[0] + 7, nose[1] + 5), (mouth[0] + 5, mouth[1] + 13), (mouth[0] + 9, mouth[1] + 2), (mouth[0] + 9, mouth[1] - 6)], .30, 2.6)
-    fold([(inner[0] + 1, inner[1] - 7), ((inner[0] + outer[0]) / 2, inner[1] - 13), (outer[0] - 1, outer[1] - 9)], .16, 2.2)
-    for high in (36, 46):
-        fold([(0, high), (18, high + 1.5), (34, high - 1)], .07, 1.6)
-    crease = np.sin(x * 2 * np.pi / 1.9 + 1.3 * spots[4] + .8 * spots[1]) * .5 + np.sin(x * 2 * np.pi / 1.1 + 2 * spots[4]) * .3
-    height = height * (1 - lips) * (1 - .5 * ear) + lips * .035 * crease
+    coarse = cells((SIZE, SIZE), 1.1 / dot, 3)
+    height = pores * bare * (1 - .75 * np.exp(-(lids / 4) ** 2)) - .010 * np.exp(-((coarse[..., 1] - coarse[..., 0]) / .16) ** 2) * (1 - lips) + .008 * spots[1]
     dy, dx = np.gradient(soft(height, .7) / dot)
     relief = np.stack((-dx, dy, np.ones_like(dx)), -1)
     relief /= np.linalg.norm(relief, axis=-1, keepdims=True)
