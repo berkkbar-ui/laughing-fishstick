@@ -20,7 +20,12 @@ Nothing is merged or released before the owner has seen it: first the home scree
 - Eyes: the irises stand 4 degrees outwards (`KAPPA` in `footballer.py`). Without that all of them seemed to squint. Lids and eyes are as they were.
 - Man 19 has a haircut made here (`CUT`, `HAIRLINE`): his own hairline and colour, only the strands come from another photograph.
 - Noses of 5, 6, 10, 13, 14 and 18 are 5 to 12 % narrower with a rounder tip (`NOSES`), each by his own amount; those of 6, 13 and 18 have the colour of the skin around them.
-  16 and 25 were checked and left alone.
+  16 and 25 were checked and left alone. The owner then found 6 and 18 still too broad: theirs are now shaped by the noses of 11 and 10, and of 25 and 12 (`LENT`), and
+  keep a share of their own.
+- Necks, all 28 (`necked`, `throat`): the photographs end above the collar, and the plain colour that went on from there was lighter and redder than the jaw. Now the colour of
+  the lower face goes on over the whole neck, with pores as fine as those of the cheek. The green patch on the throat was no paint: a throat slopes away under
+  the chin and saw only the light of the grass, so part of that slope is taken out of its relief. The necks of 13, 18 and 21, as wide as their jaws, are 5 % narrower.
+  The foot of the neck has the weights of the collar around it (`follows`), or skin comes over the edge of the shirt when he turns his head.
 - Known: in the open mouths of 5, 10 and 14 something small and odd shows between the teeth. Older than these changes.
 ### Moved to 0.4.2 by the owner
 - Refactoring of the whole code.

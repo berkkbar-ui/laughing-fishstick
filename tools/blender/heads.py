@@ -28,6 +28,8 @@ SLOTS = ["Head", "Eye", "Strands"]
 WIDE, HIGH = 2048, 1472
 # The inside of the mouth moves from its corner of the sheet (left, top, right, bottom, in dots) to the free one at the lower left, on its side and smaller.
 MOUTH, SHRUNK = (0, 1190, 352, 2048), .42
+# The box, in dots from the left and from the top, that the necks leave to it.
+CORNER = 366, 1304
 # Two patches at the lower right hold the colour of his skin, for his arms and legs, and that of his hair.
 PATCH = 96
 # Rings of points that lengthen a neck.
@@ -42,7 +44,13 @@ CALM, STERN = .0020, {8: .0028, 13: .0024, 17: .0026, 19: .0024, 20: .0028, 25: 
 # Dots of the sheet to a metre around the eyes.
 DOTS = 3900
 # Whose nose is too wide and too square at its tip: how much narrower it gets, as a share, and how far its colour goes over to that of the skin around it.
-NOSES = {5: (.11, 0), 6: (.10, .85), 10: (.05, 0), 13: (.12, .85), 14: (.08, 0), 18: (.10, .85)}
+NOSES = {5: (.11, 0), 6: (.07, .85), 10: (.05, 0), 13: (.12, .85), 14: (.08, 0), 18: (.04, .85)}
+# Whose noses shape a man's own, and by how much. The rest of it stays his.
+LENT = {6: ((11, .40), (10, .25)), 18: ((25, .45), (12, .25))}
+# Whose neck is as wide as his jaw, and how much narrower it gets half way up, as a share.
+SLIM = {13: .05, 18: .05, 21: .05}
+# How much of the shading in the photograph of a neck stays, as the game has light of its own.
+SHADED = .25
 # How much of the bags under his eyes, of the shade in their hollows and of the creases of his face is taken off the photographs. Only a touch: more of it, or
 # any smoothing of the shape, and they look like wax.
 YOUNG = dict(bags=.35, hollow=.12, face=.10)
@@ -68,6 +76,18 @@ def seat():
     """What a head stands on: the first body with its skin, joints and weights, and the edge of its collar."""
     him = footballer.build(0, fine=False)
     return him.p, *him.skin, him.collar
+
+
+@cache
+def follows():
+    """How far the edge of the collar follows the bones that a head knows: chest, neck and head. What it owes to the shoulders goes to the chest."""
+    shirt, ring = next(q for q in footballer.build(0, fine=False).parts if q.slot == "Shirt"), seat()[4][0]
+    w = nearest(ring, shirt.v, shirt.w, 2)
+    neck, head = (w[:, rig.BONES.index(b)] / w.sum(1) for b in ("Neck", "Head"))
+    out = np.zeros_like(w)
+    for bone, share in (("Chest", 1 - neck - head), ("Neck", neck), ("Head", head)):
+        out[:, rig.BONES.index(bone)] = share
+    return out
 
 
 def where(number):
@@ -197,11 +217,11 @@ def trimmed(number, light, relief, gloss, mask, cut):
     return light * (1 - put) + hair * put, relief, gloss * (1 - put), mask * (1 - zone) + edge * ramp(0, .7, dense) * zone
 
 
-def sheets(number, folder, places, strands, cut=None):
-    """The textures of one man. places: where on the sheet hair can grow, where the sheet runs into plain skin, where the head is another man's, the hollows of the
-    eyes, the bags under them, the rest of the face, and the nose, each 0 to 1."""
+def sheets(number, folder, places, strands, neck, cut=None):
+    """The textures of one man. places: where on the sheet hair can grow, where the head is another man's, the hollows of the
+    eyes, the bags under them, the rest of the face, and the nose, each 0 to 1. neck: see throat()."""
     from textures import OUT, soft
-    hair, bare, foreign, hollow, bags, face, nose = places
+    hair, foreign, hollow, bags, face, nose = places
     colour = laid_out(folder, "head_color")
     light = linear(colour)
     skin = complexion(light)
@@ -217,6 +237,9 @@ def sheets(number, folder, places, strands, cut=None):
         light = light * (1 - share) + his * (skin / its * (1 - grown) + tint * grown) * share
         relief = relief * (1 - share) + laid_out(folder, "head_normal") * share
         gloss = gloss * (1 - share) + laid_out(folder, "head_specular").mean(2, keepdims=True) * share
+    if number in LENT:
+        # The creases beside a nose belong to its shape.
+        relief = relief * (1 - sum(share for _, share in LENT[number]) * nose[..., None]) + sum(share * laid_out(where(man), "head_normal") for man, share in LENT[number]) * nose[..., None]
     # Hair is darker than the skin around it, or yellower where it is fair.
     level = soft(light.mean(2), 2) / skin.mean()
     warm = soft(light[..., 0], 2) / np.maximum(soft(light[..., 2], 2), 1e-3) / (skin[0] / skin[2])
@@ -235,24 +258,127 @@ def sheets(number, folder, places, strands, cut=None):
     young = np.maximum(np.maximum(YOUNG["face"] * face, YOUNG["bags"] * bags), YOUNG["hollow"] * hollow) * clear
     light = light * (np.clip(wide / fine, 1, 1.5) ** young)[..., None]
     relief[..., :2] -= np.stack([soft(relief[..., k] - .5, 5) for k in (0, 1)], 2) * young[..., None]
-    colour = display(light)
     grown = light[(hair > .9) & (mask > .6)]
     strand = np.median(grown, 0) if len(grown) > 500 else skin * .2
     # Plain skin is never quite even.
     random = np.random.default_rng(number)
     uneven = sum(a * soft(random.standard_normal((PATCH, PATCH)).astype(np.float32), s) * 2 * s for a, s in ((.030, 1), (.035, 3), (.035, 8)))[..., None]
-    colour = colour * (1 - bare[..., None]) + display(skin) * bare[..., None]
-    mask = mask * (1 - bare)
+    light, relief, gloss, mask = necked(number, light, relief, gloss, mask, hair, neck)
+    colour = display(light)
     colour[-PATCH:, -PATCH:] = display(skin * (1 + uneven * (1, 1.25, 1.35)))
     colour[-PATCH:, -2 * PATCH:-PATCH] = display(strand)
     sheet = np.concatenate((colour, mask[..., None]), 2)
     Image.fromarray((np.clip(sheet, 0, 1) * 255 + .5).astype(np.uint8)).save(OUT / f"head{number}.webp", quality=90, method=6, exact=True)
-    relief = relief * (1 - bare[..., None]) + flat * bare[..., None]
     relief[-PATCH:, -PATCH:], gloss[-PATCH:, -PATCH:] = flat, np.median(gloss[640:760, 720:840])
     half = np.concatenate((relief[..., :2], np.clip(gloss * 4, 0, 1)), 2).reshape(HIGH // 2, 2, WIDE // 2, 2, 3).mean((1, 3))
     Image.fromarray((np.clip(half, 0, 1) * 255 + .5).astype(np.uint8)).save(OUT / f"head{number}_relief.webp", lossless=True, method=6)
     if strands:
         picture(folder, "opacity_color", (1024, 1024)).convert("RGBA").save(OUT / f"head{number}_hair.webp", quality=88, method=6, exact=True)
+
+
+def necked(number, light, relief, gloss, mask, hair, neck):
+    """The skin of the neck in the colour of his lower face and as fine as that of his cheeks. Nothing above the jaw changes.
+    neck: fields on the sheet, see throat()."""
+    from textures import soft
+    skin, much, bare = complexion(light), neck["neck"].copy(), neck["bare"]
+    # The inside of the mouth lies below the neck, in the corner.
+    much[CORNER[1]:, :CORNER[0]] = 0
+    grey = light.mean(2)
+    rough = np.sqrt(np.maximum(soft((grey - soft(grey, 3)) ** 2, 9), 0)) / np.maximum(soft(grey, 9), 1e-3)
+    level = soft(grey, 2) / skin.mean()
+    # Beards are rough and dark. On very dark skin the photographs are rough everywhere, and none of these men has a beard under his jaw.
+    flat, bright = 1, skin.mean() > .10
+    beard = soft(ramp(.07, .15, rough) * ramp(.72, .42, soft(grey, 9) / skin.mean()) * neck["beard"] * (1 - bare) * bright, 5)
+
+    def kept(level):
+        """What stays as it is: beard and hair, with a finger's breadth around them. Returns also the hair alone."""
+        # Hair is rough and a shadow is smooth, which very dark skin does not show.
+        grown = np.maximum(hair, neck["roots"] * ramp(.05, .10, rough) * bright) * ramp(.80, .50, level) * (1 - bare)
+        grown[:HIGH // 3] = 0
+        return np.maximum(beard, np.clip(2.5 * soft(grown, 10 if bright else 22), 0, 1)), grown
+    keep, grown = kept(level)
+    clear = np.clip(1 - 1.5 * keep, 0, 1)
+    # The colour of the lower face goes on over the neck: near the jaw that of the jaw beside it, further away that of all of it.
+    source = neck["cheek"] * clear * ramp(.25, .40, level)
+    near = [(r, r ** -.8 * 30) for r in (30, 60, 120, 240, 480)]
+    total = sum(a * soft(source, r) for r, a in near)
+    goal = np.stack([sum(a * soft(light[..., k] * source, r) for r, a in near) / np.maximum(total, 1e-7) for k in range(3)], 2)
+    # Photographs turn red and dark towards the edge of the jaw, so that most of the hue comes from the cheeks, and below the jaw it gets lighter again.
+    height = goal.mean(2)[..., None]
+    goal = (goal / height * .2 + skin / skin.mean() * .8) * height * (1 + (.28 if bright else .05) * np.clip(soft(much, 30), 0, 1)[..., None] ** 2)
+    # The skin between the lowest hairs changes like that below them, and they with it.
+    between = (1 - np.clip(2 * grown, 0, 1)) * ramp(.45, .65, level) + 1e-5
+    trust = np.clip(3 * soft(between, 13), 0, 1)[..., None] * neck["low"][..., None]
+    light = light * (1 + trust * (np.clip(goal / np.maximum(among(light, between, 13), 1e-3), .75, 1.3) - 1))
+    # Dark is what is darker than the skin right there.
+    keep, grown = kept(soft(grey, 2) / goal.mean(2))
+    clear = np.clip(1 - 1.5 * keep, 0, 1)
+    photo = light * (1 - bare[..., None]) + goal * bare[..., None]
+    there = clear * np.minimum(1, much * 2) + 1e-4
+    own = among(photo, there, 13)
+    shade = np.clip(own.mean(2) / np.maximum(among(photo, there, 200).mean(2), 1e-3), .4, 1.25)[..., None] ** SHADED
+    smooth = goal * shade
+    fine = np.clip(photo / np.maximum(own, 1e-3), .3, 1.8)
+    # Pores: those of his cheek, drawn anew by noise with the same grain, wherever the photograph is smoother than that.
+    area = slice(640, 760), slice(720, 840)
+    window = np.hanning(120)[:, None] * np.hanning(120)[None]
+    noise = np.fft.rfft2(np.random.default_rng(number).standard_normal((HIGH, WIDE)))
+
+    def grain(picture, r):
+        """Fine detail of the cheek, and how strong it is there."""
+        bit = picture[area] - soft(picture[area], r)
+        bit = (bit - bit.mean()) * window
+        spread_ = np.zeros((HIGH, WIDE))
+        spread_[:120, :120] = bit
+        out = np.fft.irfft2(np.fft.rfft2(spread_) * noise, (HIGH, WIDE))
+        size = np.sqrt((bit ** 2).sum() / (window ** 2).sum())
+        return out / out.std() * size, size
+    ratio = light / np.maximum(among(light, np.ones_like(grey), 5), 1e-3)
+    tone, size = grain(ratio.mean(2), 5)
+    has = soft((fine.mean(2) - soft(fine.mean(2), 5)) ** 2, 12)
+    lack = np.sqrt(np.clip(1 - has / size ** 2, 0, 1))
+    fine = fine * (1 + np.clip(tone * lack, -.35, .35))[..., None]
+    mine = smooth * fine
+    # The lowest stubble on a nape shone orange. It gets the hue of the skin. Where long hair was taken off this goes higher, and the relief of its shade goes too.
+    edge = (np.maximum(.7 * neck["low"], neck["nape"] * (number in HAIR)) * ramp(.95, 1.25, light[..., 0] / np.maximum(light[..., 2], 1e-4) / (goal[..., 0] / goal[..., 2])))[..., None]
+    light = light * (1 - edge) + goal * (light.mean(2) / goal.mean(2))[..., None] * edge
+    if number in HAIR:
+        flat = 1 - .8 * neck["nape"]
+    amount = (much * (1 - keep))[..., None]
+    light = light * (1 - amount) + mine * amount
+    mask = mask * (1 - much) + np.minimum(mask, np.maximum(keep, grown)) * much
+    # The same for its relief, and the light hint of what lies under the skin.
+    relief = relief.copy()
+    flat = flat * (1 - bare)
+    for k in (0, 1):
+        some, size = grain(relief[..., k], 5)
+        whole = (relief[..., k] - .5) * flat
+        has = soft((whole - soft(whole, 5)) ** 2, 12)
+        whole = whole + some * np.sqrt(np.clip(1 - has / size ** 2, 0, 1)) + (.5 * neck["lift"] if k else 0)
+        relief[..., k] = relief[..., k] * (1 - much) + (.5 + np.clip(whole, -.45, .45)) * much
+    even = np.median(gloss[area])
+    gloss = gloss * (1 - much[..., None]) + even * .8 * (1 + 2 * np.clip(tone, -.2, .2))[..., None] * much[..., None]
+    return light, relief, gloss, mask
+
+
+def throat(face, balls, chin, front, over, own):
+    """What sheets() has to know of a neck, as pictures of the sheet: where it is, where the lower face is that lends its colour, and how far its
+    muscles, the Adam's apple and the light from above turn its relief. own: whether the hair is another man's and ends higher."""
+    v, out = face.v, normals(face.v, face.faces)
+    level = np.mean([c[2] for c, _ in balls])
+    x, back, z = np.abs(v[:, 0]), front - v[:, 1], v[:, 2]
+    jaw = np.interp(back, (0, .03, .085, .100, .115, .135, .20), (chin - .002, chin + .003, chin + .022, chin + .042, level - .064, level - .055, level - .035))
+    neck = ramp(jaw + .003, jaw - .009, z)
+    lips = ramp(.036, .028, x) * ramp(chin + .010, chin + .018, z)
+    cheek = (1 - neck) * ramp(.095, .080, back) * ramp(level - .014, level - .030, z) * (1 - lips)
+    # A throat slopes away under the chin and sees only the grass. Part of that slope is taken out of its light.
+    tilt = np.degrees(np.arcsin(np.clip(-out[:, 2], -1, 1)))
+    lift = np.clip((tilt - 12) * .8, 0, 24) * ramp(68, 48, tilt) * neck * ramp(-.008, .002, over)
+    beard = ramp(.105, .090, back) * ramp(chin - .045, chin - .025, z)
+    nape = ramp(.10, .13, back) * ramp(level - .005, level - .025, z)
+    behind = ramp(.095, .115, back)
+    roots = behind * (ramp(level - .094, level - .080, z) if own else ramp(level - .115, level - .100, z))
+    return dict(roots=roots, low=behind * neck, neck=neck, cheek=cheek, lift=np.sin(np.radians(lift)), beard=beard, nape=nape)
 
 
 def on_sheet(uv, mouth):
@@ -348,18 +474,58 @@ def settled(number):
         return (line.min() + line.max()) / 2
     v[:, 1] += middle(body[np.unique([i for f in body_faces for i in f])]) - middle(v[used])
     if number in NOSES:
-        v = nosed(v, used, np.mean([c[2] for c, _ in balls]) + lift, NOSES[number][0])
+        level = np.mean([c[2] for c, _ in balls]) + lift
+        v = nosed(lent(v, skin, used, level, LENT[number]) if number in LENT else v, used, level, NOSES[number][0])
     return v + RELAXED / (1 - RELAXED) * moves["Blink"], skin, eyes, strands, moves, used, front[np.argmin(v[front, 2])]
+
+
+def unwrapped(faces):
+    """Vertices and their places on the sheet, without the inside of the mouth. Those on a seam come once for each place."""
+    inside, first = mouthed(faces), {}
+    for f in faces:
+        if id(f) not in inside:
+            for i, c in zip(f[1], f[2]):
+                first.setdefault(i, []).append(c)
+    return np.array([i for i in first for _ in first[i]]), np.array([c for i in first for c in first[i]])
+
+
+def lent(v, skin, used, level, givers):
+    """The nose on its way to those of other men. All sheets are laid out alike, so a place on the sheet is the same place of every nose."""
+    from scipy.interpolate import LinearNDInterpolator
+    tip = nose_tip(v, used, level)
+    who, places = unwrapped(skin)
+    who, first = np.unique(who, return_index=True)
+    x, y, z = np.abs(v[who, 0]), v[who, 1] - tip[1], v[who, 2] - tip[2]
+    here = ramp(.040, .026, x) * ramp(.052, .030, z) * ramp(-.021, -.011, z) * ramp(-.046, -.032, y + .5 * np.maximum(z, 0))
+    some = here > 0
+    who, places, here = who[some], places[first][some], here[some]
+    out = v.copy()
+    for man, share in givers:
+        other, his_skin = settled(man)[:2]
+        his, at = unwrapped(his_skin)
+        at, first = np.unique(np.round(at, 6), axis=0, return_index=True)
+        new = LinearNDInterpolator(at, other[his[first]])(places)
+        good = ~np.isnan(new[:, 0])
+        # As large as it has to be to meet the cheeks, the brows and the lip of this man.
+        edge = (here * (1 - here) * good)[:, None]
+        a, b = ((np.where(good[:, None], q, 0) * edge).sum(0) / edge.sum() for q in (new, v[who]))
+        size = (edge * np.where(good[:, None], (new - a) * (v[who] - b), 0)).sum() / (edge * np.where(good[:, None], new - a, 0) ** 2).sum()
+        out[who[good]] += (share * here[:, None] * ((new - a) * size + b - v[who]))[good]
+    return out
+
+
+def nose_tip(v, used, level):
+    near = used[(np.abs(v[used, 0]) < .008) & (np.abs(v[used, 2] - level + .040) < .020)]
+    return v[near[np.argmax(v[near, 1])]]
 
 
 def nosed(v, used, level, share):
     """The same nose with a tip that is smaller and rounder, narrower wings, and nostrils that arch up a little beside it, not all in one line with it."""
-    near = used[(np.abs(v[used, 0]) < .008) & (np.abs(v[used, 2] - level + .040) < .020)]
-    tip = v[near[np.argmax(v[near, 1])]]
+    tip = nose_tip(v, used, level)
     x, y, z = np.abs(v[:, 0]), v[:, 1] - tip[1], v[:, 2] - tip[2]
+    much, out = share / .1, v.copy()
     wings = ramp(.032, .022, x) * ramp(-.031, -.022, y) * ramp(.020, .005, z) * ramp(-.017, -.010, z)
     end = ramp(-.013, -.004, y) * ramp(.013, .004, z) * ramp(-.013, -.006, z)
-    much, out = share / .1, v.copy()
     out[:, 0] *= 1 - share * wings - .7 * share * end
     out[:, 1] -= .0016 * much * np.minimum((x / .011) ** 2, 1.6) * end
     below = ramp(.002, -.004, z) * ramp(-.016, -.010, z) * ramp(-.022, -.014, y)
@@ -385,17 +551,10 @@ def reheaded(number, other):
     level = middle(v, his_eyes)
     own = own + (0, level[1] - middle(own, eyes)[1], 0)
 
-    def outside(faces):
-        inside, first = mouthed(faces), {}
-        for f in faces:
-            if id(f) not in inside:
-                for i, c in zip(f[1], f[2]):
-                    first.setdefault(i, []).append(c)
-        return np.array([i for i in first for _ in first[i]]), np.array([c for i in first for c in first[i]])
-    who, places = outside(own_skin)
+    who, places = unwrapped(own_skin)
     places, first = np.unique(np.round(places, 6), axis=0, return_index=True)
     who = who[first]
-    his, at = outside(skin)
+    his, at = unwrapped(skin)
     his, first = np.unique(his, return_index=True)
     at = at[first]
 
@@ -469,14 +628,24 @@ def build(number):
     # Where his neck ends above the collar it goes on as that of the body, in the plain colour of his skin.
     rim = min((loop for loop in rims([f[1] for f in skin]) if len(loop) > 10), key=lambda loop: v[loop][:, 2].mean())
     skirt, fade = lengthen(v, rim, tree, axis, ring), np.zeros(len(v) + RINGS * len(rim))
-    fade[used] = ramp(.026, .002, np.sqrt(((v[used][:, None] - v[rim][None]) ** 2).sum(2).min(1)))
+    fade[used] = ramp(.040, .014, np.sqrt(((v[used][:, None] - v[rim][None]) ** 2).sum(2).min(1)))
+    fade[len(v):] = 1
     size, count = len(v), len(rim)
     v = np.concatenate((v, skirt.reshape(-1, 3)))
     moves = {k: np.concatenate((d, np.zeros((RINGS * count, 3)))) for k, d in moves.items()}
     at = lambda k, i: rim[i % count] if k == 0 else size + (k - 1) * count + i % count
     lower = [(at(k, i + 1), at(k, i), at(k + 1, i), at(k + 1, i + 1)) for k in range(RINGS) for i in range(count)]
-    patch = lambda k, i: (1 - (8 + 80 * i / count) / WIDE, (8 + 80 * k / RINGS) / HIGH)
-    plain = [[patch(k, i + 1), patch(k, i), patch(k + 1, i), patch(k + 1, i + 1)] for k in range(RINGS) for i in range(count)]
+    # On the sheet it goes on under the picture of his neck, where that is empty. What shows above the collar gets most of the room.
+    edges = {}
+    for f, q in zip(skin, corners):
+        for a in range(len(q)):
+            b = (a + 1) % len(q)
+            edges[f[1][a], f[1][b]], edges[f[1][b], f[1][a]] = (q[a], q[b]), (q[b], q[a])
+    sides = [edges[rim[i], rim[(i + 1) % count]] for i in range(count)]
+    room = lambda c, i: min(4000 * np.linalg.norm(skirt[-1, i] - v[rim[i]]), (CORNER[1] - 4 if abs(c[0] * WIDE - WIDE / 2) > 620 else HIGH - 5) - (1 - c[1]) * HIGH)
+    deep = [min(room(sides[i][0], i), room(sides[i - 1][1], i)) for i in range(count)]
+    under = lambda c, k, i: (c[0], c[1] - deep[i % count] * (1 - (1 - k / RINGS) ** 2) / HIGH)
+    plain = [[under(sides[i][1], k, i + 1), under(sides[i][0], k, i), under(sides[i][0], k + 1, i), under(sides[i][1], k + 1, i + 1)] for k in range(RINGS) for i in range(count)]
     used = np.r_[used, np.arange(size, len(v))]
     w = nearest(v, body, body_weights)
     keep = [rig.BONES.index(b) for b in ("Chest", "Neck", "Head")]
@@ -488,6 +657,10 @@ def build(number):
     whole[keep[2]] = 1
     firm = ramp(chin - .045, chin + .008, v[:, 2] - .35 * np.minimum(v[:, 1] - v[tip, 1] + .06, 0))[:, None]
     w = w * (1 - firm) + whole * firm
+    # The foot of the neck moves with the collar around it. Otherwise it comes over the edge when he turns his head or looks up.
+    close = np.argmin(((v[:, None] - ring[None]) ** 2).sum(2), 1)
+    foot = ramp(.042, .004, ((v - ring[close]) * up[close]).sum(1))[:, None]
+    w = w * (1 - foot) + follows()[close] * foot
 
     triangles = [f[1] for f in skin]
     # The picture of the brows slides up with all the skin around and between them, but not the lids below. A frown slopes down to the nose, so their outer ends
@@ -514,11 +687,19 @@ def build(number):
             below[i] = min(below[i], -2 * (away @ aside) / np.linalg.norm(aside))
         face.v[i] -= out[i] * .010 * ramp(-.004, -.020, below[i])
     more = np.zeros(RINGS * count)
-    places = [lay(x) for x in (scalp(v, line), fade, *(np.concatenate((x, more)) for x in (foreign, hollow * (1 - brows), bags, face_ * (1 - brows), nose)))]
+    places = [lay(x) for x in (scalp(v, line), *(np.concatenate((x, more)) for x in (foreign, hollow * (1 - brows), bags, face_ * (1 - brows), nose)))]
     shown = [i for i, f in enumerate(face.faces) if below[list(f)].max() > -.024]
     face.faces, face.uv, face.sheet = ([x[i] for i in shown] for x in (face.faces, face.uv, face.sheet))
     compact(face)
     refine(face, .0125)
+    close = np.argmin(((face.v[:, None] - ring[None]) ** 2).sum(2), 1)
+    over = ((face.v - ring[close]) * up[close]).sum(1)
+    neck = throat(face, balls, chin, v[tip, 1], over, number in HAIR)
+    neck["bare"] = nearest(face.v, v[used], fade[used][:, None], 4)[:, 0]
+    if number in SLIM:
+        face.v[:, 0] *= 1 - SLIM[number] * neck["neck"] * ramp(.004, .026, over)
+    sheet = [i for i, q in enumerate(face.uv) if not any(c[0] * WIDE < CORNER[0] and (1 - c[1]) * HIGH > CORNER[1] for c in q)]
+    neck = {k: spread(x, [face.uv[i] for i in sheet], [face.faces[i] for i in sheet], (WIDE // 4, HIGH // 4)) for k, x in neck.items()}
     parts = [face, footballer.eyes(balls, v, triangles)]
     if strands:
         # Strands take light like the round head they lie on, not like the flat cards they are.
@@ -527,14 +708,14 @@ def build(number):
         facing = locks.v - centre
         locks.facing = facing / np.linalg.norm(facing, axis=1, keepdims=True)
         parts.append(locks)
-    return places, parts, {b: p[b] for b in ("Chest", "Neck", "Head", "HeadTop")}, cut
+    return places, parts, {b: p[b] for b in ("Chest", "Neck", "Head", "HeadTop")}, cut, neck
 
 
 def export(number):
-    places, parts, p, cut = build(number)
+    places, parts, p, cut, neck = build(number)
     whole = lambda x: np.asarray(Image.fromarray(x.astype(np.float32)).resize((WIDE, HIGH), Image.BILINEAR))
     sheets(number, where(number), [np.asarray(Image.fromarray((x * 255).astype(np.uint8)).resize((WIDE, HIGH), Image.BILINEAR), np.float32) / 255 for x in places],
-           any(q.slot == "Strands" for q in parts), cut and [whole(x) for x in cut])
+           any(q.slot == "Strands" for q in parts), {k: whole(x) for k, x in neck.items()}, cut and [whole(x) for x in cut])
     slots = [s for s in SLOTS if any(q.slot == s for q in parts)]
     footballer.export(f"Head{number}", footballer.assemble(parts, p, slots, ["Chest", "Neck", "Head"], list(EXPRESSIONS))[0])
 
