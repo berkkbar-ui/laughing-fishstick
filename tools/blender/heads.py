@@ -41,6 +41,8 @@ RELAXED = -.13
 CALM, STERN = .0020, {8: .0028, 13: .0024, 17: .0026, 19: .0024, 20: .0028, 25: .0004}
 # Dots of the sheet to a metre around the eyes.
 DOTS = 3900
+# Whose nose is too wide and too square at its tip: how much narrower it gets, as a share, and how far its colour goes over to that of the skin around it.
+NOSES = {5: (.11, 0), 6: (.10, .85), 10: (.05, 0), 13: (.12, .85), 14: (.08, 0), 18: (.10, .85)}
 # How much of the bags under his eyes, of the shade in their hollows and of the creases of his face is taken off the photographs. Only a touch: more of it, or
 # any smoothing of the shape, and they look like wax.
 YOUNG = dict(bags=.35, hollow=.12, face=.10)
@@ -197,9 +199,9 @@ def trimmed(number, light, relief, gloss, mask, cut):
 
 def sheets(number, folder, places, strands, cut=None):
     """The textures of one man. places: where on the sheet hair can grow, where the sheet runs into plain skin, where the head is another man's, the hollows of the
-    eyes, the bags under them, and the rest of the face, each 0 to 1."""
+    eyes, the bags under them, the rest of the face, and the nose, each 0 to 1."""
     from textures import OUT, soft
-    hair, bare, foreign, hollow, bags, face = places
+    hair, bare, foreign, hollow, bags, face, nose = places
     colour = laid_out(folder, "head_color")
     light = linear(colour)
     skin = complexion(light)
@@ -222,6 +224,11 @@ def sheets(number, folder, places, strands, cut=None):
     mask = np.maximum(hair * np.maximum(dark, ramp(1.15, 1.5, warm)), dark * (1 - hair) * .9)
     if cut is not None:
         light, relief, gloss, mask = trimmed(number, light, relief, gloss, mask, cut)
+    if NOSES.get(number, (0, 0))[1]:
+        # A nose that is lighter and redder than the skin around it looks larger than it is.
+        plain = np.clip(1 - 1.6 * mask, 0, 1) * ramp(.25, .45, level) + 1e-4
+        ratio = np.clip(among(light, face * plain, 60) / among(light, nose * plain + 1e-4, 14), .55, 1.15)
+        light = light * (1 + (ratio ** NOSES[number][1] - 1) * nose[..., None])
     # A little younger: what is a crease or a bag, larger than a pore and smaller than a cheek, is a little less deep.
     clear = np.clip(1 - 1.6 * mask, 0, 1) * ramp(.35, .55, level)
     fine, wide = (np.maximum(among(light, clear + 1e-4, r).mean(2), 1e-3) for r in (6, 55))
@@ -340,7 +347,24 @@ def settled(number):
         line = q[(np.abs(q[:, 0]) < .02) & (np.abs(q[:, 2] - crown + .085) < .02), 1]
         return (line.min() + line.max()) / 2
     v[:, 1] += middle(body[np.unique([i for f in body_faces for i in f])]) - middle(v[used])
+    if number in NOSES:
+        v = nosed(v, used, np.mean([c[2] for c, _ in balls]) + lift, NOSES[number][0])
     return v + RELAXED / (1 - RELAXED) * moves["Blink"], skin, eyes, strands, moves, used, front[np.argmin(v[front, 2])]
+
+
+def nosed(v, used, level, share):
+    """The same nose with a tip that is smaller and rounder, narrower wings, and nostrils that arch up a little beside it, not all in one line with it."""
+    near = used[(np.abs(v[used, 0]) < .008) & (np.abs(v[used, 2] - level + .040) < .020)]
+    tip = v[near[np.argmax(v[near, 1])]]
+    x, y, z = np.abs(v[:, 0]), v[:, 1] - tip[1], v[:, 2] - tip[2]
+    wings = ramp(.032, .022, x) * ramp(-.031, -.022, y) * ramp(.020, .005, z) * ramp(-.017, -.010, z)
+    end = ramp(-.013, -.004, y) * ramp(.013, .004, z) * ramp(-.013, -.006, z)
+    much, out = share / .1, v.copy()
+    out[:, 0] *= 1 - share * wings - .7 * share * end
+    out[:, 1] -= .0016 * much * np.minimum((x / .011) ** 2, 1.6) * end
+    below = ramp(.002, -.004, z) * ramp(-.016, -.010, z) * ramp(-.022, -.014, y)
+    out[:, 2] += much * below * .0011 * ramp(.006, .015, x) * ramp(.026, .019, x)
+    return np.where(np.isin(np.arange(len(v)), used)[:, None], out, v)
 
 
 def mouthed(skin):
@@ -429,6 +453,7 @@ def build(number):
     hollow, bags, face_ = features(v, balls, chin)
     x, z = np.abs(v[:, 0]), v[:, 2] - np.mean([c[2] for c, _ in balls])
     brows = ramp(.008, .014, x) * ramp(.062, .055, x) * ramp(.008, .013, z) * ramp(.036, .030, z)
+    nose = ramp(.027, .017, x) * ramp(-.056, -.046, z) * ramp(.004, -.008, z) * ramp(-.004, .010, v[:, 1] - balls[0][0][1])
     line = np.mean([c[2] for c, _ in balls]) - .118 if number in HAIR else chin
     # A hand above the collar one skin runs into the other.
     close = np.argmin(((v[:, None] - ring[None]) ** 2).sum(2), 1)
@@ -489,7 +514,7 @@ def build(number):
             below[i] = min(below[i], -2 * (away @ aside) / np.linalg.norm(aside))
         face.v[i] -= out[i] * .010 * ramp(-.004, -.020, below[i])
     more = np.zeros(RINGS * count)
-    places = [lay(x) for x in (scalp(v, line), fade, *(np.concatenate((x, more)) for x in (foreign, hollow * (1 - brows), bags, face_ * (1 - brows))))]
+    places = [lay(x) for x in (scalp(v, line), fade, *(np.concatenate((x, more)) for x in (foreign, hollow * (1 - brows), bags, face_ * (1 - brows), nose)))]
     shown = [i for i, f in enumerate(face.faces) if below[list(f)].max() > -.024]
     face.faces, face.uv, face.sheet = ([x[i] for i in shown] for x in (face.faces, face.uv, face.sheet))
     compact(face)

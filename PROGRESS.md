@@ -19,6 +19,9 @@ Nothing is merged or released before the owner has seen it: first the home scree
 - Brows: only their picture slides up a little (`CALM`, `STERN`), the shape of the face stays. Moving the skin itself deepened the shadow under them and looked sterner.
 - Eyes: the irises stand 4 degrees outwards (`KAPPA` in `footballer.py`). Without that all of them seemed to squint. Lids and eyes are as they were.
 - Man 19 has a haircut made here (`CUT`, `HAIRLINE`): his own hairline and colour, only the strands come from another photograph.
+- Noses of 5, 6, 10, 13, 14 and 18 are 5 to 12 % narrower with a rounder tip (`NOSES`), each by his own amount; those of 6, 13 and 18 have the colour of the skin around them.
+  16 and 25 were checked and left alone.
+- Known: in the open mouths of 5, 10 and 14 something small and odd shows between the teeth. Older than these changes.
 ### Moved to 0.4.2 by the owner
 - Refactoring of the whole code.
 - Better turns.
