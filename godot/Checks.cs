@@ -228,7 +228,7 @@ internal sealed class Meet : Checks
 }
 
 // --cost=TICK or --cost=goal: how long this machine takes for one picture of the match at that tick, or of the scorer as he celebrates the first goal, at each
-// quality. With --parts it also leaves out one thing after the other.
+// quality, and what it drew. With --parts it also leaves out one thing after the other.
 internal sealed class Cost : Checks
 {
     private const int Warm = 4, Pictures = 9, Celebrating = 330;
@@ -275,6 +275,7 @@ internal sealed class Cost : Checks
         {
             GD.Print($"{Settings.Qualities[runs[run].Quality],-7} {runs[run].Name,-28} {Middle(graphics),7:F1} ms, of ours {Middle(ours):F2} ms, "
                 + $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draws, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:F2} million triangles");
+            Game.GetViewport().GetTexture().GetImage().SavePng($"user://cost-{run}.png");
             (frame, run) = (0, run + 1);
             graphics.Clear();
             ours.Clear();
@@ -291,6 +292,7 @@ internal sealed class Cost : Checks
             runs[run].Without();
         }
         clock.Restart();
+        Game.menu.Refresh(1 / 60f);
         Game.Picture(1 / 60f, 0);
         ours.Add(clock.Elapsed.TotalMilliseconds);
     }
