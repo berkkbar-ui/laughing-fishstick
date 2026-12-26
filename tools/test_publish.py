@@ -29,8 +29,8 @@ if a[:2] == ["release", "create"]:
         if "FootballKickOff-" in f or f.endswith("SUMS.txt"): (done / pathlib.Path(f).name).write_bytes(pathlib.Path(f).read_bytes())
 elif "PUT" in a:
     body = json.load(sys.stdin)
+    if body.get("sha") == "0" * 40: sys.exit("gh: " + (fake / "write.txt").read_text())
     (files / a[3].split("/")[-1]).write_text(json.dumps(body))
-elif a[1:] == ["-X", "POST", "repos/me/public/git/refs"]: sys.exit("gh: " + (fake / "refs.txt").read_text())
 elif a[1:] == ["repos/me/public"]: print((fake / "about.json").read_text())
 elif a[1:] == ["repos/me/public/commits?per_page=1"]: sys.exit((fake / "empty.txt").read_text() if (fake / "empty.txt").exists() else 0)
 elif "/contents/" in a[1]: sys.exit(1)
@@ -67,7 +67,7 @@ class Publish(unittest.TestCase):
         gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
         (self.fake / "tags.json").write_text("[]")
         (self.fake / "about.json").write_text('{"private": false}')
-        (self.fake / "refs.txt").write_text("Invalid request. (HTTP 422)")
+        (self.fake / "write.txt").write_text("README.md does not match (HTTP 409)")
         self.env = dict(os.environ, FAKE=str(self.fake), RELEASES_REPO="me/public", PATH=f"{gh.parent}{os.pathsep}{os.environ['PATH']}")
         for name, text in {".gitignore": "build/", "godot/project.godot": 'config/version="0.9.1"\n', "releases/v0.9.1.md": NOTES, "releases/README.md": "hello",
                            "docs/match.jpg": "picture", "CREDITS.txt": "thanks"}.items():
@@ -117,7 +117,7 @@ class Publish(unittest.TestCase):
         self.assertEqual({f.name for f in (self.fake / "files").iterdir()}, {"README.md", "match.jpg", "CREDITS.txt"})
 
     def test_refuses_a_token_that_cannot_write_and_a_repository_that_is_not_ready(self):
-        (self.fake / "refs.txt").write_text("Resource not accessible by personal access token (HTTP 403)")
+        (self.fake / "write.txt").write_text("Resource not accessible by personal access token (HTTP 403)")
         self.tool("--publish", error="the token cannot write")
         (self.fake / "empty.txt").write_text("Git Repository is empty. (HTTP 409)")
         self.tool("--publish", error="no commit yet")
