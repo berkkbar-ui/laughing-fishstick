@@ -126,6 +126,9 @@ internal sealed class Commentary
             case Moment.Corner:
                 Say(Aside, 1, 2, "Corner");
                 break;
+            case Moment.Change:
+                Say(Aside, 1, 8, () => ["Change." + Club(e.Player / 11)], "Name." + Name(e.Player));
+                break;
             case Moment.HalfTime:
                 Say(Turn, .5f, 6, "HalfTime");
                 break;
@@ -148,7 +151,7 @@ internal sealed class Commentary
         float far = strike.Player == scorer ? MathF.Sqrt(MathF.Pow(52.5f - Math.Abs(strike.Point.X), 2) + strike.Point.Y * strike.Point.Y) : 15;
         string how = own ? "GoalOwn" : before == Phase.Penalty ? "GoalSpot" : struckFrom == Phase.FreeKick ? "GoalFree" : strike.Kind == Kick.Header ? "GoalHeader"
             : far > 21 ? "GoalFar" : far < 7.5f ? "GoalNear" : "Goal";
-        Say(Goal, 0, 3, () => how == "Goal" || chance.Next(3) > 0 ? [how] : ["Goal"], own ? "" : "Shout." + Name(scorer));
+        Say(Goal, 0, 3, () => Left(how) && chance.Next(3) > 0 ? [how] : ["Goal"], own ? "" : "Shout." + Name(scorer));
         int mine = match.Teams[team].Goals, theirs = match.Teams[1 - team].Goals;
         string score = mine == theirs ? "Level" : mine < theirs ? "Reply" : mine == theirs + 1 ? "Lead" : "Extend";
         Say(Event, 5.5f, 6, score + "." + Club(team));

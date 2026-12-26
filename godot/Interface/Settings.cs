@@ -62,7 +62,7 @@ internal sealed class Settings
     public readonly (string Name, Setting[] Settings)[] Groups;
     private readonly Setting[] all;
     private readonly Controls home, away;
-    public static readonly string[] ButtonNames = ["Pass / contain", "Shoot / tackle", "Lob, cross / slide", "Through / keeper", "Run / switch",
+    public static readonly string[] ButtonNames = ["Pass / contain", "Shoot / standing tackle", "Lob, cross / slide tackle", "Through / keeper", "Run / switch",
         "Finesse / press", "Sprint", "Shield / jockey", "Move up", "Move left", "Move down", "Move right", "Skill up", "Skill left", "Skill down", "Skill right",
         "Tactics up", "Calmer / left", "Tactics down", "Bolder / right"];
     public string Path = "user://match.cfg";

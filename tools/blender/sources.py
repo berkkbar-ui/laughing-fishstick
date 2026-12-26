@@ -16,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 MPFB = "30c159e4632ce72a6c0c6ec9650987cf432608cc"
 ICT = "da5f95a607f5e6b37755b38d3385d7f2853732e5"
+THREE = "0fe7e6bb91025073059da5e532e569a2e0f377a0"
 CMU = "09a07f54f3bbb58797325f009282d0b2048a2871"
 PACK = ("https://github.com/Makehuman-2/MH2_Asset_Repository_CCO/releases/download/CC0/legacy-mh_system_CC0.zip",
         "d38970b0a2a06dbcb2d3f55aa3d673c45bc88e7bd1f4afa0368a0782938d55bc")
@@ -69,6 +70,12 @@ def pack(folder):
     zipfile.ZipFile(io.BytesIO(data)).extractall(folder)
 
 
+def man(folder):
+    """Lee Perry-Smith's scan of a head, as the three.js project carries it."""
+    for name in ("LeePerrySmith.glb", "LeePerrySmith_License.txt", "Map-COL.jpg", "Infinite-Level_02_Disp_NoSmoothUV-4096.jpg"):
+        (folder / name).write_bytes(fetch(f"https://raw.githubusercontent.com/mrdoob/three.js/{THREE}/examples/models/gltf/LeePerrySmith/{name}"))
+
+
 def takes(folder):
     """The motion capture that moves.py cuts its clips from."""
     for take in TAKES:
@@ -82,4 +89,5 @@ if __name__ == "__main__":
     fill(home / "mpfb", body)
     fill(home / "makehuman", pack)
     fill(home / "ict", scans)
+    fill(home / "scan", man)
     fill(home / "cmu", takes)

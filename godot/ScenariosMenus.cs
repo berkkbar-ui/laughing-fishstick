@@ -252,7 +252,7 @@ internal sealed partial class Scenarios
         Point("Controls");
         Pad(JoyButton.A);
         Check(menu.Now == Menu.Page.Keys, "the keys have a page of their own");
-        Point("Shoot / tackle");
+        Point("Shoot / standing tackle");
         Pad(JoyButton.A);
         Press(Key.K);
         Check(menu.Listening && menu.Notice.Contains("player 1, pass") && !Saved(), $"a key in use is refused: {menu.Notice}");

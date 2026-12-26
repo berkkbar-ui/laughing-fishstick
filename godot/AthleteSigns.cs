@@ -64,8 +64,6 @@ internal sealed partial class Athlete
         _ => id % 5 == 4 ? Gesture.Fists : Gesture.None
     };
 
-    internal string Doing(int tick, Player p) => $"sign {sign} up {(raised <= 0 ? 0 : raised >= 1 ? 1 : .5f)} act {(tick - actionTick < 70 ? action : Touch.None)} v{(int)(MathGame.Len(p.Velocity) / 2) * 2} brake {braking > 0} off {off > 0} side {Mathf.Abs(Mathf.AngleDifference(heading, Mathf.Atan2(p.Velocity.Y, p.Velocity.X))) > 1} ready {ready > 0}"; // DIAG
-
     private void Sign(BodyFrame p, float dt, bool jump)
     {
         // Hugging and falling need the arms for themselves.
@@ -152,7 +150,7 @@ internal sealed partial class Athlete
                     rig.LayHand(j, head + new Vector3(side * .125f, .05f, -.03f), new(side, .1f, -.3f), new(side * .1f, .8f, .5f), Vector3.Forward, w, true);
                     break;
                 case Gesture.Call when j == one:
-                    rig.LayHand(j, arm + new Vector3(side * (.10f + .06f * Mathf.Sin(signed * 7)), .50f, -.10f), new(side, .1f, -.2f), new(side * .1f, 1, 0), Vector3.Forward, w);
+                    rig.LayHand(j, arm + new Vector3(side * (.12f + .05f * Mathf.Sin(signed * 6)), .42f, -.14f), new(side, .1f, -.2f), new(side * .1f, 1, 0), Vector3.Forward, w, true);
                     break;
                 case Gesture.Point when j == one:
                 {

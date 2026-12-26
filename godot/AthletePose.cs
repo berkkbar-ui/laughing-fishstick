@@ -734,7 +734,7 @@ internal sealed partial class Athlete
         Span<Vector3> target = stackalloc Vector3[2];
         float drop = 0;
         // A man who walks can stand on a straight leg, one who runs lands on a bent knee.
-        float give = Mathf.Lerp(.03f, .08f, Ease(1.5f, 6, p.Speed));
+        float give = Mathf.Lerp(.045f, .08f, Ease(1.5f, 5, p.Speed));
         for (int i = 0; i < 2; i++)
         {
             // The standing foot of a kick stays behind on the grass while the body goes on over it.

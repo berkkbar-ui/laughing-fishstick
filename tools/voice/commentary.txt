@@ -30,6 +30,16 @@ Goal! The keeper had no answer!
 That's in! He makes it look so easy!
 Yes! It's a goal, and you can see what it means to them!
 Beaten! He found the gap, and he took it!
+Oh yes! Take a bow, that is top class!
+It's there! Listen to them, they can hardly believe it!
+Goal! That has been coming, and how they'll enjoy it!
+He's scored! Right when they needed somebody to stand up!
+In! No mistake from him, not from there!
+What a finish that is! The whole ground is on its feet!
+Goal! Simple, ruthless, and it counts!
+And he puts it away! Ice in his veins!
+It's a goal! Where was the marking?
+That is a beautiful goal! Watch that one again and again!
 
 GoalHeader !
 Goal! A towering header!
@@ -45,6 +55,8 @@ From range! And it's in! That is sensational!
 
 GoalNear !
 Goal! He couldn't miss from there!
+He's there, and he turns it in! Goal!
+From a yard or two, and it still counts as one! Goal!
 Tapped in! He was in the right place at the right time!
 It's in, from close range! That's what strikers do!
 Goal! He was all alone in front of goal!
@@ -216,6 +228,12 @@ The line held, and they caught him.
 Just off, according to the assistant.
 He'll have to time that run better.
 Good defending. They stepped up together.
+
+Change
+A change for {club}.
+Fresh legs for {club}.
+{club} make a substitution.
+{club} turn to the bench.
 
 Corner
 Corner kick.

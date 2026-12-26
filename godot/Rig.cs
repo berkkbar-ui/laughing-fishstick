@@ -223,20 +223,25 @@ internal sealed class Rig
     {
         int upper = Bone.Arm(side), lower = Bone.Fore(side), hand = Bone.Hand(side);
         var (a, b) = (G[upper], G[lower]);
+        // Always from the spread arm of the model: from one that swings beside the body there are two ways up, and it would jump from one to the other.
+        (Quaternion Upper, Quaternion Lower) To(Vector3 place, Vector3 pole)
+        {
+            G[upper] = G[lower] = G[Bone.Chest];
+            At[lower] = At[upper] + G[upper] * offset[lower];
+            At[hand] = At[lower] + G[lower] * offset[hand];
+            Reach(upper, lower, hand, place, Upper, Lower, Vector3.Back, .03f, pole);
+            return (G[upper], G[lower]);
+        }
+        var goal = To(wrist, elbow);
         if (raise && share < 1)
         {
             float beside = side == 0 ? -1 : 1;
-            Reach(upper, lower, hand, At[upper] + new Vector3(beside * .06f, -.10f, -.33f), Upper, Lower, Vector3.Back, .03f, new(beside, -.8f, .1f));
-            var (c, d) = (G[upper], G[lower]);
-            (G[upper], G[lower]) = (a, b);
-            Reach(upper, lower, hand, wrist, Upper, Lower, Vector3.Back, .03f, elbow);
-            (G[upper], G[lower]) = (a.Slerp(c, share).Slerp(c.Slerp(G[upper], share), share), b.Slerp(d, share).Slerp(d.Slerp(G[lower], share), share));
+            var front = To(At[upper] + new Vector3(beside * .06f, -.10f, -.33f), new(beside, -.8f, .1f));
+            a = a.Slerp(front.Upper, share);
+            b = b.Slerp(front.Lower, share);
+            goal = (front.Upper.Slerp(goal.Upper, share), front.Lower.Slerp(goal.Lower, share));
         }
-        else
-        {
-            Reach(upper, lower, hand, wrist, Upper, Lower, Vector3.Back, .03f, elbow);
-            (G[upper], G[lower]) = (a.Slerp(G[upper], share), b.Slerp(G[lower], share));
-        }
+        (G[upper], G[lower]) = (a.Slerp(goal.Upper, share), b.Slerp(goal.Lower, share));
         At[lower] = At[upper] + G[upper] * offset[lower];
         At[hand] = At[lower] + G[lower] * offset[hand];
         // In the pose of the model the arms are spread and the palms look down.

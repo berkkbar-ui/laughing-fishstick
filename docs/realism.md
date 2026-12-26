@@ -7,10 +7,10 @@ watched and no picture of FIFA 18 could be opened, so everything about how that 
 ## The gaps, by what a player notices first
 | # | | Real life | FIFA 18 | Ours before | Ours now | Still open |
 |---|---|---|---|---|---|---|
-| 1 | Faces | Measured heads, below | Star players from scans, the others made by hand | A drawn head that looked 11 to 16 years old | Twelve men from the statistics of scanned heads, each inside the measured range in eleven distances | Fewer faces than FIFA, no wrinkles that come and go, hair in cards and layers |
-| 2 | Match camera | Exactly on the halfway line, 12 to 15° above the centre spot, it only turns [1] | Broadcast cameras | 18.7° high, slid along the pitch with the play | 14.6°, fixed, it only turns | |
+| 1 | Faces | Measured heads, below | Star players from scans, the others made by hand | Twelve men from the mean of scanned heads, which is the mean of men and women and looked like a boy | Twelve variations of a 3D scan of one grown man, with his skin, his pores and his brows, drawn towards the measured distances of young men | One skin for all twelve, fewer faces than FIFA |
+| 2 | Match camera | Exactly on the halfway line, 12 to 15° above the centre spot, it only turns [1] | Broadcast cameras | 18.7° high, slid along the pitch with the play | It travels along the pitch with the play and keeps the ball and the nearest players in sight, because the owner found the fixed one bad at following. "Television" in the settings is still the fixed one | |
 | 3 | Light in the shade | A lit pitch throws light back up | Cinematic grading, true positions of the sun [2] | A fixed colour, at night a third of what a lit pitch returns | Worked out from what falls on the grass | No light that bounces between the stands |
-| 4 | Movement | Push-off 7.4 to 7.8 N/kg | A pose from motion capture chosen for every frame [3] | Captured gaits, blended, with key poses on top | the same | The largest gap left: FIFA's data base is far larger |
+| 4 | Movement | Push-off 7.4 to 7.8 N/kg | A pose from motion capture chosen for every frame [3] | Captured gaits, blended, with key poses on top | Livelier captured walks and runs, four ways of carrying oneself, gestures, six celebrations | The largest gap left: FIFA's data base is far larger |
 | 5 | Mirror images | Ball, boots and eyes show the lit stands | yes | Only the sky | The stadium from the middle of the pitch | People are not in it |
 | 6 | Atmosphere | 8 microphones for the stadium, more by the pitch [4] | Chants by region, crowds in high resolution [2] | Four chants, four calls, all from the middle | From where they happen | Boot, whistle and post are made by formula, not recorded |
 | 7 | Faces of the crowd | All ages | High resolution [2] | Eight drawn people on cards | Sixteen from 18 to 70, four times as sharp | Still cards: they do not turn |
@@ -34,8 +34,9 @@ Distances in millimetres, mean and standard deviation. The first column decides,
 - **What makes a face 23 and not 15 or 40** [8]: from the teens to the twenties a man's nose grows by 3 mm and his face by 2 mm, his chin and brow stand out furthest between 20
   and 40, his lips lose a millimetre and a half, and the opening of his eyes shrinks from 10.4 to 9.8 mm. After 40 the nose widens, the lips thin out and the jaw line breaks up.
   The definitive male shape is there after puberty [11].
-- **For us:** eleven distances for each man are drawn from these spreads, no further than one deviation from the mean. The rest of his head is the most probable one in the
-  statistics of the scans (`tools/blender/heads.py`). The model and the survey know nothing of each other and agree within 1.7 deviations everywhere.
+- **For us:** every head starts from "Infinite, 3D Head Scan" by Lee Perry-Smith (CC BY 3.0), a man of about thirty, on which the polygons of the statistical model are laid
+  (`tools/blender/grown.py`), median distance .3 mm. Each man then gets eleven distances from these spreads, no further than one deviation from the mean, and the rest of his head is
+  the most probable one in the statistics of the scans (`tools/blender/heads.py`). His cheeks are made leaner by eye.
 
 ## Skin
 Light passes the epidermis, whose melanin absorbs it (1.3 to 6 % of its volume in light skin, 18 to 43 % in dark), is scattered in the dermis, whose blood absorbs green and blue

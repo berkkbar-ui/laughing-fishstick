@@ -20,7 +20,7 @@ The gamepad layout is that of the FC and FIFA series. The keyboard has the same 
 |---|---|---|---|---|
 | Left stick | Move and aim | Move | W A S D | Arrows |
 | A | Pass | Contain | K | Num 2 |
-| B | Shoot | Tackle | L | Num 6 |
+| B | Shoot | Standing tackle | L | Num 6 |
 | X | Lob, cross when wide | Slide tackle | J | Num 4 |
 | Y | Through ball | Keeper comes out | I | Num 8 |
 | LB | Send a team-mate on a run | Change player | U | Num 7 |
@@ -46,7 +46,8 @@ Hold a kick longer for more power. A kick pressed before the ball arrives is pla
 | Right stick flicked sideways, held sideways, up, down | Feint, ball roll, stepover, drag back |
 | LB + right stick, RT + right stick | Spin, long touch that way |
 | RB tapped, RB held as the ball arrives | A team-mate comes short, the ball runs through |
-| Tackle held, slide tackle again | Pull the shirt, get up early |
+| Standing tackle held, slide tackle again | Pull the shirt, get up early |
+| RT + A while a change is offered at the edge of the picture | Make that substitution |
 
 | Set piece | Controls |
 |---|---|
@@ -56,13 +57,19 @@ Hold a kick longer for more power. A kick pressed before the ball arrives is pla
 
 D-pad up offers the offside trap, wingers swapping sides, a team press and a centre-back going forward. D-pad down offers counter-attack, possession, high pressure and long ball. The next press on the D-pad picks one.
 
+A standing tackle takes one step and a foot to the ball, and he stays on his legs if it fails. A slide tackle reaches much further, but whoever misses lies on the grass for a while. A press on the wrong one is never turned into the other.
+
 A skips scenes and replays. Start or Escape pauses. With one gamepad in a two-player match, player 2 holds it. The number pad needs Num Lock.
+
+## Changing the team during a match
+
+Pause and choose Team. There you change the formation (4-4-2, 4-3-3, 3-5-2, 4-2-3-1, 5-3-2 or 3-4-3), move players to other places, give them another role and bring on substitutes: five of the seven on the bench. Everything takes effect at once except a substitution, which waits until the ball is out of play. When somebody is tired the game offers a change by itself while play goes on, and one press accepts it. The computer changes its own team too.
 
 ## Levels, cameras and sound
 
 There are four levels: Beginner, Amateur, Professional and World Class. A higher one reacts sooner and judges better, but runs no faster and kicks no harder. After a match won or lost by two goals the game offers the next level for the rematch.
 
-The settings hold four cameras, each with its height and zoom, three levels of picture quality, and the loudness of the crowd, the commentator, the kicks and the referee.
+The settings hold five cameras, each with its height and zoom, three levels of picture quality, and the loudness of the crowd, the commentator, the kicks and the referee.
 
 ## Online
 
@@ -76,7 +83,7 @@ Online play runs over Epic Online Services. The other player does not see your i
 
 Every player has the same stats in every match: 29 of them from 1 to 99 behind six main ones, or 12 for a goalkeeper, one to three positions with an overall for each, a role and up to two special strengths. The squad screen, reached from Kick off and from the break before an online match, shows them all. What you change is kept for that club. Enter or A picks two players who change places, and left and right change a role. Out of position a player is worth less and strays from where he should be. Stats set how far, how fast and how exactly he does things. They never decide the outcome of a duel by themselves.
 
-All clubs, players and brands are invented.
+All clubs, players and brands are invented, and so are the faces.
 
 ## Your data
 
