@@ -16,6 +16,9 @@ Nothing is merged or released before the owner has seen it: first the home scree
 - They are those of commit cb81c17: same men, same faces, same shapes. No new faces, no other brows or eyes, no smoothing: the owner found more than a touch overdone. `YOUNG` in
   `tools/blender/heads.py` is that touch.
 - No dreadlocks and no afro: men 5 and 25 have their own faces on the skull, ears and neck of a man with short hair (`HAIR`), as the library leaves out what long hair hides.
+- Brows: only their picture slides up a little (`CALM`, `STERN`), the shape of the face stays. Moving the skin itself deepened the shadow under them and looked sterner.
+- Eyes: the irises stand 4 degrees outwards (`KAPPA` in `footballer.py`). Without that all of them seemed to squint. Lids and eyes are as they were.
+- Man 19 has a haircut made here (`CUT`, `HAIRLINE`): his own hairline and colour, only the strands come from another photograph.
 ### Moved to 0.4.2 by the owner
 - Refactoring of the whole code.
 - Better turns.

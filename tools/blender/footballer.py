@@ -526,6 +526,11 @@ def glove(part, p, outward):
     part.sheet = [[tuple(place[i]) for i in f] for f in part.faces]
 
 
+# How far the middle of an iris stands outwards of the line of sight, in radians: 4 to 5 degrees in people. Without it a man who looks straight ahead seems
+# to squint.
+KAPPA = .075
+
+
 def eyes(balls, v, skin):
     """The part of both eyeballs between and just behind the lids. The unwrap holds angles from straight ahead, to the right and up, so that the shader can
     turn the iris. The sheet holds how far a place is above the lower lid and below the upper one, in radians as well, and the red of its colour how far
@@ -559,7 +564,7 @@ def eyes(balls, v, skin):
                 n = towards(np.clip(a, -1.4, 1.4) * turn, b)
                 out.append(centre + n * radius)
                 facing.append(n)
-                uv.append((a * turn / 4 + .5, b / 4 + .5))
+                uv.append(((a - KAPPA) * turn / 4 + .5, b / 4 + .5))
                 lids.append((b - low[i], up[i] - b))
                 shade.append((np.clip(share, 0, 1), 1, 1))
         rows = 8

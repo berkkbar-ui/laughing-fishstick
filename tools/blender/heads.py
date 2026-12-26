@@ -36,12 +36,23 @@ RINGS = 7
 CROWN = .113
 # How far the lids of a relaxed man hang down, as a share of a blink. The library's men narrow their eyes, so theirs are lifted.
 RELAXED = -.13
+# The library's men were photographed with a stern look. How far the inner ends of their brows come up from that, in metres, on the picture and not in the shape
+# of the face: enough to look calm, too little to look surprised. Most take CALM, some look sterner than the rest, and the brows of others are high as they are.
+CALM, STERN = .0020, {8: .0028, 13: .0024, 17: .0026, 19: .0024, 20: .0028, 25: .0004}
+# Dots of the sheet to a metre around the eyes.
+DOTS = 3900
 # How much of the bags under his eyes, of the shade in their hollows and of the creases of his face is taken off the photographs. Only a touch: more of it, or
 # any smoothing of the shape, and they look like wax.
 YOUNG = dict(bags=.35, hollow=.12, face=.10)
 # Nobody has dreadlocks or an afro. Whose skull, ears and neck he has instead of those under his hair, and how light his hair is next to that man's, or None where
 # his own hair stays on the picture.
 HAIR = {5: (10, None), 25: (6, 1)}
+# Who has a haircut of his own, made here instead of by a photographer, and whose photograph lends the single strands. All else is his: the hairline, the
+# colour, and the shape of his head under it.
+CUT = {19: 24}
+# The hairline of that cut on the left half of the sheet, in dots from the middle and from the top: forehead, temple, sideburn, around the ear, nape.
+HAIRLINE = ((0, 274), (40, 279), (80, 293), (120, 307), (160, 315), (200, 319), (236, 328), (268, 349), (296, 384), (318, 424), (336, 460), (355, 513), (381, 560), (395, 620), (400, 687),
+            (412, 702), (450, 702), (467, 640), (477, 607), (513, 594), (567, 604), (603, 640), (624, 693), (640, 747), (680, 780), (800, 787), (1024, 773))
 # What the game mixes, as shares of the library's own expressions. A name without a side stands for both.
 EXPRESSIONS = dict(
     Blink=dict(EyeBlink=1 - RELAXED),
@@ -143,7 +154,48 @@ def among(picture, weight, r):
     return np.stack([soft(picture[..., k] * weight, r) / total for k in range(picture.shape[2])], 2)
 
 
-def sheets(number, folder, places, strands):
+def barber(up, back):
+    """How far each place of the sheet is inside the hairline of a cut, in dots, and how much of the skin its hair hides, 0 to 1: all of it on top, little at
+    the ears and the nape, half at the sideburns. up is how high a place is above the eyes and back how far behind the ears, in metres."""
+    from PIL import ImageDraw
+    from scipy.ndimage import distance_transform_edt, gaussian_filter
+    tall, wide = up.shape
+    size = WIDE // wide
+    line = [(1024 - x, y) for x, y in HAIRLINE] + [(0, -200), (2048, -200)] + [(1024 + x, y) for x, y in HAIRLINE[::-1]]
+    shape = Image.new("L", (wide * 4, tall * 4))
+    ImageDraw.Draw(shape).polygon([(x * 4 / size, y * 4 / size) for x, y in line], fill=1)
+    inside = np.pad(np.asarray(shape), 200, "edge")
+    far = gaussian_filter(distance_transform_edt(inside) - distance_transform_edt(1 - inside), 6)[200:-200, 200:-200]
+    return far.reshape(tall, 4, wide, 4).mean((1, 3)) * size / 4, .10 + .90 * ramp(-.010, .054, up + .020 * ramp(.02, .10, back) + .040 * ramp(.004, -.016, back))
+
+
+def trimmed(number, light, relief, gloss, mask, cut):
+    """Lays the hair of a cut on his pictures. Returns them, and where hair is."""
+    from textures import soft
+    far, dense = cut
+    # The strands of the other photograph without its colour, moved down and to the middle a little: his hairline is higher, and nothing grows on his forehead.
+    folder, down, middle, half = where(CUT[number]), 48, 120, WIDE // 2
+    move = lambda a: np.concatenate((np.repeat(a[:1], down, 0), np.concatenate((a[:, :middle], a[:, :half - middle], a[:, half + middle:], a[:, -middle:]), 1)[:-down]))
+    his = linear(laid_out(folder, "head_color"))
+    level = his.mean(2)
+    grown = ramp(.70, .45, soft(level, 2) / complexion(his).mean()) * (level > .002)
+    fine = move(np.clip(level / among(his, grown + 1e-4, 18).mean(2), .3, 2.2) * grown + 1 - grown)
+    strand = np.median(light[(far > 40) & (mask > .8)], 0)
+    own = light.mean(2)
+    stubble = np.clip(own / np.maximum(soft(own, 8), 1e-3), .5, 1.6)
+    # Where it is short his skin shines through, all in the one colour of his hair.
+    bare = np.maximum(np.stack([soft(light[..., k], 24) for k in range(3)], 2), 1e-3)
+    hair = np.exp(np.log(bare) * (1 - dense[..., None]) + np.log(strand) * dense[..., None]) * (fine ** dense * stubble ** (1 - dense))[..., None]
+    edge = ramp(-10, 24, far + 16 * np.clip(1 - fine, -.1, 1) * dense)
+    # No pale strands where the hair is thin at its edge.
+    hair *= (1 - np.clip(fine - 1, 0, 1) * ramp(40, 0, far))[..., None]
+    put = edge[..., None]
+    relief = relief * (1 - put * dense[..., None]) + move(laid_out(folder, "head_normal")) * put * dense[..., None]
+    zone = ramp(-12, 0, far)
+    return light * (1 - put) + hair * put, relief, gloss * (1 - put), mask * (1 - zone) + edge * ramp(0, .7, dense) * zone
+
+
+def sheets(number, folder, places, strands, cut=None):
     """The textures of one man. places: where on the sheet hair can grow, where the sheet runs into plain skin, where the head is another man's, the hollows of the
     eyes, the bags under them, and the rest of the face, each 0 to 1."""
     from textures import OUT, soft
@@ -168,6 +220,8 @@ def sheets(number, folder, places, strands):
     warm = soft(light[..., 0], 2) / np.maximum(soft(light[..., 2], 2), 1e-3) / (skin[0] / skin[2])
     dark = ramp(.62, .34, level)
     mask = np.maximum(hair * np.maximum(dark, ramp(1.15, 1.5, warm)), dark * (1 - hair) * .9)
+    if cut is not None:
+        light, relief, gloss, mask = trimmed(number, light, relief, gloss, mask, cut)
     # A little younger: what is a crease or a bag, larger than a pore and smaller than a cheek, is a little less deep.
     clear = np.clip(1 - 1.6 * mask, 0, 1) * ramp(.35, .55, level)
     fine, wide = (np.maximum(among(light, clear + 1e-4, r).mean(2), 1e-3) for r in (6, 55))
@@ -361,7 +415,17 @@ def build(number):
         v, skin, eyes, strands, moves, used, tip = settled(number)
         foreign = np.zeros(len(v))
     mouths, chin = mouthed(skin), v[tip, 2]
+    corners = [[on_sheet(c, id(f) in mouths) for c in f[2]] for f in skin]
+    lay = lambda x: spread(x, [c for f, c in zip(skin, corners) if id(f) not in mouths], [f[1] for f in skin if id(f) not in mouths], (WIDE // 4, HIGH // 4))
     balls = [ball(v[np.unique([i for f in q for i in f[1]])]) for q in eyes]
+    cut = None
+    if number in CUT:
+        cut = barber(lay(v[:, 2] - np.mean([c[2] for c, _ in balls])), lay(v[used, 1].mean() - v[:, 1]))
+        # It stands off his head by the length of the hair, and lies down towards its edges.
+        spots = {i: c for f, q in zip(skin, corners) if id(f) not in mouths for i, c in zip(f[1], q)}
+        at = tuple(np.clip((np.array([(1 - c[1], c[0]) for c in spots.values()]) * cut[0].shape).astype(int), 0, np.array(cut[0].shape) - 1).T)
+        thick = .0065 * ramp(0, 90, cut[0][at]) * ramp(0, 1, cut[1][at])
+        v[list(spots)] += normals(v, [f[1] for f in skin])[list(spots)] * thick[:, None]
     hollow, bags, face_ = features(v, balls, chin)
     x, z = np.abs(v[:, 0]), v[:, 2] - np.mean([c[2] for c, _ in balls])
     brows = ramp(.008, .014, x) * ramp(.062, .055, x) * ramp(.008, .013, z) * ramp(.036, .030, z)
@@ -400,9 +464,12 @@ def build(number):
     firm = ramp(chin - .045, chin + .008, v[:, 2] - .35 * np.minimum(v[:, 1] - v[tip, 1] + .06, 0))[:, None]
     w = w * (1 - firm) + whole * firm
 
-    corners = [[on_sheet(c, id(f) in mouths) for c in f[2]] for f in skin]
     triangles = [f[1] for f in skin]
-    face = Part("Head", v.copy(), triangles + lower, corners + plain, corners + plain, w.copy(), moves=moves)
+    # The picture of the brows slides up with all the skin around and between them, but not the lids below. A frown slopes down to the nose, so their outer ends
+    # move less.
+    rise = STERN.get(number, CALM) * ramp(.004, .013, z) * ramp(.058, .028, z) * (.3 + .7 * ramp(.055, .020, x)) * ramp(.078, .060, x) * DOTS / HIGH
+    calm = [q if id(f) in mouths else [(c[0], c[1] - rise[i]) for i, c in zip(f[1], q)] for f, q in zip(skin, corners)]
+    face = Part("Head", v.copy(), triangles + lower, calm + plain, calm + plain, w.copy(), moves=moves)
     # Under the collar the skin goes straight down, not out along the shoulders, gives way and ends. Otherwise it comes through the shirt when he leans over.
     low = used[face.v[used, 2] < chin]
     for i in low:
@@ -422,8 +489,7 @@ def build(number):
             below[i] = min(below[i], -2 * (away @ aside) / np.linalg.norm(aside))
         face.v[i] -= out[i] * .010 * ramp(-.004, -.020, below[i])
     more = np.zeros(RINGS * count)
-    places = [spread(x, [c for f, c in zip(skin, corners) if id(f) not in mouths], [f[1] for f in skin if id(f) not in mouths], (WIDE // 4, HIGH // 4))
-              for x in (scalp(v, line), fade, *(np.concatenate((x, more)) for x in (foreign, hollow * (1 - brows), bags, face_ * (1 - brows))))]
+    places = [lay(x) for x in (scalp(v, line), fade, *(np.concatenate((x, more)) for x in (foreign, hollow * (1 - brows), bags, face_ * (1 - brows))))]
     shown = [i for i, f in enumerate(face.faces) if below[list(f)].max() > -.024]
     face.faces, face.uv, face.sheet = ([x[i] for i in shown] for x in (face.faces, face.uv, face.sheet))
     compact(face)
@@ -436,13 +502,14 @@ def build(number):
         facing = locks.v - centre
         locks.facing = facing / np.linalg.norm(facing, axis=1, keepdims=True)
         parts.append(locks)
-    return places, parts, {b: p[b] for b in ("Chest", "Neck", "Head", "HeadTop")}
+    return places, parts, {b: p[b] for b in ("Chest", "Neck", "Head", "HeadTop")}, cut
 
 
 def export(number):
-    places, parts, p = build(number)
+    places, parts, p, cut = build(number)
+    whole = lambda x: np.asarray(Image.fromarray(x.astype(np.float32)).resize((WIDE, HIGH), Image.BILINEAR))
     sheets(number, where(number), [np.asarray(Image.fromarray((x * 255).astype(np.uint8)).resize((WIDE, HIGH), Image.BILINEAR), np.float32) / 255 for x in places],
-           any(q.slot == "Strands" for q in parts))
+           any(q.slot == "Strands" for q in parts), cut and [whole(x) for x in cut])
     slots = [s for s in SLOTS if any(q.slot == s for q in parts)]
     footballer.export(f"Head{number}", footballer.assemble(parts, p, slots, ["Chest", "Neck", "Head"], list(EXPRESSIONS))[0])
 
