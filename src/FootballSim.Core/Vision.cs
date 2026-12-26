@@ -231,13 +231,18 @@ namespace FootballSim
                     if (t > .06f) lane = Min(lane, Dist(relative, t * run));
                 }
 
-                float score = (p.P.X * dir < -30 ? delta.X * dir * .72f : 0) + Min(9, Space(p.Team, q.P)) + .24f * dir * delta.X - Abs(d - 12) * .72f + lane * 2.3f;
+                float score = (p.P.X * dir < -30 ? delta.X * dir * .72f : 0) + Min(9, Space(p.Team, q.P)) + (steering ? .08f : .24f) * dir * delta.X - Abs(d - 12) * (steering ? .15f : .72f) + lane * 2.3f;
                 if (!human)
                     score += Rand() * 5;
                 if (q.P.X * dir > line && !q.Keeper)
                     score -= 25;
                 if (steering)
+                {
                     score += alignment * 70 + (alignment > .55f ? 10 : -20);
+                    // Whoever plays means the man he points at, not a freer one beside him: 25 degrees off weigh as much as the best passing lane.
+                    float off = Turn(aim, delta) / .436f;
+                    score -= Min(14 * off * off, 60);
+                }
                 if (human && hold > 0)
                     score -= Abs(d - (6 + hold * 30)) * .5f;
 

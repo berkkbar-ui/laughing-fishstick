@@ -5,6 +5,8 @@ Written so that a fresh session can go on from this file and AGENTS.md alone. Ev
 ## 0.4.1: what the owner asked for on 26 December 2026, 09:27 to 09:37
 "Improved animations and more appealing faces. It's an improvement, but it's not good enough." Then: nicer player indicators; realistic proportions and sizes; easier game
 management; overhaul the UI, "it still has a cheap aesthetic, and the HUD is the same"; streamline everything; reduce stiffness, research FIFA 18; fix clothing and crowd.
+Then until 09:47: passing and shooting slightly more assisted, "but don't overdo it"; the gameplay camera tracks badly; more
+animations; celebrations are too basic; players a bit stiff; the referee is dumb; tackling separated into standing and sliding.
 Every rule below still holds (tests, sync, no brands, no real players, no paid runners). Release on the page of releases of this repository.
 - [ ] Faces  - [ ] Movement, less stiff  - [ ] Proportions and sizes  - [ ] Clothing  - [ ] Crowd  - [ ] Menus, HUD, player markers  - [ ] Managing team and match
 - [ ] Same speed limits as before, against 0.4.0  - [ ] Build, Epic both ways, notes, publish

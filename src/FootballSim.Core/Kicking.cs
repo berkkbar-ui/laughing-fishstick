@@ -334,14 +334,14 @@ namespace FootballSim
             float aim = ShotAim(p, kind, toGoal, distance);
             // From long range a shot at full pace gives accuracy away: about one in three is on target from 25 m.
             float beyond = Max(0, distance - 16), spread = (1.88f + distance * .188f + .033f * beyond * beyond) * (1.65f - composure) * (1 - .12f * eye)
-                * (human ? .43f : Level[t] switch { 0 => .75f, 1 => .62f, 2 => .5f, _ => .43f });
+                * (human ? p.KickAssist == Assist.Assisted ? .34f : .43f : Level[t] switch { 0 => .75f, 1 => .62f, 2 => .5f, _ => .43f });
             float error = Math.Clamp((Rand() + Rand() + Rand() - 1.5f) * 2 * spread, -Post * 2.2f, Post * 2.2f);
             error *= Min(1.3f, distance / Max(1, Abs(toGoal.X)));
             float power = human ? p.KickPower : Math.Clamp(.45f + .3f * composure + Max(0, distance - 14) * .02f, 0, 1);
             var shot = Technique(p, kind, distance, power, composure);
             // A human who holds the button too long leans back and sends it over.
             float height = shot.Height + (Rand() + Rand() - 1) * spread * shot.Error * .55f
-                + (human && p.KickStyle != Style.Low ? Max(0, power - .82f) * 11 * Min(1.4f, distance / 16) : 0);
+                + (human && p.KickStyle != Style.Low ? Max(0, power - (p.KickAssist == Assist.Assisted ? .87f : .82f)) * 11 * Min(1.4f, distance / 16) : 0);
             Ball.Spin = shot.Spin;
             Ball.Top = shot.Top;
             V target = new V(dir * End, Ball.P.Y + toGoal.Y + aim + error * shot.Error);
@@ -390,8 +390,10 @@ namespace FootballSim
         float ShotAim(Player p, Kick kind, V toGoal, float distance)
         {
             var keeper = Players[(1 - p.Team) * 11];
-            if (p.KickHuman && Abs(p.KickAim.Y) > .15f) return Math.Clamp(p.KickAim.Y, -1, 1) * 3.1f;
-            float aim = keeper.P.Y - Ball.P.Y * .12f > 0 ? -3.05f : 3.05f;
+            // Assisted, he leaves himself a little more room inside the post.
+            float corner = p.KickHuman && p.KickAssist == Assist.Assisted ? 2.85f : 3.05f;
+            if (p.KickHuman && Abs(p.KickAim.Y) > .15f) return Math.Clamp(p.KickAim.Y * 1.25f, -1, 1) * corner;
+            float aim = keeper.P.Y - Ball.P.Y * .12f > 0 ? -corner : corner;
             if (p.KickHuman || kind == Kick.Header) return aim;
             // Compare shooting corridors at the predicted time of interception.
             float best = float.NegativeInfinity;
@@ -458,7 +460,7 @@ namespace FootballSim
             V delta = new V(Math.Clamp(dest.X, -End + .5f, End - .5f), Math.Clamp(dest.Y, -Side + .5f, Side - .5f)) - Ball.P;
             float d = Len(delta), feel = Passer(p, kind, d);
             composure *= Player.Rate(feel);
-            float residual = kind == Kick.Through ? 5.5f + 3 * (human ? p.KickPower : .5f) : 5 + (human ? 3 * p.KickPower : 2);
+            float residual = kind == Kick.Through ? 5.5f + 3 * (human ? p.KickPower : .5f) : 5 + (human ? 3 * p.KickPower + (p.KickAssist == Assist.Assisted ? 1.2f : 0) : 2);
             if (p.KickStyle == Style.Driven && !air) residual += kind == Kick.Through ? 2.5f : 5;
             float launch = kind switch
             {
@@ -470,10 +472,11 @@ namespace FootballSim
                 _ => Launch(d, residual)
             };
             // The boot can only send the ball within about 75 degrees of where the body faces (inside or outside of the foot).
-            const float widest = 1.3f;
+            // Assisted, the outside of the boot and the heel help a little further round.
+            float widest = human && p.KickAssist == Assist.Assisted ? 1.6f : 1.3f;
             bool boot = kind is not (Kick.Throw or Kick.Punt) && delta.LengthSquared() > .01f;
             if (boot && Abs(Turn(p.Face, delta)) > widest) composure *= .8f;
-            float err = (Rand() + Rand() - 1) * (.13f + .6f * (1 - composure)) * (human ? .45f : 1) * (air ? 1.8f : 1);
+            float err = (Rand() + Rand() - 1) * (.13f + .6f * (1 - composure)) * (human ? p.KickAssist == Assist.Assisted ? .32f : .45f : 1) * (air ? 1.8f : 1);
             if (p.KickStyle is Style.Driven or Style.Power) err *= 1.35f;
             if (p.KickStyle == Style.Ground) err *= 1.2f;
             err *= 1 - .12f * feel;
@@ -557,12 +560,33 @@ namespace FootballSim
             {
                 var q = Players[id];
                 if (kind == Kick.Cross) return new V(dir * 44, Math.Clamp(q.P.Y, -6, 6));
-                return kind == Kick.Through || human && p.KickAct == Act.Through ? ThroughSpace(p, q, human ? p.KickPower : .5f) : q.P + q.Velocity * .4f;
+                if (kind == Kick.Through || human && p.KickAct == Act.Through) return ThroughSpace(p, q, human ? p.KickPower : .5f);
+                return human ? Meeting(p, q, air) : q.P + q.Velocity * .4f;
             }
             if (kind == Kick.Cross) return new V(dir * 44, Ball.P.Y * .2f);
             // Pass into space along the stick: the hold sets the distance.
             float reach = kind == Kick.Throw ? 8 + 16 * p.KickPower : kind == Kick.Punt ? 55 : air ? 18 + 32 * p.KickPower : 6 + 30 * p.KickPower;
             return Ball.P + aim * reach;
+        }
+
+        // Where a man on the move and a pass played to him now meet. Semi-assisted passes lead him only a little. Assisted ones go to his feet or a good
+        // step to either side of them, wherever an opponent has the longest way.
+        V Meeting(Player p, Player q, bool air)
+        {
+            V at = q.P;
+            for (int i = 0; i < 2; i++) at = q.P + q.Velocity * Min(1.1f, Dist(Ball.P, at) / (air ? 19 : 14.5f));
+            bool full = p.KickAssist == Assist.Assisted;
+            at = Lerp(q.P + q.Velocity * .4f, at, full ? .8f : .3f);
+            if (!full || air) return at;
+            V across = Unit(at - Ball.P), best = at;
+            float most = 0;
+            for (int side = 0; side < 3; side++)
+            {
+                V spot = at + new V(-across.Y, across.X) * (side == 0 ? 0 : side == 1 ? 1.3f : -1.3f);
+                float safe = PassSafety(p, spot, Launch(Dist(Ball.P, spot), 7), false, q.Id) + (side == 0 ? .03f : 0);
+                if (safe > most) (most, best) = (safe, spot);
+            }
+            return best;
         }
 
         // Semi-assisted passing only snaps to a team-mate close to the stick direction.
