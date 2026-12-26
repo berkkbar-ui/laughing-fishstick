@@ -2,7 +2,7 @@
 import numpy as np
 import heads
 import skins
-from mesh import Part, ramp, smooth
+from mesh import Part, nearest, ramp, smooth
 
 # Hair by height on the head (0 at the eyes, 1 at the crown) and from the back to the front, 0 to 1.
 # Tight curls and hair that is cut short stand on the scalp: their length in metres.
@@ -57,24 +57,25 @@ class Scalp:
 
 
 def curls(scalp, style):
-    """Tight curls as layers over the scalp. The shader leaves of each layer only what the hair reaches.
+    """Tight curls and clipped hair as layers over the scalp. The shader leaves of each layer only what the hair reaches.
 
-    The unwrap spreads the scalp around the crown, half a metre wide. The sheet is the skin's unwrap, so that the painted
-    hairline fits. The colour holds the layer, 0 to 1, the length there as a share of five centimetres, and how full the hair stands."""
-    h, front, depth = scalp.high, scalp.front, scalp.depth
+    The unwrap spreads the scalp around the crown, half a metre wide. The colour holds the layer, 0 to 1, the length there as a share of five centimetres, and
+    how thick the hair stands, which falls to nothing at the hairline and where the barber has faded it."""
+    h, front = scalp.high, scalp.front
     dense = full(style, h, front)
     if style in LOCKS:
         # Under the locks nobody sees them.
         dense = dense * ramp(LOCK[1] * 1.6, LOCK[0], LOCKS[style][0](h, front))
-    keep = [i for i in scalp.keep if dense[list(scalp.faces[i])].max() > .02]
-    faces, uv = [scalp.faces[i] for i in keep], [[tuple(c) for c in scalp.sheet[i][:len(scalp.faces[i])]] for i in keep]
-    used = np.unique(np.concatenate(faces))
-    index = {x: i for i, x in enumerate(used)}
-    faces = [tuple(index[i] for i in f) for f in faces]
-    at, n = scalp.v[used], scalp.n[used]
+    # The layers need far fewer corners than the skull below them.
+    at, faces = heads.thin(scalp.v, [scalp.faces[i] for i in scalp.keep if dense[list(scalp.faces[i])].max() > .02], .22)
+    of = lambda values: nearest(at, scalp.v, values.reshape(len(values), -1), 4)
+    n, weight = of(scalp.n), of(scalp.w)
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    depth, dense, h, front = (of(x)[:, 0] for x in (scalp.depth, dense, h, front))
     # Short at the hairline, so that it does not stand out like the edge of a cap.
-    length = CURLS.get(style, CLIPPED)(h[used], front[used]) * (.25 + .75 * ramp(0, .8, depth[used])) * (.35 + .65 * dense[used])
-    length = smooth(length[:, None], faces, 2, np.ones(len(at)))[:, 0]
+    length = CURLS.get(style, CLIPPED)(h, front) * (.25 + .75 * ramp(0, .8, depth)) * (.35 + .65 * dense)
+    length = smooth(length[:, None], faces, 1, np.ones(len(at)))[:, 0]
+    thick = np.minimum(depth, .40 + .55 * dense) * ramp(0, .05, dense)
     layers = int(np.clip(np.ceil(length.max() / .0011), 5, 20))
     # Straight lines from the crown keep their length on the flat, as on a map around the pole.
     centre = np.array([0, (at[:, 1].min() + at[:, 1].max()) / 2, at[:, 2].max() - .10])
@@ -88,8 +89,9 @@ def curls(scalp, style):
         t = (k + 1) / layers
         vs.append(at + n * (t * length[:, None] + .0008))
         fs += [tuple(i + k * len(at) for i in f) for f in faces]
-        shade.append(np.stack((np.full(len(at), t), length / .05, dense[used]), 1))
-    return Part("Hair", np.concatenate(vs), fs, [[tuple(flat[i]) for i in f] for f in faces] * layers, uv * layers, np.tile(scalp.w[used], (layers, 1)), np.concatenate(shade))
+        shade.append(np.stack((np.full(len(at), t), length / .05, thick), 1))
+    uv = [[tuple(flat[i]) for i in f] for f in faces] * layers
+    return Part("Hair", np.concatenate(vs), fs, uv, uv, np.tile(weight, (layers, 1)), np.concatenate(shade))
 
 
 def locks(scalp, style):

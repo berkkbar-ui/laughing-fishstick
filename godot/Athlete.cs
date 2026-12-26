@@ -188,7 +188,6 @@ internal sealed partial class Athlete
                 case "Hair":
                 {
                     var m = Shaders.Material("hair");
-                    m.SetShaderParameter("masks", Shaders.Picture("head_masks.png"));
                     m.SetShaderParameter("curl", Mathf.Max(look.Curl, 0));
                     m.SetShaderParameter("tint", hair);
                     return m;

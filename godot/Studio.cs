@@ -14,8 +14,8 @@ internal sealed class Studio
         BackgroundMode = Godot.Environment.BGMode.Color,
         BackgroundColor = Palette.Ink,
         AmbientLightSource = Godot.Environment.AmbientSource.Color,
-        AmbientLightColor = new("c9d6ea"),
-        AmbientLightEnergy = .55f,
+        AmbientLightColor = new("d6d9e2"),
+        AmbientLightEnergy = .42f,
         TonemapMode = Godot.Environment.ToneMapper.Agx,
         TonemapAgxContrast = 1.4f
     };
@@ -27,8 +27,8 @@ internal sealed class Studio
         root.AddChild(new MeshInstance3D { Mesh = new QuadMesh(), MaterialOverride = wall, ExtraCullMargin = 1000, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         root.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new(9, 7) }, MaterialOverride = floor });
         foreach (var material in new[] { wall, floor }) material.SetShaderParameter("ink", Palette.Ink);
-        Lamp(new(-2.4f, 3.4f, 4.2f), new(0, 1, 0), "fff4e6", 7);
-        Lamp(new(2.8f, 2.6f, 3.6f), new(0, 1.1f, 0), "e6efff", 3.4f);
+        Lamp(new(-2.4f, 3.4f, 4.2f), new(0, 1, 0), "ffe8d0", 4.4f);
+        Lamp(new(2.8f, 2.6f, 3.6f), new(0, 1.1f, 0), "e6efff", 1.2f);
         for (int side = 0; side < 2; side++) edges[side] = Lamp(new((side * 2 - 1) * 1.9f, 2.3f, -2), new((side * 2 - 1) * .62f, 1.2f, 0), "ffffff", 16);
         root.Visible = false;
     }
