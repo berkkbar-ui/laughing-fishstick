@@ -85,8 +85,10 @@ internal sealed class Director
             if (e.Kind == Kick.Shot && m.Players[e.Player].KickStyle == Style.Power) joltAt = t.Now + 1;
             touched = e.Player;
         };
+        (arrived, comer) = (-10000, -1);
         known.Happened += e =>
         {
+            if (e.Kind == FootballSim.Moment.Change && m.State is not (Phase.KickOff or Phase.Interval)) (arrived, comer) = (t.Now, e.Player);
             if (e.Kind is FootballSim.Moment.Foul or FootballSim.Moment.Yellow or FootballSim.Moment.Red) booking = e;
             if (e.Kind is FootballSim.Moment.Miss or FootballSim.Moment.Save or FootballSim.Moment.Offside or FootballSim.Moment.Foul)
                 subject = e.Kind is FootballSim.Moment.Save or FootballSim.Moment.Foul ? e.Other : e.Player;
@@ -239,9 +241,18 @@ internal sealed class Director
         if (tape.Now - wipeAt > WipeTicks) wipeAt = tape.Now;
     }
 
+    // Who has come on last, and when.
+    private int arrived = -10000, comer = -1;
+
     private View Choose(float ahead)
     {
         int age = Age;
+        // A substitute is seen as he runs on.
+        if (tape.Now - arrived < 300 && phase is Phase.Throw or Phase.GoalKick or Phase.Corner or Phase.FreeKick && match.Break > 60)
+        {
+            subject = comer;
+            return View.Reaction;
+        }
         switch (phase)
         {
             case Phase.Goal:

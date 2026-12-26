@@ -124,7 +124,7 @@ internal sealed class SquadScreen(Menu menu) : Screen(menu)
         if (man < 11) team.Trade(place, man);
         else if (Live is { Left: <= 0 } && Live.Coming(place) < 0) { Menu.Say("All five changes have been made"); return; }
         else team.Bring(man - 11, place);
-        Menu.Renew($"Place {place + 1}");
+        Menu.Renew($"Place {(row < 11 ? row : place) + 1}");
         if (Live != null && man >= 11) Menu.Say(Live.Coming(place) >= 0 ? $"{team.Name(Who(man))} comes on when the ball is next out of play" : "Called off");
     }
 

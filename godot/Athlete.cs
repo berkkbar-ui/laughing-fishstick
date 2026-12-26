@@ -38,9 +38,10 @@ internal sealed partial class Athlete
     private static readonly Color[] HairColors = [new("17110d"), new("241710"), new("3a2618"), new("523a25"), new("7a6040"), new("5c3521"), new("967c50")];
     private static readonly Color[] EyeColors = [new("2b180d"), new("3d2614"), new("4b4227"), new("3a4e5c"), new("434f49"), new("4c331b"), new("5d7a8c")];
     private readonly Node3D body;
-    private readonly Rig rig;
-    private readonly MeshInstance3D mesh;
-    private readonly string[] slots;
+    private Rig rig = null!;
+    private MeshInstance3D mesh = null!;
+    private Node3D? model;
+    private string[] slots = [];
     private readonly float[] reaching = new float[2];
     private readonly Dictionary<(MotionClip, bool), Vector3> strikes = new();
     private float sink, dirt = -1;
@@ -48,40 +49,18 @@ internal sealed partial class Athlete
     private readonly Marker ring, nextRing;
     private readonly MeshInstance3D chevron;
     private readonly MeshInstance3D? prop;
-    private readonly int id, face;
+    private readonly int id;
+    // Who he is, whatever he does on the pitch: his face, which of its colourings he has, and a number of his own for everything that makes him differ from others.
+    private int face = -1, tone, self;
 
     // id: 0 to 21 are the players, then the referee and his assistants, then the coaches and substitutes.
     public Athlete(Node3D parent, int id)
     {
         this.id = id;
-        bool official = id >= 22;
-        int team = id / 11, squad = id % 11;
-        face = squad == 0 && !official ? Keepers[team] : Outfield[(squad * 3 + team) % Outfield.Length];
         body = new Node3D();
         parent.AddChild(body);
-        var model = GD.Load<PackedScene>("res://models/Footballer" + (face == 0 ? "" : face.ToString()) + ".glb").Instantiate<Node3D>();
-        body.AddChild(model);
-        mesh = (MeshInstance3D)model.FindChildren("*", "MeshInstance3D", true, false)[0];
-        // Dives and jumps leave the box of the rest pose.
-        mesh.CustomAabb = new Aabb(new(-1.6f, -.2f, -1.6f), new(3.2f, 3, 3.2f));
-        FindFace();
-        rig = new Rig(model);
-        foreach (var gait in Gaits) rig.FindSteps(gait, Vector3.Forward);
-        foreach (var gait in new[] { Upright, Driving, Bend, Launch }) rig.FindSteps(gait, Vector3.Forward);
-        rig.FindSteps(WalkBack, Vector3.Back);
-        rig.FindSteps(JogBack, Vector3.Back);
-        rig.FindSteps(StepRight, Vector3.Right);
-        rig.FindSteps(Shuffle, Vector3.Right);
-        slots = new string[mesh.Mesh.GetSurfaceCount()];
-        for (int s = 0; s < slots.Length; s++)
-        {
-            string name = mesh.Mesh.SurfaceGetMaterial(s).ResourceName;
-            int dot = name.IndexOf('.');
-            slots[s] = dot < 0 ? name : name[..dot];
-        }
-        // Height varies a little within each build. The rig measures itself, so contacts stay exact.
-        body.Scale = Vector3.One * (.985f + id * 13 % 9 * .0045f);
-        var color = Palette.Markers[team % 2];
+        Become(-1, id);
+        var color = Palette.Markers[id / 11 % 2];
         ring = new(parent, color, .5f, .045f, .3f, 1, true);
         nextRing = new(parent, color, .44f, .028f, .06f, .62f, false, 8);
         var tint = Shaders.Material("pointer");
@@ -106,10 +85,57 @@ internal sealed partial class Athlete
         });
     }
 
+    // Turn into a man of a club, by his shirt number, or without a club into somebody else. A club's men look the same in every match, wherever they play. Its first eleven all have
+    // faces of their own, and those on the bench other hair, skin and beards.
+    public void Become(int club, int number)
+    {
+        self = club < 0 ? 200 + number : club * 20 + number;
+        bool keeper = club >= 0 && Squads.Clubs[club].Players[number - 1].Keeper;
+        tone = club < 0 ? number / 11 % 2 : (club + (number > 11 ? 2 : 0)) % 4;
+        body.Scale = Vector3.One * (.985f + self * 13 % 9 * .0045f);
+        int next = keeper ? Keepers[(club + number / 11) % 2] : Outfield[(number * 3 + Math.Max(club, 0)) % Outfield.Length];
+        if (face == next) return;
+        face = next;
+        if (model != null)
+        {
+            body.RemoveChild(model);
+            model.QueueFree();
+        }
+        model = GD.Load<PackedScene>("res://models/Footballer" + (face == 0 ? "" : face.ToString()) + ".glb").Instantiate<Node3D>();
+        body.AddChild(model);
+        mesh = (MeshInstance3D)model.FindChildren("*", "MeshInstance3D", true, false)[0];
+        // Dives and jumps leave the box of the rest pose.
+        mesh.CustomAabb = new Aabb(new(-1.6f, -.2f, -1.6f), new(3.2f, 3, 3.2f));
+        strikes.Clear();
+        dirt = -1;
+        FindFace();
+        // The rig measures itself, so contacts stay exact whatever his size.
+        rig = new Rig(model);
+        foreach (var gait in Gaits) rig.FindSteps(gait, Vector3.Forward);
+        foreach (var gait in new[] { Upright, Driving, Loose, Easy, Stroll, Bend, Launch }) rig.FindSteps(gait, Vector3.Forward);
+        rig.FindSteps(WalkBack, Vector3.Back);
+        rig.FindSteps(JogBack, Vector3.Back);
+        rig.FindSteps(StepRight, Vector3.Right);
+        rig.FindSteps(Shuffle, Vector3.Right);
+        slots = new string[mesh.Mesh.GetSurfaceCount()];
+        for (int s = 0; s < slots.Length; s++)
+        {
+            string name = mesh.Mesh.SurfaceGetMaterial(s).ResourceName;
+            int dot = name.IndexOf('.');
+            slots[s] = dot < 0 ? name : name[..dot];
+        }
+    }
+
+    // Four colourings of a face: the two that were made for it, and two between them with the hair of one and the eyes of the other.
+    private static float Skin(Features look, int tone) => tone < 2 ? look.Melanin[tone] : Mathf.Lerp(look.Melanin[0], look.Melanin[1], tone == 2 ? .4f : 1.25f);
+    private static int Hairs(Features look, int tone) => look.Hair[tone < 2 ? tone : 3 - tone];
+    // On the bench those with a beard have shaved and some of the others have not.
+    private float Bearded(Features look) => tone < 2 && self < 200 || self >= 200 ? look.Beard : look.Beard > .3f ? .08f : look.Beard + (self % 3 == 0 ? .4f : .12f);
+
     // Sweat and grass stains, 0 to 1. Some fall more often than others.
     public void Soil(float share)
     {
-        share *= id >= 22 ? .25f : .55f + id * 7 % 11 * .045f;
+        share *= id >= 22 ? .25f : .55f + self * 7 % 11 * .045f;
         if (Mathf.Abs(share - dirt) < .01f) return;
         dirt = share;
         mesh.SetInstanceShaderParameter("dirt", share);
@@ -133,7 +159,8 @@ internal sealed partial class Athlete
         int team = id / 11 % 2;
         var look = Looks[face];
         // A coach is twenty years older than his players, and his hair shows it.
-        var hair = beside is { Coach: true } ? HairColors[look.Hair[team]].Lerp(new("8c8a88"), .55f) : HairColors[look.Hair[team]];
+        var hair = HairColors[Hairs(look, tone)];
+        if (beside is { Coach: true }) hair = hair.Lerp(new("8c8a88"), .55f);
         var suit = beside?.Cloth;
         var shirt = glaring ?? club?.Shirt ?? suit ?? Club.Official;
         bool plain = keeper || club == null;
@@ -166,7 +193,7 @@ internal sealed partial class Athlete
                     m.SetShaderParameter("badge", Shirts.Place(Shirts.Badge + (beside?.Side ?? team)));
                     m.SetShaderParameter("suited", suit != null);
                     m.SetShaderParameter("lettered", club != null);
-                    m.SetShaderParameter("captain", club != null && id % 11 == 9);
+                    m.SetShaderParameter("captain", club != null && self % 20 == 10);
                     m.SetShaderParameter("seed", id * .37f);
                     return m;
                 }
@@ -193,15 +220,15 @@ internal sealed partial class Athlete
                 case "Eye":
                 {
                     var m = Shaders.Material("eye");
-                    m.SetShaderParameter("colour", EyeColors[look.Eyes[team]]);
-                    m.SetShaderParameter("seed", id * 1.7f);
+                    m.SetShaderParameter("colour", EyeColors[look.Eyes[tone % 2]]);
+                    m.SetShaderParameter("seed", self * 1.7f);
                     return m;
                 }
                 case "Boots":
                 {
                     var m = Shaders.Material("boots");
                     Color[] uppers = [new("16181d"), new("f2f2ee"), new("ff5a1f"), new("d7f23a"), new("1fb7e8"), new("e8296b")];
-                    int style = suit != null ? 0 : (id * 5 + 2) % uppers.Length;
+                    int style = suit != null ? 0 : (self * 5 + 2) % uppers.Length;
                     m.SetShaderParameter("marks", Shaders.Picture("boots.png"));
                     m.SetShaderParameter("upper", uppers[style]);
                     m.SetShaderParameter("accent", style is 0 or 5 ? new Color("f2f2ee") : new Color("16181d"));
@@ -221,11 +248,11 @@ internal sealed partial class Athlete
                     m.SetShaderParameter("masks", Shaders.Picture("head_masks.png"));
                     m.SetShaderParameter("relief", Shaders.Picture("head_relief.png"));
                     m.SetShaderParameter("detail", Shaders.Picture("hairs.png"));
-                    m.SetShaderParameter("melanin", look.Melanin[team]);
+                    m.SetShaderParameter("melanin", Skin(look, tone));
                     m.SetShaderParameter("blood", Blood);
                     m.SetShaderParameter("hair", hair);
                     m.SetShaderParameter("crop", look.Curl < 0 ? .45f : 1);
-                    m.SetShaderParameter("beard", look.Beard);
+                    m.SetShaderParameter("beard", Bearded(look));
                     m.SetShaderParameter("goatee", look.Goatee);
                     m.SetShaderParameter("freckles", look.Freckles);
                     m.SetShaderParameter("moles", look.Moles);
@@ -235,7 +262,7 @@ internal sealed partial class Athlete
                 {
                     var m = Shaders.Material("skin");
                     m.SetShaderParameter("limbs", Shaders.Picture("limbs.jpg"));
-                    m.SetShaderParameter("melanin", look.Melanin[team]);
+                    m.SetShaderParameter("melanin", Skin(look, tone));
                     m.SetShaderParameter("blood", Blood);
                     m.SetShaderParameter("suited", suit != null);
                     m.SetShaderParameter("suit", shorts);

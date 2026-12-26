@@ -42,7 +42,20 @@ internal sealed class Cast
     public void Dress(Fixture fixture)
     {
         shirts.Print(fixture);
-        for (int i = 0; i < People.Length; i++) People[i].Kit(i < 22 ? fixture.Club(i / 11) : null, i < 22 && i % 11 == 0 ? fixture.Keeper(i / 11) : null, shirts.Texture);
+        for (int i = 0; i < People.Length; i++) Dress(fixture, i);
+    }
+
+    private void Dress(Fixture fixture, int i)
+    {
+        if (i < 22) People[i].Become(fixture.Teams[i / 11].Club, fixture.Number(i));
+        People[i].Kit(i < 22 ? fixture.Club(i / 11) : null, i < 22 && i % 11 == 0 ? fixture.Keeper(i / 11) : null, shirts.Texture);
+    }
+
+    // Somebody has come on for another one.
+    public void Change(Fixture fixture, int player)
+    {
+        shirts.Print(fixture);
+        Dress(fixture, player);
     }
 
     // The recorded match between two pictures. marks: the marker under each player, see Athlete.Render. slips: how far each is shown from his

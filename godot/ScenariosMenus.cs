@@ -41,10 +41,10 @@ internal sealed partial class Scenarios
         // The menu and the scenes before a match are drawn, with people in them who have not been seen before.
         Game.Enter(Game.Stage.Menu);
         Game.Picture(0, 0);
-        Check(Game.GetViewport().Disable3D, "nothing but the menu is drawn on the first page");
+        Check(Game.cast.People[9].Shown && !Game.cast.People[20].Shown && !Game.cast.People[1].Shown, "the captain of the player's club has the first page to himself");
         Game.menu.Enter(Menu.Page.Setup);
         Game.Picture(0, 0);
-        bool stands = !Game.GetViewport().Disable3D && Game.camera.Position.Y > 1 && Game.cast.People[9].Shown && !Game.cast.People[1].Shown;
+        bool stands = Game.camera.Position.Y > 1 && Game.cast.People[9].Shown && !Game.cast.People[1].Shown;
         Game.Enter(Game.Stage.Intro);
         for (Game.StageTime = 0; Game.StageTime < Parade.Length - .1; Game.StageTime += .5)
         {
@@ -146,9 +146,10 @@ internal sealed partial class Scenarios
             var plan = chosen.Teams[side].Plan;
             if (pad) Pad(JoyButton.DpadRight); else Press(Key.Right);
             Check(chosen.Teams[side].Plan != plan, $"another plan with {by}");
+            int rating = chosen.Teams[side].Rating;
             Point("Best eleven");
             Choose();
-            Check(chosen.Teams[side].Rating >= before.Rating, "the best eleven is at least as good as the usual one");
+            Check(chosen.Teams[side].Rating >= rating && chosen.Teams[side].Official, "the best eleven is at least as good as any other");
             Point("Usual line-up");
             Choose();
             Check(chosen.Teams[side].Equals(Lineup.Of(chosen.Teams[side].Club)), "and the usual one comes back");
@@ -169,6 +170,53 @@ internal sealed partial class Scenarios
         Check(menu.Now == Menu.Page.Pause && !resumed, "B goes back one page");
         Pad(JoyButton.B);
         Check(resumed && !Saved(), "B resumes from pause, and looking around saves nothing");
+    }
+
+    // During a match the page for the team gives orders, which the match obeys once it goes on, and shows at once what they will come to.
+    private void Orders()
+    {
+        GD.Print("Orders");
+        foreach (bool pad in new[] { true, false })
+        {
+            Game.fixture.Send(0, Lineup.Of(0));
+            Game.Prepare(4);
+            Game.Enter(Game.Stage.Live);
+            var m = Game.match;
+            var menu = Game.menu;
+            void Go(string row) { for (int i = 0; i == 0 || menu.RowName != row; i++) menu.Hover(i); }
+            void Choose(string row) { Go(row); if (pad) menu.Input(Key.None, JoyButton.A); else menu.Input(Key.Enter, JoyButton.Invalid); }
+            void Right(string row) { Go(row); if (pad) menu.Input(Key.None, JoyButton.DpadRight); else menu.Input(Key.Right, JoyButton.Invalid); }
+            while (m.State != Phase.Play || m.Tick < 700) Game.Step(new Command(), null);
+            Game.Enter(Game.Stage.Paused);
+            Choose("Team and tactics");
+            Check(menu.Now == Menu.Page.Squad, "the team is one step away from the pause page");
+            var (shape, bold) = (m.Formation(0), m.Mentality(0));
+            Right("Formation");
+            Right("Mentality");
+            Right("Plan");
+            var plan = m.Strategy(0);
+            Choose("Place 10");
+            Choose("Place 9");
+            Choose("Place 8");
+            Choose("Bench 4");
+            int comes = m.Lineup(0).Bench[3].Number;
+            Check(m.Formation(0) == shape && menu.Notice.Contains("comes on"), $"nothing changes while the match stands still: {menu.Notice}");
+            menu.GoBack();
+            menu.GoBack();
+            Check(Game.stage == Game.Stage.Live, "and two steps lead back to it");
+            for (int i = 0; i < 12; i++) Game.Step(new Command(), null);
+            Check(m.Formation(0) != shape && m.Mentality(0) == bold + 1 && m.Strategy(0) != plan && m.Waiting(0).Length == 1, $"then the side plays {m.Formation(0)}, bolder and by another plan, and one waits to come on");
+            for (int i = 0; i < 120 * 400 && m.ChangesMade(0) == 0; i++)
+            {
+                Game.Step(new Command(), null);
+                if (i % 60 == 0) Game.Picture(1 / 60f, 0);
+            }
+            Game.Picture(1 / 60f, 0);
+            int man = Array.FindIndex(m.Players, 0, 11, p => p.Who.Number == comes);
+            Check(m.ChangesMade(0) == 1 && man >= 0 && Game.playing.Number(man) == comes, "he comes on when the ball is out of play, with his own number and name");
+        }
+        Game.fixture.Send(0, Lineup.Of(0));
+        Game.Enter(Game.Stage.Menu);
     }
 
     private void ChangeSettings()

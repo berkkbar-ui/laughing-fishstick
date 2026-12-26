@@ -144,6 +144,7 @@ public partial class Game : Node3D
         audio.Rumble.Load(match, fixture.TwoPlayers ? [home, away] : [home]);
         cast.Line.Load(known, fixture, cast.Letters);
         known.Happened += Gasp;
+        known.Happened += e => { if (e.Kind == Moment.Change) cast.Change(playing, e.Player); };
         (shown, chance) = ((-1, -1), (0, -1000));
     }
 

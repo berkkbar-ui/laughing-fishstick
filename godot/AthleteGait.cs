@@ -76,7 +76,7 @@ internal sealed partial class Athlete
             into.Blend(other, w);
         }
         // His own way of walking and running, which shows in how he carries his trunk and his arms.
-        float own = (.35f + .13f * (id * 7 % 6)) * Ease(1.8f, 3, speed) * (1 - .6f * Ease(5, 7.5f, speed)), easy = id % 3 == 0 ? .8f * (1 - Ease(1.4f, 2.4f, speed)) : 0;
+        float own = (.35f + .13f * (self * 7 % 6)) * Ease(1.8f, 3, speed) * (1 - .6f * Ease(5, 7.5f, speed)), easy = self % 3 == 0 ? .8f * (1 - Ease(1.4f, 2.4f, speed)) : 0;
         if (easy > 0)
         {
             Stroll.Sample(phase, other);
@@ -86,7 +86,7 @@ internal sealed partial class Athlete
         }
         if (own > 0)
         {
-            ((id * 5 % 11 % 4) switch { 0 => Upright, 1 => Driving, 2 => Easy, _ => Loose }).Sample(phase, other);
+            ((self * 5 % 11 % 4) switch { 0 => Upright, 1 => Driving, 2 => Easy, _ => Loose }).Sample(phase, other);
             var held = into.Weight;
             into.Blend(other, own * .45f);
             into.Weight = held;

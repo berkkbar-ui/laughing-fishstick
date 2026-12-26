@@ -40,6 +40,8 @@ internal sealed class Touchline
         for (int i = 0; i < people.Length; i++)
         {
             var (shirt, night) = (fixture.Club(Side(i)).Shirt, new Color("14171d"));
+            // Those who can come on, but the goalkeeper stays inside.
+            if (i >= 2) people[i].Become(fixture.Teams[Side(i)].Club, fixture.Teams[Side(i)].Bench[1 + (i - 2) % Seated].Number);
             people[i].Kit(null, null, letters, i < 2 ? new(night, shirt.Lerp(night, .35f), i, true) : new(shirt.Lerp(night, .45f), night, Side(i), false));
             (place[i], pace[i], heading[i]) = (Seat(i), 0, Mathf.Pi);
         }
