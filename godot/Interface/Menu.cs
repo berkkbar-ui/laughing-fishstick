@@ -283,12 +283,7 @@ internal sealed class Menu
             GoBack();
             return;
         }
-        if (pressed && Now == Page.Home)
-        {
-            int tab = Array.FindIndex(Heads(), h => h.HasPoint(mouse.Position));
-            if (tab >= 0) { Slide(Tabs[tab].Page); return; }
-        }
-        else if (pressed && Beside && mouse.Position.Y is > TabY and < TabY + TabH)
+        if (pressed && !Screen.Whole && Beside && mouse.Position.Y is > TabY and < TabY + TabH)
         {
             float from = 64;
             for (int i = 0; i < Tabs.Length; from += tabs[i++])
@@ -356,22 +351,6 @@ internal sealed class Menu
             x += Painter.Width(Name(way[i]), 23) + 34;
             if (i < steps - 1) Paint.Arrow(x - 18, TabY + TabH / 2, 1, 6, Palette.Quiet);
         }
-    }
-
-    // The same tabs as the first page has them: plain words, the open one with a bar under it.
-    private static readonly string[] words = [.. Tabs.Select(t => t.Name[..1] + t.Name[1..].ToLowerInvariant())];
-    private static readonly Rect2[] heads = [.. words.Select((w, i) => new Rect2(64 + words[..i].Sum(b => Painter.Width(b, 25, Painter.Name) + 38), 40, Painter.Width(w, 25, Painter.Name), 48))];
-    private static Rect2[] Heads() => heads;
-    public void Words()
-    {
-        for (int i = 0; i < words.Length; i++)
-        {
-            bool open = Tabs[i].Page == Now;
-            Paint.Text(words[i], heads[i].Position.X, 72, 25, open ? Palette.Chalk : Palette.Ash, 0, Painter.Name);
-            if (open) Paint.Box(heads[i].Position.X, 84, heads[i].Size.X, 4, Palette.Ember, 2);
-        }
-        float x = heads[^1].End.X + 34;
-        foreach (string part in Prompts.Pad ? (ReadOnlySpan<string>)["LB", "RB"] : ["Tab"]) x += Paint.Key(part, x, 64) + 8;
     }
 
     private static string Name(Page page) => page switch

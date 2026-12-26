@@ -16,7 +16,7 @@ using System.Collections.Generic;
 //   goal, card, corner, freekick, half:  the first such incident of the match, plus TICK ticks
 //   wall, cross, spot, shootout:         a staged free kick at goal, wide free kick, penalty or shootout, plus TICK ticks
 //   body, face, back, side, keeper:      close to the player on the ball, or to the home keeper
-//   tile:                                what the pictures on the first page are cut from, TICK is 0 to 3
+//   posture:                             six men at every pace, from the side (0) or from in front (1)
 //   someone:                             close to somebody by chance a while later in the same match, or 60 ticks later from TICK 100 on
 internal sealed class Stills : Checks
 {
@@ -134,7 +134,7 @@ internal sealed class Stills : Checks
 
     private void Arrange(string view, int tick)
     {
-        if (view is "model" or "head" or "front" or "profile" or "joy" or "eyes" or "rear" or "legs" or "hands" or "signs" or "party" or "tile")
+        if (view is "model" or "head" or "front" or "profile" or "joy" or "eyes" or "rear" or "legs" or "hands" or "signs" or "party" or "posture")
         {
             // tick is the number of the person here: 0 to 10 at home, 11 to 21 away, then the officials.
             Game.Enter(Game.Stage.Live);
@@ -222,42 +222,27 @@ internal sealed class Stills : Checks
         Game.camera.Fov = 32;
     }
 
-    // What the pictures of the tiles on the first page are cut from (tools/tiles.py): 0 an attack, 1 two rivals, 2 a team, 3 the ball before the start.
-    private void Tile(int number)
+    // How they hold themselves, seen from the side (0) or from in front (1): at ease, ready to tackle, walking, jogging, running and sprinting.
+    private void Posture(int side)
     {
         Game.hud.Shown = false;
-        var ball = number switch { 0 => new Vector3(.55f, .11f, 1.15f), 3 => new(0, .11f, 0), _ => new(0, 0, 200) };
-        for (float t = 0; t <= 1.52f; t += 1 / 60f) Game.cast.Stage(i => Man(i, t), ball, t);
-        (Vector3 from, Vector3 to, float fov) = number switch
-        {
-            0 => (new Vector3(-.5f, .34f, 4.4f), new Vector3(-.85f, .92f, 0), 33f),
-            1 => (new(0, 1.50f, 3.1f), new(0, 1.56f, 0), 24),
-            2 => (new(.25f, .85f, 5.2f), new(0, 1.22f, 0), 30),
-            _ => (new(-.10f, .15f, 1.25f), new(-.02f, .16f, 0), 27)
-        };
-        Game.camera.Position = from;
-        Game.camera.LookAt(to);
-        Game.camera.Fov = fov;
-        // As through a long lens wide open: nothing behind them is sharp.
-        Game.director.SetFocus(from.DistanceTo(to) * .72f);
-        ((CameraAttributesPractical)Game.camera.Attributes).DofBlurAmount = .22f;
+        for (float t = 0; t <= 1.52f; t += 1 / 60f) Game.cast.Stage(i => Man(i, t), new(0, 0, 200), t);
+        Game.camera.Position = new(0, 1.05f, 11.2f);
+        Game.camera.LookAt(new Vector3(0, .95f, 0));
+        Game.camera.Fov = 13;
+        Game.director.SetFocus(0);
         Game.stadium.Near(Game.director.Subject);
 
-        BodyFrame Man(int i, float t) => (number, i) switch
+        BodyFrame Man(int i, float t)
         {
-            (0, 9) => Run(new(.1f, 0, .1f), -.12f, 6.4f, t),
-            (0, 14) => Run(new(-1.75f, 0, -2.2f), .1f, 6.6f, t + .21f),
-            (0, 17) => Run(new(2.5f, 0, -4.6f), -.3f, 5.5f, t + .4f),
-            (1, 9) => Still(new(-.33f, 0, 0), Mathf.Pi / 2),
-            (1, 20) => Still(new(.33f, 0, 0), -Mathf.Pi / 2),
-            (2, 9) => Still(new(0, 0, .3f), 0) with { Gesture = Gesture.Fold },
-            (2, 6 or 10) => Still(new(i == 6 ? -.82f : .82f, 0, -.25f), i == 6 ? .2f : -.2f) with { Gesture = i == 6 ? Gesture.Akimbo : Gesture.Fold },
-            (2, 3 or 7) => Still(new(i == 3 ? -1.62f : 1.62f, 0, -.8f), i == 3 ? .34f : -.34f) with { Gesture = i == 3 ? Gesture.Fold : Gesture.Akimbo },
-            _ => BodyFrame.Standing(new(0, 0, 300), 0) with { Hidden = true }
-        };
-        // turn: away from the camera to his left.
-        static BodyFrame Still(Vector3 at, float turn) => BodyFrame.Standing(at, Mathf.Pi + turn);
-        static BodyFrame Run(Vector3 at, float turn, float speed, float t) => Still(at, turn) with { Course = Mathf.Pi + turn, Speed = speed, Soon = speed, Stride = t * 9.2f % Mathf.Tau, Carry = false, Alert = true };
+            if (i is < 1 or > 6) return BodyFrame.Standing(new(0, 0, 300), 0) with { Hidden = true };
+            float speed = i switch { 1 or 2 => 0, 3 => 1.4f, 4 => 3, 5 => 5.5f, _ => 8 }, face = side == 0 ? Mathf.Pi / 2 : Mathf.Pi;
+            // Steps a second grow with the speed.
+            float beat = Mathf.Tau * (.75f + .11f * speed);
+            // They arrive at their places, as feet only find their steps under a body that moves.
+            var way = new Vector3(-Mathf.Sin(face), 0, -Mathf.Cos(face)) * speed * (t - 1.5f);
+            return BodyFrame.Standing(new Vector3((i - 3.5f) * .74f, 0, 0) + way, face) with { Course = face, Speed = speed, Soon = speed, Stride = speed > 0 ? (t * beat + i) % Mathf.Tau : 0, Carry = false, Alert = i == 2 };
+        }
     }
 
     private void Show(string view, int tick)
@@ -291,9 +276,9 @@ internal sealed class Stills : Checks
             Game.camera.Fov = 29;
             return;
         }
-        if (view == "tile")
+        if (view == "posture")
         {
-            Tile(tick);
+            Posture(tick);
             return;
         }
         if (view is "signs" or "party")

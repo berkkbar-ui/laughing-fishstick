@@ -188,6 +188,29 @@ def add(clip, bones, pitch, start=None):
     return clip
 
 
+def carried(clip, ref, pelvis, trunk, neck, taller=0.):
+    """The same gait with the trunk carried as footballers carry it. The recorded men stoop, and their heads hang forward and are thrown back again.
+    pelvis, trunk and neck are how far each leans forward on average, in degrees; the head stays level. The swing around that average stays as it was
+    recorded, and the ankles stay where they were. taller: how much higher the hips are, in metres, which straightens the knees."""
+    g, ankles = clip.rotation, clip.joints(ref)
+    lean = lambda b: np.degrees(np.arctan2(*(g[:, INDEX[b]] @ (0, 0, 1.)).mean(0)[1:]))
+    wanted = dict(Hips=pelvis, Spine=pelvis + (trunk - pelvis) / 3, Ribs=pelvis + (trunk - pelvis) * 2 / 3, Chest=trunk, Neck=neck, Head=0)
+    by = {b: euler(lean(b) - v) for b, v in wanted.items()}
+    for b in MBONES:
+        if not b.startswith(("Thigh", "Leg", "Foot", "Toe")):
+            g[:, INDEX[b]] = by.get(b, by["Chest"]) @ g[:, INDEX[b]]
+    clip.hips = clip.hips + (0, 0, taller)
+    now, o = clip.joints(ref), ref["offset"]
+    for j in "01":
+        upper, lower, foot = (INDEX[b + j] for b in ("Thigh", "Leg", "Foot"))
+        for f in range(len(clip)):
+            root, was = now[f, upper], ankles[f]
+            knee, ankle = limb_ik(root, was[foot], np.linalg.norm(o[lower]), np.linalg.norm(o[foot]), was[lower] - (was[upper] + was[foot]) / 2)
+            g[f, upper] = rig.swing(was[lower] - was[upper], knee - root) @ g[f, upper]
+            g[f, lower] = rig.swing(was[foot] - was[lower], ankle - knee) @ g[f, lower]
+    return clip
+
+
 def envelope(clip, *keys):
     t = clip.info["start"] + np.arange(len(clip)) / clip.rate
     return pchip([k[0] for k in keys], np.array([[k[1]] for k in keys], float), t)[:, 0]
@@ -198,6 +221,9 @@ UP = dict(hand0=(-.10, .10, .50), hand1=(.10, .10, .50), elbow0=(-1, .2, 0), elb
 CROUCH = dict(hips=(0, -.08, .84), body=(14, 0, 0), bend=(16, 0, 0), head=(-22, 0, 0), foot0=(-.24, .02, .092), foot1=(.24, .02, .092),
               toe0=(0, 14), toe1=(0, -14), knee0=(-.25, 1, 0), knee1=(.25, 1, 0),
               hand0=(-.24, .30, -.26), hand1=(.24, .30, -.26), elbow0=(-1, -.5, -.3), elbow1=(1, -.5, -.3), wrist0=(25, 0, 0), wrist1=(25, 0, 0))
+# On his toes and ready to go either way, without squatting.
+READY = {**CROUCH, **dict(hips=(0, -.05, .900), body=(9, 0, 0), bend=(9, 0, 0), head=(-13, 0, 0), foot0=(-.20, .02, .092), foot1=(.20, .02, .092),
+                          hand0=(-.19, .24, -.34), hand1=(.19, .24, -.34))}
 LYING = dict(flat0=(0,), flat1=(0,), toe0=(25, 0), toe1=(25, 0))
 RUN = dict(hips=(0, 0, .93), body=(8, 0, 0), bend=(8, 0, 0), head=(-10, 0, 0), foot0=(-.10, .30, .14), foot1=(.10, -.42, .30), toe1=(45, 0),
            hand0=(-.10, -.18, -.38), hand1=(.06, .34, -.18), elbow0=(-.4, -1, .1), elbow1=(.5, -1, -.4))
@@ -361,18 +387,20 @@ def library(ref):
     # Gaits. Sample 0 is the landing of the left foot.
     walk, jog = cycle(recording("82_12", ref), ref), cycle(recording("02_03", ref), ref)
     easy, fast = cycle(recording("104_37", ref), ref), cycle(recording("78_12", ref), ref)
-    put("Walk", walk), put("Jog", jog), put("Run", easy), put("Fast", fast)
-    put("Sprint", sprint(easy, fast))
+    put("WalkBack", carried(backwards(walk, ""), ref, 2, 2, 7, .012)), put("JogBack", carried(backwards(jog, ""), ref, 4, 5, 9, .012))
+    put("Sprint", carried(sprint(easy, fast), ref, 9, 11, 14))
+    put("Walk", carried(walk, ref, 2, 2, 7, .012)), put("Jog", carried(jog, ref, 4, 7, 11, .014))
+    put("Run", carried(easy, ref, 6, 9, 13, .008)), put("Fast", carried(fast, ref, 8, 11, 14, .006))
     # Four other runners: one upright with his arms close, one low and driving, one who throws his arms and shoulders about and one who takes it easy.
     # Every footballer runs a little like one of them. And a walk of somebody who has all the time in the world.
-    put("Upright", cycle(recording("35_22", ref), ref)), put("Driving", cycle(recording("127_07", ref), ref))
-    put("Loose", cycle(recording("104_48", ref), ref)), put("Easy", cycle(recording("09_01", ref), ref)), put("Stroll", cycle(recording("35_01", ref), ref))
-    put("WalkBack", backwards(walk, "")), put("JogBack", backwards(jog, ""))
+    put("Upright", carried(cycle(recording("35_22", ref), ref), ref, 4, 5, 9, .008)), put("Driving", carried(cycle(recording("127_07", ref), ref), ref, 12, 17, 18, .02))
+    put("Loose", carried(cycle(recording("104_48", ref), ref), ref, 6, 11, 14, .010)), put("Easy", carried(cycle(recording("09_01", ref), ref), ref, 4, 7, 11, .008))
+    put("Stroll", carried(cycle(recording("35_01", ref), ref), ref, 1, 1, 6, .014))
     # Sideways steps to the right.
     c = recording("141_33", ref)
-    put("StepRight", closed(facing(c, range(57, 95)), 57, 94, "", 1.35))
+    put("StepRight", carried(closed(facing(c, range(57, 95)), 57, 94, "", 1.35), ref, 5, 6, 10))
     c = recording("78_29", ref)
-    put("Shuffle", closed(facing(c, range(19, 34)), 19, 34, "", 3.0))
+    put("Shuffle", carried(closed(facing(c, range(19, 34)), 19, 34, "", 3.0), ref, 12, 22, 20, .05))
     # Changes of pace. The time of a start is the stride phase: the right foot lands at .5 and the left one at 1. The time of a stop is what is
     # left of the way to a standstill, when the studs brake at 9 m/s2: the recorded speed at t is -9 t.
     put("Start", timed(recording("127_17", ref, 2), [(0, 138), (.5, 161), (1, 185), (1.125, 190)], SAMPLES))
@@ -383,10 +411,10 @@ def library(ref):
     c = c.sample(pchip([0, .5, 1], np.array([[20.], [41.], [58.]]), np.arange(SAMPLES + 1) / SAMPLES)[:, 0])
     bend = closed(c, 0, SAMPLES, "", 3.4)
     bend.rotation, bend.hips = np.roll(bend.rotation, SAMPLES // 2, 0), np.roll(bend.hips, SAMPLES // 2, 0)
-    put("Bend", rounded(bend))
+    put("Bend", carried(rounded(bend), ref, 9, 13, 15, .02))
     # Standing.
-    put("Stand", keyed("", ref, [(0, {}), (1.0, dict(hips=(.012, 0, .964), bend=(3, 0, 1), hand0=(-.13, .10, -.465))), (2.1, dict(hips=(-.014, .004, .961), body=(0, -.6, 0), bend=(5, .5, -1))), (3.2, {**STAND})]), loop=True)
-    put("Ready", keyed("", ref, [(0, CROUCH), (.55, dict(hips=(.02, -.075, .85), hand0=(-.24, .31, -.25))), (1.1, dict(hips=(-.02, -.08, .838), hand1=(.24, .31, -.25))), (1.6, CROUCH)], start={**STAND, **CROUCH}), loop=True)
+    put("Stand", keyed("", ref, [(0, {}), (1.0, dict(hips=(.012, 0, .984), bend=(1, 0, 1), hand0=(-.13, .10, -.465))), (2.1, dict(hips=(-.014, .004, .981), body=(0, -.6, 0), bend=(3, .5, -1))), (3.2, {**STAND})]), loop=True)
+    put("Ready", keyed("", ref, [(0, READY), (.55, dict(hips=(.02, -.045, .910), hand0=(-.19, .25, -.33))), (1.1, dict(hips=(-.02, -.05, .898), hand1=(.19, .25, -.33))), (1.6, READY)], start={**STAND, **READY}), loop=True)
 
     # Kicks with the right foot, time 0 at contact.
     put("Shot", kick("", "11_01", ref, .45, .60)), put("Shot2", kick("", "10_01", ref, .45, .60)), put("Shot3", kick("", "10_05", ref, .45, .55))

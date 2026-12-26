@@ -9,7 +9,7 @@ internal sealed partial class Painter
     // Title: names and headings. Figures: scores and clocks, whose digits are all equally wide. Semi and Plain: everything that is read.
     public static readonly Font Title = GD.Load<Font>("res://fonts/Title.ttf"), Figures = GD.Load<Font>("res://fonts/Figures.ttf"),
         // The first page: names on tiles, and what is read beside them.
-        Name = GD.Load<Font>("res://fonts/Name.ttf"), Body = GD.Load<Font>("res://fonts/Body.ttf"),
+        Name = GD.Load<Font>("res://fonts/Name.ttf"), Body = Wider("Body"),
         Semi = GD.Load<Font>("res://fonts/Semi.ttf"), Plain = GD.Load<Font>("res://fonts/Text.ttf"), Signs = GD.Load<Font>("res://fonts/Icons.ttf");
     private static readonly Texture2D stadium = GD.Load<Texture2D>("res://textures/backdrop.webp");
     private static readonly string[] Numbers = [.. Enumerable.Range(0, 200).Select(i => i.ToString())];
@@ -17,6 +17,14 @@ internal sealed partial class Painter
     private readonly Dictionary<(Color, float), StyleBoxFlat> boxes = [];
     private readonly Vector2[] corners = new Vector2[4], triangle = new Vector2[3], bevelled = new Vector2[5], star = new Vector2[10];
     public readonly Control Board = new() { Size = new(1600, 900), MouseFilter = Control.MouseFilterEnum.Ignore };
+
+    // Small text with two pixels more between its words, which the font sets too close to be read at a glance.
+    private static FontVariation Wider(string name)
+    {
+        var font = new FontVariation { BaseFont = GD.Load<Font>($"res://fonts/{name}.ttf") };
+        font.SetSpacing(TextServer.SpacingType.Space, 2);
+        return font;
+    }
 
     public Painter(Node layer, Action draw)
     {
@@ -84,40 +92,16 @@ internal sealed partial class Painter
         Text(text, x + 16, y + h / 2 + 8.5f, 25, Palette.Paper, 0, Title);
     }
 
-    // A picture that fills a card with round corners, whatever the shape of either, light from its upper edge to its lower one as two colours say.
-    private readonly Vector2[] card = new Vector2[4 * (Steps + 1)], places = new Vector2[4 * (Steps + 1)];
-    private readonly Color[] shades = new Color[4 * (Steps + 1)];
-    private const int Steps = 6;
-    public void Card(Texture2D? picture, Rect2 to, float radius, Color above, Color below)
+    // A smooth surface with round corners, a soft shadow under it and, if it has a width, a line around it.
+    private readonly StyleBoxFlat surface = new() { AntiAliasing = true, AntiAliasingSize = 1.2f, CornerDetail = 16, ShadowOffset = new(0, 6) };
+    public void Surface(Rect2 area, int radius, Color fill, float shadow = 0, Color line = default, int width = 0)
     {
-        Round(to, radius);
-        var size = picture?.GetSize() ?? Vector2.One;
-        var part = to.Size / Mathf.Max(to.Size.X / size.X, to.Size.Y / size.Y);
-        for (int i = 0; i < card.Length; i++)
-        {
-            var share = (card[i] - to.Position) / to.Size;
-            places[i] = ((size - part) / 2 + part * share) / size;
-            shades[i] = above.Lerp(below, share.Y);
-        }
-        Board.DrawPolygon(card, shades, picture == null ? null : places, picture);
-    }
-
-    // A line around such a card.
-    public void Ring(Rect2 to, float radius, Color color, float width)
-    {
-        Round(to, radius);
-        for (int i = 0; i < card.Length; i++) Board.DrawLine(card[i], card[(i + 1) % card.Length], color, width, true);
-    }
-
-    private void Round(Rect2 to, float radius)
-    {
-        for (int i = 0; i < card.Length; i++)
-        {
-            int corner = i / (Steps + 1);
-            float angle = Mathf.Pi + (corner + i % (Steps + 1) / (float)Steps) * Mathf.Pi / 2;
-            var middle = new Vector2(corner is 1 or 2 ? to.End.X - radius : to.Position.X + radius, corner >= 2 ? to.End.Y - radius : to.Position.Y + radius);
-            card[i] = middle + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
-        }
+        surface.BgColor = fill;
+        surface.SetCornerRadiusAll(radius);
+        surface.SetBorderWidthAll(width);
+        surface.BorderColor = line;
+        (surface.ShadowSize, surface.ShadowColor) = ((int)(24 * shadow), new(0, 0, 0, .45f * shadow));
+        Board.DrawStyleBox(surface, area);
     }
 
     // From one colour on the left to another on the right.
@@ -246,7 +230,7 @@ internal sealed partial class Painter
     public float Key(string part, float x, float y)
     {
         float w = Math.Max(28, Width(part, 16, Name) + 18);
-        Ring(new(x, y - 14, w, 28), part.Length == 1 && Prompts.Round(part) ? 14 : 7, Palette.Ash, 1.5f);
+        Surface(new(x, y - 14, w, 28), 7, default, 0, Palette.Ash, 2);
         Text(part, x, y + 6, 16, Palette.Chalk, w, Name);
         return w;
     }

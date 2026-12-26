@@ -17,8 +17,8 @@ internal sealed class Studio
     public Studio(Node3D parent)
     {
         parent.AddChild(root);
-        Lamp(new(-2.6f, 3.3f, 4.4f), new(0, 1, 0), "ffe9d6", 7);
-        Lamp(new(3.2f, 2.2f, 4.2f), new(0, 1.1f, 0), "dfe9ff", 2.6f);
+        Lamp(new(-2.6f, 3.3f, 4.4f), new(0, 1, 0), "ffe9d6", 11);
+        Lamp(new(3.2f, 2.2f, 4.2f), new(0, 1.1f, 0), "dfe9ff", 5);
         // Each from behind his own man and past the other one, whose nose and lips would catch a white spark of it.
         for (int side = 0; side < 2; side++)
         {

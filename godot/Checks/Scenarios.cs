@@ -19,7 +19,7 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
     public override void Frame()
     {
         Game.audio.Stop();
-        Action[] all = [Levels, Menus, Orders, Colours, Buttons, Runs, Everyone, Arms, Strikes, Skills, DeadBalls, Markers, Tackles, Header, Saves, Voices, Sounds, Cameras, Fouled, Replays, Highlights, Networked, Restarts];
+        Action[] all = [Levels, Menus, Orders, Colours, Buttons, Runs, Posture, Everyone, Arms, Strikes, Skills, DeadBalls, Markers, Tackles, Header, Saves, Voices, Sounds, Cameras, Fouled, Replays, Highlights, Networked, Restarts];
         var asked = Game.Option("--scenarios")!.Split(',', StringSplitOptions.RemoveEmptyEntries);
         foreach (string name in asked.Except(all.Select(s => s.Method.Name))) Check(false, $"there is no scenario {name}");
         foreach (var scenario in all.Where(s => asked.Length == 0 || asked.Contains(s.Method.Name)))
@@ -57,6 +57,41 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
         int?[] After(int level) => [.. new[] { -3, -1, 1, 2 }.Select(margin => new Fixture { Level = level }.Fitting(margin))];
         Check(After(0).SequenceEqual([null, null, null, 1]) && After(2).SequenceEqual([1, null, null, 3]) && After(3).SequenceEqual([2, null, null, null])
             && new Fixture { TwoPlayers = true }.Fitting(4) == null, "after a one-sided match the next level is suggested");
+    }
+
+    // How all 22 hold themselves, at ease and at every pace, over two strides. A knee bends by about 5 degrees in somebody who stands, straightens to less than
+    // 20 once in each step of a walk, and a runner's trunk leans forward by 5 to 10 degrees, 15 at the most: docs/realism.md.
+    private void Posture()
+    {
+        GD.Print("Posture");
+        Game.cast.Dress(Game.fixture);
+        foreach (float speed in new[] { 0, 1.4f, 3, 5.5f, 8 })
+        {
+            var (straight, trunk, neck) = (new float[22], new float[22], new float[22]);
+            const int frames = 240, skipped = 120;
+            for (int i = 0; i < 22; i++)
+            {
+                straight[i] = 180;
+                for (int f = 0; f < frames; f++)
+                {
+                    float t = f / 60f, stride = speed * t / StrideOf(speed);
+                    People[i].Render(BodyFrame.Standing(new(i * 3, 0, -speed * t), 0) with { Speed = speed, Soon = speed, Stride = stride * Mathf.Tau % Mathf.Tau }, t, 0, People);
+                    if (f < skipped) continue;
+                    for (int leg = 0; leg < 2; leg++)
+                    {
+                        Vector3 hip = People[i].Place(Bone.Thigh(leg)), knee = People[i].Place(Bone.Leg(leg)), ankle = People[i].Place(Bone.Foot(leg));
+                        straight[i] = Mathf.Min(straight[i], Mathf.RadToDeg((knee - hip).AngleTo(ankle - knee)));
+                    }
+                    trunk[i] += Ahead(Bone.Hips, Bone.Neck) / (frames - skipped);
+                    neck[i] += Ahead(Bone.Neck, Bone.Head) / (frames - skipped);
+                    float Ahead(int from, int to) => People[i].Place(to) - People[i].Place(from) is var d ? Mathf.RadToDeg(Mathf.Atan2(-d.Z, d.Y)) : 0;
+                }
+            }
+            GD.Print($"  {speed:F1} m/s: the straightest knee {straight.Min():F0} to {straight.Max():F0} degrees, the trunk {trunk.Min():F0} to {trunk.Max():F0} forward, the neck {neck.Min():F0} to {neck.Max():F0}");
+        }
+
+        // Metres of a whole stride, two steps.
+        static float StrideOf(float speed) => speed < .1f ? 1 : 1.0f + .43f * speed;
     }
 
     // Half a minute of a match between computers: whoever runs stands on his feet instead of sliding over the grass, and no
