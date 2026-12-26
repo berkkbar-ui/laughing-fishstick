@@ -89,6 +89,16 @@ def warp():
     return np.load(kept)
 
 
+@cache
+def covered():
+    """Where the sheet belongs to a polygon, without the outermost dots."""
+    kept = library.SOURCES / "covered.npy"
+    if not kept.exists():
+        corners = [[on_sheet(c) for c in f] for f in scan.polygons("skin")[1]]
+        np.save(kept, paint(corners, [np.zeros((len(c), 1)) for c in corners], (WIDE, HIGH))[1])
+    return cv2.erode(np.load(kept).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+
+
 def carried(sheet):
     """A picture of the library on the sheet of the game."""
     at = warp()
@@ -183,6 +193,32 @@ def scattered(him, chance, many, random):
     return tri[k[live]], share[live], np.einsum("ij,ijk->ik", share[live], him.v[at[k[live]]])
 
 
+def lashes(light, colour):
+    """A thin dark line where the lashes grow from each upper lid, too thick to tell apart. The scan has strips for its lashes: their roots show where."""
+    from scipy.spatial import cKDTree
+    m, first = scan.model(), scan.FACES["lashes"][0]
+    skin = cKDTree(m["mean"][:scan.FACE])
+    for eye in (first, first + 540):
+        rows = slice(eye, eye + 90)
+        corners, at = m["faces"][rows].ravel(), m["uv"][m["corners"][rows]].reshape(-1, 2)
+        root = np.unique(corners[at[:, 1] < at[:, 1].min() + .02 * np.ptp(at[:, 1])])
+        far, near = skin.query(m["mean"][root], k=4)
+        share = 1 / (far + 1e-5)
+        q = np.einsum("ij,ijk->ik", share / share.sum(1, keepdims=True), dots()[near])
+        q = q[np.argsort(np.abs(q[:, 0] - HIGH / 2))]
+        # Past the outer corner of the eye the strip turns down over the cheek.
+        q = q[:np.argmax(np.abs(q[:, 0] - HIGH / 2) > np.abs(q[:, 0] - HIGH / 2).max() - 9)]
+        q = np.stack([np.convolve(np.pad(q[:, k], 2, mode="edge"), np.ones(5) / 5, "valid") for k in (0, 1)], 1)
+        canvas = np.zeros((HIGH * BIG, WIDE * BIG), np.uint8)
+        for k in range(len(q) - 1):
+            a, b = (tuple(int(x) for x in np.round(p * BIG * 16)) for p in (q[k], q[k + 1]))
+            thick = 6.5 * np.interp(k / len(q), (0, .3, .85, 1), (.4, .85, 1.15, .7))
+            cv2.line(canvas, a, b, 255, max(1, round(BIG * thick)), cv2.LINE_AA, 4)
+        cover = soft(cv2.resize(canvas, (WIDE, HIGH), interpolation=cv2.INTER_AREA), 1.2)[..., None] / 255 * .95
+        light = light * (1 - cover) + colour * cover
+    return light
+
+
 def brows(light, mask, colour, full, random):
     """Makes the brows of the photograph fuller. Theirs are found first: how high the middle is above each column of dots, and how thick they are."""
     level = soft(light.mean(2), 2)
@@ -233,8 +269,10 @@ def sheets(him, look):
 
     # His own hair goes: it does not end where that of his new cut does, and over the top it is stretched.
     ear = spread(((turn > 83) & (turn < 114) & (high > -56) & (high < 14) & (np.arange(scan.SKIN) < scan.FACE)).astype(float))
-    hidden = np.maximum(ramp(-3, 3, scalped), ramp(-34, -22, scalped) * ramp(.84, .62, soft(light.mean(2), 5) / skin.mean()) * ramp(-150, -20, spread(high) - 0 * scalped))
-    hidden = np.clip(soft(hidden * (1 - soft(ear, 3)), 3), 0, 1)
+    # At the temples and before the ears its last hairs reach far into the face, so there the skin is made anew as far as they go, and it changes over slowly.
+    temple = spread(ramp(44, 58, turn) * ramp(-50, -30, high) * ramp(60, 40, high))
+    hidden = np.maximum.reduce((ramp(-6, 3, scalped), ramp(-24, -14, scalped) * ramp(.86, .66, soft(light.mean(2), 5) / skin.mean()), temple * ramp(-48, -26, scalped)))
+    hidden = np.clip(soft(hidden * (1 - soft(ear, 3)), 9), 0, 1)
     eyes = np.maximum(area([36, 37, 38, 39, 40, 41], 26, 6), area([42, 43, 44, 45, 46, 47], 26, 6))
     lips = area([48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59], 3, 3)
     rim = np.array([dots()[i] for i in (4618, 4613, 4609, 4782)])
@@ -246,8 +284,12 @@ def sheets(him, look):
         hairy = np.maximum(hairy, area([p - (0, 34) for p in line] + [p + (0, 30) for p in line[::-1]], 6, 5))
     trust = np.clip((1 - hidden) * (1 - np.maximum.reduce((eyes, lips, nose, hairy, np.clip(ear * 1.5, 0, 1)))), 0, 1)
     fill = around(light, trust, 60)
-    grain = np.clip(level[..., None] / np.maximum(soft(level, 5), .05)[..., None], .9, 1.1)
-    light = light * (1 - hidden[..., None]) + fill * hidden[..., None] * (1 + .05 * soft(random.standard_normal((HIGH, WIDE)).astype(np.float32), 1.5)[..., None] * 3)
+    # New skin has the pores of his cheek.
+    box = light[640:800, 330:530].mean(2)
+    fine = np.clip(box / soft(box, 7), .8, 1.2)
+    fine = np.block([[fine, fine[:, ::-1]], [fine[::-1], fine[::-1, ::-1]]])
+    fine = np.tile(fine, (HIGH // fine.shape[0] + 1, WIDE // fine.shape[1] + 1))[:HIGH, :WIDE, None]
+    light = light * (1 - hidden[..., None]) + fill * fine * hidden[..., None]
 
     # Shadows of the studio and blotches as wide as a finger go for the most part, above all under the jaw and round the eyes. Pores, freckles and creases stay.
     under = spread(ramp(-84, -104, high))[..., None]
@@ -257,13 +299,12 @@ def sheets(him, look):
     much = np.maximum.reduce((np.full_like(under, .42), .92 * under, .85 * socket)) * (1 - lips[..., None]) * (1 - .6 * ear[..., None])
     light = light * (np.maximum(broad, 1e-3) / np.maximum(even, 1e-3)) ** much
 
-    # Nostrils and the hollows of the ears are dark all the way in.
-    hollow = np.zeros((HIGH, WIDE), np.float32)
-    for spot in (nose, ear):
-        shut = cv2.morphologyEx(light.astype(np.float32), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (49, 49)))
-        deep = ramp(.34, .16, shut.mean(2) / skin.mean()) * np.clip(spot * 1.5, 0, 1)
-        light = light * (1 - deep[..., None]) + np.minimum(light, .012) * deep[..., None]
-        hollow = np.maximum(hollow, deep)
+    # Nostrils and the canals of the ears are dark brown all the way in, without a hard edge. The photographs show scraps of both there.
+    mean = scan.model()["mean"][:scan.SKIN]
+    canal = np.minimum(*(np.linalg.norm(mean - mean[7065] * (side, 1, 1), axis=1) for side in (1, -1))) * 1000
+    shut = cv2.morphologyEx(light.astype(np.float32), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (49, 49)))
+    hollow = np.maximum(ramp(.34, .16, shut.mean(2) / skin.mean()) * np.clip(nose * 1.5, 0, 1), soft(spread(ramp(9, 4, canal)), 5))[..., None]
+    light = light * (1 - hollow) + skin * (.16, .08, .06) * hollow
 
     # Blood shows where the skin is thin: cheeks, nose, ears and the chin a little. The sun tans the rest.
     place = (him.v[:scan.SKIN] - him.middle) * 1000
@@ -295,13 +336,14 @@ def sheets(him, look):
         x, y = np.clip(start.astype(int).T, 0, ((WIDE - 1,), (HIGH - 1,)))
         good = lips[y, x] < .15
         light, _ = strokes(light, mask, start[good], way[good], 1., random.uniform(.18, .55, good.sum()), colour * .8, .75, 4)
+    light = lashes(light, np.minimum(colour * .5, .012))
     light, mask = brows(light, mask, colour * .85, look.get("brows", 1.), random)
 
     # The scalp: darker where more hair covers it, and every hair on top of that.
     if "cut" in look:
         cut = hair.CUTS[look["cut"]]
         long = spread(scalp.length(scalp.v, cut))
-        dense = ramp(-3.5, 6, scalped + 1.6 * soft(random.standard_normal((HIGH, WIDE)).astype(np.float32), 5) * 9)
+        dense = ramp(-3.5, 5, scalped + 1.6 * soft(random.standard_normal((HIGH, WIDE)).astype(np.float32), 5) * 9)
         base = dense * np.interp(long, (0, .5, 1.5, 4, 9, 16), (0, .12, .30, .62, .88, .96)).astype(np.float32)
         light = light * (1 - base[..., None]) + colour * .58 * base[..., None]
         mask = np.maximum(mask, base)
@@ -311,8 +353,13 @@ def sheets(him, look):
         far = np.linalg.norm(way, axis=1)
         way = way * np.minimum(1, 45 / np.maximum(far, 1e-6))[:, None]
         show = np.interp(length, (0, .5, 1.5, 4, 10), (.10, .26, .42, .58, .66)) * random.uniform(.6, 1.1, len(q))
+        # The back of the head has half as many dots to a millimetre, so each hair is twice as wide there.
+        show = show * np.where(start[:, 0] > HIGH, .55, 1)
         light, mask = strokes(light, mask, start, way, 1., show, colour, .8)
 
+    # What lies between the pieces of the sheet looks like their edges, or it would shine through at the seams.
+    whole = filled(np.dstack((light, mask)), covered())
+    light, mask = whole[..., :3], whole[..., 3]
     # Plain skin is never quite even.
     uneven = sum(a * soft(random.standard_normal((PATCH, PATCH)).astype(np.float32), s) * 2 * s for a, s in ((.030, 1), (.035, 3), (.035, 8)))[..., None]
     light[-PATCH:, -PATCH:] = skin * (1 + uneven * (1, 1.25, 1.35))
@@ -332,9 +379,9 @@ def sheets(him, look):
     # Of the picture only what is finer than a finger, and by place the oil of the forehead, the nose, the cheekbones and the lower lip.
     oil = spread(np.clip(.9 * spot(0, 42, 30, 14) + 1.0 * spot(0, -28, 9, 26) + .55 * spot(46, -22, 13, 10) + .4 * spot(0, -98, 10, 8), 0, 1))
     plain = hidden + bare[..., 0] * (1 - hidden)
-    gloss = .42 + np.clip((gloss - soft(gloss, 30)) * .8, -.2, .2) * (1 - plain) + .36 * soft(oil, 10) + .30 * lips - .10 * under[..., 0]
-    relief = np.concatenate((up[..., :2] * .5 + .5, (np.clip(gloss, .15, 1) * (1 - hollow))[..., None]), 2)
-    relief[-PATCH:, -PATCH:] = (.5, .5, .42)
+    gloss = .35 + np.clip((gloss - soft(gloss, 30)) * .5, -.12, .12) * (1 - plain) + .22 * soft(oil, 10) + .25 * lips - .10 * under[..., 0]
+    relief = np.concatenate((up[..., :2] * .5 + .5, (np.clip(gloss, .15, 1) * (1 - hollow[..., 0]))[..., None]), 2)
+    relief[-PATCH:, -PATCH:] = (.5, .5, .35)
     half = relief.reshape(HIGH // 2, 2, WIDE // 2, 2, 3).mean((1, 3))
     Image.fromarray((np.clip(half, 0, 1) * 255 + .5).astype(np.uint8)).save(OUT / f"head{number}_relief.webp", lossless=True, method=2)
 

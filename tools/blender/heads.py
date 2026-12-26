@@ -4,7 +4,7 @@ grown on them (hair.py).
     python heads.py            all of them
     python heads.py -- 0 4     chosen ones
 
-Writes godot/models/HeadN.glb (skin, eyes with mouth, and strands: lashes and hair, on the bones Chest, Neck and Head), and to godot/textures headN.webp (colour, with
+Writes godot/models/HeadN.glb (skin, eyes with mouth, and strands of hair, on the bones Chest, Neck and Head), and to godot/textures headN.webp (colour, with
 the hair in the alpha) and headN_relief.webp (normals in red and green, gloss in blue). Any head fits any body: all stand on the neck of the first body of footballer.py.
 Run sources.py first.
 """
@@ -17,29 +17,27 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import footballer, hair, rig, scan, skins
-from mesh import Part, compact, cut, nearest, normals, ramp, rims
+from mesh import Part, compact, cut, nearest, normals, ramp, rims, smooth
 from skins import HIGH, WIDE, on_sheet
 from sources import MEN
 
 SLOTS = ["Head", "Eye", "Strands"]
 # Rings of points that lengthen a neck.
 RINGS = 7
-# How wide a neck is next to the jaw, and by how many metres the two sides of a face differ on average.
-NECK, CROOKED = 1., .0006
+# How wide a neck is next to that of the scan.
+NECK = .95
 # From the eyes to the top of the skull.
 CROWN = .113
 # The scanned people looked into a ring of cameras with wide eyes, 10.9 mm open over the pupil. Men of 20 to 40 have 9.8 mm (PMC9759541): the lids come down by this
-# share of a blink. A little less than that, and he looks awake.
-RELAXED = .09
-# What a face looks like while nothing happens: nobody alive is quite blank, nor quite even. Shares of the scan's expressions.
-CALM = dict(eyeBlink_L=RELAXED, eyeBlink_R=RELAXED + .015, eyeSquint=.10, mouthSmile_L=.17, mouthSmile_R=.12, mouthDimple_L=.08, browDown=.05, browOuterUp_L=.10, browOuterUp_R=.05,
-            mouthPress=.05)
-# What makes each man himself. face: what is asked of his skull, see MEASURES in scan.py. cut: one of CUTS in hair.py, or none if he is bald. tan: how much of red, green and blue
-# light his skin gives back, next to the photograph. beard: how strong his stubble is, 0 to 1. brows: how much fuller than in the photograph.
+# share of a blink.
+RELAXED = .16
+# What a face looks like while nothing happens: nobody alive is quite blank. Shares of the scan's expressions, the same on both sides.
+CALM = dict(eyeBlink=RELAXED, mouthSmile=.10, browInnerUp=.06, browOuterUp=.04)
+# What makes each man himself. face: for PLACES by how many millimetres MEASURES differ from those of the photographs, see scan.py. cut: one of CUTS in hair.py, or none if he
+# is bald. tan: how much of red, green and blue light his skin gives back, next to the photograph. beard: how strong his stubble is, 0 to 1. brows: how much fuller than in
+# the photograph.
 LOOKS = {
-    21: dict(cut="quiff", tan=(.90, .79, .68), beard=.8, brows=1.,
-             face=dict(chin_out=1, chin_tall=32, chin_down=113.5, jaw=111, lower=54.5, bones=119, cheeks=139, hollow=0, low=79, edge=70.5, throat=-1, nose_wide=22.2, nose_long=48.5,
-                       nose_out=21, nose_up=16.3, bridge=.1, ridge=.1, brow_up=26.6, brow_out=.6, between=34.8, eye_wide=27.6, mouth=52, upper=8, under=9.8, philtrum=12.6)),
+    21: dict(cut="quiff", tan=(.95, .89, .83), beard=.75, brows=.8, face=dict(jaw=dict(chin_out=2, throat=2.5, lower=-1.5, low=-1.5), cheeks=dict(bones=3, hollow=-1.5))),
 }
 # What the game mixes, as shares of the scan's own expressions. A name without a side stands for both.
 EXPRESSIONS = dict(
@@ -128,7 +126,7 @@ class Head:
         lift = crown - CROWN - np.mean([c[2] for c, _ in balls])
         v[:, 2] += lift
         v[:, 1] += middle(body[np.unique([i for f in body_faces for i in f])]) - middle(v[skin])
-        v = self.v = self.slim(self.crooked(v))
+        v = self.v = self.slim(v)
         self.balls = [ball(v[a:b]) for a, b in scan.WHITES]
         self.middle = np.mean([c for c, _ in self.balls], 0)
         self.eyes = self.middle[2]
@@ -145,38 +143,14 @@ class Head:
         self.w = np.zeros((len(v), len(rig.BONES)))
         self.w[:, rig.BONES.index("Head")] = 1
 
-    def crooked(self, v):
-        """No face is the same on both sides. That of the scan's shapes nearly is, so soft waves, wider than an eye, shift everything a little."""
-        random = np.random.default_rng(1000 + self.number)
-        waves, phase, push = random.normal(0, 2 * np.pi / .16, (9, 3)), random.uniform(0, 6.3, 9), random.normal(0, 1, (9, 3))
-        wave = lambda q: np.sin(q @ waves.T + phase) @ push
-        # Only what differs between the sides.
-        shift = lambda q: wave(q) - wave(q * (-1, 1, 1)) * (-1, 1, 1)
-        move, face = shift(v), v[:scan.FACE, 1] > v[scan.MARKS[27], 1] - .06
-        size = CROOKED / np.linalg.norm(move[:scan.FACE][face], axis=1).mean()
-        # Each eye moves as a whole with its lids, and hardly up or down: that would look like a squint.
-        for a, b in scan.WHITES:
-            centre, _ = ball(v[a:b])
-            near = ramp(.034, .020, np.linalg.norm(v - centre, axis=1))[:, None]
-            move = move * (1 - near) + shift(centre[None]) * (.6, .6, .35) * near
-        return v + move * size * ramp(self.v[scan.MENTON, 2] - .03, self.v[scan.MENTON, 2], v[:, 2])[:, None]
-
     def slim(self, v):
-        """The scan's necks, which had to hold still for the cameras, are drawn in: an athlete's is as wide as the corners of his jaw and no wider."""
+        """The scan's necks, which had to hold still for the cameras, are a little too strong."""
         eyes, front = np.mean([ball(v[a:b])[0] for a, b in scan.WHITES], 0), v[scan.MENTON]
-        ahead = (v[:, 1] - eyes[1]) * 1000
         # The line under the jaw, from the nape past the lobe of the ear to the chin.
-        line = eyes[2] + np.interp(ahead, (-170, -80, -58, -30, 5), (-.048, -.058, -.080, -.100, front[2] - eyes[2])) 
+        line = eyes[2] + np.interp((v[:, 1] - eyes[1]) * 1000, (-170, -80, -58, -30, 5), (-.048, -.058, -.080, -.100, front[2] - eyes[2]))
         below = ramp(.002, -.022, v[:, 2] - line) * (np.arange(len(v)) < scan.SKIN)
-        jaw = np.ptp(v[[scan.MARKS[4], scan.MARKS[12]], 0]) / 2
-        ring = v[:scan.SKIN][np.abs(v[:scan.SKIN, 2] - eyes[2] + .105) < .006]
-        neck = np.abs(ring[ring[:, 1] < eyes[1] - .06][:, 0]).max()
-        share = min(1, NECK * jaw / neck)
-        print(f"neck {2000 * neck:.0f} mm wide, now {2000 * neck * share:.0f}, jaw {2000 * jaw:.0f}")
         v = v.copy()
-        v[:, 0] *= 1 - (1 - share) * below
-        middle = (ring[:, 1].min() + ring[:, 1].max()) / 2
-        v[:, 1] = np.where(v[:, 1] < middle, v[:, 1] + (middle - v[:, 1]) * (1 - share) * .45 * below, v[:, 1])
+        v[:, 0] *= 1 - (1 - NECK) * below
         return v
 
     def necked(self, tree, axis, ring, up, body, weights):
@@ -187,6 +161,17 @@ class Head:
         part.v = part.v - down(part.v)
         cut(part, 0, .0015)
         part.v = part.v + down(part.v)
+        # Nobody shall see where the two meet, so over the last centimetres the skin moves onto that of the body. How far is evened out, not the skin, or the neck would shrink.
+        low = np.where((part.v[:, 2] < self.line(part.v[:, 1]) + .034) & (np.linalg.norm(part.v[:, :2] - [axis(z)[:2] for z in part.v[:, 2]], axis=1) < .10))[0]
+        gap, ways = np.zeros((len(part.v), 1)), np.zeros((len(part.v), 3))
+        for i in low:
+            way = (part.v[i] - axis(part.v[i, 2])) * (1, 1, 0)
+            far = np.linalg.norm(way)
+            ways[i] = way / far
+            hit = tree.ray_cast((axis(part.v[i, 2]) + ways[i] * .20).tolist(), (-ways[i]).tolist(), .20)
+            gap[i] = 0 if hit[0] is None else np.clip(.20 - hit[3] - far, -.012, .012)
+        gap = smooth(gap, part.faces, 12, np.ones(len(gap)))
+        part.v = part.v + ways * gap * ramp(.034, .002, part.v[:, 2] - self.line(part.v[:, 1]))[:, None]
         # What is left of the shoulders beside the neck is a piece of its own.
         loop = max((q for q in rims(part.faces) if part.v[q][:, 2].mean() < self.chin), key=len)
         count, start = len(loop), len(part.v)
@@ -201,9 +186,34 @@ class Head:
                 part.sheet = part.uv
         part.v = np.concatenate((part.v, rings.reshape(-1, 3)))
         part.moves = {k: np.concatenate((d, np.zeros((RINGS * count, 3)))) for k, d in part.moves.items()}
+        # The plain patch has no pores, so they fade out before it (COLOR.r).
+        seam = part.v[loop]
+        away = np.linalg.norm(part.v[:, None, :] - seam[None, ::3], axis=2).min(1)
+        part.v = smooth(part.v, part.faces, 4, ramp(.012, .003, away) * (part.v[:, 2] < self.chin))
+        part.shade = np.ones((len(part.v), 3))
+        part.shade[:, 0] = np.where(np.arange(len(part.v)) < start, ramp(.004, .030, away) + (part.v[:, 2] > self.chin), 0).clip(0, 1)
         self.weigh(part, body, weights)
         self.tuck(part, ring, up, axis)
-        return compact(part)
+        compact(part)
+        part.facing = self.lit(part.v, part.faces)
+        return part
+
+    def lit(self, v, faces):
+        """Which way the skin faces the light. That under the brows and under the cheekbones looks at the grass, and would be dark and green or grey: the first takes part of its light
+        from ahead, and the second lies as if the cheek were fuller."""
+        out, d = normals(v, faces), (v - self.middle) * 1000
+        cheek = ramp(24, 36, np.abs(d[:, 0])) * ramp(-14, -28, d[:, 2]) * ramp(-88, -70, d[:, 2]) * ramp(-62, -45, d[:, 1])
+        even = normals(smooth(v, faces, 160, cheek), faces)
+        out = out + (even - out) * (.8 * cheek)[:, None]
+        out[:, 2] += .10 * cheek
+        out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
+        for centre, _ in self.balls:
+            d = (v - centre) * 1000 * (np.sign(centre[0]), 1, 1)
+            near = ramp(-32, -18, d[:, 0]) * ramp(26, 14, d[:, 0]) * ramp(0, 6, d[:, 2]) * ramp(30, 22, d[:, 2]) * ramp(-8, 0, d[:, 1])
+            share = (.55 * near * ramp(.25, -.30, out[:, 2]))[:, None]
+            out = out * (1 - share) + np.array([0, .90, .40]) * share
+            out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
+        return out
 
     def weigh(self, part, body, weights):
         """The skull moves as one. The neck bends as that of the body does."""
@@ -265,26 +275,10 @@ class Head:
                  for first, row, way in ((0, upper, -1), (20, lower, 1)) for k, (a, b) in enumerate(zip(row[:-1], row[1:]))]
         return [*parts, self.loose("Eye", scan.polygons("tongue")[0], (4, 0), .14), self.loose("Eye", scan.polygons("mouth")[0], (5, 0), .20)]
 
-    def lashes(self):
-        """Of the scan's strips two for each upper lid and one for each lower, with their places on the picture of hair.py. Blue in the colour of a point tells the shader
-        that it is a lash, which is dark whatever his hair is like."""
-        faces, uv = [], []
-        m, first = scan.model(), scan.FACES["lashes"][0]
-        for eye in (first, first + 540):
-            for strip, (top, tall) in ((0, hair.LASH_UP), (1, hair.LASH_UP), (3, hair.LASH_LOW)):
-                rows = slice(eye + strip * 90, eye + (strip + 1) * 90)
-                at = m["uv"][m["corners"][rows]]
-                at = (at - at.min((0, 1))) / np.ptp(at, (0, 1))
-                faces += [tuple(int(i) for i in f if i >= 0) for f in m["faces"][rows]]
-                uv += [[(.004 + .992 * a, 1 - (top + tall * (1 - b)) / hair.SIZE) for a, b in f] for f in at]
-        part = Part("Strands", self.v.copy(), faces, uv, uv, self.w.copy(), moves=dict(self.moves))
-        part.shade = np.tile((1., .5, 1.), (len(self.v), 1))
-        return compact(part)
-
 
 def build(number):
     him = Head(number)
-    parts = [him.skin, footballer.eyes(him.balls, him.v, him.faces), *him.mouth(), him.lashes()]
+    parts = [him.skin, footballer.eyes(him.balls, him.v, him.faces), *him.mouth()]
     if "cut" in him.look:
         parts.append(hair.grow(him.v[:scan.SKIN], him.faces, him.eyes, him.look["cut"], number))
     return him, parts

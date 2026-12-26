@@ -1,5 +1,6 @@
 shader_type spatial;
-// Hair and lashes: cards with bundles of strands (tools/blender/hair.py). COLOR.r is how much light gets down to a place, .g a number for each bundle, .b marks a lash.
+// Hair: cards with bundles of strands (tools/blender/hair.py). COLOR.r is how much light gets down to a place, .g a number for each bundle,
+// .b how softly it begins: at the hairline and on the sides.
 render_mode cull_disabled, alpha_to_coverage;
 // How light a strand is (red), how deep it lies in its bundle (green), how far it is from the root (blue), and where there is any.
 uniform sampler2D strands : hint_default_white, filter_linear_mipmap_anisotropic;
@@ -15,17 +16,18 @@ void vertex() {
 	along = (VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * BINORMAL, 0.)).xyz;
 	tint = textureLod(colours, vec2(.930, .967), 3.).rgb * dye;
 	tint = mix(tint, vec3(dot(tint, vec3(.5, .8, .5)) + .04), grey);
-	tint = mix(tint, vec3(.018, .012, .009), COLOR.b);
 }
 
 void fragment() {
 	vec4 c = texture(strands, UV);
-	ALPHA = c.a;
+	// Seen from afar thin strands melt into each other, and all but the thickest would fall under the threshold. Near the scalp they come out one by one.
+	float far = max(textureQueryLod(strands, UV).x, 0.);
+	ALPHA = clamp(c.a * (1. + .45 * far), 0., 1.) * smoothstep(0., mix(.16, .55, COLOR.b), c.b + .25 * (c.r - .6));
 	ALPHA_SCISSOR_THRESHOLD = .35;
 	ALPHA_ANTIALIASING_EDGE = .3;
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(strands, 0));
 	// Roots are darker than tips, and no two bundles are quite alike.
-	ALBEDO = tint * mix(.30 + 1.15 * c.r, 1., COLOR.b) * mix(.92, 1.10, COLOR.g) * mix(.80, 1.10, c.b);
+	ALBEDO = tint * (.38 + 1.15 * c.r) * mix(.92, 1.10, COLOR.g) * mix(.80, 1.10, c.b);
 	AO = COLOR.r * mix(.55, 1., c.g);
 	AO_LIGHT_AFFECT = .75;
 	ROUGHNESS = .6;

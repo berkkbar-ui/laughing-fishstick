@@ -54,6 +54,9 @@ MEASURES = dict(
     brow_up=((19, 2, .5), (24, 2, .5), (36, 2, -.25), (39, 2, -.25), (42, 2, -.25), (45, 2, -.25)), brow_out=((21, 1, .5), (22, 1, .5), (27, 1, -1)),
     mouth=_wide(48, 54), upper=_tall(51, 62), under=_tall(66, 57), philtrum=_tall(33, 51), cheek_out=((2, 1, .5), (14, 1, .5), (27, 1, -1)),
     bones=_wide(69, 68), low=_wide(73, 72), edge=_wide(75, 74), hollow=(*_out(71, 69, 4, 1), *_out(70, 68, 12, -1)), throat=((76, 2, 1), (8, 2, -1)))
+# Places of a face that can be changed for themselves, 0 to 1 by how far a point is from the middle between the eyes: aside, ahead and above, in millimetres.
+PLACES = dict(jaw=lambda x, y, z: ramp(-56, -84, z), cheeks=lambda x, y, z: ramp(24, 40, x) * ramp(4, -12, z) * ramp(-78, -50, z) * ramp(-75, -45, y),
+              nose=lambda x, y, z: ramp(27, 15, x) * ramp(16, 0, z) * ramp(-64, -54, z))
 # How widely people scatter in an expression when they are told to look at nothing, next to one for a shape of the skull. Tuned.
 STILL = 3
 # Which expressions a face at rest cannot have.
@@ -325,10 +328,11 @@ def measured(v):
     return {name: 1000 * sum(share * v[..., MARKS[i], axis] for i, axis, share in terms) for name, terms in MEASURES.items()}
 
 
-def man(number, own=.55, wish=None):
+def man(number, own=.75, wish=None):
     """The shape of one of the library's men in the points of the whole model, at rest: the likeliest scanned head that has his features, without what his face was doing when he
-    was photographed, and a share of what still sets him apart from it. wish: MEASURES he shall have instead of his own, in millimetres. Of all heads that have them he gets the
-    one closest to himself, so everything else about him follows as it does in real people."""
+    was photographed, and a share of what still sets him apart from it. wish: for some PLACES
+    by how many millimetres MEASURES shall change there. Of all heads that have them and are the same in the other MEASURES the one closest to himself lends him that place, and
+    everything else about him stays."""
     his, (dots, open_) = Library(number), match()
     goal = his.lift(dots)
     open_ = open_ & (his.crowned(goal) < .05)
@@ -339,11 +343,11 @@ def man(number, own=.55, wish=None):
     whole = scale * (m["mean"] + np.tensordot(shares[:100], m["shapes"], 1))
     whole[:SKIN] += own * extra @ turn
     if wish:
-        now, reach = measured(whole), measured(scale * m["shapes"])
-        # Within .4 mm, as the shapes of 100 people cannot give everything at once.
-        a, b = np.array([reach[n] for n in wish]) / .4, np.array([wish[n] - now[n] for n in wish]) / .4
-        change = np.linalg.solve(a.T @ a + np.eye(100), a.T @ b)
-        whole = whole + scale * np.tensordot(change, m["shapes"], 1)
-        print(f"man {number}: {np.linalg.norm(change):.1f} away from himself, {np.linalg.norm(shares[:100] + change):.1f} from the mean instead of {np.linalg.norm(shares[:100]):.1f}")
-        print("   ", ", ".join(f"{n} {now[n]:.1f} > {v:.1f} ({wish[n]:g})" for n, v in measured(whole).items() if n in wish))
+        reach = measured(scale * m["shapes"])
+        a = np.array([reach[n] for n in MEASURES]) / .4
+        eyes = np.mean([whole[a_:b_].mean(0) for a_, b_ in WHITES], 0)
+        d = (whole - eyes) * 1000
+        for place, asked in wish.items():
+            change = np.linalg.solve(a.T @ a + np.eye(100), a.T @ (np.array([asked.get(n, 0) for n in MEASURES]) / .4))
+            whole = whole + scale * np.tensordot(change, m["shapes"], 1) * PLACES[place](np.abs(d[:, 0]), d[:, 1], d[:, 2])[:, None]
     return whole @ turn.T + shift, scale, turn

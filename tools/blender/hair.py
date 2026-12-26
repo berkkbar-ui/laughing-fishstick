@@ -14,9 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rig
 from mesh import Part, normals, ramp
 
-# The picture: two rows of eight bundles, the first four of a row thick, the last thin at the edges, and under them the lashes of an upper and a lower lid.
-SIZE, CELLS, TALL = 1024, 8, 384
-LASH_UP, LASH_LOW = (768, 160), (928, 96)      # first row and height
+# The picture: two rows of eight bundles, the first four of a row thick, the last thin.
+SIZE, CELLS, TALL = 1024, 8, 512
 # Where hair begins, all the way round: degrees from straight ahead and millimetres above the eyes. From the middle of the forehead over the corner of the temple down to the
 # end of the sideburn, up in front of the ear, over it, and down behind it to the nape.
 HAIRLINE = [(0, 67), (16, 68), (30, 66), (39, 60), (45, 51), (49, 41), (54, 31), (60, 22), (66, 12), (69, 2), (71, -9), (73, -20), (76, -27), (81, -26), (83, -12), (85, 0),
@@ -25,7 +24,7 @@ HAIRLINE = [(0, 67), (16, 68), (30, 66), (39, 60), (45, 51), (49, 41), (54, 31),
 # sides are at the bottom, in the middle and further up, as a share of that edge. part: how far the top is combed to his left (-1 to 1), back: how far backwards. rise: how
 # steeply hair leaves the scalp at the forehead and further back, in degrees. messy: how far strands stray, in degrees.
 CUTS = dict(
-    quiff=dict(top=26, front=40, edge=13, sides=(.03, .10, .26, .58), part=.55, back=.95, rise=(66, 26), messy=9),
+    quiff=dict(top=21, front=31, edge=11, sides=(.04, .12, .30, .62), part=.60, back=.90, rise=(52, 22), messy=8),
     swept=dict(top=30, front=36, edge=13, sides=(.04, .14, .32, .64), part=.95, back=.35, rise=(48, 24), messy=9),
     crop=dict(top=20, front=18, edge=10, sides=(.05, .14, .34, .66), part=.15, back=-.55, rise=(26, 22), messy=12),
     short=dict(top=11, front=12, edge=8, sides=(.06, .20, .42, .72), part=.10, back=.1, rise=(48, 34), messy=11),
@@ -74,18 +73,6 @@ def draw():
                 y = TALL - 1 - reach * t
                 strands.append((np.stack((np.clip(x, 2, wide - 3), y), 1), random.uniform(1.5, 2.5), np.clip(random.normal(.60, .17), .2, 1) * (.60 + .40 * depth), depth))
             out[row * TALL:(row + 1) * TALL, k * wide:(k + 1) * wide] = cell(wide, TALL, strands)
-    # Lashes: in little groups, longest a little outside the middle, bent outwards.
-    for (first, tall), count, longest in ((LASH_UP, 105, .66), (LASH_LOW, 62, .42)):
-        strands, x = [], 0
-        for i in range(count):
-            at = (i + random.uniform(-.3, .3)) / count
-            group = np.round(at * count / 4) * 4 / count
-            size = tall * longest * (.45 + .55 * np.sin(np.pi * np.clip(at * .9 + .08, 0, 1)) ** .8) * random.uniform(.72, 1)
-            t = np.linspace(0, 1, 10)
-            lean = (at - .42) * tall * 1.1
-            x = SIZE * at + (group - at) * SIZE * .5 * t + lean * t ** 1.5
-            strands.append((np.stack((np.clip(x, 3, SIZE - 4), tall - 1 - size * t ** .9), 1), random.uniform(2.0, 3.0), random.uniform(.3, .5), .5))
-        out[first:first + tall] = cell(SIZE, tall, strands)
     return out
 
 
@@ -148,7 +135,8 @@ class Scalp:
         ahead = ramp(-.01, .065, q[:, 1] - self.middle[1])
         top = self.top(q)
         long = side * (1 - top) + (cut["top"] * (1 - ahead) + cut["front"] * ahead) * top
-        # It gets shorter towards its edge, where the finest hairs grow.
+        # Beside the parting line of the clippers it is cut to run into the sides, and it gets shorter towards its edge, where the finest hairs grow.
+        long = long * (1 - .38 * ramp(.030, .058, np.abs(q[:, 0])) * top)
         return long * ramp(-1, 9, self.inside(q)) ** .5
 
     def flow(self, q, n, part, back):
@@ -231,9 +219,9 @@ def grow(v, faces, eyes, cut, seed):
     cut, random, scalp = CUTS[cut], np.random.default_rng(seed), Scalp(v, faces, eyes)
     top = scalp.top(v)
     inside, long = scalp.inside(v), scalp.length(v, cut)
-    q = _roots(scalp, ramp(0, 7, inside + _uneven(v, random)) * ramp(3.0, 6.0, long), np.where(top > .5, .0043, .0040), random)
+    q = _roots(scalp, ramp(1, 7, inside + _uneven(v, random)) * ramp(9.5, 15, long), np.where(top > .5, .0043, .0040), random)
     n, _ = scalp.near(q)
-    top, edge = scalp.top(q), ramp(12, 1, scalp.inside(q))
+    top, edge = scalp.top(q), ramp(16, 3, scalp.inside(q))
     front = ramp(.030, .075, q[:, 1] - scalp.middle[1])
     long = scalp.length(q, cut) * random.uniform(.82, 1.10, len(q)) * (1 + .08 * _noise(q, .03, random))
     temple = ramp(.026, .050, np.abs(q[:, 0]))
@@ -248,8 +236,6 @@ def grow(v, faces, eyes, cut, seed):
         # At the edge and on the sides only loose strands.
         cell, row = int(random.integers(4, 8) if random.random() < max(.22, edge[i], 1 - top[i]) else random.integers(0, 4)), int(random.integers(0, 2))
         flip, wide = random.random() < .5, (.0036 + .0009 * top[i]) * random.uniform(.8, 1.25)
-        # A short card shows only the outer part of the strands, or they would look squeezed.
-        root = max(0, 1 - length / .022) * .45
         tone, first = random.random(), len(out)
         for k in range(many + 1):
             t = k / many
@@ -266,8 +252,8 @@ def grow(v, faces, eyes, cut, seed):
             for side in (-1, 1):
                 out.append(at + across * side * width)
                 left = (cell + (.03 if (side < 0) != flip else .97)) / CELLS
-                uv.append((left, 1 - (row * TALL + TALL * (1 - (root + (1 - root) * t) * .985)) / SIZE))
-                shade.append((1 - top[i] * .5 * (1 - t ** .6), tone, 0.))
+                uv.append((left, 1 - (row * TALL + TALL * (1 - t * .985)) / SIZE))
+                shade.append((1 - top[i] * .5 * (1 - t ** .6), tone, max(edge[i], 1 - top[i])))
                 f = up * .9 + across * side * .35 + way * .2
                 facing.append(f / np.linalg.norm(f))
             if k < many:
