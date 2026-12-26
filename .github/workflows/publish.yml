@@ -1,6 +1,6 @@
 name: Publish
-# Publishes the packages of a run of Build in the public repository for releases. Start it by hand, first without "publish" to check everything.
-# Without a run it only looks whether the token can write to that repository.
+# Publishes the packages of a run of Build on the page of releases of this repository, where every version has been so far. Start it by hand, first
+# without "publish" to check everything. Without a run it only looks whether the token can write here.
 on:
   workflow_dispatch:
     inputs:
@@ -8,7 +8,7 @@ on:
       publish: { description: "Publish, instead of only checking", type: boolean, default: false }
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 # Bash stops at the first command that fails, also inside a pipe.
@@ -28,11 +28,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { fetch-depth: 0, persist-credentials: false }
       - run: python3 tools/test_publish.py
-      - name: The token can write to the public repository
+      - name: The token can write here
         run: python3 tools/publish.py
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          RELEASES_REPO: ${{ vars.RELEASES_REPO }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASES_REPO: ${{ github.repository }}
       - if: inputs.run != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -47,9 +47,8 @@ jobs:
         if: inputs.run != ''
         run: |
           commit=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq 'select(.conclusion == "success" and .path == ".github/workflows/build.yml" and .head_repository.full_name == env.GITHUB_REPOSITORY) | .head_sha')
-          GH_TOKEN=$RELEASES_TOKEN python3 tools/publish.py "${commit:?the run is not a successful run of Build}" ${{ inputs.publish && '--publish' || '' }}
+          python3 tools/publish.py "${commit:?the run is not a successful run of Build}" ${{ inputs.publish && '--publish' || '' }}
         env:
           RUN: ${{ inputs.run }}
           GH_TOKEN: ${{ github.token }}
-          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          RELEASES_REPO: ${{ vars.RELEASES_REPO }}
+          RELEASES_REPO: ${{ github.repository }}

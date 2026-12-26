@@ -1,5 +1,5 @@
 """Publishes the game: checks the packages in build/packages, which the workflow Build made from COMMIT and tested, and releases them in the
-public repository $RELEASES_REPO, whose front page it brings up to date.
+public repository $RELEASES_REPO. If that is another one than that of the source, it brings its front page up to date as well.
 
 publish.py                   only checks that the token can write to that repository
 publish.py COMMIT            only checks
@@ -107,17 +107,20 @@ def front(repo):
         print(f"PASS {name} is up to date")
 
 
-def publish(repo, sums):
+def publish(repo, sums, commit):
     # Tags of published versions never move, and nothing is ever replaced.
     if any(r["ref"] == f"refs/tags/{TAG}" for r in json.loads(run("gh", "api", f"repos/{repo}/git/matching-refs/tags/{TAG}"))):
         sys.exit(f"FAIL {TAG} is published already")
-    front(repo)
+    # Beside the source the tag marks the tested commit, and the front page is that of the source.
+    own = repo == os.environ.get("GITHUB_REPOSITORY")
+    if not own:
+        front(repo)
     listing = PACKAGES / "SHA256SUMS.txt"
     listing.write_text("".join(f"{sha}  {name}\n" for name, sha in sums.items()))
     # gh makes a draft, uploads everything and only then publishes it.
     beta = VERSION.startswith("0.")
     run("gh", "release", "create", TAG, "-R", repo, "--title", f"Football Kick Off {VERSION}" + (" beta" if beta else ""), "--notes-file", str(NOTES),
-        *(["--prerelease"] if beta else []), *(str(PACKAGES / name) for name in sums), str(listing))
+        *(["--prerelease"] if beta else []), *(["--target", commit] if own else []), *(str(PACKAGES / name) for name in sums), str(listing))
     release = json.loads(run("gh", "api", f"repos/{repo}/releases/tags/{TAG}"))
     print(release["html_url"])
     urls = {a["name"]: a["browser_download_url"] for a in release["assets"]}
@@ -144,6 +147,6 @@ if __name__ == "__main__":
         sys.exit()
     ready = check(sys.argv[1])
     if sys.argv[2:]:
-        publish(os.environ["RELEASES_REPO"], ready)
+        publish(os.environ["RELEASES_REPO"], ready, sys.argv[1])
     else:
         print(f"Ready to publish {TAG}. Nothing was published.")

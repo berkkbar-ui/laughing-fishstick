@@ -103,10 +103,8 @@ test.
 - [x] **Picture:** bounced light, reflections in ball and boots, calmer edges, haze at night
 - [x] **Efficiency:** 904f03b against now on Low, Medium and High; memory, package, slowest frames
 - [x] Epic both ways on the final commit bafa45a with the packages of Build 51896099569: 51897147210 and 51897148992, both green
-- [ ] **Publish. Everything is ready, but the key refuses.** `RELEASES_TOKEN` may read football-kick-off and not write to it ("Resource not accessible by personal access
-  token", run 51899373451). Nothing was published. The check of the key used to pass wrongly and is mended (7ca9a3a). Two ways, both the owner's to choose: the key gets
-  "Contents: read and write" for football-kick-off, or he agrees to a release in this repository, which its own workflow may write to. Then start `publish.yml` with run
-  51896099569. Its packages are gone on 29 December; after that Build and Epic have to run again.
+- [ ] Publish run 51896099569 in this repository. On 26 December at 09:08 the owner agreed to it: every version so far is here, and `RELEASES_TOKEN` may only read
+  football-kick-off (run 51899373451). The workflow now uses its own token.
 
 ## Done
 - **O3** (before X4 and the penalty changed the match): 20 full matches in a row between Windows and Linux on ARM64 over Epic, 5 of them on a poor line, every checksum the same on both (run 51815171305).

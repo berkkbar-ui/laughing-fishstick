@@ -116,6 +116,13 @@ class Publish(unittest.TestCase):
         self.assertIn("Football Kick Off 0.9.1 beta", arguments)
         self.assertEqual({f.name for f in (self.fake / "files").iterdir()}, {"README.md", "match.jpg", "CREDITS.txt"})
 
+    def test_beside_the_source_it_marks_the_tested_commit_and_leaves_the_front_page(self):
+        self.env["GITHUB_REPOSITORY"] = "me/public"
+        self.assertEqual(self.tool("--publish").count("PASS anybody can download"), 3)
+        arguments = json.loads((self.fake / "arguments.json").read_text())
+        self.assertRegex(arguments[arguments.index("--target") + 1], "^[0-9a-f]{40}$")
+        self.assertEqual(list((self.fake / "files").iterdir()), [])
+
     def test_refuses_a_token_that_cannot_write_and_a_repository_that_is_not_ready(self):
         (self.fake / "write.txt").write_text("Resource not accessible by personal access token (HTTP 403)")
         self.tool("--publish", error="the token cannot write")
