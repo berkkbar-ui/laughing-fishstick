@@ -102,7 +102,11 @@ test.
 - [x] **TV:** three replays that show the goal, seen in a film of one; coaches, substitutes and crowd made new
 - [x] **Picture:** bounced light, reflections in ball and boots, calmer edges, haze at night
 - [x] **Efficiency:** 904f03b against now on Low, Medium and High; memory, package, slowest frames
-- [ ] Epic both ways on the final commit; publish
+- [x] Epic both ways on the final commit bafa45a with the packages of Build 51896099569: 51897147210 and 51897148992, both green
+- [ ] **Publish. Everything is ready, but the key refuses.** `RELEASES_TOKEN` may read football-kick-off and not write to it ("Resource not accessible by personal access
+  token", run 51899373451). Nothing was published. The check of the key used to pass wrongly and is mended (7ca9a3a). Two ways, both the owner's to choose: the key gets
+  "Contents: read and write" for football-kick-off, or he agrees to a release in this repository, which its own workflow may write to. Then start `publish.yml` with run
+  51896099569. Its packages are gone on 29 December; after that Build and Epic have to run again.
 
 ## Done
 - **O3** (before X4 and the penalty changed the match): 20 full matches in a row between Windows and Linux on ARM64 over Epic, 5 of them on a poor line, every checksum the same on both (run 51815171305).
@@ -130,6 +134,7 @@ test.
 - **L**: licences, credits, privacy, first launch, no free code signing to be had.
 
 ## Left out, and why
+- Seen and not mended: at night a fine pattern of dots in the shadows under noses and chins in close-ups, and folded shorts that show under the coaches' trousers.
 - M4 (new voices, fonts, recordings) and "nothing from before 2026": dropped by the owner.
 - Proof on Apple's processors: not asked for any more. The Mac package is built and named as untested.
 - Tournament, career, transfers, player growth, card packs, substitutes: not wanted.
