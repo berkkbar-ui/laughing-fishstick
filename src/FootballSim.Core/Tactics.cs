@@ -158,7 +158,7 @@ namespace FootballSim
                 if (Players[i].RunUntil > Tick) runners++;
             bool breaking = Breaking(team);
             if (runners >= (breaking || sides[team].Mentality > 0 ? 3 : 2) || bx <= -30 || V.Dot(carrier.Face, new V(dir, 0)) <= .2f
-                || Tick < sides[team].NextRun || Rand() >= (.32f + .06f * Grade(team)) * 1.6f * (breaking ? 2 : 1)) return;
+                || Tick < sides[team].NextRun || Rand() >= (.32f + .06f * Grade(team)) * 2.2f * (breaking ? 2 : 1)) return;
             Player? runner = null;
             float bestGap = 3, across = 0;
             for (int i = team * 11 + 1; i < team * 11 + 11; i++)
@@ -177,7 +177,7 @@ namespace FootballSim
             }
             if (runner == null) return;
             Send(runner, new V(dir * Min(End - 7, line + 10), across * .85f), breaking);
-            sides[team].NextRun = Tick + (int)((breaking ? 44 : 100) * (1 - .25f * sides[team].Mentality) * (sides[team].Plan switch { Call.Possession => 1.6f, Call.LongBall => .75f, _ => 1 }));
+            sides[team].NextRun = Tick + (int)((breaking ? 32 : 73) * (1 - .25f * sides[team].Mentality) * (sides[team].Plan switch { Call.Possession => 1.6f, Call.LongBall => .75f, _ => 1 }));
             Teams[team].Runs++;
         }
 
@@ -364,7 +364,7 @@ namespace FootballSim
             if (Row(p) == 2 && Abs(slot.Y) > 12) slot.X -= 5 * Math.Clamp((18 - bx) / 18, 0, 1);
             float x = Math.Clamp(bx * .66f + slot.X - 9 + step + Idle(p), -45.5f, 30);
             // The back line keeps the gaps between its men small.
-            return new V(dir * x, Math.Clamp(slot.Y * dir * (Row(p) == 0 ? .58f : .72f) + .35f * Ball.P.Y, -30, 30));
+            return new V(dir * x, Math.Clamp(slot.Y * dir * (Row(p) == 0 ? .58f : .8f) + .35f * Ball.P.Y, -30, 30));
         }
 
         // Share out the attackers, the most dangerous pairing first, so that no two defenders follow the same man.

@@ -16,7 +16,9 @@ namespace FootballSim
             V delta = p.Target - p.P;
             bool attack = PossessionTeam == p.Team, chasing = p.Id == sides[p.Team].Chaser;
             bool hurry = chasing && !attack || p.Keeper || p.RunUntil > Tick || !attack && InForce(p.Team, Call.Trap) && Row(p) == 0 || p.Haste;
-            var c = hurry ? Go(p, delta, p.Drift / Dt, true, p.Keeper ? 6 : 4) : Drift(p, delta, p.Drift / Dt, attack && delta.X * Direction(p.Team) > 0 && Ball.P.X * Direction(p.Team) > -10 ? 1.2f : 3);
+            // Forward with the attack he goes quickly, everywhere else he takes his time, most of all when the others have the ball in front of the block.
+            float soon = !attack ? 4.2f : delta.X * Direction(p.Team) > 0 && Ball.P.X * Direction(p.Team) > -10 ? 1.2f : 3;
+            var c = hurry ? Go(p, delta, p.Drift / Dt, true, p.Keeper ? 6 : 4) : Drift(p, delta, p.Drift / Dt, soon);
             if (p.Id == Carrier) return Carry(p, c);
             bool pending = p.IntentUntil >= Tick;
             // Ball chasers and receivers run to the earliest point where they can meet the ball.
