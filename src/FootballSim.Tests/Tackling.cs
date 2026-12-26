@@ -94,7 +94,7 @@ public class Tackling(ITestOutputHelper log)
                 foreach (var q in m.Players) q.P = new V(-40 + q.Id * 2, 30 + q.Team * 3);
                 var (p, foe) = (m.Players[9], m.Players[12]);
                 (foe.P, foe.Face) = (V.Zero, V.UnitX);
-                (p.P, p.Face, p.Velocity) = (new V(.4f + away, 0), -V.UnitX, new V(-3.5f, 0));
+                (p.P, p.Face, p.Velocity) = (new V(.4f + away, 0), -V.UnitX, new V(-5, 0));
                 m.Ball = new Ball { P = new V(.4f, 0), H = MathGame.R };
                 m.GiveBall(12);
                 m.Selected[0] = 9;

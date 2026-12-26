@@ -51,7 +51,7 @@ namespace FootballSim
         // The ticks a person's player runs at the ball before his boot goes out: none when it is within reach, and none when it is too far for a tackle.
         int StepIn(Player p)
         {
-            const int longest = 20;
+            const int longest = 26;
             for (int n = 0; n <= longest; n += 2)
             {
                 var at = Ball.After(n + Lunge);

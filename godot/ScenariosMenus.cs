@@ -72,9 +72,9 @@ internal sealed partial class Scenarios
         Pad(JoyButton.A);
         Check(started, "which begins with the second press");
         Press(Key.Up);
-        Check(menu.RowName is "Home squad" or "Away squad", $"up from kick off lead the teams: {menu.RowName}");
+        Check(menu.RowName is "Home team" or "Away team", $"up from kick off lead the teams: {menu.RowName}");
         // Each choice with either of the two, and back again.
-        foreach (var (row, page) in new[] { ("Kick off", Menu.Page.Setup), ("Play online", Menu.Page.Online), ("Settings", Menu.Page.Settings) })
+        foreach (var (row, page) in new[] { ("Kick off", Menu.Page.Setup), ("Play online", Menu.Page.Online), ("My team", Menu.Page.Squad), ("Settings", Menu.Page.Settings) })
             foreach (bool pad in new[] { true, false })
             {
                 menu.Open(Menu.Page.Home);
@@ -84,7 +84,7 @@ internal sealed partial class Scenarios
                 if (pad) Pad(JoyButton.B); else Press(Key.Escape);
                 Check(there && menu.Now == Menu.Page.Home, $"{row} opens and closes with {(pad ? "a pad" : "the keyboard")}");
             }
-        Check(menu.Rows == 3, "a squad is changed where a match begins, and nowhere else");
+        Check(menu.Rows == 4, "the first page offers a match, one online, the team and the settings");
         // Whatever can be reached with a mouse can be reached with the arrows.
         foreach (var page in new[] { Menu.Page.Home, Menu.Page.Setup, Menu.Page.Online, Menu.Page.Squad, Menu.Page.Settings, Menu.Page.Keys, Menu.Page.Pause, Menu.Page.Result })
         {
@@ -112,23 +112,46 @@ internal sealed partial class Scenarios
     {
         foreach (bool pad in new[] { true, false })
         {
-            void Down() { if (pad) Pad(JoyButton.DpadDown); else Press(Key.Down); }
             void Choose() { if (pad) Pad(JoyButton.A); else Press(Key.Enter); }
             menu.Open(Menu.Page.Setup);
-            Point(pad ? "Home squad" : "Away squad");
+            Point(pad ? "Home team" : "Away team");
             int side = pad ? 0 : 1;
             var (before, by) = (chosen.Teams[side], pad ? "a pad" : "the keyboard");
             Choose();
-            Check(menu.Now == Menu.Page.Squad, $"the squad opens with {by}");
-            for (int i = 0; i < 8; i++) Down();
+            Check(menu.Now == Menu.Page.Squad, $"the team opens with {by}");
+            Point("Place 9");
             Choose();
-            Down();
+            Point("Place 10");
             Choose();
             var after = chosen.Teams[side];
             Check(after.Players[8] == before.Players[9] && after.Players[9] == before.Players[8], $"two players change places with {by}");
             var role = after.Roles[9];
-            if (pad) Pad(JoyButton.DpadRight); else Press(Key.Right);
+            if (pad) Pad(JoyButton.X); else Press(Key.R);
             Check(chosen.Teams[side].Roles[9] != role, $"a role changes with {by}");
+            // Somebody of the bench for one of the eleven, and nobody but a goalkeeper for the goalkeeper.
+            Point("Place 4");
+            Choose();
+            Point("Bench 2");
+            Choose();
+            Check(chosen.Teams[side].Players[3].Number == 13 && chosen.Teams[side].Official, $"a substitute takes a place with {by}");
+            Point("Bench 3");
+            Choose();
+            Point("Place 1");
+            Choose();
+            Check(chosen.Teams[side].Players[0].Keeper && menu.Notice.Contains("goalkeeper"), "a field player is not put in goal");
+            Point("Formation");
+            if (pad) Pad(JoyButton.DpadRight); else Press(Key.Right);
+            Check(chosen.Teams[side].Shape != after.Shape && chosen.Teams[side].Official, $"another formation with {by}, with the same men");
+            Point("Plan");
+            var plan = chosen.Teams[side].Plan;
+            if (pad) Pad(JoyButton.DpadRight); else Press(Key.Right);
+            Check(chosen.Teams[side].Plan != plan, $"another plan with {by}");
+            Point("Best eleven");
+            Choose();
+            Check(chosen.Teams[side].Rating >= before.Rating, "the best eleven is at least as good as the usual one");
+            Point("Usual line-up");
+            Choose();
+            Check(chosen.Teams[side].Equals(Lineup.Of(chosen.Teams[side].Club)), "and the usual one comes back");
             if (pad) Pad(JoyButton.B); else Press(Key.Escape);
             Check(menu.Now == Menu.Page.Setup, $"and back with {by}");
         }
@@ -139,7 +162,7 @@ internal sealed partial class Scenarios
         bool resumed = false;
         menu.Resume = () => resumed = true;
         menu.Open(Menu.Page.Pause);
-        Pad(JoyButton.DpadDown);
+        Point("Settings");
         Pad(JoyButton.A);
         Check(menu.Now == Menu.Page.Settings, "settings open from pause");
         Pad(JoyButton.B);
@@ -178,7 +201,7 @@ internal sealed partial class Scenarios
 
     private void ChangeKeys()
     {
-        Point("Keys and buttons");
+        Point("Controls");
         Pad(JoyButton.A);
         Check(menu.Now == Menu.Page.Keys, "the keys have a page of their own");
         Point("Shoot / tackle");

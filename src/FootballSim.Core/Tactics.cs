@@ -59,7 +59,9 @@ namespace FootballSim
             if (attack) return Breaking(p.Team) && Row(p) >= 1;
             if (p.Id == sides[p.Team].Cover) return true;
             if (mark >= 0 && Bursting(Players[mark]) && Dist(Players[mark].P, Ball.P) < 35) return true;
-            return (p.P.X - Ball.P.X) * dir > 3 && Dist(p.P, p.Target) > 6 && Len(Players[Last].Velocity) > 4;
+            // Near his own goal a good marker does not leave his man a yard, a poor one notices late that he has.
+            if (mark >= 0 && Players[mark].P.X * dir < -20 && Dist(p.P, p.Target) > 1.9f - 1.3f * p.Is(Stat.Marking)) return true;
+            return (p.P.X - Ball.P.X) * dir > 3 && Dist(p.P, p.Target) > 6 && Last >= 0 && Len(Players[Last].Velocity) > 4;
         }
 
         // Whether he plays his position in a certain way. Somebody lost in it has enough to do with the position itself.

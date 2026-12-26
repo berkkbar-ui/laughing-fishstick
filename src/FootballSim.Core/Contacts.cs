@@ -91,7 +91,7 @@ namespace FootballSim
             if (fresh) p.Decision = Tick + (human ? 0 : (int)((14 + 10 * (3 - Grade(t)) + Rand() * 22) * (1 - .15f * p.Is(Stat.Reactions)) + Math.Min(Space(t, p.P), 8) * 7));
             if (fresh && (struck && speed > 6 || speed > (shot ? 12 : stolen ? 23 : 18))) Block(p, shot);
             else if (Ball.H > 1.55f) NodOn(p, speed);
-            else Cushion(p, cmd, human, speed, stolen);
+            else Control(p, cmd, human, speed, stolen ? .8f : .2f);
         }
 
         // A fast ball into a body is a block, not a controlled touch. A shot or a cross often only glances off him and runs on.
@@ -121,13 +121,16 @@ namespace FootballSim
         }
 
         // First touch: cushion it, or push it into space along the stick. Pressure and pace make it heavier.
-        void Cushion(Player p, Command cmd, bool human, float speed, bool stolen = false)
+        void Cushion(Player p, Command cmd, bool human, float speed) => Control(p, cmd, human, speed, .2f);
+
+        // worst: how good the touch is at least, from 0 to 1.
+        void Control(Player p, Command cmd, bool human, float speed, float worst)
         {
             float pressure = Max(0, 1 - Space(p.Team, p.P) / 4);
             V intent = human ? cmd.Move : FirstTouchDirection(p);
             bool push = intent.LengthSquared() > .1f;
             V along = push ? Unit(intent) : p.Face;
-            float quality = Math.Clamp(p.Rate(Stat.BallControl) * (1 - (.45f - .1f * p.Is(Stat.Composure)) * pressure) * (1 - Max(0, speed - 8) / 30) * (Ball.H > .5f ? .85f : 1), stolen ? .8f : .2f, 1);
+            float quality = Math.Clamp(p.Rate(Stat.BallControl) * (1 - (.45f - .1f * p.Is(Stat.Composure)) * pressure) * (1 - Max(0, speed - 8) / 30) * (Ball.H > .5f ? .85f : 1), worst, 1);
             // Left dead at his feet, or pushed as far ahead as he can follow: further at a sprint than from standing.
             bool sprint = human && cmd.Sprint;
             float time = push ? .45f : .3f, pace = Max(0, V.Dot(p.Velocity, along));

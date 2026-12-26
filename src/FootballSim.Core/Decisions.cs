@@ -17,7 +17,7 @@ namespace FootballSim
             bool attack = PossessionTeam == p.Team, chasing = p.Id == sides[p.Team].Chaser;
             bool hurry = chasing && !attack || p.Keeper || p.RunUntil > Tick || !attack && InForce(p.Team, Call.Trap) && Row(p) == 0 || p.Haste;
             // Forward with the attack he goes quickly, everywhere else he takes his time, most of all when the others have the ball in front of the block.
-            float soon = !attack ? 4.2f : delta.X * Direction(p.Team) > 0 && Ball.P.X * Direction(p.Team) > -10 ? 1.2f : 3;
+            float soon = !attack ? (Row(p) == 0 ? 2.6f : 4.6f) - 1.2f * p.Is(Stat.Marking) : delta.X * Direction(p.Team) > 0 && Ball.P.X * Direction(p.Team) > -10 ? 1.2f : 3;
             var c = hurry ? Go(p, delta, p.Drift / Dt, true, p.Keeper ? 6 : 4) : Drift(p, delta, p.Drift / Dt, soon);
             if (p.Id == Carrier) return Carry(p, c);
             bool pending = p.IntentUntil >= Tick;
@@ -525,7 +525,7 @@ namespace FootballSim
                 // Compare the runner's arrival to the pass with the actual through-ball speed.
                 if (Arrive(q, space, .8f, 0) > RollTime(pace, d) + .35f) continue;
                 float safe = PassSafety(p, space, pace, false, q.Id);
-                bool behind = space.X * dir > Line(p.Team) - 3;
+                bool behind = q.RunUntil > Tick || space.X * dir > Line(p.Team) - 3;
                 plan.Offer(ref plan.Through, PassValue(p.Team, space, safe, .5f) * Jitter(p.Team) - (behind ? 0 : Pointless), Act.Through, space, q.Id, .5f);
             }
         }

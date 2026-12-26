@@ -49,11 +49,11 @@ internal sealed partial class Scenarios
     {
         Go(row);
         Hit(Key.Enter);
-        Hit(Key.Down, first);
+        Go($"Place {first + 1}");
         Hit(Key.Enter);
-        Hit(Key.Down, second - first);
+        Go($"Place {second + 1}");
         Hit(Key.Enter);
-        Hit(Key.Right);
+        Hit(Key.R);
         Hit(Key.Escape);
     }
 
@@ -102,7 +102,7 @@ internal sealed partial class Scenarios
         Check(Game.fixture.Teams[0].Equals(Lineup.Of(0)), "a new player begins with a club as it comes");
         Meet();
         Choose("Club", 3);
-        Edit("Squad", 8, 9);
+        Edit("Team", 8, 9);
         Check(Game.fixture.Teams[0].Equals(Edited(3, 8, 9)) && Pass(() => foe.Room!.Theirs!.Equals(Edited(3, 8, 9))), "Rovers are changed in the break");
         foe.Ready = true;
         Go("Ready");
@@ -125,7 +125,7 @@ internal sealed partial class Scenarios
         GoHome();
         Hit(Key.Enter);
         Choose("Home club", 2);
-        Edit("Home squad", 2, 5);
+        Edit("Home team", 2, 5);
         Check(Game.fixture.Teams[0].Equals(Edited(2, 2, 5)), "Union are changed at Kick Off");
         Go("Kick off");
         Hit(Key.Enter);
