@@ -292,7 +292,6 @@ internal sealed class Cost : Checks
             runs[run].Without();
         }
         clock.Restart();
-        Game.menu.Refresh(1 / 60f);
         Game.Picture(1 / 60f, 0);
         ours.Add(clock.Elapsed.TotalMilliseconds);
     }

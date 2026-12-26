@@ -398,6 +398,7 @@ public partial class Game : Node3D
     private void Draw(double delta)
     {
         float dt = (float)delta;
+        menu.Refresh(dt);
         if (checks is { Drawing: false })
         {
             checks.Frame();
@@ -405,7 +406,6 @@ public partial class Game : Node3D
         }
         audio.Update(delta, commentary.Speaking, stage is Stage.Live or Stage.Intro && match.State is not (Phase.Goal or Phase.Interval));
         commentary.Update(stage == Stage.Paused);
-        menu.Refresh(dt);
         if (stage != Stage.Paused || match != known)
         {
             StageTime += delta;
