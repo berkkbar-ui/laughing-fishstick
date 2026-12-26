@@ -9,7 +9,7 @@ namespace FootballSim
     // Nothing here changes the match, except that a CPU choice draws from the seeded generator.
     public sealed partial class Match
     {
-        float Space(int team, V point)
+        public float Space(int team, V point)
         {
             float d = 400;
             for (int i = 11 * (1 - team); i < 11 * (2 - team); i++)

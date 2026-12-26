@@ -18,7 +18,9 @@ internal sealed partial class Athlete
         DiveLow = Motions.Get("DiveLow"), DiveMid = Motions.Get("DiveMid"), DiveHigh = Motions.Get("DiveHigh"),
         Catch = Motions.Get("Catch"), Gather = Motions.Get("Gather"), Punch = Motions.Get("Punch"), Roll = Motions.Get("Roll"), Throw = Motions.Get("Throw"),
         Stepover = Motions.Get("Stepover"), Feint = Motions.Get("Feint"), Drag = Motions.Get("Drag"), Spin = Motions.Get("Spin"),
-        Joy = Motions.Get("Joy"), Wings = Motions.Get("Wings"), Knees = Motions.Get("Knees"), Despair = Motions.Get("Despair"), Clap = Motions.Get("Clap");
+        Joy = Motions.Get("Joy"), Wings = Motions.Get("Wings"), Knees = Motions.Get("Knees"), Despair = Motions.Get("Despair"), Clap = Motions.Get("Clap"),
+        Flip = Motions.Get("Flip"), Whirl = Motions.Get("Whirl"), Leap = Motions.Get("Leap"), Happy = Motions.Get("Happy"),
+        Loose = Motions.Get("Loose"), Easy = Motions.Get("Easy"), Stroll = Motions.Get("Stroll");
     // Forward gaits are recorded at these speeds; between them the two neighbours are blended.
     private static readonly MotionClip[] Gaits = [Walk, Jog, Run, Fast, Sprint];
     // Ticks from a keeper's push to full stretch, from Keeper.DiveStep.
@@ -104,7 +106,7 @@ internal sealed partial class Athlete
         glad = p.Cheer >= 0;
         Meet(all);
         Gait(p, time);
-        Emotion(p, time);
+        Emotion(p, jump ? 0 : dt);
         Actions(p);
         Smooth(jump ? 0 : dt, jump);
         float follow = p.Cheer >= 0 || p.Gloom >= 0 ? 0 : 1 - .85f * busy;
@@ -122,17 +124,17 @@ internal sealed partial class Athlete
         Reel(p);
         rig.Move(shift);
         Sit(p, dt, jump);
-        Rest(p, dt, jump);
         ReachBall(p, promised, dt);
         Swing(dt, jump);
-        Signal(p, dt, jump);
+        Sign(p, dt, jump);
+        Carried(p);
         Plant(p, dt, jump);
         Embrace(p, dt, jump);
         MakeRoom(dt, jump);
         Look(p);
         Face(p, time, dt, jump);
         bool gloves = p.Keeper && p.Grip > 0;
-        rig.Write(fists > .5f ? 1 : gloves ? .18f + .35f * p.Grip * (p.Holding ? 1 : 0) : Mathf.Lerp(.62f, .82f, Ease(3, 8, p.Speed)), gloves ? 1 : .08f,
+        rig.Write(raised > .5f && sign is Gesture.Fists or Gesture.Heart ? 1 : gloves ? .18f + .35f * p.Grip * (p.Holding ? 1 : 0) : Mathf.Lerp(.62f, .82f, Ease(3, 8, p.Speed)), gloves ? 1 : .08f,
             p.Cheer >= 0 ? .08f : p.Contact == Touch.Header ? .1f * Window(-.1f, 0, .1f, .3f, p.Age) : .02f + .05f * Ease(5, 8, p.Speed));
     }
 
@@ -205,30 +207,47 @@ internal sealed partial class Athlete
         chevron.Position = body.Position + Vector3.Up * 2.2f;
     }
 
-    private void Emotion(BodyFrame p, float time)
+    // Seconds since a man who celebrates has come to a stop.
+    private float halted;
+
+    private void Emotion(BodyFrame p, float dt)
     {
+        halted = p.Cheer < 0 ? 0 : p.Speed < 1.4f ? halted + dt : halted > 0 && p.Speed < 2.5f ? halted : 0;
         // Nobody throws his arms about next to an opponent.
         float room = next is { glad: true } && p.Cheer >= 0 ? 1 : Ease(.65f, 1.3f, distance);
         if (p.Cheer >= 0)
         {
             float w = Ease(0, .3f, p.Cheer) * room;
-            if (p.Speed > 1.5f)
+            var party = (Match.Rejoice)p.Party;
+            if (party == Match.Rejoice.KneeSlide && p.Cheer > 1.75f && p.Cheer < 4.6f)
             {
-                Wings.Sample(p.Cheer / Wings.Duration + id * .31f, layer);
-                // Nobody spreads his arms in a crowd.
-                pose.BlendUpper(layer, w * .9f * Ease(1, 2, distance));
-                return;
-            }
-            if (p.Carry || id < 22 && id % 3 == 0 && p.Cheer < 2.4f)
-            {
-                Knees.Sample(p.Cheer - .1f, layer);
-                pose.Blend(layer, w);
+                Knees.Sample(p.Cheer - 1.85f, layer);
+                pose.Blend(layer, Ease(1.75f, 1.95f, p.Cheer) * (1 - Ease(4.1f, 4.6f, p.Cheer)));
                 footless = 1;
                 return;
             }
-            var clip = id % 5 == 1 ? Clap : Joy;
-            clip.Sample(p.Cheer / clip.Duration + id * .23f, layer);
-            pose.Blend(layer, w);
+            if (p.Speed > 1.5f && halted == 0)
+            {
+                // The scorer spreads his arms like wings, and so do some of those who run after him. In a crowd nobody does.
+                if (p.Party < 0 && id % 3 != 0) return;
+                Wings.Sample(p.Cheer / Wings.Duration + id * .31f, layer);
+                pose.BlendUpper(layer, w * .9f * Ease(1, 2, distance));
+                return;
+            }
+            // What he has in mind, once, and then joy like everybody else's.
+            var act = party switch { Match.Rejoice.Whirl => Whirl, Match.Rejoice.Leap => Leap, Match.Rejoice.Flip => Flip, _ => p.Party < 0 && id % 4 == 2 ? Leap : null };
+            float t = halted - .15f + (act?.Start ?? 0), late = act == null ? 9 : act.End - t;
+            if (act != null && late > 0)
+            {
+                act.Sample(t, layer, id % 2 == 0);
+                pose.Blend(layer, Mathf.Min(Ease(act.Start, act.Start + .2f, t), Ease(0, .25f, late)));
+                footless = 1;
+                return;
+            }
+            if (Glad(p) != Gesture.None) return;
+            var clip = (id % 5) switch { 1 => Clap, 3 => Happy, _ => Joy };
+            clip.Sample(clip.Loop ? p.Cheer / clip.Duration + id * .23f : clip.Start + Mathf.PosMod(p.Cheer, clip.End - clip.Start), layer);
+            pose.Blend(layer, w * Ease(0, .4f, halted));
             footless = 1;
             return;
         }
@@ -600,9 +619,6 @@ internal sealed partial class Athlete
         }
     }
 
-    // An official's arm: out towards the goal, or up with a card or the flag.
-    private float signal;
-    private bool pointing;
     // On the bench: the hips on the seat, the feet on the ground in front of it and the hands on the thighs.
     private void Sit(BodyFrame p, float dt, bool jump)
     {
@@ -622,55 +638,14 @@ internal sealed partial class Athlete
     }
     private float seated;
 
-    // The arms of somebody who only stands: folded over the chest, or the hands on the hips. The weight rests on one leg meanwhile.
-    private void Rest(BodyFrame p, float dt, bool jump)
+    // The card and the flag in the hand of an official.
+    private void Carried(BodyFrame p)
     {
-        void Toward(ref float share, Gesture gesture) => share = jump ? p.Gesture == gesture ? 1 : 0 : Mathf.MoveToward(share, p.Gesture == gesture ? 1 : 0, dt * (p.Gesture == gesture ? 1.8f : 4));
-        Toward(ref folded, Gesture.Fold);
-        Toward(ref akimbo, Gesture.Akimbo);
-        Toward(ref fists, Gesture.Fists);
-        for (int j = 0; j < 2 && fists > 0; j++)
-        {
-            // Twice a second they come down from beside the head to the chest, hard at first and weaker each time.
-            float side = j == 0 ? -1 : 1, beat = Mathf.PosMod(p.Cheer * 2, 1), up = 1 - Ease(0, .35f, beat) + Ease(.45f, 1, beat), force = Mathf.Exp(-Mathf.Max(0, p.Cheer) * .25f);
-            rig.LayHand(j, rig.At[Bone.Arm(j)] + new Vector3(side * .03f, -.13f + .22f * up * force, -.25f), new(side, -.8f, .1f), new(-side * .25f, 1, -.25f), new(-side * .5f, 0, 1), Ease(0, 1, fists));
-        }
-        float ease = Ease(0, 1, Mathf.Max(folded, akimbo));
-        if (ease <= 0) return;
-        int free = id % 2;
-        rig.Move(new Vector3(free == 0 ? .028f : -.028f, -.006f, 0) * ease);
-        for (int j = 0; j < 2; j++)
-        {
-            float side = j == 0 ? -1 : 1;
-            var (chest, hips) = (rig.At[Bone.Arm(0)].Lerp(rig.At[Bone.Arm(1)], .5f), rig.At[Bone.Hips]);
-            if (folded > 0)
-                // One forearm lies on the other, and its hand holds the upper arm.
-                rig.LayHand(j, chest + new Vector3(-side * .055f, -.245f - .015f * j, j == free ? -.245f : -.195f), new(side * .8f, -1, .1f), new(-side, .30f, .42f), Vector3.Back,
-                    Ease(0, 1, folded));
-            if (akimbo > 0)
-                rig.LayHand(j, hips + new Vector3(side * .215f, .115f, .035f), new(side, 0, .9f), new(-side * .35f, -.55f, -.8f), Vector3.Left * side, Ease(0, 1, akimbo));
-        }
-    }
-    private float folded, akimbo, fists;
-
-    private void Signal(BodyFrame p, float dt, bool jump)
-    {
-        if (id < 22) return;
-        bool signals = p.Gesture is Gesture.Point or Gesture.YellowCard or Gesture.RedCard or Gesture.Flag;
-        signal = jump ? 0 : Mathf.MoveToward(signal, signals ? 1 : 0, dt * 4);
-        if (signals) pointing = p.Gesture == Gesture.Point;
         bool card = p.Gesture is Gesture.YellowCard or Gesture.RedCard;
-        if (signal > 0)
-        {
-            // The open hand points along the arm. A card or a flag goes up.
-            var (shoulder, share) = (rig.At[Bone.Arm(1)], Ease(0, 1, signal));
-            if (pointing) rig.LayHand(1, shoulder + new Vector3(.34f, .06f, -.42f), new(1, -.6f, .2f), new(.55f, .05f, -.8f), new(-.8f, -.5f, -.3f), share);
-            else rig.ReachHand(1, rig.At[Bone.Hand(1)].Lerp(shoulder + new Vector3(.10f, .52f, -.10f), share));
-        }
         if (prop == null) return;
         if (id == 22)
         {
-            prop.Visible = card && signal > .5f;
+            prop.Visible = card && raised > .5f;
             if (card) ((StandardMaterial3D)prop.MaterialOverride).AlbedoColor = p.Gesture == Gesture.RedCard ? new Color("d81e2c") : new Color("f6d21c");
         }
         // The card stands above the fist, the flag at the end of its short stick.

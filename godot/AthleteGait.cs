@@ -75,11 +75,18 @@ internal sealed partial class Athlete
             Gaits[i + 1].Sample(phase, other);
             into.Blend(other, w);
         }
-        // His own way of running, from upright with his arms close to low and driving.
-        float manner = id * 7 % 11 / 5f - 1, own = Mathf.Abs(manner) * Ease(1.6f, 3, speed) * (1 - .6f * Ease(5, 7.5f, speed));
+        // His own way of walking and running, which shows in how he carries his trunk and his arms.
+        float own = (.35f + .13f * (id * 7 % 6)) * Ease(1.8f, 3, speed) * (1 - .6f * Ease(5, 7.5f, speed)), easy = id % 3 == 0 ? .8f * (1 - Ease(1.4f, 2.4f, speed)) : 0;
+        if (easy > 0)
+        {
+            Stroll.Sample(phase, other);
+            var held = into.Weight;
+            into.Blend(other, easy);
+            into.Weight = held;
+        }
         if (own > 0)
         {
-            (manner < 0 ? Upright : Driving).Sample(phase, other);
+            ((id * 5 % 11 % 4) switch { 0 => Upright, 1 => Driving, 2 => Easy, _ => Loose }).Sample(phase, other);
             var held = into.Weight;
             into.Blend(other, own * .45f);
             into.Weight = held;

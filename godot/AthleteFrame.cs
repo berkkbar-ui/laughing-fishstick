@@ -2,8 +2,9 @@ using Godot;
 using FootballSim;
 using System;
 
-// What an official signals. A coach points as well, substitutes sit, and whoever only stands may fold his arms or put his hands on his hips. A happy coach shakes his fists.
-internal enum Gesture { None, Point, YellowCard, RedCard, Flag, Sit, Fold, Akimbo, Fists }
+// What somebody says with his arms, see AthleteSigns.cs. Officials: Point, the two cards, Flag, and Advantage with both arms. Those beside the pitch sit, fold their arms, put
+// their hands on their hips and shake their fists. Players ask for the ball, clap, rest their hands on their knees and celebrate.
+internal enum Gesture { None, Point, YellowCard, RedCard, Flag, Advantage, Sit, Fold, Akimbo, Fists, Call, Clap, Knees, Sky, Ear, Wide, Heart }
 
 // How somebody goes down: flat on his chest, over his shoulder and up again, or backwards on his seat.
 internal enum Tumble { Flat, Roll, Back }
@@ -11,7 +12,7 @@ internal enum Tumble { Flat, Roll, Back }
 // Everything the rig needs to show one player at one tick. Soon is how fast he will go the same way 0.12 seconds later,
 // and Take is a number that stays the same for a whole action, to choose one of several clips with. Held counts the seconds a ball has been in his hands
 // and is below 0 without one; Caught says so a moment before. Brace points from his body to the opponent he leans on, as far as he does,
-// and Knock the way the last knock sent him. Ages are seconds since an event; negative ages lead up to it.
+// and Knock the way the last knock sent him. Party is how the scorer celebrates, below 0 for everybody else. Ages are seconds since an event; negative ages lead up to it.
 internal readonly record struct BodyFrame(Vector3 Position, float Heading, float Speed, float Course, float Soon,
     float Stride, float Lean, float Pitch, float Shield, Vector3 Brace, Vector3 Knock, bool Carry, bool Alert,
     Touch Contact, Kick Kick, float Age, float Duration, float Power, Style Style, int Foot, Vector3 Target,
@@ -20,7 +21,7 @@ internal readonly record struct BodyFrame(Vector3 Position, float Heading, float
     int TouchFoot, float Tap, int TouchKind, Vector3 Dribble, Trick Skill, float SkillAge,
     float Due, int DueFoot, int DueKind, Vector3 Meet,
     int Take, Tumble Way,
-    Gesture Gesture, bool Hidden)
+    Gesture Gesture, bool Hidden, int Party = -1)
 {
     public bool Holding => Held >= 0;
 
@@ -144,10 +145,9 @@ internal sealed partial class Athlete
         // Knees bend before a jump in the wall and after it.
         int leap = match.Tick - p.LeapTick;
         bool alert = leap is > -24 and < 0 or > Match.LeapTicks and < Match.LeapTicks + 16 || p.Keeper ? far < 34 && match.Carrier != p.Id : p.Jockeying || p.Rushing && far < 3.5f;
-        // While play rests, every third man who has stood for a second and has nothing to do with the ball puts his hands on his hips.
         still = speed < (still > Settled ? .5f : .15f) ? still + 1 : 0;
-        bool idle = match.State is Phase.KickOff or Phase.Stopped or Phase.GoalKick or Phase.Corner or Phase.FreeKick && !match.Shooting;
-        var rest = idle && still > Settled && far > 6 && !p.Keeper && cheer < 0 && gloom < 0 && (p.Id + match.Minute / 9) % 3 == 0 ? Gesture.Akimbo : Gesture.None;
+        var rest = cheer >= 0 ? Gesture.None : Manner(p, match, speed, far, gloom, ref target);
+        int party = cheer >= 0 && match.State == Phase.Goal && !match.OwnGoal && p.Id == match.Last ? (int)match.Party : -1;
         return new BodyFrame(World(p.P, Match.Rise(p, match.Tick)), Mathf.Atan2(-face.X, face.Y), speed, speed > .05f ? Mathf.Atan2(-p.Velocity.X, p.Velocity.Y) : Mathf.Atan2(-face.X, face.Y), speed,
             p.Stride, Mathf.Atan(across) * .66f, Mathf.Atan(along) * .4f, p.Shield, Pressed(p, match), Turned(p, p.StumbleDir), p.Id == match.Carrier, alert,
             action, kick, (match.Tick - actionTick) / 120f, duration, power, style, foot, target,
@@ -155,7 +155,7 @@ internal sealed partial class Athlete
             gaze, nod, cheer, gloom, (match.Tick - p.FallTick) / 120f, (match.Tick - p.StumbleTick) / 120f,
             p.TouchFoot, (match.Tick - p.TouchTick) / 120f, p.TouchKind, touchPoint, match.Tick - p.TrickTick < 130 ? p.Trick : Trick.None, (match.Tick - p.TrickTick) / 120f, 99, 0, 0, default,
             (actionTick & 0xffff) * 5 + p.Id, tumble,
-            rest, p.SentOff && match.State != Phase.Stopped);
+            rest, p.SentOff && match.State != Phase.Stopped, party);
     }
 
     // The latest strike, tackle, dive or touch, which the pose plays out over the following ticks.

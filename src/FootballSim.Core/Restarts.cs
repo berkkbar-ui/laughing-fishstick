@@ -259,13 +259,28 @@ namespace FootballSim
             }
         }
 
-        // The scorer runs towards the corner and slows down after two seconds, so that his team-mates can close in around him. The others trudge back.
+        // How the scorer celebrates.
+        public enum Rejoice { KneeSlide, Whirl, Listen, Leap, Flip, Sky }
+        public Rejoice Party => (Rejoice)((Last * 7 + 3 * Teams[0].Goals + 5 * Teams[1].Goals + Period) % 6);
+        // Ticks until he stops to do it, and until the others may come close.
+        const int Stunt = 250, Crowded = 440;
+
+        // The scorer runs towards the corner, to those behind the goal or to those along the side, and after two seconds he slides on his knees, jumps, or
+        // listens to the stands, before his team-mates close in around him. The others trudge back.
         void Celebrate()
         {
             BallInNet();
             int scorers = 1 - conceding, age = GoalBreak - pause;
             var hero = OwnGoal ? InPlace(scorers, 9) : Players[Last];
-            V corner = new V(Direction(scorers) * 45, hero.P.Y >= 0 ? 29.5f : -29.5f);
+            var party = OwnGoal ? Rejoice.Sky : Party;
+            float bank = hero.P.Y >= 0 ? 1 : -1;
+            V corner = party switch
+            {
+                Rejoice.Listen => new V(Direction(scorers) * 50.5f, bank * 14),
+                Rejoice.Leap => new V(Direction(scorers) * 36, bank * 31.5f),
+                _ => new V(Direction(scorers) * 45, bank * 29.5f)
+            };
+            float apart = party is Rejoice.Whirl or Rejoice.Flip or Rejoice.Leap && age < Crowded ? 2.8f : .9f;
             for (int i = 0; i < 22 && age < GoalBreak; i++)
             {
                 var p = Players[i];
@@ -273,8 +288,15 @@ namespace FootballSim
                 if (p.Slide > 0) { SlideStep(p); continue; }
                 if (p.Grounded(Tick)) { Lie(p); continue; }
                 p.KickKind = Kick.None;
+                // On his knees over the wet grass.
+                if (p == hero && party == Rejoice.KneeSlide && age > Stunt - 20 && Len(p.Velocity) > .5f)
+                {
+                    p.Velocity *= 1 - 1.3f * Dt;
+                    p.Travel();
+                    continue;
+                }
                 V to = p == hero ? corner
-                    : p.Team == scorers ? p.Keeper ? p.P : hero.P + Unit(p.P - hero.P) * .9f
+                    : p.Team == scorers ? p.Keeper ? p.P : hero.P + Unit(p.P - hero.P) * apart
                     : new V((Slot(p).X - 18) * Direction(p.Team), Slot(p).Y);
                 bool glad = p.Team == scorers;
                 V gap = to - p.P;
@@ -283,7 +305,7 @@ namespace FootballSim
                 V way = Unit(gap);
                 foreach (var o in Players)
                     if (o != p && !o.SentOff && !(glad && o == hero)) way += Unit(p.P - o.P) * ((o == hero ? 3 : 1.5f) * Max(0, 1 - Dist(o.P, p.P) / (o == hero ? 6 : 1.6f)));
-                float hurry = p == hero ? far > 1 ? age < 240 ? 1 : .3f : 0 : glad ? Math.Clamp((far - .1f) / 2, 0, 1) : Dist(p.P, hero.P) < 5 ? .7f : age < 150 ? 0 : .3f;
+                float hurry = p == hero ? far > 1 ? age < 240 ? 1 : party == Rejoice.Sky ? .3f : 0 : 0 : glad ? Math.Clamp((far - .1f) / 2, 0, 1) : Dist(p.P, hero.P) < 5 ? .7f : age < 150 ? 0 : .3f;
                 p.Move(new Command { Move = far < .3f && Len(way) < 1.2f ? default : Unit(way) * hurry, Sprint = glad && far > 3 }, hero.P);
             }
             Separate();

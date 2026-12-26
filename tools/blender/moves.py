@@ -102,7 +102,7 @@ def sprint(run, fast):
     for i, bone in enumerate(MBONES):
         mean = orthonormal(b[:, i].mean(0)[None])[0]
         swing = rotvec(mean.T @ b[:, i])
-        gain = dict(Thigh=1.30, Leg=1.16, Foot=1.05, Arm=1.30, Fore=1.1).get(bone.rstrip("01"), 1.0)
+        gain = dict(Thigh=1.30, Leg=1.16, Foot=1.05, Arm=1.30, Fore=1.1, Spine=1.15, Ribs=1.15, Chest=1.15).get(bone.rstrip("01"), 1.0)
         r[:, i] = mean @ from_rotvec(swing * gain)
     out = Clip("Sprint", world(r), fast.hips.copy(), SAMPLES / .48, loop=True, speed=8.6, duration=.48)
     out.hips[:, 2] += .012
@@ -359,12 +359,14 @@ def library(ref):
         return clip
 
     # Gaits. Sample 0 is the landing of the left foot.
-    walk, jog = cycle(recording("35_01", ref), ref), cycle(recording("02_03", ref), ref)
-    easy, fast = cycle(recording("09_01", ref), ref), cycle(recording("78_12", ref), ref)
+    walk, jog = cycle(recording("82_12", ref), ref), cycle(recording("02_03", ref), ref)
+    easy, fast = cycle(recording("104_37", ref), ref), cycle(recording("78_12", ref), ref)
     put("Walk", walk), put("Jog", jog), put("Run", easy), put("Fast", fast)
     put("Sprint", sprint(easy, fast))
-    # Two other runners: one upright with his arms close, one low and driving. Every footballer runs a little like one of them.
+    # Four other runners: one upright with his arms close, one low and driving, one who throws his arms and shoulders about and one who takes it easy.
+    # Every footballer runs a little like one of them. And a walk of somebody who has all the time in the world.
     put("Upright", cycle(recording("35_22", ref), ref)), put("Driving", cycle(recording("127_07", ref), ref))
+    put("Loose", cycle(recording("104_48", ref), ref)), put("Easy", cycle(recording("09_01", ref), ref)), put("Stroll", cycle(recording("35_01", ref), ref))
     put("WalkBack", backwards(walk, "")), put("JogBack", backwards(jog, ""))
     # Sideways steps to the right.
     c = recording("141_33", ref)
@@ -479,7 +481,12 @@ def library(ref):
     spin = one_off(c, ref, 19, .60, .75, rate=60)
     put("Spin", spin)
 
-    # Emotions.
+    # Emotions. A back flip, a whirl round in the air, a leap for joy out of a deep crouch, and somebody who cannot believe his luck.
+    put("Flip", one_off(facing(recording("87_03", ref, 2), range(40)), ref, 78, .56, .74))
+    put("Whirl", one_off(facing(recording("75_09", ref, 2), range(60)), ref, 94, .50, .80))
+    put("Leap", one_off(facing(recording("02_04", ref, 2), range(10)), ref, 68, .95, 1.05))
+    c = recording("79_69", ref, 2)
+    put("Happy", paced(stay(facing(c, range(40))), (0, 44), (4.6, 320)))
     fists = dict(hand0=(-.16, .30, .16), hand1=(.16, .30, .16), elbow0=(-1, .1, -.5), elbow1=(1, .1, -.5))
     put("Joy", keyed("", ref, [
         (0, dict(hips=(0, 0, .90), bend=(16, 0, 0), hand0=(-.18, .20, -.30), hand1=(.18, .20, -.30))),

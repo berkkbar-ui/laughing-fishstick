@@ -432,7 +432,7 @@ internal sealed class Stills : Checks
 
     private void Arrange(string view, int tick)
     {
-        if (view is "model" or "head" or "front" or "profile" or "joy" or "eyes" or "rear" or "legs" or "hands")
+        if (view is "model" or "head" or "front" or "profile" or "joy" or "eyes" or "rear" or "legs" or "hands" or "signs" or "party")
         {
             // tick is the number of the person here: 0 to 10 at home, 11 to 21 away, then the officials.
             Game.Enter(Game.Stage.Live);
@@ -504,6 +504,22 @@ internal sealed class Stills : Checks
         }
     }
 
+    // Side by side, after so many hundredths of a second: every sign that somebody gives with his arms, or the scorers who each celebrate in their own way.
+    private void Row(bool party, int hundredths)
+    {
+        var signs = Enum.GetValues<Gesture>().Where(g => g is not (Gesture.None or Gesture.Sit or Gesture.Flag)).ToArray();
+        int many = party ? 6 : signs.Length;
+        Game.hud.Shown = false;
+        for (float t = 0; t <= hundredths / 100f; t += 1 / 60f)
+            Game.cast.Stage(i => i >= many ? BodyFrame.Standing(new(0, 0, 300), 0) with { Hidden = true }
+                : BodyFrame.Standing(new((i - (many - 1) / 2f) * (party ? 1.7f : 1.05f), 0, 0), Mathf.Pi - .25f) with
+                { Gesture = party ? Gesture.None : signs[i], Cheer = party ? t : -1, Party = party ? i : -1, Speed = party && t < 2.1f ? 6 : 0, Stride = party && t < 2.1f ? t * 9 % Mathf.Tau : 0 }, new(0, 0, 200), t);
+        Game.director.SetFocus(0);
+        Game.camera.Position = new(0, 1.5f, party ? 10.5f : 12.5f);
+        Game.camera.LookAt(new Vector3(0, party ? 1.15f : 1, 0));
+        Game.camera.Fov = 32;
+    }
+
     private void Show(string view, int tick)
     {
         // In the menus everything has had time to move to its place, and elsewhere they are gone.
@@ -533,6 +549,11 @@ internal sealed class Stills : Checks
             Game.camera.Position = view switch { "legs" => new(0, .75f, 2), "hands" => new(.30f, .95f, 1.05f), _ => new(0, 1.15f, 4.2f) };
             Game.camera.LookAt(new Vector3(view == "hands" ? .24f : 0, view == "hands" ? .88f : view == "legs" ? .55f : .95f, 0));
             Game.camera.Fov = 29;
+            return;
+        }
+        if (view is "signs" or "party")
+        {
+            Row(view == "party", tick);
             return;
         }
         if (view == "intro") Game.StageTime = tick / 100.0;
