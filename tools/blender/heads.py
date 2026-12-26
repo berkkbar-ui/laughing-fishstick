@@ -124,13 +124,13 @@ def trained(v):
 
     # x runs to his left: the marks of his right side come first.
     for s, jaw, mouth, eye, brow, inner in ((-1, m[:9], m[48], m[36], m[19], m[21]), (1, m[16:7:-1], m[54], m[45], m[24], m[22])):
-        push((jaw[3] + mouth) / 2 + (0, 12, 0), (-s, 0, -.45), 4.6, 15)          # the hollow of the cheek
-        push((eye + jaw[1]) / 2 + (0, -13, 0), (.7 * s, .1, .7), 1.7, 11)        # the cheekbone
-        push(jaw[4], (.8 * s, -.5, .1), 1.8, 9)                                  # the corner of the jaw
-        push(jaw[5] + (0, -15, -22), (-.5 * s, .8, -.3), 5, 14)                  # below its edge
-        push((brow + inner) / 2 + (0, -5, 0), (0, -.25, 1), 2.4, 9)              # the ridge over the eye
-        push(jaw[7], (.7 * s, -.2, .3), 1.3, 8)
-    push(v[MENTON] + (0, 9, 0), (0, 0, 1), 2.4, 12)
+        push((jaw[3] + mouth) / 2 + (0, 12, 0), (-s, 0, -.45), 5.6, 15)          # the hollow of the cheek
+        push((eye + jaw[1]) / 2 + (0, -13, 0), (.7 * s, .1, .7), 2.1, 11)        # the cheekbone
+        push(jaw[4], (.8 * s, -.5, .1), 2.6, 9)                                  # the corner of the jaw
+        push(jaw[5] + (0, -15, -22), (-.5 * s, .8, -.3), 6, 14)                  # below its edge
+        push((brow + inner) / 2 + (0, -5, 0), (0, -.25, 1), 3, 9)              # the ridge over the eye
+        push(jaw[7], (.7 * s, -.2, .3), 1.9, 8)
+    push(v[MENTON] + (0, 9, 0), (0, 0, 1), 3, 12)
     return v + out
 
 

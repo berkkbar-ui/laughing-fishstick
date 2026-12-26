@@ -396,7 +396,7 @@ def shirt(part, p, under, skin, unit, keeper):
     heights, angles = np.arange(start + .02, bottom - .021, -.01), np.arange(73) * np.pi / 36 - np.pi
     r = girth(under[0], heights, middle, angles)
     for k in range(len(r)):
-        r[k] += .014 + .026 * k / len(r)
+        r[k] += .012 + .015 * k / len(r)
         if k:
             r[k] = np.maximum(r[k], r[k - 1] - .0003)
     for _ in range(3):
