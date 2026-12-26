@@ -16,11 +16,12 @@ An 11-a-side football game: a deterministic simulation in C# (.NET 11) and a God
 ## Judging pictures
 Tests cannot see. After every change that shows, draw it, look at it close up and next to what it was, and be harder on it than the owner would be.
 - **Faces**: grown men who differ as people do, good-looking, of natural length. Not squashed, childish, waxy or related to each other. If a face is wrong, look for the cause in its base and not in its details.
-- **Menus and match display**: quiet, flat tiles, one typeface, large words, room around them. The club's shirt colour marks what is chosen and nothing else. No glass, glow, gradients, slants or icons for decoration.
+- **Bodies**: necks and shoulders as they are measured on people: chin to collarbone about 5.5 % of a man's height, the shoulders 82 % of it above the ground. No hand inside another hand, an arm or a chest: `--scenarios=Arms` measures it.
+- **Menus and match display**: they look like FIFA 18, made anew and without anything of EA's. A stadium at night out of focus, narrow tall type with headings in capitals, tabs in a row, white rows by turns, dark panels without their upper right corner, plates with leaning ends. What is chosen is lime on navy. In a match: clock, clubs and score on one dark plate at the upper left, name plates in the lower corners, the radar between them.
 - **Movement**: weight on a foot that stays where it stands, no deep squats at speed, no limp hands. Judge it by a film and not by a still.
 
 ## Layout
-- `src/FootballSim.Core`: the match, in metres and seconds at 120 ticks a second. `Match` is one partial class with one file per subject: Match (state and tick), Rules, Physics, Kicking, Contacts, Tackles, Control, Skills, Keeper, Vision, Tactics, Coaching (orders and changes during a match), Decisions, Restarts, SetPieces, Penalties, State (copies and checksums). `Netplay` plays a match over a network, `Recording` keeps one that came apart, `Lobby` and `Room` bring two people and their teams together, `Wan` is a bad line for tests. `Ratings` says what a player is, `Squads` reads the clubs from `Squads.txt`. Grep for `Stat.Name` to see what a stat does.
+- `src/FootballSim.Core`: the match, in metres and seconds at 120 ticks a second. `Match` is one partial class with one file per subject: Match (state and tick), Rules, Physics, Kicking, Assistance (what helps a person's passes to arrive), Contacts, Tackles, Control, Skills, Keeper, Vision, Tactics, Coaching (orders and changes during a match), Decisions, Restarts, SetPieces, Penalties, State (copies and checksums). `Netplay` plays a match over a network, `Recording` keeps one that came apart, `Lobby` and `Room` bring two people and their teams together, `Wan` is a bad line for tests. `Ratings` says what a player is, `Squads` reads the clubs from `Squads.txt`. Grep for `Stat.Name` to see what a stat does.
 - `src/FootballSim.Tests`: tests by subject, `Scenes.cs` sets up situations. `new Match(seed)` plays with men who are 75 at everything, so that a test measures the game and not one player.
 - `src/FootballSim.Online`: Epic Online Services. Needs Epic's SDK (`tools/sdk.py`). `tools/Online` and the workflow `epic.yml` try it between two machines.
 - `godot`: what is seen and heard, and the buttons.
@@ -55,14 +56,14 @@ godot --headless --path godot -- --scenarios                                  # 
 - Whatever the engine or the game reports as an error fails a check (`Errors` in `Checks/Checks.cs`), and `tools/test_publish.py` keeps commands out of the workflows that would hide a failure.
 - `godot --path godot -- --stills=live:900,goal:200 --seed=5` saves pictures to the user data folder; `Checks/Stills.cs` lists the views and options. `--flat` draws only the interface and `--studio` only the men, both far quicker than the whole stadium.
 - `--film=turn:1,shot:2` saves every picture of such a move (`Checks/Film.cs`). It takes 4 GB of memory, so run two at most.
-- `dotnet run -c Release --project tools/Lab -- play 200 240` reports goals, shots and passes, `-- clubs` every pairing of clubs, `-- rated 85 75` the weight of ratings, `-- speed` the cost of a tick. With 40 matches goals are only good to a fifth; expected goals settle sooner. The workflow `lab.yml` does several runs at once.
+- `dotnet run -c Release --project tools/Lab -- play 200 240` reports goals, shots and passes, `-- clubs` every pairing of clubs, `-- rated 85 75` the weight of ratings, `-- speed` the cost of a tick, `-- passes 20 0` what becomes of a person's passes with the eight directions of a keyboard, to open, marked and hidden men (`-- passes 20 10` with a stick). With 40 matches goals are only good to a fifth; expected goals settle sooner. The workflow `lab.yml` does several runs at once.
 - `threading/worker_pool/max_threads` in `project.godot` stays at 4 or more: with fewer, Godot 4.8 can wait for itself for ever, at the first picture or while closing.
 
 ## Assets
 Run `python tools/blender/sources.py` once, then the script of the asset (Python 3.13 with `bpy`, `numpy`, `scipy` and `pillow`). Each script's docstring says what it reads and writes.
 - **Heads** (`heads.py`): 28 heads cut from Microsoft's Rocketbox men, with eyes made anew, four expressions, and textures for skin, relief and hair. `MEN` in `sources.py` lists them.
 - **Bodies** (`footballer.py`): ten bodies in kit, two of them goalkeepers. All have the first body's neck, so that every head fits every body. `mesh.py` holds what both scripts use. A change to the collar means building bodies first and heads after.
-- `kit.py` holds the layout of the kit sheet, which `cloth.gdshader` repeats. `textures.py` draws the kits, `folds.py` simulates their folds, `crowd.py` makes the spectators, `venue.py` and `grass.py` the ground.
+- `kit.py` holds the layout of the kit sheet, which `cloth.gdshader` repeats. `textures.py` draws the kits, `folds.py` simulates their folds, `crowd.py` makes the spectators, `venue.py` and `grass.py` the ground, `backdrop.py` the stadium behind the menus.
 - Clips are edited in `Motions.blend` and written by `motions.py -- export`.
 - Instance uniforms share one table for all materials of a mesh: give each name its own `instance_index`.
 - Commit the `.import` and `.uid` files, not `.godot`, `.build` or `build`. Clubs, players, sponsors and badges are invented.

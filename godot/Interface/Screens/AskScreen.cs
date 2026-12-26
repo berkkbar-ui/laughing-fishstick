@@ -5,8 +5,7 @@ internal sealed class AskScreen(Menu menu) : Screen(menu)
 {
     private string question = "", detail = "", yes = "";
     private Action act = () => { };
-    public override float Cover => .7f;
-    public override bool Dark => true;
+    public override float Cover => .72f;
     // The answer that loses nothing.
     public override int First => 1;
 
@@ -14,14 +13,14 @@ internal sealed class AskScreen(Menu menu) : Screen(menu)
 
     public override void Build()
     {
-        Button(484, 498, 308, 72, yes, act);
-        Button(808, 498, 308, 72, "Stay", Menu.Leave, true);
+        Button(452, 510, 348, 76, yes, act);
+        Button(800, 510, 348, 76, "Stay", Menu.Leave, true);
     }
 
     public override void Behind()
     {
-        Paint.Sheet(452, 330, 696, 272);
-        Paint.Text(question, 484, 398, 38, Palette.Ink, 0, Painter.Title);
-        Paint.Text(detail, 484, 440, 19, Palette.Quiet, 0, Painter.Plain);
+        Paint.Panel(452, 318, 696, 192, Palette.Slate);
+        Paint.Text(question, 484, 398, 50, Palette.Paper, 0, Painter.Title);
+        Paint.Text(detail, 484, 444, 25, Palette.Pale);
     }
 }

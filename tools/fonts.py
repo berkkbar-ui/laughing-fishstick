@@ -1,8 +1,10 @@
-"""Cuts the typefaces of the interface, and Print for shirts and boards, from the variable font Archivo (SIL Open Font License).
+"""Cuts the typefaces of the game from two families under the SIL Open Font License: Barlow for the interface, narrow and tall as on television, and
+Archivo for the print on shirts and boards.
 
     python tools/fonts.py          needs fonttools
 
-Writes godot/fonts/{Title,Figures,Semi,Text,Print}.ttf and OFL.txt. In Figures all digits are equally wide, so that a running clock stands still.
+Writes godot/fonts/{Title,Figures,Semi,Text,Print}.ttf, Barlow-OFL.txt and Archivo-OFL.txt. In Figures all digits are equally wide, so that a running
+clock stands still.
 """
 import io
 import urllib.request
@@ -12,13 +14,20 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
 FONTS = Path(__file__).resolve().parents[1] / "godot" / "fonts"
-SOURCE = "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/archivo/"
-# Width in percent and weight.
-CUTS = dict(Title=(104, 800), Figures=(88, 750), Semi=(94, 620), Text=(94, 500), Print=(70, 700))
+SOURCE = "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/"
+CUTS = dict(Title="barlowcondensed/BarlowCondensed-SemiBold.ttf", Figures="barlowcondensed/BarlowCondensed-SemiBold.ttf",
+            Semi="barlowcondensed/BarlowCondensed-SemiBold.ttf", Text="barlowsemicondensed/BarlowSemiCondensed-Medium.ttf", Print="archivo/Archivo%5Bwdth,wght%5D.ttf")
 
 
-def cut(data, name, width, weight):
-    font = instancer.instantiateVariableFont(TTFont(io.BytesIO(data)), dict(wdth=width, wght=weight))
+def read(name):
+    return urllib.request.urlopen(SOURCE + name).read()
+
+
+def cut(name, source):
+    font = TTFont(io.BytesIO(read(source)))
+    # Width in percent and weight.
+    if "fvar" in font:
+        font = instancer.instantiateVariableFont(font, dict(wdth=70, wght=700))
     if name == "Figures":
         table = font["GSUB"].table
         lookups = {i for r in table.FeatureList.FeatureRecord if r.FeatureTag == "tnum" for i in r.Feature.LookupListIndex}
@@ -36,8 +45,7 @@ def cut(data, name, width, weight):
 
 
 if __name__ == "__main__":
-    read = lambda name: urllib.request.urlopen(SOURCE + name).read()
-    whole = read("Archivo%5Bwdth,wght%5D.ttf")
-    for name, (width, weight) in CUTS.items():
-        cut(whole, name, width, weight)
-    (FONTS / "OFL.txt").write_bytes(read("OFL.txt"))
+    for name, source in CUTS.items():
+        cut(name, source)
+    for family in ("Barlow", "Archivo"):
+        (FONTS / f"{family}-OFL.txt").write_bytes(read({"Barlow": "barlowcondensed", "Archivo": "archivo"}[family] + "/OFL.txt"))

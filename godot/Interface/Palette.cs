@@ -1,14 +1,18 @@
 using Godot;
 using System;
 
-// The colours of menus and television graphics, and the measures they have to pass: charcoal on off-white, and the one strong colour is that of a club.
-// Text stands out from what is behind it by at least 4.5 to 1. Good and bad are blue and orange, which every kind of colour vision tells apart, and a
+// The colours of menus and television graphics, and the measures they have to pass: white rows and dark panels before a stadium at night, and what is
+// chosen is lime on navy. Text stands out from what is behind it by at least 4.5 to 1. Good and bad are told apart by every kind of colour vision, and a
 // word, a number or a shape always says the same as the colour.
 internal static class Palette
 {
-    public static readonly Color Ink = new("14171b"), Paper = new("f7f6f2"), Ground = new("e4e2db"), Quiet = new("555b62"), Track = new("d0cdc4"), Good = new("0b57b8"), Bad = new("b03f00"),
-        // Bad on dark, and behind a notice.
-        Amber = new("ffa24d"), Yellow = new("f5cb2e"), Red = new("d3222f"), Turf = new("3d7345"), Mown = new("458050");
+    // On white: Ink is what is read, Quiet what stands beside it. Paper and Ground are rows by turns, Track is what a bar runs in.
+    public static readonly Color Ink = new("2b2a38"), Quiet = new("5a586a"), Paper = new("f5f4f9"), Ground = new("e3e1eb"), Track = new("c6c3d2"), Good = new("0b57b8"), Bad = new("b03f00"),
+        // On dark: panels, their headings, the row under the cursor and what is written on them.
+        Slate = new("2f2f47"), Head = new("565368"), Navy = new("1f1750"), Night = new("15132a"), Lime = new("c6ff3d"), Pale = new("bbb9cd"), Rail = new("4d4b66"),
+        // Bars, the page that is open, and what is bad on dark or behind a notice.
+        Blue = new("35a3d1"), Magenta = new("e5156b"), Amber = new("ffa24d"),
+        Yellow = new("f5cb2e"), Red = new("d3222f"), Turf = new("2a5140"), Mown = new("2f5a46");
     // The rings and arrows of the first and the second player.
     public static readonly Color[] Markers = [new("ffe45c"), new("9fdcff")];
 

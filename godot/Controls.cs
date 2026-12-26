@@ -60,6 +60,8 @@ internal sealed class Controls(bool away)
     // Whether a gamepad was the last thing in this player's hands.
     public bool Gamepad { get; private set; }
     public float Power => charge / (float)FullCharge;
+    // The kick that is being charged. Until there is one, a pass is what most people have in mind.
+    public Act Meant => charging == Act.None ? Act.Pass : charging;
     public V Aim { get; private set; }
     // The shot being charged, as Send would give it. Power is .34 before the button is pressed.
     public Command Shot => charging == Act.Shoot || buffer.Pending == Act.Shoot

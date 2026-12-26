@@ -67,6 +67,19 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
     {
         GD.Print("Arms among other people");
         Game.cast.Dress(Game.fixture);
+        // Skin gives way by a centimetre where a man touches himself.
+        foreach (var gesture in Enum.GetValues<Gesture>())
+        {
+            var worst = (Deep: -1f, Where: "", Who: 0);
+            for (int i = 0; i < 22; i++)
+                for (float time = 0; time < 4; time += .05f)
+                {
+                    People[i].Render(BodyFrame.Standing(new(i * 3, 0, 0), 0) with { Gesture = gesture, Target = new(i * 3 + 8, 1, -12) }, time, (int)gesture, People);
+                    var (deep, where) = People[i].Tangled();
+                    if (deep > worst.Deep) worst = (deep, where, i);
+                }
+            Check(worst.Deep < .012f, $"{gesture}: at most {worst.Deep * 100:F1} cm of a {worst.Where}, player {worst.Who}");
+        }
         var inside = new int[2];
         const int matches = 4, ticks = 1500;
         for (uint seed = 1; seed <= matches; seed++)

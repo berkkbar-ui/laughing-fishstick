@@ -27,16 +27,16 @@ BODIES = [
     dict(tall=1.80, build=(.74, .40, .52, .55), background=dict(white=1)),
     dict(tall=1.84, build=(.80, .36, .58, .55), background=dict(african=1)),
     dict(tall=1.73, build=(.62, .36, .40, .55), background=dict(asian=1)),
-    dict(tall=1.89, build=(.92, .50, .64, .55), background=dict(white=1)),
-    dict(tall=1.89, build=(.76, .40, .78, .55), background=dict(white=1), keeper=True),
+    dict(tall=1.86, build=(.92, .50, .64, .55), background=dict(white=1)),
+    dict(tall=1.855, build=(.76, .40, .72, .55), background=dict(white=1), keeper=True),
     dict(tall=1.78, build=(.66, .30, .50, .55), background=dict(african=.6, white=.4)),
     dict(tall=1.76, build=(.78, .42, .46, .55), background=dict(white=1)),
     dict(tall=1.83, build=(.94, .50, .56, .55), background=dict(african=.9, white=.1)),
     dict(tall=1.86, build=(.62, .30, .60, .55), background=dict(white=1)),
-    dict(tall=1.93, build=(.82, .41, .72, .55), background=dict(african=.9, white=.1), keeper=True),
+    dict(tall=1.86, build=(.82, .41, .66, .55), background=dict(african=.9, white=.1), keeper=True),
 ]
 ATHLETE = {"legs/*-upperleg-muscle-incr": .6, "legs/*-lowerleg-muscle-incr": .55, "arms/*-upperarm-shoulder-muscle-incr": .3, "arms/*-lowerarm-muscle-incr": .3,
-           "stomach/stomach-tone-incr": .5, "neck/neck-scale-horiz-incr": .36, "neck/neck-scale-vert-decr": .35}
+           "stomach/stomach-tone-incr": .5, "neck/neck-scale-horiz-incr": .1, "neck/neck-scale-vert-incr": .4}
 # Distance between the shoulder joints as a share of the height. With the muscle around them it makes a man 27 % as wide as
 # he is tall: soldiers measure 29 % (ANSUR II), and footballers are leaner. MakeHuman's athletes come out at 31 to 33 %.
 SHOULDERS = .207

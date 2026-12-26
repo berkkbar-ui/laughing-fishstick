@@ -61,7 +61,10 @@ internal sealed partial class Athlete
         Match.Rejoice.KneeSlide => Gesture.Heart,
         Match.Rejoice.Whirl or Match.Rejoice.Flip => Gesture.Fists,
         Match.Rejoice.Leap => Gesture.Wide,
-        _ => id % 5 == 4 ? Gesture.Fists : Gesture.None
+        // The keeper is alone with his joy at the other end: his fists, a look to the sky, and applause for the others.
+        _ when p.Keeper => halted < 2.4f ? Gesture.Fists : halted < 4.4f ? Gesture.Sky : Gesture.Clap,
+        // The others jump or dance for a moment, and then each shows it in his own way.
+        _ => halted < (id % 5 == 4 ? 0 : 1.9f + id % 3 * .5f) ? Gesture.None : ((id + (int)(halted / 3.2f)) % 3) switch { 0 => Gesture.Fists, 1 => Gesture.Clap, _ => Gesture.Wide }
     };
 
     private void Sign(BodyFrame p, float dt, bool jump)
@@ -109,8 +112,13 @@ internal sealed partial class Athlete
             switch (sign)
             {
                 case Gesture.Fold:
-                    // One forearm lies on the other, and its hand holds the upper arm.
-                    rig.LayHand(j, chest + new Vector3(-side * .055f, -.245f - .015f * j, j == free1 ? -.245f : -.195f), new(side * .8f, -1, .1f), new(-side, .30f, .42f), Vector3.Back, w);
+                    // One hand is tucked in under the other arm, whose hand lies on the upper arm. Solved so that no limb is inside another one or the chest,
+                    // whatever the build: the check of the arms in Checks measures it.
+                    bool below = j == free1;
+                    var (wrist, elbow, fingers) = below ? (new Vector3(-side * .015f, -.223f, -.184f), new Vector3(-side * .24f, -1, -.76f), new Vector3(-side * .92f, -.14f, .37f))
+                        : (new Vector3(-side * .087f, -.141f, -.203f), new Vector3(-side * .58f, -.95f, -1), new Vector3(-side * .98f, .05f, .18f));
+                    var upright = rig.G[Bone.Chest];
+                    rig.LayHand(j, chest + upright * wrist * ((rig.Upper + rig.Lower) / .519f), upright * elbow, upright * fingers, upright * Vector3.Back, w);
                     break;
                 case Gesture.Akimbo:
                     rig.LayHand(j, hips + new Vector3(side * .215f, .115f, .035f), new(side, 0, .9f), new(-side * .35f, -.55f, -.8f), Vector3.Left * side, w);
@@ -121,9 +129,9 @@ internal sealed partial class Athlete
                     rig.LayHand(j, arm + new Vector3(side * .03f, -.13f + .22f * up * force, -.25f), new(side, -.8f, .1f), new(-side * .25f, 1, -.25f), new(-side * .5f, 0, 1), w, true);
                     break;
                 case Gesture.Clap:
-                    // Above the chest, apart and together.
+                    // Above the chest, apart and together until palm meets palm. The fingers are bent inwards a little, so the hands lean apart by as much.
                     float open = Mathf.Abs(Mathf.Sin(signed * 9.5f)) * Ease(0, .25f, signed);
-                    rig.LayHand(j, chest + new Vector3(side * (.035f + .17f * open), -.06f, -.34f), new(side, -.9f, .1f), new(-side * .15f, .75f, -.65f), Vector3.Left * side, w);
+                    rig.LayHand(j, chest + new Vector3(side * (.038f + .17f * open), -.06f, -.34f), new(side, -.9f, .1f), new(side * .07f, .75f, -.65f), Vector3.Left * side, w);
                     break;
                 case Gesture.Knees:
                     var knee = rig.At[Bone.Leg(j)];

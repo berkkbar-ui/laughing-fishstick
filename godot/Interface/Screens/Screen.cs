@@ -2,9 +2,9 @@ using Godot;
 using System;
 using System.Collections.Generic;
 
-// How a row looks: a line with its value at the end, a tile with its value under the name, a button, the one thing most people came for, one of a few
-// things to do in large letters on a panel, a tile that lies on a sheet, or nothing, because the page draws it.
-internal enum Look { Line, Tile, Button, Main, Entry, Flat, Bare }
+// How a row looks: a line with its value at the end, a tile with its value under the name, a button, the one thing most people came for, or nothing,
+// because the page draws it.
+internal enum Look { Line, Tile, Button, Main, Bare }
 
 // Something the cursor can stand on. Act: what choosing it does. Turn: what left and right do; a row with only that is a choice.
 internal sealed record Row(Rect2 Area, string Name, Look Look, Action? Act, Action<int>? Turn = null, Func<string>? Value = null, string Help = "", Func<float>? Share = null);
@@ -13,7 +13,7 @@ internal sealed record Row(Rect2 Area, string Name, Look Look, Action? Act, Acti
 internal abstract class Screen(Menu menu)
 {
     // The edges of everything on a page, and where its body begins and ends.
-    protected const float Left = 64, Right = 1536, Top = 120, Bottom = 836;
+    protected const float Left = 64, Right = 1536, Top = 152, Bottom = 836;
     protected readonly Menu Menu = menu;
     protected Painter Paint => Menu.Paint;
     protected Fixture Fixture => Menu.Fixture;
@@ -23,9 +23,8 @@ internal abstract class Screen(Menu menu)
     public abstract void Build();
     // The row on which the cursor begins.
     public virtual int First => 0;
-    // How much of what is behind the page is covered, and whether by dark or by light.
+    // How dark the picture behind the page is. 1: it cannot be seen, and the stadium at night takes its place.
     public virtual float Cover => 1;
-    public virtual bool Dark => false;
     // What other buttons do on this page, for the line at the bottom.
     public virtual IEnumerable<(string Button, string What)> More => [];
     public virtual void Behind() { }
@@ -39,8 +38,14 @@ internal abstract class Screen(Menu menu)
 
     protected void Button(float x, float y, float w, float h, string name, Action act, bool main = false, string help = "") =>
         Rows.Add(new(new(x, y, w, h), name, main ? Look.Main : Look.Button, act, Help: help));
-    protected void Entry(float y, float w, float h, string name, Action act, string help = "") => Rows.Add(new(new(Left, y, w - Left, h), name, Look.Entry, act, Help: help));
     protected void Choice(float x, float y, float w, float h, string name, Func<string> value, Action<int> turn, Look look = Look.Line, string help = "", Func<float>? share = null) =>
         Rows.Add(new(new(x, y, w, h), name, look, null, turn, value, help, share));
     protected static int Turned(int value, int by, int count) => (value + by + count) % count;
+
+    // A word across the page that has to be seen.
+    protected void Tell(string say, float y)
+    {
+        Paint.Box(Left, y, Right - Left, 56, Palette.Amber);
+        Paint.Text(say, Left, y + 37, 24, Palette.Ink, Right - Left);
+    }
 }

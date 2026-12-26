@@ -3,9 +3,8 @@ using Godot;
 // The match stands still behind what can be done now and its figures.
 internal sealed class PauseScreen(Menu menu) : Screen(menu)
 {
-    private const float Panel = 500, From = 196, High = 92;
-    public override float Cover => .55f;
-    public override bool Dark => true;
+    private const float Wide = 420, High = 72;
+    public override float Cover => .5f;
 
     public override void Build()
     {
@@ -17,15 +16,12 @@ internal sealed class PauseScreen(Menu menu) : Screen(menu)
             ("Settings", () => Menu.Enter(Menu.Page.Settings)),
             ("Leave match", () => Menu.Ask("Leave the match?", Menu.Online.Line != null ? "The other player goes on against the computer." : "It cannot be continued later.", "Leave", () => Menu.Quit()))
         ];
-        for (int i = 0; i < all.Length; i++) Entry(From + i * High, Panel + 20, High, all[i].Name, all[i].Act);
+        for (int i = 0; i < all.Length; i++) Button(Left, Top + i * High, Wide, High, all[i].Name, all[i].Act);
     }
 
     public override void Behind()
     {
-        Paint.Box(-400, -200, 400 + Panel, 1300, Palette.Paper);
-        Paint.Text("Paused", Left, 124, 38, Palette.Ink, 0, Painter.Title);
-        for (int i = 1; i < Rows.Count; i++) Paint.Box(Left, Rows[i].Area.Position.Y, Panel - Left - 40, 1, Palette.Track);
-        if (Menu.Match != null) Facts.Draw(Paint, Menu.Playing!, Menu.Match, Panel + 76, 160, Right - Panel - 76, Hud.Clock(Menu.Match));
+        if (Menu.Match != null) Facts.Draw(Paint, Menu.Playing!, Menu.Match, Left + Wide + 40, Top, Right - Left - Wide - 40, Hud.Clock(Menu.Match));
     }
 
     public override bool Back()

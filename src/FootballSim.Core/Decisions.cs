@@ -17,8 +17,10 @@ namespace FootballSim
             bool attack = PossessionTeam == p.Team, chasing = p.Id == sides[p.Team].Chaser;
             bool hurry = chasing && !attack || p.Keeper || p.RunUntil > Tick || !attack && InForce(p.Team, Call.Trap) && Row(p) == 0 || p.Haste;
             // Forward with the attack he goes quickly, everywhere else he takes his time, most of all when the others have the ball in front of the block.
+            // Once his side has the ball in the other half nobody strolls: whoever arrives late there is no help to it.
             float soon = !attack ? (Row(p) == 0 ? 2.6f : 4.6f) - 1.2f * p.Is(Stat.Marking) : delta.X * Direction(p.Team) > 0 && Ball.P.X * Direction(p.Team) > -10 ? 1.2f : 3;
-            var c = hurry ? Go(p, delta, p.Drift / Dt, true, p.Keeper ? 6 : 4) : Drift(p, delta, p.Drift / Dt, soon);
+            var c = hurry ? Go(p, delta, p.Drift / Dt, true, p.Keeper ? 6 : 4)
+                : attack && Ball.P.X * Direction(p.Team) > 0 ? Go(p, delta, p.Drift / Dt, false, 4) : Drift(p, delta, p.Drift / Dt, soon);
             if (p.Id == Carrier) return Carry(p, c);
             bool pending = p.IntentUntil >= Tick;
             // Ball chasers and receivers run to the earliest point where they can meet the ball.
@@ -477,7 +479,7 @@ namespace FootballSim
 
         // What giving the ball away costs beyond the ground lost: the rest of the move. What a high ball, which takes longer to control and gives everybody
         // time to get there, and a through ball that does not go behind anybody are worth less than one to feet.
-        const float Loss = .004f, HighBall = .03f, Pointless = .04f;
+        const float Loss = .004f, HighBall = .015f, Pointless = .02f;
 
         // Ground gained counts for itself, and more in a short match, which leaves no time to build up patiently.
         // A side that counters or plays it long values it more, one that keeps the ball less.

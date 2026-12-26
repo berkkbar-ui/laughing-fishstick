@@ -25,7 +25,7 @@ internal sealed partial class Athlete
     ];
     private static readonly Color[] EyeColours = [new("2b180d"), new("3d2614"), new("4b4227"), new("3a4e5c"), new("434f49"), new("4c331b"), new("5d7a8c")];
     // The outfield bodies of BODIES in footballer.py: how tall in metres and how strong, 0 to 1. Goalkeepers have two of their own, with gloves.
-    private static readonly (int Body, float Tall, float Strong)[] Builds = [(0, 1.80f, .5f), (1, 1.84f, .6f), (2, 1.73f, .3f), (3, 1.89f, .9f), (5, 1.78f, .35f), (6, 1.76f, .6f), (7, 1.83f, .95f), (8, 1.86f, .3f)];
+    private static readonly (int Body, float Tall, float Strong)[] Builds = [(0, 1.80f, .5f), (1, 1.84f, .6f), (2, 1.73f, .3f), (3, 1.86f, .9f), (5, 1.78f, .35f), (6, 1.76f, .6f), (7, 1.83f, .95f), (8, 1.86f, .3f)];
     private static readonly int[] Keepers = [4, 9];
 
     private Node3D? model;

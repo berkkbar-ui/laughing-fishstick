@@ -3,7 +3,7 @@ using FootballSim;
 // Both captains face each other between their teams, and everything about the match between them stands underneath.
 internal sealed class MatchScreen(Menu menu) : Screen(menu)
 {
-    private const float Band = 706, High = 112;
+    private const float Band = 708, High = 116;
     private readonly TeamCard home = new(menu, () => (menu.Fixture, 0), Left, "Home", 0), away = new(menu, () => (menu.Fixture, 1), Right - TeamCard.Width, "Away", 1);
     public override float Cover => 0;
     // Kick off, so that one press is enough.

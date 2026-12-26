@@ -21,6 +21,9 @@ internal static partial class Prompts
     // The faces of a gamepad are round, and so are its buttons here.
     public static bool Round(string part) => part is "A" or "B" or "X" or "Y";
 
+    // And their letters have the colours that players know them by.
+    public static Color Face(string part) => part switch { "A" => new("7ed957"), "B" => new("ff7a70"), "X" => new("6fc0ff"), _ => new("ffd84d") };
+
     public static string Name(Key key) => OS.GetKeycodeString(key).Replace("Kp ", "Num ");
 
     // The caps of a combination, and the signs between them.

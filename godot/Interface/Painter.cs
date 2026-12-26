@@ -1,24 +1,20 @@
 using Godot;
-using FootballSim;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 
-// Drawing on one full-screen control of 1600 x 900 units: panels, bars, type and the buttons to press. Emblems.cs draws shirts, crests and pitches.
+// Drawing on one full-screen control of 1600 x 900 units: panels, plates, bars, type and the buttons to press. Emblems.cs draws shirts, crests and pitches.
 internal sealed partial class Painter
 {
     // Title: names and headings. Figures: scores and clocks, whose digits are all equally wide. Semi and Plain: everything that is read.
     public static readonly Font Title = GD.Load<Font>("res://fonts/Title.ttf"), Figures = GD.Load<Font>("res://fonts/Figures.ttf"),
         Semi = GD.Load<Font>("res://fonts/Semi.ttf"), Plain = GD.Load<Font>("res://fonts/Text.ttf"), Signs = GD.Load<Font>("res://fonts/Icons.ttf");
+    private static readonly Texture2D stadium = GD.Load<Texture2D>("res://textures/backdrop.webp");
     private static readonly string[] Numbers = [.. Enumerable.Range(0, 200).Select(i => i.ToString())];
+    private static readonly Dictionary<string, string> capitals = [];
     private readonly Dictionary<(Color, float), StyleBoxFlat> boxes = [];
-    // A sheet of paper with a little shadow, so that it stands off the picture behind it.
-    private readonly StyleBoxFlat sheet = new() { BgColor = Palette.Paper, ShadowColor = new(0, 0, 0, .22f), ShadowSize = 9, ShadowOffset = new(0, 2) };
-    private readonly Vector2[] corners = new Vector2[4], triangle = new Vector2[3];
+    private readonly Vector2[] corners = new Vector2[4], triangle = new Vector2[3], bevelled = new Vector2[5], star = new Vector2[10];
     public readonly Control Board = new() { Size = new(1600, 900), MouseFilter = Control.MouseFilterEnum.Ignore };
-    // The colour of whoever plays here marks what is chosen, and this is what is written on it.
-    public Color Lead { get; private set; } = Palette.Ink;
-    public Color OnLead { get; private set; } = Palette.Paper;
 
     public Painter(Node layer, Action draw)
     {
@@ -26,10 +22,14 @@ internal sealed partial class Painter
         Board.Draw += draw;
     }
 
-    public void Follow(Club club) => (Lead, OnLead) = (club.Shirt, club.Print);
-
-    // Text for a number, without making a new string every frame.
+    // Text for a number, and a word in capitals, without making a new string every frame.
     public static string Number(int n) => n >= 0 && n < Numbers.Length ? Numbers[n] : n.ToString();
+    public static string Caps(string text)
+    {
+        if (capitals.TryGetValue(text, out var large)) return large;
+        if (capitals.Count > 2000) capitals.Clear();
+        return capitals[text] = text.ToUpperInvariant();
+    }
 
     public void Box(float x, float y, float w, float h, Color color, float radius = 0)
     {
@@ -47,10 +47,39 @@ internal sealed partial class Painter
         Board.DrawStyleBox(box, new(x, y, w, h));
     }
 
-    // What stands before the picture.
-    public void Sheet(float x, float y, float w, float h)
+    // The stadium behind the pages, also beside them on a wider or taller screen.
+    public void Backdrop() => Board.DrawTextureRect(stadium, new(-400, -225, 2400, 1350), false);
+
+    // A dark panel without its upper right corner.
+    public const float Bevel = 34;
+    public void Panel(float x, float y, float w, float h, Color? color = null, float bevel = Bevel)
     {
-        if (w > 2 && h > 2) Board.DrawStyleBox(sheet, new(x, y, w, h));
+        if (w <= bevel || h <= bevel) return;
+        var fill = color ?? new(Palette.Slate, .95f);
+        (bevelled[0], bevelled[1], bevelled[2], bevelled[3], bevelled[4]) = (new(x, y), new(x + w - bevel, y), new(x + w, y + bevel), new(x + w, y + h), new(x, y + h));
+        Board.DrawColoredPolygon(bevelled, fill);
+        Board.DrawLine(bevelled[1], bevelled[2], new(fill, fill.A * .5f), 1.5f, true);
+    }
+
+    // A plate whose ends lean like this: / . before and after: how far each of them does.
+    public void Plate(float x, float y, float w, float h, Color color, float before = 0, float after = 14)
+    {
+        if (w <= before + after) return;
+        Vector2 a = new(x + before, y), b = new(x + w, y), c = new(x + w - after, y + h), d = new(x, y + h);
+        Four(a, b, c, d, color);
+        var edge = new Color(color, color.A * .5f);
+        if (after != 0) Board.DrawLine(b, c, edge, 1.5f, true);
+        if (before != 0) Board.DrawLine(a, d, edge, 1.5f, true);
+    }
+
+    // One of several white rows, every other one a little darker, and the one under the cursor.
+    public void Strip(float x, float y, float w, float h, int number = 0) => Box(x, y, w, h, new(number % 2 == 0 ? Palette.Paper : Palette.Ground, .95f));
+
+    // A heading over rows or over a part of a panel.
+    public void Heading(string text, float x, float y, float w, float h = 40)
+    {
+        Box(x, y, w, h, new(Palette.Head, .96f));
+        Text(text, x + 16, y + h / 2 + 8.5f, 25, Palette.Paper, 0, Title);
     }
 
     // Around what the cursor stands on where that has colours of its own.
@@ -72,6 +101,13 @@ internal sealed partial class Painter
         font ??= Semi;
         if (width < 0) x -= Width(text, size, font);
         Board.DrawString(font, new(x, baseline), text, width > 0 ? HorizontalAlignment.Center : HorizontalAlignment.Left, width > 0 ? width : -1, size, color);
+    }
+
+    // The same straight on the picture, with a shadow that keeps it readable over anything bright.
+    public void Over(string text, float x, float baseline, int size, Color color, float width = 0, Font? font = null)
+    {
+        Text(text, x + 1.5f, baseline + 1.5f, size, new(0, 0, 0, .6f), width, font);
+        Text(text, x, baseline, size, color, width, font);
     }
 
     // As large as it can be up to a size without being wider than that.
@@ -104,6 +140,29 @@ internal sealed partial class Painter
         Board.DrawColoredPolygon(corners, color);
     }
 
+    // How good a team is, in five stars and halves of them. The middle of the first is at x. 60 has one star and 85 all five.
+    public void Stars(int rating, float x, float y, float size, Color? empty = null)
+    {
+        int halves = Math.Clamp((int)MathF.Round((rating - 60) / 25f * 8) + 2, 1, 10);
+        for (int i = 0; i < 5; i++)
+        {
+            float at = x + i * size * 2.35f;
+            Star(at, y, size, empty ?? Palette.Rail, 10);
+            if (halves > 2 * i) Star(at, y, size, Palette.Yellow, halves == 2 * i + 1 ? 6 : 10);
+        }
+    }
+
+    // points: all ten, or the six of its left half.
+    private void Star(float x, float y, float size, Color color, int points)
+    {
+        for (int k = 0; k < 10; k++)
+        {
+            float angle = -MathF.PI / 2 - k * MathF.PI / 5, far = k % 2 == 0 ? size : size * .42f;
+            star[k] = new(x + MathF.Cos(angle) * far, y + MathF.Sin(angle) * far);
+        }
+        Board.DrawColoredPolygon(points == 10 ? star : star[..points], color);
+    }
+
     // An arrow head that points left (-1) or right (1), or down (0).
     public void Arrow(float x, float y, int way, float size, Color color)
     {
@@ -126,32 +185,37 @@ internal sealed partial class Painter
         Board.DrawArc(new(x, y), radius, from, to, 32, color, width, true);
 
     // A button as it looks on what the player holds, and what it does, left to right from x with the middle at y. Returns where it ends.
-    public float Prompt(string button, string what, float x, float y, Color ink)
+    private const int Said = 21;
+    public float Prompt(string button, string what, float x, float y, Color? ink = null)
     {
-        foreach (string part in Prompts.Parts(button)) x += Cap(part, x, y, ink) + 4;
-        Text(what, x + 4, y + 6, 17, ink);
-        return x + 4 + Width(what, 17);
+        foreach (string part in Prompts.Parts(button)) x += Cap(part, x, y, ink ?? Palette.Paper) + 4;
+        if (ink is Color color) Text(what, x + 5, y + 7, Said, color);
+        else Over(what, x + 5, y + 7, Said, Palette.Paper);
+        return x + 5 + Width(what, Said);
     }
 
     // One cap, or a sign between two of them. Returns how wide it is.
     public float Cap(string part, float x, float y, Color ink)
     {
         float w = CapWidth(part);
-        if (part is "+" or "/") Text(part, x, y + 6, 16, ink, w);
-        else
+        if (part is "+" or "/")
         {
-            Box(x, y - 13, w, 26, ink, part.Length == 1 && Prompts.Round(part) ? 13 : 4);
-            Text(part, x, y + 6, 17, ink.Luminance > .5f ? Palette.Ink : Palette.Paper, w, Figures);
+            Text(part, x, y + 7, 19, ink, w);
+            return w;
         }
+        bool round = part.Length == 1 && Prompts.Round(part);
+        Box(x - 1.5f, y - 14.5f, w + 3, 29, new(Palette.Paper, .7f), round ? 14.5f : 6);
+        Box(x, y - 13, w, 26, Palette.Night, round ? 13 : 5);
+        Text(part, x, y + 7, 20, round ? Prompts.Face(part) : Palette.Paper, w, Figures);
         return w;
     }
 
     public static float PromptWidth(string button, string what)
     {
-        float w = 4 + Width(what, 17);
+        float w = 5 + Width(what, Said);
         foreach (string part in Prompts.Parts(button)) w += CapWidth(part) + 4;
         return w;
     }
 
-    private static float CapWidth(string part) => part is "+" or "/" ? 12 : Math.Max(26, Width(part, 17, Figures) + 14);
+    private static float CapWidth(string part) => part is "+" or "/" ? 12 : Math.Max(26, Width(part, 20, Figures) + 14);
 }

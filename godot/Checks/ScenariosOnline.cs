@@ -113,15 +113,17 @@ internal sealed partial class Scenarios
         // Our friend comes, goes while both edit their squads, and comes again by the same code.
         string code = online.Code;
         bool Has(string row) { for (int i = 0; i < Game.menu.Rows; i++) { Game.menu.Hover(i); if (Game.menu.RowName == row) return true; } return false; }
+        // One of a team stands for all of it, its captain, whoever that is after the changes.
+        int Standing(int side) => Enumerable.Range(side * 11, 11).Count(i => Game.cast.People[i].Shown);
         for (int visit = 0; visit < 2; visit++)
         {
             Check(!Has("Club") && !Has("Formation") && !Has("Team"), "before he is there nothing about the team can be changed");
             Game.Picture(0, 0);
-            Check(Game.cast.People[9].Shown && !Game.cast.People[20].Shown, "his place is empty");
+            Check(Standing(0) == 1 && Standing(1) == 0, "his place is empty");
             foe.Lobby.Join(code);
             Check(Wait(() => online.Room?.Theirs != null && foe.Room?.Theirs != null) && Game.menu.Now == Menu.Page.Room && Game.menu.RowName == "Ready", "both see each other's team");
             Game.Picture(0, 0);
-            Check(Game.cast.People[9].Shown && Game.cast.People[20].Shown, "a player of each stands in the studio");
+            Check(Standing(0) == 1 && Standing(1) == 1, "a player of each stands in the studio");
             Point("Team");
             Press(Key.Enter);
             Point("Place 9");

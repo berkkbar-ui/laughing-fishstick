@@ -131,7 +131,8 @@ internal sealed partial class Athlete
             {
                 StepRight.Sample(phase, sideways, across > 0);
                 Shuffle.Sample(phase, other, across > 0);
-                sideways.Blend(other, Ease(1.3f, 2.6f, p.Speed));
+                // The quick shuffle is recorded very low, 20 cm under standing height. Only a set defender or keeper goes most of the way down.
+                sideways.Blend(other, Ease(1.3f, 2.6f, p.Speed) * Mathf.Lerp(.4f, .75f, set));
                 layer.Blend(sideways, side);
             }
             // The first two steps from a standstill: low, on the balls of the feet, with the trunk well ahead of them.
@@ -146,6 +147,7 @@ internal sealed partial class Athlete
             if (set > 0) layer.BlendUpper(pose, .6f * set * (1 - Ease(2.5f, 5, p.Speed)));
             pose.Blend(layer, moving);
         }
-        if (braking > 0) Play(brake, brakeTime, brakeLeft, Ease(0, 1, braking), .8f);
+        // The skid was recorded from a full sprint, and few men brake so hard in a match.
+        if (braking > 0) Play(brake, brakeTime, brakeLeft, Ease(0, 1, braking) * (brake == Skid ? .62f : 1), .8f);
     }
 }

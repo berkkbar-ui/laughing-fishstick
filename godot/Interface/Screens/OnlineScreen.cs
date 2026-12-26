@@ -4,7 +4,7 @@ using System.Linq;
 // The way to a match against a friend: open one, or enter the code of his. What comes after either is the page Room.
 internal sealed class OnlineScreen(Menu menu) : Screen(menu)
 {
-    private const float Wide = 724, Second = Right - Wide, High = 400;
+    private const float Wide = 730, Second = Right - Wide, High = 400;
     // The code of a match to join, letter by letter, and the letter that is being typed.
     private string code = new(' ', Online.Length);
     private int place;
@@ -16,10 +16,10 @@ internal sealed class OnlineScreen(Menu menu) : Screen(menu)
 
     public override void Build()
     {
-        Button(Left + 32, Top + 280, Wide - 64, 88, "Open a match", () => Go(() => Online.Open()), true);
-        Rows.Add(new(new(Second + 32, Top + 142, 462, 104), "Code", Look.Bare, () => Type(System.Math.Max(code.IndexOf(' '), 0))));
-        Rows.Add(new(new(Second + 518, Top + 142, 174, 104), "Paste", Look.Flat, () => { if (!Menu.Paste(DisplayServer.ClipboardGet())) Menu.Say("There is no code to paste. Copy it first, then come back here."); }));
-        Button(Second + 32, Top + 280, Wide - 64, 88, "Join", Join, true);
+        Button(Left, Top + 304, Wide, 96, "Open a match", () => Go(() => Online.Open()), true);
+        Rows.Add(new(new(Second + 32, Top + 144, 462, 116), "Code", Look.Bare, () => Type(System.Math.Max(code.IndexOf(' '), 0))));
+        Rows.Add(new(new(Second + 518, Top + 144, 180, 116), "Paste", Look.Button, () => { if (!Menu.Paste(DisplayServer.ClipboardGet())) Menu.Say("There is no code to paste. Copy it first, then come back here."); }));
+        Button(Second, Top + 304, Wide, 96, "Join", Join, true);
     }
 
     private void Join()
@@ -95,20 +95,17 @@ internal sealed class OnlineScreen(Menu menu) : Screen(menu)
         Heading(Left, "Open a match", "You get a code. Send it to your friend, who enters it here.");
         Heading(Second, "Join your friend", "Enter the code you were sent.");
         string say = Menu.Notice != "" ? Menu.Notice : Online.Trouble;
-        if (say != "")
-        {
-            Paint.Box(Left, Top + High + 24, Right - Left, 60, Palette.Amber);
-            Paint.Text(say, Left, Top + High + 61, 20, Palette.Ink, Right - Left);
-        }
-        Paint.Text("Then you see each other's teams, and the match begins when both are ready. It works between Windows, Mac and Linux.", Left, 690, 18, Palette.Ink);
-        Paint.Prose("Online play runs over Epic Online Services. Epic sees your internet address and a made-up number for this device. Your friend does not see your address.", Left, 722, 17, Palette.Quiet, 1100);
+        if (say != "") Tell(say, Top + High + 20);
+        Paint.Over("Then you see each other's teams, and the match begins when both are ready. It works between Windows, Mac and Linux.", Left, 684, 25, Palette.Paper);
+        Paint.Over("Online play runs over Epic Online Services. Epic sees your internet address and a made-up number for this device.", Left, 726, 21, Palette.Paper);
+        Paint.Over("Your friend does not see your address.", Left, 753, 21, Palette.Paper);
     }
 
     private void Heading(float x, string name, string help)
     {
-        Paint.Box(x, Top, Wide, High, Palette.Paper);
-        Paint.Text(name, x + 32, Top + 62, 36, Palette.Ink, 0, Painter.Title);
-        Paint.Text(help, x + 32, Top + 98, 18, Palette.Quiet, 0, Painter.Plain);
+        Paint.Panel(x, Top, Wide, High);
+        Paint.Text(name, x + 32, Top + 64, 48, Palette.Paper, 0, Painter.Title);
+        Paint.Text(help, x + 32, Top + 104, 25, Palette.Pale);
     }
 
     public override void Over()
@@ -120,10 +117,10 @@ internal sealed class OnlineScreen(Menu menu) : Screen(menu)
         {
             float x = row.Area.Position.X + i * 94, y = row.Area.Position.Y, h = row.Area.Size.Y;
             bool here = Typing ? i == place : on;
-            var ink = here ? Paint.OnLead : Palette.Ink;
-            Paint.Box(x, y, 86, h, here ? Paint.Lead : Palette.Ground);
-            Paint.Text(code[i].ToString(), x, y + 74, 60, ink, 86, Painter.Figures);
-            if (code[i] == ' ') Paint.Box(x + 26, y + 76, 34, 3, here ? ink : Palette.Quiet);
+            var ink = here ? Palette.Lime : Palette.Ink;
+            Paint.Box(x, y, 86, h, here ? Palette.Navy : Palette.Paper);
+            Paint.Text(code[i].ToString(), x, y + 84, 74, ink, 86, Painter.Figures);
+            if (code[i] == ' ') Paint.Box(x + 26, y + 86, 34, 4, here ? ink : Palette.Quiet);
         }
     }
 }

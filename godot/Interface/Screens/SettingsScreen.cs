@@ -3,18 +3,18 @@ using Godot;
 // Every setting in its group, with a word about the one under the cursor.
 internal sealed class SettingsScreen(Menu menu) : Screen(menu)
 {
-    private const float Wide = 724, High = 50, Gap = 6, Second = 428;
+    private const float Wide = 730, High = 48, Head = 40, Second = Top + Head + 4 * High + 16;
 
     public override void Build()
     {
         var settings = Menu.Settings;
         for (int g = 0; g < settings.Groups.Length; g++)
         {
-            float x = Column(g), y = Line(g) + 18;
+            float x = Column(g), y = Line(g) + Head;
             foreach (var setting in settings.Groups[g].Settings)
             {
                 Choice(x, y, Wide, High, setting.Name, () => setting.Text, by => Change(() => setting.Turn(by)), Look.Line, setting.Help, setting.Level ? () => setting.Share : null);
-                y += High + Gap;
+                y += High;
             }
             if (g < settings.Groups.Length - 1) continue;
             Add("Controls", "Which key does what, and which button on a gamepad.", () => Menu.Enter(Menu.Page.Keys));
@@ -25,13 +25,13 @@ internal sealed class SettingsScreen(Menu menu) : Screen(menu)
             void Add(string name, string help, System.Action act)
             {
                 Rows.Add(new(new(x, y, Wide, High), name, Look.Button, act, Help: help));
-                y += High + Gap;
+                y += High;
             }
         }
     }
 
     private static float Column(int group) => group % 2 == 0 ? Left : Right - Wide;
-    private static float Line(int group) => group < 2 ? Top + 24 : Second;
+    private static float Line(int group) => group < 2 ? Top : Second;
 
     // Save a setting if it moved, and put it to work.
     private void Change(System.Action change)
@@ -53,9 +53,10 @@ internal sealed class SettingsScreen(Menu menu) : Screen(menu)
 
     public override void Behind()
     {
-        for (int g = 0; g < Menu.Settings.Groups.Length; g++) Paint.Text(Menu.Settings.Groups[g].Name, Column(g), Line(g) + 6, 21, Palette.Ink, 0, Painter.Title);
+        for (int g = 0; g < Menu.Settings.Groups.Length; g++) Paint.Heading(Menu.Settings.Groups[g].Name, Column(g), Line(g), Wide, Head);
         if (Menu.Row is not { Help: not "" } row) return;
-        Paint.Text(row.Name, Left, 788, 20, Palette.Ink);
-        Paint.Text(row.Help, Left, 816, 18, Palette.Quiet, 0, Painter.Plain);
+        Paint.Panel(Left, 734, Right - Left, 96);
+        Paint.Text(row.Name, Left + 20, 773, 29, Palette.Lime, 0, Painter.Title);
+        Paint.Text(row.Help, Left + 20, 807, 22, Palette.Paper);
     }
 }

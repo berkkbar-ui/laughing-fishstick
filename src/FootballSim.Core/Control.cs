@@ -329,10 +329,11 @@ namespace FootballSim
             Teams[team].Runs++;
         }
 
-        public int PreviewTarget(int id, V aim, float power = .34f, Assist assist = Assist.Assisted)
+        // Whom a kick would find if it were played now.
+        public int PreviewTarget(int id, V aim, float power = .34f, Assist assist = Assist.Assisted, Act act = Act.Pass)
         {
             if (id < 0 || id >= Players.Length || (id != Carrier && id != Last) || assist == Assist.Manual) return -1;
-            int target = Choose(Players[id], aim, true, power);
+            int target = Choose(Players[id], aim, true, power, act);
             return target >= 0 && InStickLine(target, aim, assist) ? target : -1;
         }
     }

@@ -540,7 +540,7 @@ public partial class Game : Node3D
     private int Target(int team)
     {
         var pad = pads[team];
-        return match.PreviewTarget(match.Carrier, pad.Aim, pad.Power, pad.Assist);
+        return match.PreviewTarget(match.Carrier, pad.Aim, pad.Power, pad.Assist, pad.Meant);
     }
 
     // How excited the supporters of a side are: their goal or victory, a chance just missed, their own attack. The others hold their breath.

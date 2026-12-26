@@ -74,17 +74,34 @@ internal sealed partial class Scenarios
         Press(Key.Up);
         Check(menu.RowName is "Home team" or "Away team", $"up from kick off lead the teams: {menu.RowName}");
         // Each choice with either of the two, and back again.
-        foreach (var (row, page) in new[] { ("Kick off", Menu.Page.Setup), ("Play online", Menu.Page.Online), ("My team", Menu.Page.Squad), ("Settings", Menu.Page.Settings) })
+        (string Row, Menu.Page Page, bool[] Way)[] tiles = [("Kick off", Menu.Page.Setup, []), ("Play online", Menu.Page.Online, [true]), ("My team", Menu.Page.Squad, [true, false]), ("Settings", Menu.Page.Settings, [false])];
+        foreach (var (row, page, way) in tiles)
             foreach (bool pad in new[] { true, false })
             {
                 menu.Open(Menu.Page.Home);
-                for (int i = 0; i < menu.Rows && menu.RowName != row; i++) if (pad) Pad(JoyButton.DpadDown); else Press(Key.Down);
+                // To the right (true) or down from the first tile, and no press more than that.
+                foreach (bool right in way) if (pad) Pad(right ? JoyButton.DpadRight : JoyButton.DpadDown); else Press(right ? Key.Right : Key.Down);
+                Check(menu.RowName == row, $"{way.Length} presses lead to {row}: {menu.RowName}");
                 if (pad) Pad(JoyButton.A); else Press(Key.Enter);
                 bool there = menu.Now == page;
                 if (pad) Pad(JoyButton.B); else Press(Key.Escape);
                 Check(there && menu.Now == Menu.Page.Home, $"{row} opens and closes with {(pad ? "a pad" : "the keyboard")}");
             }
         Check(menu.Rows == 4, "the first page offers a match, one online, the team and the settings");
+        // The main pages lie side by side: once round with a pad, and back with the keyboard. A page further in is none of them.
+        menu.Open(Menu.Page.Home);
+        Menu.Page[] beside = [Menu.Page.Setup, Menu.Page.Online, Menu.Page.Squad, Menu.Page.Settings, Menu.Page.Home];
+        bool round = true;
+        foreach (var page in beside) { Pad(JoyButton.RightShoulder); round &= menu.Now == page; }
+        Pad(JoyButton.LeftShoulder);
+        round &= menu.Now == Menu.Page.Settings;
+        Press(Key.Escape);
+        foreach (var page in beside) { round &= menu.Now != page; Press(Key.Tab); round &= menu.Now == page; }
+        Check(round, "one button leads from each main page to the next and round to the first");
+        menu.Enter(Menu.Page.Settings);
+        menu.Enter(Menu.Page.Keys);
+        Press(Key.Tab);
+        Check(menu.Now == Menu.Page.Keys, "but not away from a page further in");
         // Whatever can be reached with a mouse can be reached with the arrows.
         foreach (var page in new[] { Menu.Page.Home, Menu.Page.Setup, Menu.Page.Online, Menu.Page.Squad, Menu.Page.Settings, Menu.Page.Keys, Menu.Page.Pause, Menu.Page.Result })
         {
@@ -330,10 +347,14 @@ internal sealed partial class Scenarios
         [
             ("text on a sheet", Palette.Ink, Palette.Paper), ("text on the page", Palette.Ink, Palette.Ground), ("quiet text on a sheet", Palette.Quiet, Palette.Paper), ("quiet text on the page", Palette.Quiet, Palette.Ground),
             ("text on ink", Palette.Paper, Palette.Ink), ("what is good", Palette.Good, Palette.Paper), ("what is bad", Palette.Bad, Palette.Paper), ("both on the page", Palette.Good, Palette.Ground),
-            ("and on the page", Palette.Bad, Palette.Ground), ("a notice", Palette.Ink, Palette.Amber), ("a warning on ink", Palette.Amber, Palette.Ink)
+            ("and on the page", Palette.Bad, Palette.Ground), ("a notice", Palette.Ink, Palette.Amber), ("a warning on ink", Palette.Amber, Palette.Ink),
+            ("what is chosen", Palette.Lime, Palette.Navy), ("quiet text beside it", Palette.Pale, Palette.Navy), ("the main button", Palette.Ink, Palette.Lime), ("text on a panel", Palette.Paper, Palette.Slate),
+            ("quiet text on a panel", Palette.Pale, Palette.Slate), ("lime on a panel", Palette.Lime, Palette.Slate), ("a warning on a panel", Palette.Amber, Palette.Slate), ("a heading", Palette.Paper, Palette.Head),
+            ("text over the match", Palette.Paper, Palette.Night), ("quiet text over the match", Palette.Pale, Palette.Night), ("a position on a card", Palette.Paper, Palette.Rail)
         ];
         foreach (var (name, ink, on) in texts) Check(Palette.Contrast(ink, on) >= 4.5f, $"{name}: contrast {Palette.Contrast(ink, on):F1}");
         Check(Palette.Apart(Palette.Good, Palette.Bad) >= .2f, $"good and bad are {Palette.Apart(Palette.Good, Palette.Bad):F2} apart");
+        Check(Palette.Apart(Palette.Lime, Palette.Amber) >= .2f, $"and on dark {Palette.Apart(Palette.Lime, Palette.Amber):F2}");
         Check(Palette.Apart(Palette.Yellow, Palette.Red) >= .2f, $"the two cards are {Palette.Apart(Palette.Yellow, Palette.Red):F2} apart");
         Check(Palette.Apart(Palette.Markers[0], Palette.Markers[1]) >= Club.Alike, $"the markers of two players are {Palette.Apart(Palette.Markers[0], Palette.Markers[1]):F2} apart");
         foreach (var club in Club.All) Check(Palette.Contrast(club.Print, club.Shirt) >= 4.5f, $"the name of {club.Name} on its shirt: contrast {Palette.Contrast(club.Print, club.Shirt):F1}");

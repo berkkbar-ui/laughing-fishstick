@@ -32,6 +32,43 @@ internal sealed partial class Painter
         Pitch(x + 8, y + 8, w - 16, h - 16, new(Palette.Paper, .65f), 1.6f);
     }
 
+    // A pitch that lies before the viewer and is attacked away from him, as television shows a line-up: where a point of it is seen. along: from the own
+    // goal line, 0, to the other, 1. across: from the left touchline to the right one.
+    private const float Tilt = .24f;
+    public static Vector2 Onto(Rect2 area, float along, float across)
+    {
+        float far = 1 / (1 + Tilt * along);
+        return new(area.GetCenter().X + (across - .5f) * area.Size.X * far, area.End.Y - area.Size.Y * along * (1 + Tilt) * far);
+    }
+
+    private readonly Vector2[] round = new Vector2[33];
+    public void Lying(Rect2 area)
+    {
+        const int strips = 12;
+        for (int i = 0; i < strips; i++)
+            Four(Onto(area, i / (float)strips, 0), Onto(area, (i + 1f) / strips, 0), Onto(area, (i + 1f) / strips, 1), Onto(area, i / (float)strips, 1), new(i % 2 == 0 ? Palette.Turf : Palette.Mown, .97f));
+        var chalk = new Color(Palette.Paper, .5f);
+        Frame(.012f, .988f, .02f, .98f);
+        Draw(Onto(area, .5f, .02f), Onto(area, .5f, .98f));
+        for (int k = 0; k < round.Length; k++) round[k] = Onto(area, .5f + 9.15f / 105 * MathF.Sin(k * MathF.Tau / 32), .5f + 9.15f / 68 * MathF.Cos(k * MathF.Tau / 32));
+        Board.DrawPolyline(round, chalk, 2, true);
+        for (int end = 0; end < 2; end++)
+        {
+            float line = end == 0 ? .012f : .988f, into = end == 0 ? 1 : -1;
+            Frame(line, line + into * .157f, .5f - .296f, .5f + .296f);
+            Frame(line, line + into * .052f, .5f - .135f, .5f + .135f);
+        }
+
+        void Draw(Vector2 a, Vector2 b) => Board.DrawLine(a, b, chalk, 2, true);
+        void Frame(float near, float far, float left, float right)
+        {
+            Draw(Onto(area, near, left), Onto(area, far, left));
+            Draw(Onto(area, far, left), Onto(area, far, right));
+            Draw(Onto(area, far, right), Onto(area, near, right));
+            Draw(Onto(area, near, right), Onto(area, near, left));
+        }
+    }
+
     // Where a place of a formation lies on a pitch that is attacked to the right, as shares of its length and width.
     public static Vector2 Spot(Shape shape, int place) => Positions.Of(shape)[place] is var at ? new(place == 0 ? .065f : .56f + at.X * .0225f, .5f - at.Y / 53) : default;
 
@@ -80,9 +117,9 @@ internal sealed partial class Painter
     // A club's badge, 100 units wide at scale 1.
     public void Crest(Club club, float x, float y, float scale)
     {
-        Plate(new Color("f4f7ff"), 1.07f);
-        Plate(club.Trim, 1);
-        Plate(club.Shirt, .87f);
+        Field(new("f4f7ff"), 1.07f);
+        Field(club.Trim, 1);
+        Field(club.Shirt, .87f);
         var second = club.Second.IsEqualApprox(club.Trim) ? new Color("f4f7ff") : club.Second;
         switch (club.Index)
         {
@@ -114,7 +151,7 @@ internal sealed partial class Painter
         Shade(x, y, scale * .87f, new(0, 0, 0, .13f));
         Outline(x, y, scale * 1.07f, new(1, 1, 1, .9f), Mathf.Max(1, scale));
 
-        void Plate(Color color, float size)
+        void Field(Color color, float size)
         {
             for (int k = 0; k < Shield.Length; k++) outline[k] = new Vector2(x, y) + Shield[k] * scale * size;
             Board.DrawColoredPolygon(outline, color);

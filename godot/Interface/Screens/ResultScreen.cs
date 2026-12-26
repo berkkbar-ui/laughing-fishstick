@@ -14,19 +14,19 @@ internal sealed class ResultScreen(Menu menu) : Screen(menu)
         shown = Now;
         if (shown.Gone)
         {
-            Button(620, 756, 360, 68, "Main menu", () => Menu.Quit(), true);
+            Button(620, 756, 360, 72, "Main menu", () => Menu.Quit(), true);
             return;
         }
         int? fit = Online ? null : Fixture.Fitting(Margin);
         float x = fit == null ? 430 : 240;
-        Button(x, 756, 360, 68, "Rematch", () => Menu.Start(), true);
-        if (fit is int level) Button(620, 756, 360, 68, "Rematch, " + Fixture.Levels[level], () =>
+        Button(x, 756, 360, 72, "Rematch", () => Menu.Start(), true);
+        if (fit is int level) Button(620, 756, 360, 72, "Rematch, " + Fixture.Levels[level], () =>
         {
             Fixture.Level = level;
             Menu.Changed();
             Menu.Start();
         });
-        Button(1240 - x, 756, 360, 68, "Main menu", () => Menu.Quit());
+        Button(1240 - x, 756, 360, 72, "Main menu", () => Menu.Quit());
     }
 
     public override bool Stale()
@@ -40,9 +40,9 @@ internal sealed class ResultScreen(Menu menu) : Screen(menu)
     {
         string say = shown.Gone ? "Your friend has left" : shown.Invited ? "Your friend wants a rematch" : "";
         if (say == "") return;
-        float w = Painter.Width(say, 19) + 44;
-        Paint.Box(800 - w / 2, 838, w, 44, Palette.Ink);
-        Paint.Text(say, 800 - w / 2, 867, 19, Palette.Paper, w);
+        float w = Painter.Width(say, 24) + 60;
+        Paint.Plate(800 - w / 2, 838, w, 44, Palette.Night, 14, 14);
+        Paint.Text(say, 800 - w / 2, 868, 24, Palette.Lime, w);
     }
 
     public override bool Back()

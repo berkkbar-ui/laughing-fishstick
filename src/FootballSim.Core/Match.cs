@@ -328,6 +328,7 @@ namespace FootballSim
         {
             if (order.Assist == Assist.Manual && order.Move != default) return order;
             var run = Bot(p);
+            if (order.Assist == Assist.Assisted && Ball.H > 1.5f && run.Action == Act.None) run = Go(p, Under(p) - p.P, default, true, 16);
             V way = Unit(run.Move), aside = order.Move - way * V.Dot(order.Move, way);
             order.Move = Limit(run.Move + aside * (order.Assist == Assist.Assisted ? .2f : .45f), 1);
             order.Sprint = run.Sprint || order.Sprint && through;

@@ -3,7 +3,7 @@ using Godot;
 // The keys of both players beside the buttons of a gamepad. Only the keys can be changed.
 internal sealed class KeysScreen(Menu menu) : Screen(menu)
 {
-    private const float Wide = 730, High = 48, From = 196;
+    private const float Wide = 730, High = 50, From = Top + 62;
     private static readonly string[] OnPad = ["A", "B", "X", "Y", "LB", "RB", "RT", "LT",
         "Left stick", "Left stick", "Left stick", "Left stick", "Right stick", "Right stick", "Right stick", "Right stick", "D-pad", "D-pad", "D-pad", "D-pad"];
     private int side;
@@ -14,11 +14,11 @@ internal sealed class KeysScreen(Menu menu) : Screen(menu)
 
     public override void Build()
     {
-        Choice(Left, Top + 14, Right - Left, 50, "Keys of", () => $"Player {side + 1}", _ => side = 1 - side);
+        Choice(Left, Top, Right - Left, 50, "Keys of", () => $"Player {side + 1}", _ => side = 1 - side);
         for (int i = 0; i < Settings.ButtonNames.Length; i++)
         {
             int button = i;
-            Rows.Add(new(new(i < 10 ? Left : Right - Wide, From + i % 10 * (High + 6), Wide, High), Settings.ButtonNames[i], Look.Line, () => { Listening = true; Menu.Say(""); },
+            Rows.Add(new(new(i < 10 ? Left : Right - Wide, From + i % 10 * High, Wide, High), Settings.ButtonNames[i], Look.Line, () => { Listening = true; Menu.Say(""); },
                 Value: () => Listening && Menu.Cursor == button + 1 ? "press a key" : Prompts.Name(Menu.Settings.Side(side).Bindings[button])));
         }
     }
@@ -43,10 +43,10 @@ internal sealed class KeysScreen(Menu menu) : Screen(menu)
         for (int i = 0; i < OnPad.Length; i++)
         {
             var area = Rows[i + 1].Area;
-            Paint.Text(OnPad[i], area.Position.X + 340, area.GetCenter().Y + 7, 18, Menu.Cursor == i + 1 ? Paint.OnLead : Palette.Quiet, 130, Painter.Plain);
+            Paint.Text(OnPad[i], area.Position.X + 330, area.GetCenter().Y + 8, 22, Menu.Cursor == i + 1 ? Palette.Pale : Palette.Quiet, 150);
         }
         string say = Menu.Notice != "" ? Menu.Notice : Listening ? "Press the new key, or Escape to keep the old one" : "In the middle: the same button on a gamepad";
-        if (Menu.Notice != "") Paint.Box(Left, 752, Right - Left, 50, Palette.Amber);
-        Paint.Text(say, Left, 784, 20, Menu.Notice != "" || Listening ? Palette.Ink : Palette.Quiet, Right - Left);
+        if (Menu.Notice != "") Tell(say, 746);
+        else Paint.Over(say, Left, 783, 24, Listening ? Palette.Lime : Palette.Paper, Right - Left);
     }
 }

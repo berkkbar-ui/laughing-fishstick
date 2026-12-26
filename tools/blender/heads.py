@@ -231,18 +231,22 @@ def build(number):
     def axis(z):
         share = (z - p["Neck"][2]) / (p["Head"][2] - p["Neck"][2])
         return np.array([0, p["Neck"][1] + (p["Head"][1] - p["Neck"][1]) * share, z])
-    cut = used[np.abs(v[used, 2] - (chin - .050)) < .012]
-    v[:, 1] += axis(chin - .05)[1] - (v[cut, 1].min() + v[cut, 1].max()) / 2
+
+    # The skull sits where that of the body did, a little ahead of the neck. Lined up by their necks, all of them would pull in their chins.
+    def middle(q):
+        line = q[(np.abs(q[:, 0]) < .02) & (np.abs(q[:, 2] - crown + .085) < .02), 1]
+        return (line.min() + line.max()) / 2
+    v[:, 1] += middle(body[np.unique([i for f in body_faces for i in f])]) - middle(v[used])
     v = v + RELAXED / (1 - RELAXED) * moves["Blink"]
     # A hand above the collar one skin runs into the other.
     close = np.argmin(((v[:, None] - ring[None]) ** 2).sum(2), 1)
     into = ramp(.048, .010, ((v - ring[close]) * up[close]).sum(1))
     mouth = {i for f in skin if id(f) in mouths for i in f[1]}
     for i in used[into[used] > 0]:
-        middle = axis(v[i, 2])
-        out = (v[i] - middle) * (1, 1, 0)
+        inside = axis(v[i, 2])
+        out = (v[i] - inside) * (1, 1, 0)
         far = np.linalg.norm(out)
-        hit = None if i in mouth or far < 1e-4 else tree.ray_cast((middle + out / far * .15).tolist(), (-out / far).tolist(), .15)
+        hit = None if i in mouth or far < 1e-4 else tree.ray_cast((inside + out / far * .15).tolist(), (-out / far).tolist(), .15)
         if hit and hit[0] is not None:
             v[i] += out / far * np.clip(.15 - hit[3] - far, -.03, .03) * into[i]
     # Where his neck ends above the collar it goes on as that of the body, in the plain colour of his skin.
@@ -260,7 +264,9 @@ def build(number):
     w = nearest(v, body, body_weights)
     keep = [rig.BONES.index(b) for b in ("Chest", "Neck", "Head")]
     w[:, [i for i in range(w.shape[1]) if i not in keep]] = 0
-    w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+    # What lies over the shoulders under the collar goes with the chest.
+    w[w.sum(1) < 1e-6, keep[0]] = 1
+    w /= w.sum(1, keepdims=True)
     whole = np.zeros(w.shape[1])
     whole[keep[2]] = 1
     tip = v[front[np.argmin(v[front, 2])], 1]
@@ -289,9 +295,9 @@ def build(number):
     parts = [face, footballer.eyes([ball(v[np.unique([i for f in q for i in f[1]])]) for q in eyes], v, triangles)]
     if strands:
         # Strands take light like the round head they lie on, not like the flat cards they are.
-        middle = np.array([0, v[used, 1].mean(), chin + .13])
+        centre = np.array([0, v[used, 1].mean(), chin + .13])
         locks = compact(Part("Strands", v.copy(), [f[1] for f in strands], [f[2] for f in strands], [f[2] for f in strands], np.tile(whole, (len(v), 1))))
-        facing = locks.v - middle
+        facing = locks.v - centre
         locks.facing = facing / np.linalg.norm(facing, axis=1, keepdims=True)
         parts.append(locks)
     return folder, (grows, bare), parts, {b: p[b] for b in ("Chest", "Neck", "Head", "HeadTop")}

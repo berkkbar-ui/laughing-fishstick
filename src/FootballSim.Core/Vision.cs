@@ -200,11 +200,11 @@ namespace FootballSim
 
         // Receiver choice. For humans it is fully deterministic and led by the stick direction
         // (alignment, then lane safety, distance and offside); CPU keeps its seeded variation.
-        int Choose(Player p, V aim, bool human, float hold = .34f)
+        int Choose(Player p, V aim, bool human, float hold = .34f, Act act = Act.Pass)
         {
             int id = -1, dir = Direction(p.Team);
             float best = float.MinValue, line = Line(p.Team);
-            bool steering = human && aim.LengthSquared() > .09f;
+            bool steering = human && aim.LengthSquared() > .09f, over = human && act == Act.Loft;
             for (int i = 0; i < 22; i++)
             {
                 var q = Players[i];
@@ -230,6 +230,8 @@ namespace FootballSim
                     float t = Math.Clamp(V.Dot(relative, run) / (runLength * runLength), 0, 1);
                     if (t > .06f) lane = Min(lane, Dist(relative, t * run));
                 }
+                // Whoever stands under a high ball does not matter, only who is near him where it comes down.
+                if (over) lane = Min(5, Space(p.Team, lead));
 
                 float score = (p.P.X * dir < -30 ? delta.X * dir * .72f : 0) + Min(9, Space(p.Team, q.P)) + (steering ? .08f : .24f) * dir * delta.X - Abs(d - 12) * (steering ? .15f : .72f) + lane * 2.3f;
                 if (!human)
@@ -244,7 +246,7 @@ namespace FootballSim
                     score -= Min(14 * off * off, 60);
                 }
                 if (human && hold > 0)
-                    score -= Abs(d - (6 + hold * 30)) * .5f;
+                    score -= Abs(d - ((over ? 14 : 6) + hold * 30)) * .5f;
 
                 if (score > best)
                 {
