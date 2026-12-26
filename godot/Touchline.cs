@@ -79,6 +79,7 @@ internal sealed class Touchline
             // A coach throws up his arms when a chance is gone, and now and then he tells them where to go.
             else if (i < 2 && chanceAge is > .3f and < 3 && chanceFor != i) body = body with { Gloom = chanceAge - .3f };
             else if (i < 2 && Mathf.PosMod(time + i * 7, 17) < 2.2f) body = body with { Gesture = Gesture.Point };
+            else if (i < 2 && body.Speed == 0) body = body with { Gesture = Rests[Mathf.PosMod((int)(time / 23) + i, Rests.Length)] };
             if (!up && !happy) body = body with { Gesture = Gesture.Sit };
             // Only a jump of joy takes them off the bench, in front of which there is just room to stand.
             if (!up && happy) body = body with { Position = place[i] + Vector3.Back * .62f * Mathf.SmoothStep(0, .35f, age) };
@@ -86,6 +87,8 @@ internal sealed class Touchline
             else people[i].Render(body, time, 0, people);
         }
     }
+
+    private static readonly Gesture[] Rests = [Gesture.Fold, Gesture.Akimbo, Gesture.None];
 
     private static bool Runs(int i) => i >= 2 && (i - 2) % Seated < 2;
 

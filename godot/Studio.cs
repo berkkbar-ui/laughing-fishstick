@@ -63,7 +63,7 @@ internal sealed class Studio
     public void Film(Cast cast, Camera3D camera, bool home, bool away, float time, float dt)
     {
         cast.Stage(i => i == 9 && home || i == 20 && away
-            ? BodyFrame.Standing(new(i == 9 ? -.62f : .62f, 0, .1f), Mathf.Pi + (i == 9 ? .38f : -.38f)) with { Gaze = i == 9 ? -.25f : .25f }
+            ? BodyFrame.Standing(new(i == 9 ? -.59f : .59f, 0, .1f), Mathf.Pi + (i == 9 ? .38f : -.38f)) with { Gaze = i == 9 ? -.25f : .25f, Gesture = i == 9 ? Gesture.Fold : Gesture.Akimbo }
             : BodyFrame.Standing(Away, 0) with { Hidden = true }, home && away ? new(0, MathGame.R, .75f) : Away, time);
         // The light comes up on whoever has come.
         lit = new(Mathf.MoveToward(lit.X, home ? 1 : 0, dt * 2.5f), Mathf.MoveToward(lit.Y, away ? 1 : 0, dt * 2.5f));

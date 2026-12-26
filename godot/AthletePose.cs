@@ -122,6 +122,7 @@ internal sealed partial class Athlete
         Reel(p);
         rig.Move(shift);
         Sit(p, dt, jump);
+        Rest(p, dt, jump);
         ReachBall(p, promised, dt);
         Swing(dt, jump);
         Signal(p, dt, jump);
@@ -618,6 +619,30 @@ internal sealed partial class Athlete
         footless = 1;
     }
     private float seated;
+
+    // The arms of somebody who only stands: folded over the chest, or the hands on the hips. The weight rests on one leg meanwhile.
+    private void Rest(BodyFrame p, float dt, bool jump)
+    {
+        void Toward(ref float share, Gesture gesture) => share = jump ? p.Gesture == gesture ? 1 : 0 : Mathf.MoveToward(share, p.Gesture == gesture ? 1 : 0, dt * 1.8f);
+        Toward(ref folded, Gesture.Fold);
+        Toward(ref akimbo, Gesture.Akimbo);
+        float ease = Ease(0, 1, Mathf.Max(folded, akimbo));
+        if (ease <= 0) return;
+        int free = id % 2;
+        rig.Move(new Vector3(free == 0 ? .028f : -.028f, -.006f, 0) * ease);
+        for (int j = 0; j < 2; j++)
+        {
+            float side = j == 0 ? -1 : 1;
+            var (chest, hips) = (rig.At[Bone.Arm(0)].Lerp(rig.At[Bone.Arm(1)], .5f), rig.At[Bone.Hips]);
+            if (folded > 0)
+                // One forearm lies on the other, and its hand holds the upper arm.
+                rig.LayHand(j, chest + new Vector3(-side * .055f, -.245f - .015f * j, j == free ? -.245f : -.195f), new(side * .8f, -1, .1f), new(-side, .30f, .42f), Vector3.Back,
+                    Ease(0, 1, folded));
+            if (akimbo > 0)
+                rig.LayHand(j, hips + new Vector3(side * .215f, .115f, .035f), new(side, 0, .9f), new(-side * .35f, -.55f, -.8f), Vector3.Left * side, Ease(0, 1, akimbo));
+        }
+    }
+    private float folded, akimbo;
 
     private void Signal(BodyFrame p, float dt, bool jump)
     {

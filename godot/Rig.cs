@@ -164,7 +164,7 @@ internal sealed class Rig
     // Bring the end of a limb to a target: swing the whole limb towards it, then bend or stretch the hinge in its middle. The end bone keeps
     // its own global rotation. A nearly straight limb shows no plane of bending: there the joint points the way that anatomy lets it, given
     // in the frame of the upper bone.
-    private void Reach(int upper, int lower, int end, Vector3 target, float a, float b, Vector3 hinge, float ease = .03f)
+    private void Reach(int upper, int lower, int end, Vector3 target, float a, float b, Vector3 hinge, float ease = .03f, Vector3 bend = default)
     {
         var root = At[upper];
         var d = target - root;
@@ -176,7 +176,8 @@ internal sealed class Rig
         var tip = At[lower] + G[lower] * offset[end] - root;
         var swing = Between(tip, d);
         var before = swing * (At[lower] - root);
-        var pole = before + swing * (G[upper] * hinge) * .08f;
+        // The joint goes on bending the way it does, unless it is told which way.
+        var pole = bend == default ? before + swing * (G[upper] * hinge) * .08f : bend;
         pole = (pole - d * d.Dot(pole)).Normalized();
         float x = (a * a - b * b + r * r) / (2 * r);
         var middle = d * x + pole * Mathf.Sqrt(Mathf.Max(0, a * a - x * x));
@@ -214,6 +215,22 @@ internal sealed class Rig
         (G[upper], G[lower]) = (a.Slerp(G[upper], share), b.Slerp(G[lower], share));
         At[lower] = At[upper] + G[upper] * offset[lower];
         At[hand] = At[lower] + G[lower] * offset[hand];
+    }
+
+    // Lay a hand somewhere by a share of the way: where the wrist and the elbow go, where the fingers point and where the palm looks.
+    public void LayHand(int side, Vector3 wrist, Vector3 elbow, Vector3 fingers, Vector3 palm, float share)
+    {
+        int upper = Bone.Arm(side), lower = Bone.Fore(side), hand = Bone.Hand(side);
+        var (a, b) = (G[upper], G[lower]);
+        Reach(upper, lower, hand, wrist, Upper, Lower, Vector3.Back, .03f, elbow);
+        (G[upper], G[lower]) = (a.Slerp(G[upper], share), b.Slerp(G[lower], share));
+        At[lower] = At[upper] + G[upper] * offset[lower];
+        At[hand] = At[lower] + G[lower] * offset[hand];
+        // In the pose of the model the arms are spread and the palms look down.
+        var x = fingers.Normalized();
+        var y = -(palm - x * x.Dot(palm)).Normalized();
+        if (side == 0) x = -x;
+        G[hand] = G[hand].Slerp(new Basis(x, y, x.Cross(y)).GetRotationQuaternion(), share);
     }
 
     public Vector3 Toe(int side) => At[Bone.Toe(side)] + G[Bone.Toe(side)] * ToeTip;

@@ -282,6 +282,9 @@ internal sealed class Cost : Checks
         }
         if (run == runs.Count)
         {
+            float Of(RenderingServer.RenderingInfo what) => RenderingServer.GetRenderingInfo(what) / 1e6f;
+            GD.Print($"Memory: graphics {Of(RenderingServer.RenderingInfo.VideoMemUsed):F0} MB, of it textures {Of(RenderingServer.RenderingInfo.TextureMemUsed):F0} and buffers "
+                + $"{Of(RenderingServer.RenderingInfo.BufferMemUsed):F0}; the engine {OS.GetStaticMemoryUsage() / 1e6:F0}, the code {GC.GetTotalMemory(true) / 1e6:F0}, the process {System.Environment.WorkingSet / 1e6:F0}");
             Finish(true);
             return;
         }
