@@ -12,6 +12,10 @@ Nothing is merged or released before the owner has seen it: first the home scree
 - **Passing** is good as it is: leave it.
 - **Two bugs**: a replay named whoever had come on for the scorer; online, orders of the bench were lost when the line lagged, and the wrong man was replaced.
 - The full check comes last: every test and scenario, Build, Epic both ways, the speed comparison with 0.4.0, texts.
+### The heads (26 December 2026, by the owner)
+- They are those of commit cb81c17: same men, same faces, same shapes. No new faces, no other brows or eyes, no smoothing: the owner found more than a touch overdone. `YOUNG` in
+  `tools/blender/heads.py` is that touch.
+- No dreadlocks and no afro: men 5 and 25 have their own faces on the skull, ears and neck of a man with short hair (`HAIR`), as the library leaves out what long hair hides.
 ### Moved to 0.4.2 by the owner
 - Refactoring of the whole code.
 - Better turns.
