@@ -2,6 +2,13 @@
 
 Written so that a fresh session can go on from this file and AGENTS.md alone. Evidence is in the commits, the tests and the runs on GitHub. Trust none of it without a look.
 
+## 0.4.1: what the owner asked for on 26 December 2026, 09:27 to 09:37
+"Improved animations and more appealing faces. It's an improvement, but it's not good enough." Then: nicer player indicators; realistic proportions and sizes; easier game
+management; overhaul the UI, "it still has a cheap aesthetic, and the HUD is the same"; streamline everything; reduce stiffness, research FIFA 18; fix clothing and crowd.
+Every rule below still holds (tests, sync, no brands, no real players, no paid runners). Release on the page of releases of this repository.
+- [ ] Faces  - [ ] Movement, less stiff  - [ ] Proportions and sizes  - [ ] Clothing  - [ ] Crowd  - [ ] Menus, HUD, player markers  - [ ] Managing team and match
+- [ ] Same speed limits as before, against 0.4.0  - [ ] Build, Epic both ways, notes, publish
+
 ## The owner's instructions (26 December 2026, 00:31 to 00:40 in Istanbul; they replace everything before)
 **The job.** Finish 0.4.0 and release it entirely alone: no questions, no approvals, no choices between pictures. Whatever would have been asked is researched, decided and
 written down here in one line with its reason. Work silently and send one report at the very end, or if nothing at all can go on. Commit and push often.

@@ -907,6 +907,7 @@ internal sealed partial class Athlete
     public Vector3 ForearmAt(int side, float along) => body.ToGlobal(rig.At[Bone.Fore(side)].Lerp(rig.PalmAt(side), along));
     public Quaternion Joint(int bone) => bone == 0 ? rig.G[0] : (rig.G[Bone.Parent[bone]].Inverse() * rig.G[bone]).Normalized();
     public Vector3 Position => body.Position;
+    public Vector3 Place(int bone) => body.GlobalTransform * rig.At[bone];
     public Vector3 Forward => -body.GlobalTransform.Basis.Z;
     private Vector3 HipsUp => rig.G[Bone.Hips] * Vector3.Up;
     public float HipsY => rig.At[Bone.Hips].Y * body.Scale.Y;
