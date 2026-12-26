@@ -86,6 +86,74 @@ internal sealed partial class Scenarios
         crowd.Stop();
     }
 
+    // What happens on the pitch is heard from there, and the gamepad shakes in the hands of whoever has a man in it.
+    private void Sounds()
+    {
+        GD.Print("Sounds of the pitch and the gamepad");
+        const int matches = 4;
+        ulong start = Time.GetTicksMsec();
+        var (audio, pads) = (Game.audio, Controls.Pretended);
+        var (heard, shaken) = (new Dictionary<string, List<(int Tick, Vector3 At)>>(), new List<(int Tick, float Heavy)>());
+        void Hear(string name, Vector3 at)
+        {
+            if (!heard.TryGetValue(name, out var all)) heard[name] = all = [];
+            all.Add((m.Tick, at));
+        }
+        void Shake(int pad, float light, float heavy) => shaken.Add((m.Tick, heavy));
+        audio.Heard += Hear;
+        audio.Rumble.Shaken += Shake;
+        bool on = audio.Rumble.On;
+        audio.Rumble.On = true;
+        Controls.Pretended = [0];
+        int kicks = 0, mute = 0, away = 0, shots = 0, still = 0, stops = 0, whistles = 0, frames = 0;
+        for (uint seed = 1; seed <= matches; seed++)
+        {
+            var fixture = new Fixture();
+            m = fixture.Kickoff(seed);
+            heard.Clear();
+            shaken.Clear();
+            audio.Load(m, m, fixture);
+            Hold(side, Button.Sprint);
+            side.Read(false, m);
+            audio.Rumble.Load(m, side);
+            m.Contacted += e =>
+            {
+                if (e.Kind == Kick.Throw) return;
+                kicks++;
+                var last = heard.Values.SelectMany(h => h).Where(h => m.Tick - h.Tick <= 8).ToList();
+                if (last.Count == 0) mute++;
+                else if (!last.Any(h => V.Distance(new(h.At.X, -h.At.Z), e.Point) < .5f)) away++;
+                if (e.Kind != Kick.Shot || m.Selected[side.Team] != e.Player) return;
+                shots++;
+                if (!shaken.Any(s => m.Tick - s.Tick <= 8)) still++;
+            };
+            m.Happened += e =>
+            {
+                if (e.Kind is Moment.Foul or Moment.Offside or Moment.HalfTime or Moment.FullTime) stops += e.Kind == Moment.FullTime ? 3 : e.Kind == Moment.HalfTime ? 2 : 1;
+            };
+            for (int rest = 60; rest > 0;)
+            {
+                if (m.State == Phase.Finished) rest--;
+                m.Step();
+                audio.Tick();
+                if (m.Tick % 12 == 0 || m.State == Phase.Finished) audio.Update(.1, false, m.State == Phase.Play);
+            }
+            whistles += heard.GetValueOrDefault("whistle")?.Count ?? 0;
+            frames += heard.GetValueOrDefault("metal")?.Count ?? 0;
+        }
+        Hold(side);
+        audio.Heard -= Hear;
+        audio.Rumble.Shaken -= Shake;
+        (audio.Rumble.On, Controls.Pretended) = (on, pads);
+        GD.Print($"  {kicks} kicks, {shots} shots of the steered man, {whistles} whistles for {stops} blows, the frame of the goal {frames} times in {matches} matches");
+        Check(kicks > 0 && mute == 0, $"every kick is heard ({mute} missed)");
+        Check(away == 0, $"from where the ball was played ({away} elsewhere)");
+        Check(shots > 0 && still == 0, $"the gamepad shakes at each shot of the man its player steers ({still} missed)");
+        Check(whistles >= stops, "the referee blows once for a stop, twice for the break and three times for the end");
+        GD.Print($"  {Time.GetTicksMsec() - start} ms");
+        audio.Stop();
+    }
+
     // Each camera, height and zoom: the ball stays in the picture during a match, and the stick goes where the picture points.
     private void Cameras()
     {

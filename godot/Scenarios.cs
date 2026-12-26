@@ -19,7 +19,7 @@ internal sealed partial class Scenarios(Game game) : Checks(game)
     public override void Frame()
     {
         Game.audio.Stop();
-        Action[] all = [Levels, Menus, Colours, Buttons, Runs, Everyone, Arms, Strikes, Skills, DeadBalls, Markers, Tackles, Header, Saves, Voices, Cameras, Fouled, Replays, Highlights, Networked, Restarts];
+        Action[] all = [Levels, Menus, Colours, Buttons, Runs, Everyone, Arms, Strikes, Skills, DeadBalls, Markers, Tackles, Header, Saves, Voices, Sounds, Cameras, Fouled, Replays, Highlights, Networked, Restarts];
         var asked = Game.Option("--scenarios")!.Split(',', StringSplitOptions.RemoveEmptyEntries);
         foreach (string name in asked.Except(all.Select(s => s.Method.Name))) Check(false, $"there is no scenario {name}");
         foreach (var scenario in all.Where(s => asked.Length == 0 || asked.Contains(s.Method.Name)))

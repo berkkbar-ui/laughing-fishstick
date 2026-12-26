@@ -1,10 +1,13 @@
 using Godot;
 using FootballSim;
+using System;
 
 // The gamepad of whoever has a hand in it shakes at shots, tackles, the frame of the goal and goals.
 internal sealed class Rumble
 {
     public bool On = true;
+    // A gamepad shakes: which one, and how hard its two motors turn.
+    public event Action<int, float, float>? Shaken;
     private Match match = null!;
     private Controls[] players = [];
 
@@ -37,6 +40,8 @@ internal sealed class Rumble
     // The light motor buzzes and the heavy one thumps, both from 0 to 1.
     private void Shake(Controls who, float light, float heavy, float seconds)
     {
-        if (On && who.Gamepad && who.Pad(players.Length > 1) is >= 0 and var pad) Input.StartJoyVibration(pad, light, heavy, seconds);
+        if (!On || !who.Gamepad || who.Pad(players.Length > 1) is not (>= 0 and var pad)) return;
+        Input.StartJoyVibration(pad, light, heavy, seconds);
+        Shaken?.Invoke(pad, light, heavy);
     }
 }

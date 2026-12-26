@@ -79,7 +79,7 @@ def hair(p, ear):
 
 
 # Where a beard begins on the cheek and ends on the throat, by the angle from straight ahead: from the corner of the mouth up to the sideburn, and below the jaw.
-CHEEK = np.array([(0, -52), (6, -52), (11, -55), (15, -62), (20, -67), (28, -64), (38, -53), (48, -38), (57, -22), (64, -10), (75, -8)])
+CHEEK = np.array([(0, -52), (6, -52), (11, -55), (15, -62), (20, -67), (28, -64), (38, -53), (48, -38), (56, -22), (62, -2), (66, 14), (75, 16)])
 THROAT = np.array([(0, -132), (20, -128), (35, -116), (50, -98), (62, -72), (70, -46), (76, -24)])
 
 

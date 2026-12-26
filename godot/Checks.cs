@@ -19,7 +19,7 @@ internal abstract class Checks(Game game)
     {
         if (Game.Option("--smoke") != null) return new Smoke(game);
         if (Game.Option("--stills") is string views) return new Stills(game, views);
-        if (Game.Option("--cost") is string tick) return new Cost(game, int.Parse(tick));
+        if (Game.Option("--cost") is string when) return new Cost(game, when);
         if (Game.Option("--film") is string move) return new Film(game, move);
         if (Game.Option("--scenarios") != null) return new Scenarios(game);
         if (Game.Option("--meet") is string who) return new Meet(game, who);
@@ -227,25 +227,39 @@ internal sealed class Meet : Checks
     }
 }
 
-// --cost=TICK: how long this machine takes for one picture of the match, at each quality, with everything and without one thing after the other.
+// --cost=TICK or --cost=goal: how long this machine takes for one picture of the match at that tick, or of the scorer as he celebrates the first goal, at each
+// quality. With --parts it also leaves out one thing after the other.
 internal sealed class Cost : Checks
 {
-    private const int Warm = 6, Pictures = 12;
+    private const int Warm = 6, Pictures = 12, Celebrating = 330;
     private readonly List<(int Quality, string Name, Action Without)> runs = [];
     private readonly List<double> graphics = [], ours = [];
     private readonly System.Diagnostics.Stopwatch clock = new();
     private int run, frame;
 
-    public Cost(Game game, int tick) : base(game)
+    public Cost(Game game, string when) : base(game)
     {
         Stills.Choose(game);
         game.Prepare(5);
-        while (game.match.Tick < tick) game.Step(null, null);
+        bool scored = false;
+        game.match.Happened += e => scored |= e.Kind == Moment.Goal;
+        if (!int.TryParse(when, out int until))
+        {
+            while (!scored) game.Step(null, null);
+            until = game.match.Tick + Celebrating;
+        }
         game.Enter(Game.Stage.Live);
+        while (game.match.Tick < until)
+        {
+            game.Step(null, null);
+            // The director follows the story of a goal from picture to picture.
+            if (scored) game.Picture(1 / 120f, 0);
+        }
         RenderingServer.ViewportSetMeasureRenderTime(game.GetViewport().GetViewportRid(), true);
         for (int quality = 0; quality < 3; quality++)
         {
             runs.Add((quality, "everything", () => { }));
+            if (Game.Option("--parts") == null) continue;
             foreach (var (name, without) in game.Parts(quality)) runs.Add((quality, "without " + name, without));
         }
     }

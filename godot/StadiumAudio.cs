@@ -9,6 +9,8 @@ internal sealed class StadiumAudio
     // What happens on the pitch is heard from where it happens.
     private readonly AudioStreamPlayer3D boot, whistle, metal, net, tackle, clap, blast;
     public readonly Rumble Rumble = new();
+    // Something is heard on the pitch: what, and where.
+    public event Action<string, Vector3>? Heard;
     // Whether a power shot can be heard.
     public bool Thumps => blast.Playing;
     public readonly Crowd Stands;
@@ -33,13 +35,13 @@ internal sealed class StadiumAudio
         crowd = new AudioStreamPlayer { Stream = recording, VolumeDb = -13 };
         terrace = new AudioStreamPlayer { Stream = recording, VolumeDb = -27, PitchScale = .95f };
         parent.AddChild(crowd); parent.AddChild(terrace); terrace.Play(79);
-        metal = Voice(parent, .62, 680);
-        net = Voice(parent, .39, 24);
-        tackle = Voice(parent, .32, 50);
-        clap = Voice(parent, .21, 164);
-        whistle = Voice(parent, .55, Whistle);
-        boot = Voice(parent, .17, 98);
-        blast = Voice(parent, .42, 62);
+        metal = Voice(parent, nameof(metal), .62, 680);
+        net = Voice(parent, nameof(net), .39, 24);
+        tackle = Voice(parent, nameof(tackle), .32, 50);
+        clap = Voice(parent, nameof(clap), .21, 164);
+        whistle = Voice(parent, nameof(whistle), .55, Whistle);
+        boot = Voice(parent, nameof(boot), .17, 98);
+        blast = Voice(parent, nameof(blast), .42, 62);
         parent.AddChild(step = new AudioStreamPlayer { Stream = Sound(.06, 1175) });
         parent.AddChild(choice = new AudioStreamPlayer { Stream = Sound(.16, 784) });
         crowd.Play();
@@ -60,17 +62,18 @@ internal sealed class StadiumAudio
     }
 
     // As loud as it is from the camera that follows play, a little louder close by, and fainter from the far end.
-    private AudioStreamPlayer3D Voice(Node parent, double duration, int hz)
+    private AudioStreamPlayer3D Voice(Node parent, string name, double duration, int hz)
     {
-        var voice = new AudioStreamPlayer3D { Stream = Sound(duration, hz), MaxPolyphony = 3, UnitSize = 60, MaxDb = 4, AttenuationFilterDb = 0, Bus = Pitch };
+        var voice = new AudioStreamPlayer3D { Name = name, Stream = Sound(duration, hz), MaxPolyphony = 3, UnitSize = 60, MaxDb = 4, AttenuationFilterDb = 0, Bus = Pitch };
         parent.AddChild(voice);
         return voice;
     }
 
-    private static void Play(AudioStreamPlayer3D voice, System.Numerics.Vector2 at, float height = .2f)
+    private void Play(AudioStreamPlayer3D voice, System.Numerics.Vector2 at, float height = .2f)
     {
         voice.Position = new(at.X, height, -at.Y);
         voice.Play();
+        Heard?.Invoke(voice.Name, voice.Position);
     }
 
     private AudioStreamWav Sound(double duration, int hz)
