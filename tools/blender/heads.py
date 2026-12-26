@@ -234,7 +234,7 @@ class Head:
         # Polygons of the teeth from the second bicuspid on the left to that on the right, above and below: the model's own table.
         upper = [17593, 17718, 17886, 17980, 18054, 18128, 18202, 18276, 18370, 18538, 18663]
         lower = [19832, 19973, 20104, 20194, 20289, 20373, 20457, 20552, 20642, 20773, 20914]
-        parts = [self.loose("Eye", polygons(a, b), (3, first + min(k, 9 - k) * -1 + 4.5), .10)
+        parts = [self.loose("Eye", polygons(a, b), (3, first + 4.5 - min(k, 9 - k)), .45)
                  for first, row in ((0, upper), (20, lower)) for k, (a, b) in enumerate(zip(row[:-1], row[1:]))]
         return [*parts, self.loose("Eye", polygons(14034, 17006), (4, 0), .14), self.loose("Eye", polygons(11144, 13226), (5, 0), .20)]
 

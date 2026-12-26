@@ -828,7 +828,7 @@ internal sealed partial class Athlete
             {
                 var there = body.ToLocal(mate.body.Position);
                 float side = j == 0 ? -there.X : there.X;
-                want = Ease(1.5f, 1.1f, distance) * Ease(-.1f, .25f, side / distance) * Ease(4, 1.5f, p.Speed);
+                want = Ease(1.5f, 1.1f, distance) * Ease(-.1f, .25f, side / Mathf.Max(distance, .01f)) * Ease(4, 1.5f, p.Speed);
                 int shoulder = mate.body.ToLocal(body.Position).X < 0 ? 0 : 1;
                 var place = body.ToLocal(mate.body.ToGlobal(mate.rig.At[Bone.Arm(shoulder)])) + Vector3.Up * .1f;
                 hug[j] = clasp[j] < .02f ? place : hug[j].Lerp(place, 1 - Mathf.Exp(-12 * dt));

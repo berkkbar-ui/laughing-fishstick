@@ -15,7 +15,7 @@ import hair, heads, human, kit, rig, skins
 from mesh import PLAIN, Part, beyond, border, compact, hem, nearest, normals, pick, ramp, refine, rims, smooth
 
 ROOT = Path(__file__).resolve().parents[2]
-SLOTS = ["Skin", "Head", "Hand", "Eye", "Brow", "Hair", "Shirt", "Shorts", "Socks", "Boots"]
+SLOTS = ["Skin", "Head", "Hand", "Eye", "Brow", "Hair", "Locks", "Shirt", "Shorts", "Socks", "Boots"]
 SOLE = .021           # the trainers' soles reach this far below the bare foot
 STUD = .009
 
@@ -218,10 +218,10 @@ def build(number, fine=True):
     face = compact(him.skin(sheet))
     parts += [face, eyes(him.eyes, him.v, him.faces), *(compact(q) for q in him.mouth()), him.brows(number), compact(him.lash())]
     if spec["hair"] != "none":
-        parts.append((hair.locks if spec["hair"] in hair.LOCKS else hair.curls)(hair.Scalp(him, sheet), spec["hair"]))
-    else:
-        # A shaved head is only painted. A few hidden faces keep the material slots equal on every model.
-        asset("Hair", "eyes/low-poly/low-poly.mhclo", keep=lambda a, o: range(4), shape=lambda q: setattr(q, "v", q.v * (1, .9, 1)))
+        scalp = hair.Scalp(him, sheet)
+        parts.append(hair.curls(scalp, spec["hair"]))
+        if spec["hair"] in hair.LOCKS:
+            parts.append(hair.locks(scalp, spec["hair"]))
 
     suit = "clothes/male_casualsuit06/male_casualsuit06.mhclo"
     top = lambda verts, o: [i for i, f in enumerate(o.face_uv) if o.uv[list(f)][:, 1].mean() > .58]
@@ -282,7 +282,7 @@ def build(number, fine=True):
         # On the shoulder the collar covers what lies outside it as well.
         if below[i] < .010:
             below[i] = min(below[i], -2 * (away @ aside) / np.linalg.norm(aside))
-        bared.v[i] -= out[i] * .008 * ramp(.002, -.010, below[i])
+        bared.v[i] -= out[i] * .016 * ramp(.002, -.012, below[i])
     shown = [i for i, f in enumerate(bared.faces) if below[list(f)].max() > -.016]
     bared.faces, bared.uv, bared.sheet = ([x[i] for i in shown] for x in (bared.faces, bared.uv, bared.sheet))
     compact(bared)
@@ -667,7 +667,7 @@ def assemble(number):
         faces += [tuple(i + offset for i in f) for f in q.faces]
         uv += [c for f in q.uv for c in f]
         sheet += [c for f in q.sheet for c in f]
-        slot += [SLOTS.index({"Locks": "Hair"}.get(q.slot, q.slot))] * len(q.faces)
+        slot += [SLOTS.index(q.slot)] * len(q.faces)
         offset += len(q.v)
     mesh = bpy.data.meshes.new("Footballer")
     mesh.from_pydata(v.tolist(), [], faces)
@@ -675,7 +675,7 @@ def assemble(number):
         mesh.uv_layers.new(name=name).data.foreach_set("uv", np.array(data, float).ravel())
     mesh.color_attributes.new("Shade", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.c_[shade, np.ones(len(shade))].astype(np.float32).ravel())
     for name in SLOTS:
-        other = {"Hand": "Glove" if FACES[number].get("keeper") else name, "Hair": "Locks" if FACES[number]["hair"] in hair.LOCKS else name}
+        other = {"Hand": "Glove" if FACES[number].get("keeper") else name}
         mesh.materials.append(bpy.data.materials.new(other.get(name, name)))
     mesh.polygons.foreach_set("material_index", slot)
     mesh.shade_smooth()

@@ -175,13 +175,14 @@ internal sealed class Stadium
         }
     }
 
-    // The light that the pitch throws back, which fills the shade under chins and brows: what falls on level ground, from the sun, the four floodlights and the sky,
-    // times the share that grass returns (the mean of grass.jpg as turf.gdshader tints it). A matt surface sends it evenly to all sides (Lambert).
-    private static readonly Vector3 Grass = new(.038f, .122f, .024f);
+    // The light that comes from below and fills the shade under chins and brows: what falls on level ground, from the sun, the four floodlights and the sky, times the
+    // share that the ground returns. A matt surface sends it evenly to all sides (Lambert). Below him a man sees grass (the mean of grass.jpg as turf.gdshader tints
+    // it), and towards the edges boards, concrete and people. Half and half of both is by eye: the engine has one such light for the pitch and the stands.
+    private static readonly Vector3 Grass = new(.038f, .122f, .024f), Around = new(.085f, .085f, .085f);
     private static Vector3 Bounced(Hour h)
     {
         var light = Linear(h.SunColor) * h.SunEnergy * Mathf.Sin(Mathf.DegToRad(-h.Sun.X)) + Linear(FloodColor) * h.Floods * 4 * Mathf.Sin(Mathf.DegToRad(FloodDrop)) + (Linear(h.Top) + Linear(h.Horizon)) / 2;
-        return light * Grass;
+        return light * (Grass + Around) / 2;
     }
 
     private static Vector3 Linear(string color)

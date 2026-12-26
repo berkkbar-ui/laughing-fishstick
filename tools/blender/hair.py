@@ -20,6 +20,9 @@ LOCKS = dict(
     quiff=(lambda h, front: .006 + .036 * ramp(.48, .80, h) * (.40 + .60 * front), (.30, -.75, .60), .80, -.10),
     swept=(lambda h, front: .011 + .054 * ramp(.36, .66, h), (.70, -.45, .60), .60, -.05),
     parted=(lambda h, front: .009 + .050 * ramp(.42, .68, h) * (.65 + .35 * front), (-.72, -.45, .62), .70, -.05))
+# Sides and nape are clipped short, whatever hangs over them: a length in metres that layers show better than locks. Single locks begin where the hair is longer.
+CLIPPED = lambda h, front: .0022 + .0050 * ramp(.10, .55, h)
+LOCK = .010, .017
 # How the barber fades the sides: the height at which no hair stands off the skin, and that from which it is full. Below lies a shadow of stubble, which runs
 # out over four centimetres. Behind the ears all of it runs down to the nape.
 FADES = dict(fade=(.22, .60), afro=(-.02, .28), curls=(.18, .54), crew=(.08, .52), crop=(.06, .44), fringe=(.12, .50), slick=(.18, .54), quiff=(.10, .50),
@@ -60,6 +63,9 @@ def curls(scalp, style):
     hairline fits. The colour holds the layer, 0 to 1, the length there as a share of five centimetres, and how full the hair stands."""
     h, front, depth = scalp.high, scalp.front, scalp.depth
     dense = full(style, h, front)
+    if style in LOCKS:
+        # Under the locks nobody sees them.
+        dense = dense * ramp(LOCK[1] * 1.6, LOCK[0], LOCKS[style][0](h, front))
     keep = [i for i in scalp.keep if dense[list(scalp.faces[i])].max() > .02]
     faces, uv = [scalp.faces[i] for i in keep], [[tuple(c) for c in scalp.sheet[i][:len(scalp.faces[i])]] for i in keep]
     used = np.unique(np.concatenate(faces))
@@ -67,7 +73,7 @@ def curls(scalp, style):
     faces = [tuple(index[i] for i in f) for f in faces]
     at, n = scalp.v[used], scalp.n[used]
     # Short at the hairline, so that it does not stand out like the edge of a cap.
-    length = CURLS[style](h[used], front[used]) * (.25 + .75 * ramp(0, .8, depth[used])) * (.35 + .65 * dense[used])
+    length = CURLS.get(style, CLIPPED)(h[used], front[used]) * (.25 + .75 * ramp(0, .8, depth[used])) * (.35 + .65 * dense[used])
     length = smooth(length[:, None], faces, 2, np.ones(len(at)))[:, 0]
     layers = int(np.clip(np.ceil(length.max() / .0011), 5, 20))
     # Straight lines from the crown keep their length on the flat, as on a map around the pole.
@@ -109,7 +115,7 @@ def locks(scalp, style):
     # Where hair is short there are more locks and they are narrower.
     cells, chosen, apart = {}, [], .0046
     room = apart * (.70 + .30 * ramp(.40, .66, high))
-    for i in np.where(rng.random(len(root)) < ramp(-.1, .15, deep))[0]:
+    for i in np.where(rng.random(len(root)) < ramp(-.1, .15, deep) * ramp(*LOCK, long(high, fore)))[0]:
         cell = tuple((root[i] / apart).astype(int))
         near = [k for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1) for k in cells.get((cell[0] + dx, cell[1] + dy, cell[2] + dz), ())]
         if not near or ((root[near] - root[i]) ** 2).sum(1).min() > room[i] ** 2:
