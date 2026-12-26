@@ -8,8 +8,17 @@ management; overhaul the UI, "it still has a cheap aesthetic, and the HUD is the
 Then until 09:47: passing and shooting slightly more assisted, "but don't overdo it"; the gameplay camera tracks badly; more
 animations; celebrations are too basic; players a bit stiff; the referee is dumb; tackling separated into standing and sliding.
 Every rule below still holds (tests, sync, no brands, no real players, no paid runners). Release on the page of releases of this repository.
-- [ ] Faces  - [ ] Movement, less stiff  - [ ] Proportions and sizes  - [ ] Clothing  - [ ] Crowd  - [ ] Menus, HUD, player markers  - [ ] Managing team and match
-- [ ] Same speed limits as before, against 0.4.0  - [ ] Build, Epic both ways, notes, publish
+### Where 0.4.1 stands (26 December, 14:35, work stopped by the owner to go on in Claude Code)
+Nothing of 0.4.1 is released. All of it is on `claude/great-newton-i2a0lu`, main still holds 0.4.0. The owner has not played it.
+- **Written, and passed by the scenarios in run 51939223194**: menus, HUD, markers, match camera, changes during a match with a bench of seven, six formations, separate tackles, referee,
+  gestures and celebrations, commentary for substitutes, looser kit, calmer crowd. The scenarios check behaviour. Whether it looks and feels right is the owner's call.
+- **Faces** (`tools/blender/grown.py`, `heads.py`, `skins.py`): based since 13:30 on Lee Perry-Smith's scan (CC BY 3.0, in CREDITS.txt), because the mean of ICT-FaceKit looked like a boy. The owner
+  called the version before it "manly and boyish" and has not commented on this one. All twelve share one skin.
+- **Protocol 10, new reference matches**: play has changed on purpose.
+- **Goals are below the targets** (Lab, 400 matches for each pair of clubs): .82, 1.13, 1.43, 1.68 at 3 to 6 minutes a half against .94, 1.22, 1.61, 1.90.
+- **Clubs are apart**: share of goals over the four lengths Harbour 40 to 43 %, Atlas 54 to 59 %, Union 45 to 47 %, Rovers 54 to 58 %. 85 against 75: 72.2 %.
+- **Not done**: a green Build as a whole (51941062998 was running), Epic both ways, the speed comparison with 0.4.0, proportions, crowd and grass on Low, merge, publishing.
+- `releases/v0.4.1.md`, CHANGELOG.md and docs/guide.md are drafts written before these measurements.
 
 ## The owner's instructions (26 December 2026, 00:31 to 00:40 in Istanbul; they replace everything before)
 **The job.** Finish 0.4.0 and release it entirely alone: no questions, no approvals, no choices between pictures. Whatever would have been asked is researched, decided and
