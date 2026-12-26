@@ -24,7 +24,6 @@ def compact(part):
     index = np.full(len(part.v), -1)
     index[used] = np.arange(len(used))
     part.v, part.w, part.moves = part.v[used], part.w[used], {k: d[used] for k, d in part.moves.items()}
-    part.shade, part.facing = (None if a is None else a[used] for a in (part.shade, part.facing))
     part.faces = [tuple(int(index[i]) for i in f) for f in part.faces]
     return part
 
@@ -35,7 +34,6 @@ def cut(part, height, near=.006):
     z = part.v[:, 2]
     z[np.abs(z - height) < near] = height
     v, w, made = list(part.v), list(part.w), {}
-    moves = {k: list(d) for k, d in part.moves.items()}
     mix = lambda a, b, t: tuple(x + (y - x) * t for x, y in zip(a[:2], b[:2]))
     faces, uv, sheet = [], [], []
     for f, c, d in zip(part.faces, part.uv, part.sheet):
@@ -53,13 +51,10 @@ def cut(part, height, near=.006):
                     made[edge] = len(v)
                     v.append(part.v[a] + (part.v[b] - part.v[a]) * t)
                     w.append(part.w[a] + (part.w[b] - part.w[a]) * t)
-                    for name, far in part.moves.items():
-                        moves[name].append(far[a] + (far[b] - far[a]) * t)
                 rows.append((made[edge], mix(c[i], c[k], t), mix(d[i], d[k], t)))
         for target, column in zip((faces, uv, sheet), zip(*rows)):
             target.append(tuple(column) if target is faces else list(column))
     part.v, part.w, part.faces, part.uv, part.sheet = np.array(v), np.array(w), faces, uv, sheet
-    part.moves = {k: np.array(d) for k, d in moves.items()}
     return compact(part)
 
 
