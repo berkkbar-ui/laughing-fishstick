@@ -226,7 +226,8 @@ internal sealed class Director
             : lead >= 3 ? (View.Scorer, View.Bench, View.Party)
             // Late, and it turns the match.
             : match.Minute >= 80 && lead is 0 or 1 ? (View.Scorer, View.Stand, View.Bench)
-            : (View.Scorer, View.Party, View.Party);
+            // Every other time his coach is seen before the replays.
+            : (View.Scorer, View.Party, (match.Teams[0].Goals + match.Teams[1].Goals) % 2 == 1 ? View.Bench : View.Party);
         if (tape.Vain) coach = 1 - side;
         if (match.OwnGoal) subject = match.Last;
     }
