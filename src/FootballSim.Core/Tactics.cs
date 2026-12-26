@@ -179,7 +179,7 @@ namespace FootballSim
             }
             if (runner == null) return;
             Send(runner, new V(dir * Min(End - 7, line + 10), across * .85f), breaking);
-            sides[team].NextRun = Tick + (int)((breaking ? 32 : 73) * (1 - .25f * sides[team].Mentality) * (sides[team].Plan switch { Call.Possession => 1.6f, Call.LongBall => .75f, _ => 1 }));
+            sides[team].NextRun = Tick + (int)((breaking ? 32 : 73) * (1 - .25f * sides[team].Mentality) * (sides[team].Plan switch { Call.Possession => 1.3f, Call.LongBall => .75f, _ => 1 }));
             Teams[team].Runs++;
         }
 

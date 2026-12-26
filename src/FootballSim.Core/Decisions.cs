@@ -484,7 +484,7 @@ namespace FootballSim
         // Ground gained counts for itself, and more in a short match, which leaves no time to build up patiently.
         // A side that counters or plays it long values it more, one that keeps the ball less.
         float Gain(int team, V dest) => .0026f * (dest.X - Ball.P.X) * Direction(team)
-            * (sides[team].Plan switch { Call.LongBall => 1.35f, Call.Counter => 1.15f, Call.Possession => .65f, _ => 1 } + .08f * sides[team].Mentality);
+            * (sides[team].Plan switch { Call.LongBall => 1.35f, Call.Counter => 1.15f, Call.Possession => .75f, _ => 1 } + .08f * sides[team].Mentality);
 
         // The gain if the ball arrives, less what the other side gains if it does not.
         float PassValue(int team, V dest, float safe, float risk) =>
