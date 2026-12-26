@@ -107,20 +107,20 @@ def front(repo):
         print(f"PASS {name} is up to date")
 
 
-def publish(repo, sums, commit):
+def publish(repo, sums):
     # Tags of published versions never move, and nothing is ever replaced.
     if any(r["ref"] == f"refs/tags/{TAG}" for r in json.loads(run("gh", "api", f"repos/{repo}/git/matching-refs/tags/{TAG}"))):
         sys.exit(f"FAIL {TAG} is published already")
-    # Beside the source the tag marks the tested commit, and the front page is that of the source.
-    own = repo == os.environ.get("GITHUB_REPOSITORY")
-    if not own:
+    # Beside the source the front page is that of the source. The tag marks the newest commit of main, which holds the tested game (see check): the
+    # workflow's own token may not mark an older one whose workflows were different.
+    if repo != os.environ.get("GITHUB_REPOSITORY"):
         front(repo)
     listing = PACKAGES / "SHA256SUMS.txt"
     listing.write_text("".join(f"{sha}  {name}\n" for name, sha in sums.items()))
     # gh makes a draft, uploads everything and only then publishes it.
     beta = VERSION.startswith("0.")
     run("gh", "release", "create", TAG, "-R", repo, "--title", f"Football Kick Off {VERSION}" + (" beta" if beta else ""), "--notes-file", str(NOTES),
-        *(["--prerelease"] if beta else []), *(["--target", commit] if own else []), *(str(PACKAGES / name) for name in sums), str(listing))
+        *(["--prerelease"] if beta else []), *(str(PACKAGES / name) for name in sums), str(listing))
     release = json.loads(run("gh", "api", f"repos/{repo}/releases/tags/{TAG}"))
     print(release["html_url"])
     urls = {a["name"]: a["browser_download_url"] for a in release["assets"]}
@@ -147,6 +147,6 @@ if __name__ == "__main__":
         sys.exit()
     ready = check(sys.argv[1])
     if sys.argv[2:]:
-        publish(os.environ["RELEASES_REPO"], ready, sys.argv[1])
+        publish(os.environ["RELEASES_REPO"], ready)
     else:
         print(f"Ready to publish {TAG}. Nothing was published.")
