@@ -70,10 +70,10 @@ void fragment() {
 	// The forehead, the nose and the lips shine a little more than the cheeks, and sweat lies in patches.
 	float oily = smoothstep(.17, .04, abs(UV.x - .5)) * smoothstep(.05, .10, UV.y) * smoothstep(.36, .30, UV.y), film = dirt * smoothstep(.35, .75, tuft.b * .5 + noise(at * 2.) * .3 + .2);
 	ROUGHNESS = mix(.56 - .07 * oily - .14 * film + .14 * fine.b * near, .80, cover) - m.b * .10;
-	SPECULAR = .40 * (1. - .85 * cover);
+	SPECULAR = (.44 + .10 * oily) * (1. - .85 * cover) * (1. - .35 * fine.b * near);
 	NORMAL_MAP = texture(relief, UV).rgb;
-	NORMAL_MAP_DEPTH = 1.;
+	NORMAL_MAP_DEPTH = 1.45;
 	AO = map.b;
-	AO_LIGHT_AFFECT = .2;
+	AO_LIGHT_AFFECT = .38;
 	SSS_STRENGTH = .26 * (1. - cover);
 }

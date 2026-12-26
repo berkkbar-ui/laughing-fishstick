@@ -129,8 +129,8 @@ internal sealed partial class Athlete
     // Four colourings of a face: the two that were made for it, and two between them with the hair of one and the eyes of the other.
     private static float Skin(Features look, int tone) => tone < 2 ? look.Melanin[tone] : Mathf.Lerp(look.Melanin[0], look.Melanin[1], tone == 2 ? .4f : 1.25f);
     private static int Hairs(Features look, int tone) => look.Hair[tone < 2 ? tone : 3 - tone];
-    // On the bench those with a beard have shaved and some of the others have not.
-    private float Bearded(Features look) => tone < 2 && self < 200 || self >= 200 ? look.Beard : look.Beard > .3f ? .08f : look.Beard + (self % 3 == 0 ? .4f : .12f);
+    // Even a man who has just shaved shows where his beard would grow. On the bench those with a beard have shaved and some of the others have not.
+    private float Bearded(Features look) => Mathf.Max(look.Freckles > .5f ? .10f : .16f, tone < 2 && self < 200 || self >= 200 ? look.Beard : look.Beard > .3f ? .08f : look.Beard + (self % 3 == 0 ? .4f : .12f));
 
     // Sweat and grass stains, 0 to 1. Some fall more often than others.
     public void Soil(float share)

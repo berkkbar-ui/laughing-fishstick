@@ -152,7 +152,7 @@ void fragment() {
 		// Little light reaches the grooves.
 		gather = clamp(1. - here / .0035, 0., 1.) * .8;
 	}
-	float shade = part == 2 ? 1. : mix(1., f.b, .7);
+	float shade = part == 2 ? 1. : mix(1., f.b * f.b, .85);
 	shade *= 1. - (part == 2 ? .34 : .16 * (1. - clamp(fwidth(UV2.x * 110.), 0., 1.))) * gather;
 	// The weave: small dimples in rows, open mesh down the flanks. It melts into the colour with distance.
 	vec2 k = UV2 * SPAN / .0024;
@@ -171,12 +171,12 @@ void fragment() {
 	float wet = part == 0 && v > SHOULDER ? dirt * smoothstep(.17, .02, abs(x) + .12 * (g.g - .5)) * smoothstep(1.12, 1.30, z) : 0.;
 	ALBEDO = c * (1. - .20 * wet);
 	// Shorts are of a smoother cloth than shirts, socks of cotton.
-	ROUGHNESS = mix(mix(part == 1 ? .70 : part == 2 ? .92 : .84, .62, ink), .60, wet);
-	SPECULAR = part == 2 ? .12 : .22;
+	ROUGHNESS = mix(mix(part == 1 ? .62 : part == 2 ? .92 : .70, .55, ink), .55, wet);
+	SPECULAR = part == 2 ? .12 : .34;
 	NORMAL_MAP = part == 2 ? normalize(vec3(-slope, 1.)) * .5 + .5 : vec3(f.rg, 1.);
-	NORMAL_MAP_DEPTH = part == 2 ? 1. : 1.1;
+	NORMAL_MAP_DEPTH = part == 2 ? 1. : 1.75;
 	AO = part == 2 ? 1. : f.b;
-	AO_LIGHT_AFFECT = .25;
+	AO_LIGHT_AFFECT = .45;
 	if (!FRONT_FACING) ALBEDO *= .30;
 	// Polyester lets a little light through, and its fibres catch it at grazing angles.
 	BACKLIGHT = c * .08;

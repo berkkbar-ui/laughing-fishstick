@@ -27,6 +27,8 @@ EYES = (21451, 22221), (23021, 23791)      # the white of the left and of the ri
 # The mouth's height: 20 to 40 years, Sci. Rep. 12 (2022) 21821 (PMC9759541), deviation from 50 Spaniards of 22 (PMC6714104).
 MEN = dict(face_length=(118.2, 7.0), bizygomatic=(141.5, 6.9), bigonial=(119.2, 10.4), nose_length=(50.5, 4.1), nose_breadth=(34.3, 4.1), nose_protrusion=(20.7, 2.7),
            lip_length=(48.6, 4.2), pupils=(62.9, 3.6), head_breadth=(151.2, 6.0), head_length=(195.0, 7.4), lips=(14.7, 3.7))
+# Footballers carry about five kilograms less fat than those workers of the same height. In the face it is missing over the cheekbones and on the jaw: by eye.
+LEAN = dict(bizygomatic=-4.5, bigonial=-9, head_breadth=-1)
 SHIFT = dict(white={},
              african=dict(face_length=2.7, nose_breadth=7.6, nose_protrusion=-2.3, nose_length=-1.2, lip_length=3.7, pupils=3.4, head_length=1.5),
              hispanic=dict(nose_breadth=2.7, lip_length=1.5, pupils=1.3),
@@ -75,7 +77,7 @@ def measure(v):
 
 def expected(background):
     """Means and deviations for a man whose background is a mixture: shares by name."""
-    return {k: (mean + sum(share * SHIFT[b].get(k, 0) for b, share in background.items()), sd) for k, (mean, sd) in MEN.items()}
+    return {k: (mean + LEAN.get(k, 0) + sum(share * SHIFT[b].get(k, 0) for b, share in background.items()), sd) for k, (mean, sd) in MEN.items()}
 
 
 def fit(background, seed, spread=.7, within=1.0, exact=.2):
@@ -106,6 +108,32 @@ def head(shares):
     return model()["mean"] + np.tensordot(shares, model()["shapes"], 1)
 
 
+def trained(v):
+    """The face of a man who runs ten kilometres twice a week, out of the same head: hollow below the cheekbones, a firm edge to the jaw with nothing hanging under it, and
+    a stronger brow and chin. The model's hundred shapes hardly know such faces, because few of the people who were scanned had one. Sculpted by eye."""
+    v = v.copy()
+    m = v[MARKS]
+    # A little narrower the further down, in front of the ears.
+    low = np.clip((v[SELLION, 1] - v[:, 1]) / 75, 0, 1) * ramp(20, 60, v[:, 2])
+    v[:, 0] *= 1 - .045 * low
+    out = np.zeros_like(v)
+
+    def push(centre, way, amount, wide):
+        near = np.exp(-(((v - centre) ** 2).sum(1)) / (2 * wide * wide))
+        out[:] += near[:, None] * np.array(way, float) / np.linalg.norm(way) * amount
+
+    # x runs to his left: the marks of his right side come first.
+    for s, jaw, mouth, eye, brow, inner in ((-1, m[:9], m[48], m[36], m[19], m[21]), (1, m[16:7:-1], m[54], m[45], m[24], m[22])):
+        push((jaw[3] + mouth) / 2 + (0, 12, 0), (-s, 0, -.45), 4.6, 15)          # the hollow of the cheek
+        push((eye + jaw[1]) / 2 + (0, -13, 0), (.7 * s, .1, .7), 1.7, 11)        # the cheekbone
+        push(jaw[4], (.8 * s, -.5, .1), 1.8, 9)                                  # the corner of the jaw
+        push(jaw[5] + (0, -15, -22), (-.5 * s, .8, -.3), 5, 14)                  # below its edge
+        push((brow + inner) / 2 + (0, -5, 0), (0, -.25, 1), 2.4, 9)              # the ridge over the eye
+        push(jaw[7], (.7 * s, -.2, .3), 1.3, 8)
+    push(v[MENTON] + (0, 9, 0), (0, 0, 1), 2.4, 12)
+    return v + out
+
+
 def polygons(start, end):
     return [tuple(int(i) for i in f if i >= 0) for f in model()["faces"][start:end]]
 
@@ -129,7 +157,7 @@ def ear():
 
 # The scanned people looked into a ring of cameras with wide eyes, 10.9 mm open over the pupil in our pictures. Men of 20 to 40 have 9.8 mm (PMC9759541): the lids
 # come down by this share of a blink.
-RELAXED = .14
+RELAXED = .11
 # Faces the game can make, as shares of the model's own expressions, which come from scans as well. Names without a side stand for both. AthletePose.cs mixes them.
 EXPRESSIONS = dict(
     Blink=dict(eyeBlink=1 - RELAXED),
@@ -137,7 +165,7 @@ EXPRESSIONS = dict(
     Joy=dict(mouthSmile=.95, cheekSquint=.6, eyeSquint=.35, browOuterUp=.35, browInnerUp=.2, mouthUpperUp=.30, mouthLowerDown=.25, jawOpen=.42),
     Grief=dict(browInnerUp=.9, browDown=.25, mouthFrown=.65, mouthShrugLower=.35, eyeSquint=.15, mouthPress=.2))
 # What a face looks like while nothing happens: nobody alive is quite blank.
-MOODS = dict(easy=dict(mouthSmile=.10, eyeSquint=.05), calm=dict(eyeSquint=.16, mouthPress=.10), open=dict(browInnerUp=.05, mouthSmile=.08), keen=dict(browDown=.16, eyeSquint=.12))
+MOODS = dict(easy=dict(mouthSmile=.10, browDown=.24), calm=dict(eyeSquint=.02, mouthPress=.10, browDown=.26), open=dict(browDown=.16, mouthSmile=.08), keen=dict(browDown=.36, eyeSquint=.05))
 
 
 def shift(shares):
@@ -191,7 +219,7 @@ class Head:
 
     def __init__(self, spec, crown, axis, radius):
         """crown: how high the top of the skull is. axis: the middle of the body's neck at a height. radius: how far the body's skin is from it that way."""
-        raw = head(fit(spec["background"], spec["seed"])) + shift(MOODS[spec["mood"]] | dict(eyeBlink=RELAXED))
+        raw = trained(head(fit(spec["background"], spec["seed"]))) + shift(MOODS[spec["mood"]] | dict(eyeBlink=RELAXED))
         # Some of the scanned people held their lips a little apart. The jaw closes until they meet.
         upper, lower = MARKS[62], MARKS[66]
         jaw = shift(dict(jawOpen=1))
@@ -274,7 +302,7 @@ class Head:
         for marks in (self.marks[21:16:-1], self.marks[22:27]):
             line = np.stack([np.polyval(np.polyfit(np.linspace(0, 1, 5), marks[:, k], 3), along) for k in range(3)], 1)
             # The landmarks are set along the upper edge of the brow, and men's lie lower over the eye than that.
-            line -= (0, 0, .0062)
+            line -= (0, 0, .0074)
             way = np.gradient(line, axis=0)
             faces += [tuple(len(out) + a for a in f) for f in cells]
             for at, ahead in zip(line, way):

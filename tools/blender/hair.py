@@ -21,12 +21,12 @@ LOCKS = dict(
     swept=(lambda h, front: .011 + .054 * ramp(.36, .66, h), (.70, -.45, .60), .60, -.05),
     parted=(lambda h, front: .009 + .050 * ramp(.42, .68, h) * (.65 + .35 * front), (-.72, -.45, .62), .70, -.05))
 # Sides and nape are clipped short, whatever hangs over them: a length in metres that layers show better than locks. Single locks begin where the hair is longer.
-CLIPPED = lambda h, front: .0022 + .0050 * ramp(.10, .55, h)
+CLIPPED = lambda h, front: .0014 + .0042 * ramp(.24, .60, h)
 LOCK = .010, .017
 # How the barber fades the sides: the height at which no hair stands off the skin, and that from which it is full. Below lies a shadow of stubble, which runs
 # out over four centimetres. Behind the ears all of it runs down to the nape.
-FADES = dict(fade=(.22, .60), afro=(-.02, .28), curls=(.18, .54), crew=(.08, .52), crop=(.06, .44), fringe=(.12, .50), slick=(.18, .54), quiff=(.10, .50),
-             swept=(-.22, .14), parted=(.00, .36), none=(-.90, -.40))
+FADES = dict(fade=(.32, .66), afro=(.10, .40), curls=(.32, .62), crew=(.24, .60), crop=(.26, .60), fringe=(.28, .60), slick=(.28, .60), quiff=(.26, .58),
+             swept=(-.10, .24), parted=(.16, .48), none=(-.90, -.40))
 
 
 def full(style, h, front, lower=0):

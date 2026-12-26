@@ -226,7 +226,8 @@ def build(number, fine=True):
     suit = "clothes/male_casualsuit06/male_casualsuit06.mhclo"
     top = lambda verts, o: [i for i, f in enumerate(o.face_uv) if o.uv[list(f)][:, 1].mean() > .58]
 
-    hem_z = knee + .135
+    # Shorts end a hand above the knee.
+    hem_z = knee + .108
     bareskin = v[np.arange(len(v))], everything
 
     def shorts(part):
@@ -241,9 +242,9 @@ def build(number, fine=True):
         t = ((part.v[:, 2] - axis[:, 2]) / (foot[:, 2] - axis[:, 2]))[:, None]
         out = (part.v - axis - (foot - axis) * t) * (1, 1, 0)
         r = np.linalg.norm(out, axis=1, keepdims=True)
-        part.v = part.v + out / np.maximum(r, 1e-6) * ramp(crotch + .10, hem_z + .03, part.v[:, 2])[:, None] * .026
+        part.v = part.v + out / np.maximum(r, 1e-6) * ramp(crotch + .10, hem_z + .03, part.v[:, 2])[:, None] * .041
         part.v = smooth(part.v, part.faces, 3, ramp(crotch + .12, crotch - .05, part.v[:, 2]) * .8)
-        part.v = part.v + normals(part.v, part.faces) * .005
+        part.v = part.v + normals(part.v, part.faces) * .008
         part.v[low, 2] = hem_z
         n = normals(part.v, part.faces)
         part.sheet = [[kit.leg(x[0] * unit, (x[2] - hem_z) * unit + kit.HEM, n[list(f)][:, 1].mean() <= 0) for x in part.v[list(f)]] for f in part.faces]
@@ -374,7 +375,7 @@ def shirt(part, p, under, skin, unit, keeper):
         along = (v - a) @ way
         out = v - a - along[:, None] * way
         t = ramp(.35, 1, along / along[arms[j]].max()) * arms[j]
-        v = v + t[:, None] * (way * .034 + out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-6) * (.003 if keeper else .006))
+        v = v + t[:, None] * (way * .046 + out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-6) * (.003 if keeper else .013))
     # Over the shoulders the cloth lies close: 7 mm off the skin and no more, 14 mm where the sleeve ends.
     top, room = ramp(p["Arm0"][2] - .12, p["Arm0"][2] - .05, v[:, 2]), np.full(len(v), .007)
     for j in (0, 1):
@@ -390,12 +391,12 @@ def shirt(part, p, under, skin, unit, keeper):
             v[i] -= away * max(((v[i] - skin[0][near]) @ away).mean() - room[i], 0) * top[i] * .8
     v = smooth(v, part.faces, 2, top * .5)
     # Below the armpits the cloth falls from the widest place above it and lies over the shorts.
-    start, bottom = p["Chest"][2] - .02, p["Hips"][2] - .115
+    start, bottom = p["Chest"][2] - .02, p["Hips"][2] - .140
     middle = (v[(v[:, 2] < start) & (v[:, 2] > start - .1)][:, 1].min() + v[(v[:, 2] < start) & (v[:, 2] > start - .1)][:, 1].max()) / 2
     heights, angles = np.arange(start + .02, bottom - .021, -.01), np.arange(73) * np.pi / 36 - np.pi
     r = girth(under[0], heights, middle, angles)
     for k in range(len(r)):
-        r[k] += .010 + .012 * k / len(r)
+        r[k] += .014 + .026 * k / len(r)
         if k:
             r[k] = np.maximum(r[k], r[k - 1] - .0003)
     for _ in range(3):
