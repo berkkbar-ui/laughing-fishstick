@@ -200,8 +200,9 @@ internal sealed partial class Athlete
         body.Rotation = new(0, heading, 0);
         ring.Visible = chevron.Visible = mark == 1;
         nextRing.Visible = mark == 2;
-        ring.Position = nextRing.Position = body.Position with { Y = .03f };
-        chevron.Position = body.Position + Vector3.Up * (2.25f + .04f * Mathf.Sin(time * 5));
+        if (mark == 1) ring.Place(body.Position, heading);
+        else if (mark == 2) nextRing.Place(body.Position);
+        chevron.Position = body.Position + Vector3.Up * 2.2f;
     }
 
     private void Emotion(BodyFrame p, float time)

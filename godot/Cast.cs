@@ -8,7 +8,7 @@ internal sealed class Cast
     public readonly Athlete[] People = new Athlete[Tape.People];
     private readonly Node3D ball;
     private readonly Shirts shirts;
-    private readonly MeshInstance3D target, mark;
+    private readonly Marker target, mark;
     private readonly Shade shade;
     public readonly Sight Sight;
     public readonly Touchline Line;
@@ -21,10 +21,9 @@ internal sealed class Cast
         ((MeshInstance3D)ball.FindChildren("*", "MeshInstance3D", true, false)[0]).MaterialOverride = Shaders.Material("ball");
         parent.AddChild(ball);
         // The team-mate a pass would go to.
-        target = Athlete.Ring(parent, Palette.Ice, .39f);
-        target.Scale = new Vector3(.8f, .42f, .8f);
+        target = new(parent, Palette.Ice, .46f, .03f, .1f, .8f, false, 6);
         // Where a cross from a set piece comes down.
-        mark = Athlete.Ring(parent, Palette.Yellow, 1.1f, .24f);
+        mark = new(parent, Palette.Yellow, 1.1f, .09f, .34f);
         shade = new Shade(parent);
         Sight = new Sight(parent);
         Line = new Touchline(parent);
@@ -66,14 +65,14 @@ internal sealed class Cast
         if (dt > 0 && spin.LengthSquared() > .001f) ball.Rotate(spin.Normalized(), spin.Length() * dt * rate);
         shade.Cast(People, ball.Position);
         target.Visible = receiver >= 0;
-        if (receiver >= 0) target.Position = People[receiver].Position + Vector3.Up * .05f;
+        if (receiver >= 0) target.Place(People[receiver].Position);
     }
 
     // The landing point of a corner or wide free kick, for whoever is taking it.
     public void Mark(System.Numerics.Vector2? at)
     {
         mark.Visible = at.HasValue;
-        if (at is System.Numerics.Vector2 p) mark.Position = new(p.X, .06f, -p.Y);
+        if (at is System.Numerics.Vector2 p) mark.Place(new(p.X, 0, -p.Y));
     }
 
     // Whoever stands where the camera is would fill the picture with an elbow. He is left out of it.

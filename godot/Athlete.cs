@@ -45,7 +45,8 @@ internal sealed partial class Athlete
     private readonly Dictionary<(MotionClip, bool), Vector3> strikes = new();
     private float sink, dirt = -1;
     private Vector3 trail, trailRate;
-    private readonly MeshInstance3D ring, nextRing, chevron;
+    private readonly Marker ring, nextRing;
+    private readonly MeshInstance3D chevron;
     private readonly MeshInstance3D? prop;
     private readonly int id, face;
 
@@ -81,15 +82,11 @@ internal sealed partial class Athlete
         // Height varies a little within each build. The rig measures itself, so contacts stay exact.
         body.Scale = Vector3.One * (.985f + id * 13 % 9 * .0045f);
         var color = Palette.Markers[team % 2];
-        ring = Ring(parent, color, .46f, .05f);
-        nextRing = Ring(parent, color, .42f, .022f);
-        chevron = new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = .13f, BottomRadius = 0, Height = .17f, RadialSegments = 3, Rings = 1 },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = color, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded },
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Visible = false
-        };
+        ring = new(parent, color, .5f, .045f, .3f, 1, true);
+        nextRing = new(parent, color, .44f, .028f, .06f, .62f, false, 8);
+        var tint = Shaders.Material("pointer");
+        tint.SetShaderParameter("tint", color);
+        chevron = new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One * 2 }, MaterialOverride = tint, ExtraCullMargin = 2, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
         parent.AddChild(chevron);
         if (id is < 22 or >= Tape.People) return;
         // A card for the referee, a flag for the assistants.
@@ -107,24 +104,6 @@ internal sealed partial class Athlete
             MaterialOverride = new StandardMaterial3D { Roughness = .5f, AlbedoColor = new Color("23262c") },
             Position = new(-.15f, -.13f, 0)
         });
-    }
-
-    public static MeshInstance3D Ring(Node3D parent, Color color, float radius, float width = .085f)
-    {
-        var result = new MeshInstance3D
-        {
-            Mesh = new TorusMesh { OuterRadius = radius, InnerRadius = radius - width, Rings = 48, RingSegments = 6 },
-            Scale = new Vector3(1, .25f, 1),
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = color,
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
-            },
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Visible = false
-        };
-        parent.AddChild(result);
-        return result;
     }
 
     // Sweat and grass stains, 0 to 1. Some fall more often than others.

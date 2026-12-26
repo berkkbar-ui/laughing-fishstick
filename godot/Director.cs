@@ -288,7 +288,12 @@ internal sealed class Director
             {
                 var velocity = new Vector3(ballState.Velocity.X, 0, -ballState.Velocity.Y);
                 Broadcast.Way = match.Direction(Seat);
-                Broadcast.Follow(fresh ? 0 : dt, ball, velocity, match.State == Phase.Play ? match.Direction(match.Last / 11) * 1.8f : 0);
+                bool carried = match.Carrier >= 0;
+                int man = carried ? match.Carrier : match.Receiver;
+                var who = man >= 0 ? cast.People[man].Position : ball;
+                var stride = man >= 0 ? new Vector3(match.Players[man].Velocity.X, 0, -match.Players[man].Velocity.Y) : velocity;
+                Broadcast.Follow(fresh ? 0 : dt, ball, velocity, match.State == Phase.Play ? match.Direction(match.Last / 11) * 3 : 0, who, stride, carried,
+                    cast.People[match.Selected[Seat]].Position);
                 Glide();
                 break;
             }
