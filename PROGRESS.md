@@ -105,7 +105,8 @@ test.
 - [x] Epic both ways on the final commit bafa45a with the packages of Build 51896099569: 51897147210 and 51897148992, both green
 - [x] 0.4.0 is out as a beta since 26 December 2026, 09:14, with the packages of run 51896099569 (Publish 51907631340). On 26 December at 09:08 the owner agreed to it: every version so far is here, and `RELEASES_TOKEN` may only read
   football-kick-off (run 51899373451). The workflow now uses its own token.
-- [ ] The Mac package has never run on a Mac: GitHub gave no Mac to any run so far
+- [x] The Mac package started and played on a Mac with an Intel processor (Mac 51907459594), without a screen
+- [ ] A Mac with Apple's processor: GitHub gave none to any run so far
 
 ## Done
 - **O3** (before X4 and the penalty changed the match): 20 full matches in a row between Windows and Linux on ARM64 over Epic, 5 of them on a poor line, every checksum the same on both (run 51815171305).
