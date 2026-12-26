@@ -1,5 +1,5 @@
 shader_type spatial;
-// Supporters: one card each, turned to the camera about the vertical. The atlas has eight people by four poses (crowd.py).
+// Supporters: one card each, turned to the camera about the vertical. The atlas has sixteen people by four poses (crowd.py).
 // Custom data: random, sky, visitors, random.
 render_mode cull_disabled, diffuse_lambert, specular_disabled, alpha_to_coverage;
 uniform sampler2D people : source_color, filter_linear_mipmap;
@@ -10,6 +10,7 @@ uniform vec3 away : source_color = vec3(.8, .1, .1);
 uniform vec2 mood = vec2(0.);
 // Where a scorer celebrates (x and z), and how much the people near him surge towards him.
 uniform vec3 scorer = vec3(0.);
+const vec2 PEOPLE = vec2(16., 4.);
 varying flat vec3 shirt;
 varying flat vec3 scarf;
 varying flat float sky_share;
@@ -31,9 +32,9 @@ void vertex() {
 	float beat = fract(TIME * (1.4 + .8 * b) + a);
 	float row = up ? (b > .55 || heat > .75 ? 3. : 2.) : (c > .62 ? 1. : 0.);
 	float hop = up ? abs(sin((TIME * (1.6 + .5 * b) + a) * 3.1416)) * (row > 2.5 ? .16 : .04) * min(heat * 1.4, 1.) : 0.;
-	float person = floor(a * 7.999);
+	float person = floor(a * PEOPLE.x * .9999);
 	bool flip = b > .5;
-	UV = (vec2(person + (flip ? 1. - UV.x : UV.x), row + UV.y)) / vec2(8., 4.);
+	UV = (vec2(person + (flip ? 1. - UV.x : UV.x), row + UV.y)) / PEOPLE;
 	// Clothing: club colours, and the everyday dark and pale clothes of a crowd.
 	vec3 club = seat.z > .5 ? away : home;
 	float pick = hash(a * 5.3 + b);
@@ -62,7 +63,7 @@ void fragment() {
 	ALPHA = clamp((c.a - .42) / max(fwidth(c.a), .08) + .5, 0., 1.);
 	ALPHA_SCISSOR_THRESHOLD = .5;
 	ALPHA_ANTIALIASING_EDGE = .35;
-	ALPHA_TEXTURE_COORDINATE = UV * vec2(1024.);
+	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(people, 0));
 	AO = mix(.22, 1., sky_share);
 	AO_LIGHT_AFFECT = 0.;
 }
