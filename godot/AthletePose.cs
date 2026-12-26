@@ -624,7 +624,7 @@ internal sealed partial class Athlete
     // The arms of somebody who only stands: folded over the chest, or the hands on the hips. The weight rests on one leg meanwhile.
     private void Rest(BodyFrame p, float dt, bool jump)
     {
-        void Toward(ref float share, Gesture gesture) => share = jump ? p.Gesture == gesture ? 1 : 0 : Mathf.MoveToward(share, p.Gesture == gesture ? 1 : 0, dt * 1.8f);
+        void Toward(ref float share, Gesture gesture) => share = jump ? p.Gesture == gesture ? 1 : 0 : Mathf.MoveToward(share, p.Gesture == gesture ? 1 : 0, dt * (p.Gesture == gesture ? 1.8f : 4));
         Toward(ref folded, Gesture.Fold);
         Toward(ref akimbo, Gesture.Akimbo);
         float ease = Ease(0, 1, Mathf.Max(folded, akimbo));

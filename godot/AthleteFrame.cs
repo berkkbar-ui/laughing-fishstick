@@ -87,6 +87,10 @@ internal sealed partial class Athlete
         set => (action, kick, foot, duration, power, style, contact, touchPoint, actionTick, sliding, dive, altitude, tumble) = value;
     }
 
+    // Ticks he has stood still, and how many of them make a rest.
+    private int still;
+    private const int Settled = 120;
+
     private void ResetAction() => Memory = new Doing { Foot = 1, Tick = -1000 };
 
     private static Vector3 World(System.Numerics.Vector2 p, float h) => new(p.X, h, -p.Y);
@@ -140,6 +144,10 @@ internal sealed partial class Athlete
         // Knees bend before a jump in the wall and after it.
         int leap = match.Tick - p.LeapTick;
         bool alert = leap is > -24 and < 0 or > Match.LeapTicks and < Match.LeapTicks + 16 || p.Keeper ? far < 34 && match.Carrier != p.Id : p.Jockeying || p.Rushing && far < 3.5f;
+        // While play rests, every third man who has stood for a second and has nothing to do with the ball puts his hands on his hips.
+        still = speed < (still > Settled ? .5f : .15f) ? still + 1 : 0;
+        bool idle = match.State is Phase.KickOff or Phase.Stopped or Phase.GoalKick or Phase.Corner or Phase.FreeKick && !match.Shooting;
+        var rest = idle && still > Settled && far > 6 && !p.Keeper && cheer < 0 && gloom < 0 && (p.Id + match.Minute / 9) % 3 == 0 ? Gesture.Akimbo : Gesture.None;
         return new BodyFrame(World(p.P, Match.Rise(p, match.Tick)), Mathf.Atan2(-face.X, face.Y), speed, speed > .05f ? Mathf.Atan2(-p.Velocity.X, p.Velocity.Y) : Mathf.Atan2(-face.X, face.Y), speed,
             p.Stride, Mathf.Atan(across) * .66f, Mathf.Atan(along) * .4f, p.Shield, Pressed(p, match), Turned(p, p.StumbleDir), p.Id == match.Carrier, alert,
             action, kick, (match.Tick - actionTick) / 120f, duration, power, style, foot, target,
@@ -147,7 +155,7 @@ internal sealed partial class Athlete
             gaze, nod, cheer, gloom, (match.Tick - p.FallTick) / 120f, (match.Tick - p.StumbleTick) / 120f,
             p.TouchFoot, (match.Tick - p.TouchTick) / 120f, p.TouchKind, touchPoint, match.Tick - p.TrickTick < 130 ? p.Trick : Trick.None, (match.Tick - p.TrickTick) / 120f, 99, 0, 0, default,
             (actionTick & 0xffff) * 5 + p.Id, tumble,
-            Gesture.None, p.SentOff && match.State != Phase.Stopped);
+            rest, p.SentOff && match.State != Phase.Stopped);
     }
 
     // The latest strike, tackle, dive or touch, which the pose plays out over the following ticks.
