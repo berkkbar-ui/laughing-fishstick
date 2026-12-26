@@ -10,11 +10,12 @@
 - Passes find their man better, because he comes to meet the ball. Help with shots depends on how well the player shoots.
 - The computer walks and jogs when there is no need to sprint, reads passes a little later at lower levels, passes backwards when the way forward is shut, plays fewer pointless through balls and high balls, and makes more runs.
 - The referee waits for the advantage and says so, shows a card afterwards if one was due, runs the diagonal and points the way of a free kick. The assistants raise their flags.
+- The four clubs are closer to each other: each scores 45 to 55 % of the goals against the other three. Good movers run in behind more often, and good readers of the game cut out more passes.
 - Results are therefore not those of 0.4.0 with the same buttons, and both players of an online match need 0.4.1.
 
 ### Presentation
-- The faces start from the 3D scan of a grown man instead of the mean of men and women, with his skin, his pores and his eyebrows. Everybody has a face of his own, the substitutes as well.
-- New menus over the lit stadium, with a team page that shows the pitch, the bench and the figures of a player in one picture. New score, goal and card displays, a map with more contrast, and a marker under the player one steers that shows his direction and his power.
+- New players: 33 heads with skin, hair and ears from photographs instead of twelve drawn ones, on new bodies, necks and shoulders with measured proportions. Everybody on the pitch has a face of his own, the substitutes as well.
+- A new home screen in dark tones and the green of grass, with the captain of your club beside it. New menus over the lit stadium, with a team page that shows the pitch, the bench and the figures of a player in one picture. New score, goal and card displays, a map with more contrast, and a marker under the player one steers that shows his direction and his power.
 - A new match camera travels with the play and shows more of the pitch. The fixed one of 0.4.0 is still there as "Television".
 - Walks and runs from livelier recordings, and four ways of carrying oneself. Players point, call for the ball, clap, and rest with their hands on their hips or knees. Six celebrations: a slide on the knees, a somersault, a pirouette, a leap, a hand to the ear, and arms to the sky.
 - Shirts and shorts are cut looser and fold more deeply. The crowd is calmer and wears more of its club's colours.
@@ -22,6 +23,8 @@
 
 ### Fixed
 - Gestures could differ between the picture and its replay after an online match had corrected itself.
+- The replay of a goal named and showed whoever had come on for the scorer in the meantime.
+- Online, several orders given to the team in a row could get lost on a slow line, and a substitution could take off the wrong man.
 
 ## 0.4.0
 

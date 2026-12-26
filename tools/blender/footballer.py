@@ -203,9 +203,9 @@ def build(number, fine=True):
                 r[k] += .008 + .008 * k / len(r)
                 if k:
                     r[k] = np.maximum(r[k], r[k - 1] + .0003)
-            r = r + drapes(angles, 5, number * 2 + j) * .006 * np.linspace(0, 1, len(r))[:, None]
+            r = r + drapes(angles, 6, number * 2 + j) * .011 * np.linspace(0, 1, len(r))[:, None]
             # The two legs do not run into each other: a gap opens between them from the seat down.
-            room = (np.abs(axis(heights)[:, 0]) - .004 - .16 * (heights[0] - heights))[:, None] / np.maximum(inward, 1e-3)
+            room = (np.abs(axis(heights)[:, 0]) - .004 - .11 * (heights[0] - heights))[:, None] / np.maximum(inward, 1e-3)
             room = np.maximum(room, close + .003)
             r = np.minimum(r, np.where(inward > .05, room, 9))
             own = side == j

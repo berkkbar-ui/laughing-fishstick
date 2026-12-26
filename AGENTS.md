@@ -17,7 +17,7 @@ An 11-a-side football game: a deterministic simulation in C# (.NET 11) and a God
 Tests cannot see. After every change that shows, draw it, look at it close up and next to what it was, and be harder on it than the owner would be.
 - **Faces**: grown men who differ as people do, good-looking, of natural length. Not squashed, childish, waxy or related to each other. If a face is wrong, look for the cause in its base and not in its details.
 - **Bodies**: necks and shoulders as they are measured on people: chin to collarbone about 5.5 % of a man's height, the shoulders 82 % of it above the ground. No hand inside another hand, an arm or a chest: `--scenarios=Arms` measures it.
-- **Menus and match display**: they look like FIFA 18, made anew and without anything of EA's. A stadium at night out of focus, narrow tall type with headings in capitals, tabs in a row, white rows by turns, dark panels without their upper right corner, plates with leaning ends. What is chosen is lime on navy. In a match: clock, clubs and score on one dark plate at the upper left, name plates in the lower corners, the radar between them.
+- **Menus**: they feel like FIFA 21, dark, clean and modern, in colours and a style of our own: no tabs, no pictures on the tiles, rounded plain tiles, grass green for what is chosen. `HomeScreen` is the pattern. The other pages and the match display still have the narrow tall type and the white rows of the look before and follow in the same manner.
 - **Movement**: weight on a foot that stays where it stands, no deep squats at speed, no limp hands. Judge it by a film and not by a still.
 
 ## Layout
@@ -61,7 +61,7 @@ godot --headless --path godot -- --scenarios                                  # 
 
 ## Assets
 Run `python tools/blender/sources.py` once, then the script of the asset (Python 3.13 with `bpy`, `numpy`, `scipy` and `pillow`). Each script's docstring says what it reads and writes.
-- **Heads** (`heads.py`): 28 heads cut from Microsoft's Rocketbox men, with eyes made anew, four expressions, and textures for skin, relief and hair. `MEN` in `sources.py` lists them.
+- **Heads** (`heads.py`): 33 heads cut from Microsoft's Rocketbox men, with eyes made anew, four expressions, and textures for skin, relief and hair. `MEN` in `sources.py` lists the 21 who are the library's, `MIXED` in `heads.py` the 12 who are mixed from them.
 - **Bodies** (`footballer.py`): ten bodies in kit, two of them goalkeepers. All have the first body's neck, so that every head fits every body. `mesh.py` holds what both scripts use. A change to the collar means building bodies first and heads after.
 - `kit.py` holds the layout of the kit sheet, which `cloth.gdshader` repeats. `textures.py` draws the kits, `folds.py` simulates their folds, `crowd.py` makes the spectators, `venue.py` and `grass.py` the ground, `backdrop.py` the stadium behind the menus.
 - Clips are edited in `Motions.blend` and written by `motions.py -- export`.

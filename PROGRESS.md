@@ -13,20 +13,15 @@ Nothing is merged or released before the owner has seen it: first the home scree
 - **Two bugs**: a replay named whoever had come on for the scorer; online, orders of the bench were lost when the line lagged, and the wrong man was replaced.
 - The full check comes last: every test and scenario, Build, Epic both ways, the speed comparison with 0.4.0, texts.
 ### The heads (26 December 2026, by the owner)
-- They are those of commit cb81c17: same men, same faces, same shapes. No new faces, no other brows or eyes, no smoothing: the owner found more than a touch overdone. `YOUNG` in
-  `tools/blender/heads.py` is that touch.
-- No dreadlocks and no afro: men 5 and 25 have their own faces on the skull, ears and neck of a man with short hair (`HAIR`), as the library leaves out what long hair hides.
-- Brows: only their picture slides up a little (`CALM`, `STERN`), the shape of the face stays. Moving the skin itself deepened the shadow under them and looked sterner.
-- Eyes: the irises stand 4 degrees outwards (`KAPPA` in `footballer.py`). Without that all of them seemed to squint. Lids and eyes are as they were.
-- Man 19 has a haircut made here (`CUT`, `HAIRLINE`): his own hairline and colour, only the strands come from another photograph.
-- Noses of 5, 6, 10, 13, 14 and 18 are 5 to 12 % narrower with a rounder tip (`NOSES`), each by his own amount; those of 6, 13 and 18 have the colour of the skin around them.
-  16 and 25 were checked and left alone. The owner then found 6 and 18 still too broad: theirs are now shaped by the noses of 11 and 10, and of 25 and 12 (`LENT`), and
-  keep a share of their own.
-- Necks, all 28 (`necked`, `throat`): the photographs end above the collar, and the plain colour that went on from there was lighter and redder than the jaw. Now the colour of
-  the lower face goes on over the whole neck, with pores as fine as those of the cheek. The green patch on the throat was no paint: a throat slopes away under
-  the chin and saw only the light of the grass, so part of that slope is taken out of its relief. The necks of 13, 18 and 21, as wide as their jaws, are 5 % narrower.
-  The foot of the neck has the weights of the collar around it (`follows`), or skin comes over the edge of the shirt when he turns his head.
-- Known: in the open mouths of 5, 10 and 14 something small and odd shows between the teeth. Older than these changes.
+- 33 men, all white, at the owner's wish. 21 are the library's own (`MEN` in `sources.py`); 12 are mixed (`MIXED` in `heads.py`: whose skin, whose shape and how much of it, whose
+  brows), as the library has no more young ones. 33 to 36 are not in the game and only lend hair, brows or shape.
+- Short normal hair for everybody: no curls, dreadlocks, afros or mops. `HAIR` gives a man the skull, ears, neck and hair of another one.
+- Proportions come from measurements (`NARROW`, `SHORT`, `JAWS`, `OPEN`; docs/realism.md). Everyone keeps his own differences.
+- Not older than 26: folds beside the mouth, bags and grey stubble are shallower (`YOUNG`, `FOLDS`, `SHAVED`). But masculine: strong brows and jaws and a trace of stubble stay. More
+  smoothing than this looked like wax, and the owner said so.
+- The look at rest is balanced, neither stern nor soft (`EASE`). Brows further down were too stern, a smile too soft.
+- Tried and taken back: hair as strands in thin layers over the head. It blurred the photographed hair and grew on the ears.
+- Necks: `necked` and `throat` carry the colour of the lower face on over the neck. Its foot has the weights of the collar (`follows`), or skin comes over the edge of the shirt.
 ### Moved to 0.4.2 by the owner
 - Refactoring of the whole code.
 - Better turns.
@@ -34,7 +29,8 @@ Nothing is merged or released before the owner has seen it: first the home scree
 - A smarter computer.
 ### To know
 - `Netplay.Protocol` is 11: play has changed since 0.4.0, and the two versions cannot play each other.
-- The golden hashes in `Determinism.cs` are renewed once, when the balance is final.
+- Balance on GitHub (600 and 400 matches each): 0.86 to 0.90, 1.21 to 1.25, 1.51 to 1.58 and 1.85 to 1.87 goals at 3, 4, 5 and 6 minutes a half, about 3 % under the targets
+  and within the scatter; every club 49 to 51 % of the goals; 68 % for 85 against 75. The golden hashes were renewed after that.
 
 ## The owner's instructions (26 December 2026, 00:31 to 00:40 in Istanbul; they replace everything before)
 **The job.** Finish 0.4.0 and release it entirely alone: no questions, no approvals, no choices between pictures. Whatever would have been asked is researched, decided and

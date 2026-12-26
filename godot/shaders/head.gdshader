@@ -21,10 +21,10 @@ void fragment() {
 	ALBEDO = c.rgb * mix(tan_, 1., max(hair, mouth)) * mix(vec3(1.), dye, hair) * mix(1., .55, mouth);
 	ALBEDO = mix(ALBEDO, vec3(dot(c.rgb, vec3(.5, .8, .5)) + .04), grey * hair);
 	NORMAL_MAP = vec3(r.rg, 1.);
-	NORMAL_MAP_DEPTH = 1. - .5 * hair;
+	NORMAL_MAP_DEPTH = 1. - .2 * hair;
 	// The forehead, the nose and the lips shine more than the cheeks, and more so when he sweats.
-	ROUGHNESS = mix(.60 - .14 * r.b - .13 * dirt, .85, max(hair, mouth));
-	SPECULAR = mix(.34 + .14 * r.b, .08, max(hair, mouth));
+	ROUGHNESS = mix(mix(.60 - .14 * r.b - .13 * dirt, .68, hair), .85, mouth);
+	SPECULAR = mix(mix(.34 + .14 * r.b, .15, hair), .08, mouth);
 	SSS_STRENGTH = .20 * (1. - max(hair, mouth));
 	AO = 1. - .75 * mouth;
 	AO_LIGHT_AFFECT = .8;

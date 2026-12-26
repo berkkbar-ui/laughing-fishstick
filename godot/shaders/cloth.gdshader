@@ -144,6 +144,11 @@ void fragment() {
 		c = mix(c, primary, step(.895, v) * (1. - step(.915, v)) + step(.935, v) * (1. - step(.955, v)));
 	}
 	vec2 slope = vec2(0.);
+	if (part == 1) {
+		// Folds that fall from the hips and open towards the hem, no two alike.
+		float drop = smoothstep(.95, .62, z), at = (abs(x) - .10) * mix(46., 30., drop) + (x < 0. ? 17. : 0.) + (back ? 41. : 0.) + seed * 9.;
+		slope.x = (noise(vec2(at + .12, z * 5.)) - noise(vec2(at - .12, z * 5.))) * 1.5 * mix(.25, 1., drop) * sign(x);
+	}
 	if (part == 2 && suited) {
 		// Trousers crease where they meet the shoes.
 		vec2 at = vec2(UV2.x * 5. + seed, v * 13.), step_ = vec2(.02, 0.);
@@ -177,7 +182,7 @@ void fragment() {
 	// Shorts are of a smoother cloth than shirts, socks of cotton.
 	ROUGHNESS = mix(mix(part == 1 ? .62 : part == 2 ? .92 : .70, .55, ink), .55, wet);
 	SPECULAR = part == 2 ? .12 : .34;
-	NORMAL_MAP = part == 2 ? normalize(vec3(-slope, 1.)) * .5 + .5 : vec3(f.rg, 1.);
+	NORMAL_MAP = part == 2 ? normalize(vec3(-slope, 1.)) * .5 + .5 : vec3(f.rg - slope * .5, 1.);
 	NORMAL_MAP_DEPTH = part == 2 ? 1. : 1.25;
 	AO = part == 2 ? 1. : f.b;
 	AO_LIGHT_AFFECT = .45;

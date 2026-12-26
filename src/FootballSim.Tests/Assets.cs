@@ -60,7 +60,7 @@ public class Assets
         Assert.True(faults.Count == 0, string.Join('\n', faults));
     }
 
-    // Ten bodies share the motion clips and twenty-eight heads. Whichever two meet make a man of a footballer's size.
+    // Ten bodies share the motion clips and thirty-three heads. Whichever two meet make a man of a footballer's size.
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
